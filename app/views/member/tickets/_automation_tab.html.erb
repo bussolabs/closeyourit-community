@@ -6,7 +6,7 @@
   </div>
 <% else %>
   <% cto = ticket.project.effective_cto %>
-  <% decides = cto.present? && cto == Current.account %>
+  <% decides = ticket.automation_decider?(Current.account) %>
 
   <%# CYRA-624 — il momento in cui il sistema sta guardando se il rilascio è in piedi. Dice a chiare
       lettere che non aspetta niente da chi legge: prima qui non c'era niente, perché il ticket era già

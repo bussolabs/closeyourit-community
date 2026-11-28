@@ -12,7 +12,7 @@ module Agents
       end
 
       def call
-        return missing_cto if effective_cto.blank?
+        return missing_cto if effective_cto.blank? && !@workflow.ticket.automation_decider?(@actor)
         return concluded_ticket if concluded_ticket?
         return forbidden unless authorized_cto?
 

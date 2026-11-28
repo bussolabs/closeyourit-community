@@ -30,6 +30,17 @@ module Agents
         end
       end
 
+      # CYRA-1374 — the tickets I decide on, for a relation that joins `ticketing_tickets`: those of the projects
+      # I am CTO of, and those I review where the project or its group lets the reviewer decide.
+      def self.decided_tickets(relation, account:, organization:, visible_projects:)
+        return relation.none if account.nil? || organization.nil?
+
+        relation.where("ticketing_tickets.project_id IN (:cto) OR (ticketing_tickets.reviewer_id = :me AND " \
+                       "ticketing_tickets.project_id IN (:reviewed))",
+                       cto: scope(account:, organization:, visible_projects:).select(:id), me: account.id,
+                       reviewed: visible_projects.reviewer_can_decide_active.select(:id))
+      end
+
       # Rispondo di almeno un progetto? È la domanda che decide se un pezzo di interfaccia esiste,
       # quindi `exists?` e non `.any?` su una relation caricata: costa una query che si ferma alla
       # prima riga, e la si fa a ogni caricamento della home.

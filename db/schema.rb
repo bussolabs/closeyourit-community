@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_213455) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3021,6 +3021,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_100000) do
     t.boolean "automator_live_code_enabled", default: false, null: false
     t.boolean "production_approval_required", default: false, null: false
     t.boolean "auto_go_ahead_enabled", default: false, null: false
+    t.boolean "reviewer_can_decide", default: false, null: false
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
     t.index ["cto_id"], name: "index_projects_on_cto_id"
     t.index ["default_assignee_id"], name: "index_projects_on_default_assignee_id"
@@ -3071,6 +3072,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_100000) do
     t.datetime "updated_at", null: false
     t.boolean "council_enabled", default: false, null: false
     t.boolean "production_approval_required", default: false, null: false
+    t.boolean "reviewer_can_decide", default: false, null: false
     t.index ["created_by_id"], name: "index_projects_groups_on_created_by_id"
     t.index ["organization_id", "name"], name: "index_projects_groups_on_organization_id_and_name"
     t.index ["organization_id"], name: "index_projects_groups_on_organization_id"

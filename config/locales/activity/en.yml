@@ -51,4 +51,5 @@ en:
       council_enabled: Council enabled
       production_approval_required: Go-ahead before production
       auto_go_ahead_enabled: automatic go-ahead
+      reviewer_can_decide: Reviewer can approve too
       supporter_reserved_topics: supporter reserved topics

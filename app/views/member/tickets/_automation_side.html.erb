@@ -2,7 +2,7 @@
 <%# The Automation tab's fixed column: what holds for the whole workflow, whichever step tab is open on
     the left. The summary first, then the open questions, then the workflow-wide actions. %>
 <% cto = ticket.project.effective_cto %>
-<% decides = cto.present? && cto == Current.account %>
+<% decides = ticket.automation_decider?(Current.account) %>
 <%= render "member/tickets/automation_summary", ticket:, workflow:, summary:, attempts:, cto: %>
 
 <% if questions.any? %>

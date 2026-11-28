@@ -1,0 +1,10 @@
+en:
+  member:
+    project_settings:
+      reviewer_can_decide_label: The ticket's reviewer can approve too
+      reviewer_can_decide_hint: The CTO decides on the machine's work. Switched on, whoever is the ticket's reviewer can decide as well.
+      reviewer_can_decide_by_group: The ticket's reviewer can already approve in every project of the %{group} group. Switch it off from the group.
+    groups:
+      form:
+        reviewer_can_decide: The ticket's reviewer can approve too, in every project
+        reviewer_can_decide_hint: The CTO decides on the machine's work. Switched on, whoever is the ticket's reviewer can decide as well.

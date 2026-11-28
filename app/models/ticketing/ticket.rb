@@ -376,6 +376,15 @@ module Ticketing
       "#{project.key}-#{number}"
     end
 
+    # Who decides on this ticket's automated work: the effective CTO, and the reviewer where the project or
+    # its group switches it on. Identity only: membership and visibility are the gate's checks. CYRA-1374
+    def automation_decider?(account)
+      return false if account.nil?
+      return true if project.effective_cto == account
+
+      reviewer_id.present? && reviewer_id == account.id && project.reviewer_can_decide_active?
+    end
+
     # Gemello IN MEMORIA di .awaiting_review_by (parità verificata da spec): lo interrogano le righe di
     # lista e le card di board, che hanno già lo status precaricato — una query per riga sarebbe un N+1
     # su ogni pagina di ticket.

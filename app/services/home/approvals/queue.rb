@@ -447,7 +447,7 @@ module Home
       end
 
       # Workflow candidati: non terminati, in una fase potenzialmente human-gated, dei ticket visibili e
-      # col progetto di cui l'account è CTO effettivo. Il perimetro CTO lo compone
+      # col progetto di cui l'account decide (CTO effettivo, o revisore: CYRA-1374). Il perimetro lo compone
       # Agents::Workflows::CtoProjects, che lo dà anche all'elenco delle lavorazioni in volo: due copie
       # davano due numeri diversi sulla stessa pagina. CYRA-665
       def candidate_agent_workflows(project: nil, agent: nil)
@@ -456,22 +456,16 @@ module Home
                   .where(CANDIDATE_AGENT_PLAN_SQL, review_failed: Agents::Attempt.statuses.fetch("review_failed"))
                   .joins(ticket: [ :project, :status ])
                   .where.not(types_ticket_statuses: { category: DONE_CATEGORY })
-                  .where(projects: { id: cto_projects.select(:id) })
                   # Il progetto del ticket viaggia con la riga: i menu lo leggono senza precaricare
                   # il ticket, che sarebbe un'associazione per lavorazione mai mostrata.
                   .select("agents_workflows.*, ticketing_tickets.project_id AS gated_project_id")
+        scope = Agents::Workflows::CtoProjects.decided_tickets(scope, account: @account, organization: @organization,
+                                                                      visible_projects: @visible_projects)
         # I due filtri entrano QUI, prima di CANDIDATE_CAP: applicati dopo, il tetto veniva riempito
         # dalle lavorazioni degli altri e di quella scelta non restava niente. CYRA-790
         scope = scope.where(projects: { id: project.id }) if project
         scope = scope.where(CANDIDATE_AGENT_HOST_SQL, host: agent.id) if agent
         scope
-      end
-
-      # I progetti di cui rispondo, memoizzati: la coda li chiede una volta e ci innesta una subquery.
-      def cto_projects
-        @cto_projects ||= Agents::Workflows::CtoProjects.scope(
-          account: @account, organization: @organization, visible_projects: @visible_projects
-        )
       end
 
       # Richieste di modifica ai secret in attesa (4-eyes): riusa il service esistente, che

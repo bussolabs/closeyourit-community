@@ -1,0 +1,15 @@
+<%# CYRA-1374 — the ticket's reviewer decides on the automated work like the CTO. A group switched on covers the project. %>
+<div class="mt-5">
+  <% if @project.group&.reviewer_can_decide? %>
+    <p class="text-[12.5px] text-gray-600 dark:text-zinc-400" data-test="project-reviewer-can-decide-by-group">
+      <%= t("member.project_settings.reviewer_can_decide_by_group", group: @project.group.name) %>
+    </p>
+  <% else %>
+    <%= render Ui::SwitchComponent.new(
+          name: "reviewer_can_decide", url: member_project_settings_path(@project),
+          checked: @project.reviewer_can_decide?, icon: "user-check",
+          label: t("member.project_settings.reviewer_can_decide_label"),
+          hint: t("member.project_settings.reviewer_can_decide_hint"),
+          test_id: "project-reviewer-can-decide-toggle") %>
+  <% end %>
+</div>

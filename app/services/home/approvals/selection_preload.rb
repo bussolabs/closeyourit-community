@@ -56,7 +56,7 @@ module Home
         Agents::Workflow.strict_loading(false)
                         .where(ticket_id: visible_tickets.select(:id), cancelled_at: nil, completed_at: nil)
                         .includes(:review_candidate,
-                                  ticket: [ :status, :current_work_report, { project: [ :cto, { organization: :cto } ] } ])
+                                  ticket: [ :status, :current_work_report, { project: [ :cto, :group, { organization: :cto } ] } ])
                         .where(id: ids).index_by(&:id)
       end
 

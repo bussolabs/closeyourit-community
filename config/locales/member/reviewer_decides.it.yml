@@ -1,0 +1,10 @@
+it:
+  member:
+    project_settings:
+      reviewer_can_decide_label: Anche il revisore del ticket può approvare
+      reviewer_can_decide_hint: Sul lavoro della macchina decide il CTO. Acceso, può decidere anche chi è segnato come revisore del ticket.
+      reviewer_can_decide_by_group: Il revisore del ticket può già approvare in tutti i progetti del gruppo %{group}. Si spegne dal gruppo.
+    groups:
+      form:
+        reviewer_can_decide: Anche il revisore del ticket può approvare, in tutti i progetti
+        reviewer_can_decide_hint: Sul lavoro della macchina decide il CTO. Acceso, può decidere anche chi è segnato come revisore del ticket.

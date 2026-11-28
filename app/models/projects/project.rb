@@ -363,6 +363,13 @@ module Projects
       production_approval_required? || group&.production_approval_required? || false
     end
 
+    # CYRA-1374 — the projects where a ticket's reviewer decides on its automated work, like the CTO.
+    scope :reviewer_can_decide_active, lambda {
+      left_joins(:group).where("projects.reviewer_can_decide OR projects_groups.reviewer_can_decide")
+    }
+
+    def reviewer_can_decide_active? = reviewer_can_decide? || group&.reviewer_can_decide? || false
+
     has_many :project_environments,
              class_name: "Connections::ProjectEnvironment",
              foreign_key: :project_id,

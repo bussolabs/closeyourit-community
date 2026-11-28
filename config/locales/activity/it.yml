@@ -51,4 +51,5 @@ it:
       council_enabled: Consiglio attivo
       production_approval_required: Via libera prima della produzione
       auto_go_ahead_enabled: via libera automatico
+      reviewer_can_decide: Anche il revisore può approvare
       supporter_reserved_topics: temi riservati del supporter

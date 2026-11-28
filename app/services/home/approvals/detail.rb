@@ -126,7 +126,7 @@ module Home
 
         ticket = workflow.ticket
         return nil if ticket.status.category_done? # CYRA-316: ticket concluso, decisione non più utile
-        return nil unless ticket.project.effective_cto == @account
+        return nil unless ticket.automation_decider?(@account)
 
         card(kind: "agent_plan", record: workflow, ticket: ticket, phase: phase,
              plan: preloaded.latest_plan(workflow),

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.260.0] - 2026-11-28
+
+### Added
+
+- **Anche il revisore può approvare.** Nelle impostazioni del gruppo o del progetto puoi lasciar decidere sul lavoro della macchina anche chi è il revisore del ticket, non solo il CTO. Il revisore trova le decisioni anche in Decisioni. [Decisioni](/member/home/approvals) (CYRA-1374)
+
 ## [0.259.1] - 2026-11-28
 
 ### Fixed

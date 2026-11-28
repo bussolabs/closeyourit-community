@@ -322,7 +322,7 @@ module Member
         # errore; il presenter non fa query.
         blocking = blocking_prerequisites(@ticket, @workflow)
         @automation_summary = Member::AutomationSummary.new(
-          workflow: @workflow, attempts: @attempts, decides: cto.present? && cto == Current.account,
+          workflow: @workflow, attempts: @attempts, decides: @ticket.automation_decider?(Current.account),
           pending_questions: @pending_questions, cto_name: cto&.name,
           blocking_codes: blocking[:codes], blocking_count: blocking[:count],
           retry_hint: external_failure(@workflow), set_aside: !@ticket.status&.review_gate?

@@ -6273,7 +6273,7 @@
       "level": 3,
       "parent": "agt_flow_phases",
       "kind": "step",
-      "summary": "Il responsabile tecnico approva o chiede modifiche. Approvando si fissano il repository su cui lavorare e la prova che dirà «fatto», e le voci proposte dal piano entrano nel ticket. Se nel frattempo una voce del ticket è cambiata, il piano va rifatto; se cambia dopo l'approvazione e prima del lavoro, il ticket torna alla pianificazione. Se il piano divide un epic, nascono i figli con i loro prerequisiti e l'epic non passa allo sviluppo.",
+      "summary": "Il responsabile tecnico approva o chiede modifiche; dove il gruppo o il progetto lo accende, può farlo anche il revisore del ticket. Approvando si fissano il repository su cui lavorare e la prova che dirà «fatto», e le voci proposte dal piano entrano nel ticket. Se nel frattempo una voce del ticket è cambiata, il piano va rifatto; se cambia dopo l'approvazione e prima del lavoro, il ticket torna alla pianificazione. Se il piano divide un epic, nascono i figli con i loro prerequisiti e l'epic non passa allo sviluppo.",
       "files": [
         "app/services/agents/workflows/approve_plan.rb",
         "app/services/agents/workflows/split_epic.rb",
