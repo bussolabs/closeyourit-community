@@ -577,6 +577,13 @@ production: &schedule
     queue: notifications
     schedule: every 15 minutes
 
+  # Email notifications still «being delivered» after 15 minutes whose job can no longer send them
+  # (CYRA-1225): digest rows go back to the next digest, the others are marked failed. Nothing is resent.
+  settle_stuck_deliveries:
+    class: Notifications::SettleStuckDeliveriesJob
+    queue: notifications
+    schedule: every 5 minutes
+
   # Promemoria di rotazione dei secret (CYRA-138, Fase 4 pezzo A2): giro giornaliero sui secret
   # due_soon/overdue (Secrets::Variable.due_for_rotation) che avvisa owner + chi ha secrets.manage sul
   # progetto — idempotente via dedup_key (variabile, scadenza), niente spam finché non si ruota.

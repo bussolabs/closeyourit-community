@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_213455) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -965,10 +965,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_213455) do
     t.datetime "updated_at", null: false
     t.string "url"
     t.integer "via", null: false
+    t.datetime "delivery_started_at"
+    t.string "delivery_job_id"
     t.index ["account_id", "dedup_key"], name: "idx_alerting_notifications_ticket_idem", unique: true, where: "(rule_id IS NULL)"
     t.index ["account_id", "read_at"], name: "index_alerting_notifications_on_account_id_and_read_at"
     t.index ["account_id"], name: "index_alerting_notifications_on_account_id"
     t.index ["created_at"], name: "idx_alerting_notifications_retention"
+    t.index ["delivery_started_at"], name: "idx_alerting_notifications_email_in_flight", where: "((status = 0) AND (via = 1))"
     t.index ["organization_id", "created_at"], name: "index_alerting_notifications_on_organization_id_and_created_at"
     t.index ["organization_id"], name: "index_alerting_notifications_on_organization_id"
     t.index ["project_id"], name: "index_alerting_notifications_on_project_id"

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.260.1] - 2026-11-29
+
+### Fixed
+
+- **Le email non si perdono più per un intoppo della posta.** Se il servizio di posta ha un problema di pochi secondi, l'email viene ritentata da sola. Un avviso non resta più «in consegna» per sempre: o arriva, o risulta non consegnato. Gli avvisi di un riepilogo non partito tornano nel riepilogo successivo. (CYRA-1225)
+
 ## [0.260.0] - 2026-11-28
 
 ### Added

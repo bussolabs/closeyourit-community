@@ -10,7 +10,8 @@ module Notifications
   #
   # ActionMailer chiama `delivered_email` solo dopo che il metodo di consegna e' tornato senza
   # sollevare. Se il fornitore rifiuta, il job va in errore e questo osservatore non viene mai
-  # chiamato: la riga resta nello stato in cui era, che e' la verita'.
+  # chiamato: a chiudere la riga è Notifications::EmailInFlight.settle (CYRA-1225). Segna «inviata»
+  # anche una riga già chiusa: un'email uscita in ritardo resta un'email arrivata.
   class DeliveryObserver
     HEADER = "X-CloseYourIt-Notification-Ids"
 

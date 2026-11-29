@@ -69,6 +69,23 @@ RSpec.describe Notifications::ReleaseHeldJob, type: :job do
     expect(n.reload).to be_status_pending
   end
 
+  # CYRA-1225 — the start time and the job are what SettleStuckDeliveriesJob reads. Recipient and
+  # preferences stay as they were: the release only changes the state of the rows.
+  it "records when the release was handed to the post and which job carries it" do
+    preference = create(:alerting_preference, :quiet_nights, account: account, organization: organization)
+    n = held
+    preference_before = preference.attributes
+
+    after_quiet { described_class.perform_now }
+
+    n.reload
+    expect(n).to be_status_pending
+    expect(n.delivery_started_at).to be_present
+    expect(n.delivery_job_id).to eq(ActiveJob::Base.queue_adapter.enqueued_jobs.last["job_id"])
+    expect(n.account_id).to eq(account.id)
+    expect(preference.reload.attributes).to eq(preference_before)
+  end
+
   it "vuoto → no-op (nessuna mail)" do
     expect { described_class.perform_now }
       .not_to have_enqueued_mail(Notifications::DigestMailer, :summary)

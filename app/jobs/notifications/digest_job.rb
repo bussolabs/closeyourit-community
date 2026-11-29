@@ -28,8 +28,7 @@ module Notifications
     def deliver(via, account, organization, notifications)
       case via.to_s
       when "email"
-        Notifications::DigestMailer.summary(account, organization, notifications).deliver_later
-        :in_flight
+        deliver_email(account, organization, notifications)
       when "telegram"
         deliver_telegram(account, organization, notifications)
       else
@@ -37,13 +36,22 @@ module Notifications
       end
     end
 
-    # Le righe :queued rientrano nello scope a ogni giro, quindi vanno SEMPRE tolte da li', o il
-    # digest le ripropone all'infinito. Per la posta lo stato giusto e' :pending — «presa in carico,
-    # esito non ancora noto»: esce dallo scope e aspetta la conferma di Notifications::DeliveryObserver.
-    # Se la spedizione non riesce mai, resta :pending, che e' la verita' e non e' una ri-spedizione.
+    # The rows leave :queued for :pending BEFORE the enqueue, so they are not proposed again and a job that
+    # runs at once cannot have its «sent» overwritten. If the email is given up they go back to :queued for
+    # the next digest: Notifications::EmailInFlight.settle, by the job or by SettleStuckDeliveriesJob.
+    def deliver_email(account, organization, notifications)
+      ids = notifications.map(&:id)
+      Notifications::EmailInFlight.start(ids)
+      Notifications::EmailInFlight.track(ids, Notifications::DigestMailer.summary(account, organization, notifications).deliver_later)
+      :in_flight
+    end
+
+    # :queued rows come back into scope on every run, so they must ALWAYS leave it or the digest proposes
+    # them forever. Email rows already left it in deliver_email (CYRA-1225).
     def record_outcome(notifications, outcome)
-      state = { in_flight: :pending, delivered: :sent, failed: :failed, skipped: :skipped }
-              .fetch(outcome, :failed)
+      return if outcome == :in_flight
+
+      state = { delivered: :sent, failed: :failed, skipped: :skipped }.fetch(outcome, :failed)
       attrs = { status: Alerting::Notification.statuses[state] }
       attrs[:delivered_at] = Time.current if state == :sent
 

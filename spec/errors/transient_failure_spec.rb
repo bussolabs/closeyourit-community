@@ -29,6 +29,11 @@ RSpec.describe TransientFailure do
       expect(matches?(Net::SMTPAuthenticationError.new("535 bad credentials"))).to be(false)
     end
 
+    # CYRA-1225 — an SMTP refusal of the address (5xx) is final: retrying sends nothing more.
+    it "does not retry an address the SMTP server refuses" do
+      expect(matches?(Net::SMTPFatalError.new("550 mailbox unavailable"))).to be(false)
+    end
+
     it "riconosce la contesa sul database" do
       expect(matches?(ActiveRecord::Deadlocked.new)).to be(true)
       expect(matches?(ActiveRecord::LockWaitTimeout.new)).to be(true)
@@ -47,6 +52,30 @@ RSpec.describe TransientFailure do
     # il programma cerca dove non c'è, e riprovare non lo fa comparire.
     it "non scambia per rete un file che manca" do
       expect(matches?(Errno::ENOENT.new)).to be(false)
+    end
+  end
+
+  # CYRA-1225 — Amazon's mail service speaks through its SDK: the status of its answer decides.
+  describe "the SES mail provider" do
+    def ses_error(klass, status)
+      response = Seahorse::Client::Http::Response.new(status_code: status)
+      klass.new(Seahorse::Client::RequestContext.new(http_response: response), "ses answer")
+    end
+
+    before { require "aws-sdk-sesv2" }
+
+    it "retries «too many requests», its own faults and the network down on the way" do
+      expect(matches?(ses_error(Aws::SESV2::Errors::TooManyRequestsException, 429))).to be(true)
+      expect(matches?(ses_error(Aws::SESV2::Errors::InternalServiceErrorException, 500))).to be(true)
+      expect(matches?(ses_error(Aws::SESV2::Errors::ServiceError, 503))).to be(true)
+      expect(matches?(Seahorse::Client::NetworkingError.new(SocketError.new("getaddrinfo")))).to be(true)
+    end
+
+    it "does not retry a rejected message, a paused account or the sending quota" do
+      expect(matches?(ses_error(Aws::SESV2::Errors::MessageRejected, 400))).to be(false)
+      expect(matches?(ses_error(Aws::SESV2::Errors::SendingPausedException, 400))).to be(false)
+      expect(matches?(ses_error(Aws::SESV2::Errors::LimitExceededException, 400))).to be(false)
+      expect(matches?(ses_error(Aws::SESV2::Errors::AccountSuspendedException, 400))).to be(false)
     end
   end
 

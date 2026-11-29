@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Notifications::DigestJob, type: :job do
+  include ActiveJob::TestHelper
+
   let(:organization) { create(:organization) }
   let(:account) { create(:account) }
 
@@ -23,6 +25,26 @@ RSpec.describe Notifications::DigestJob, type: :job do
       # scope :queued (il digest non le ripropone) e aspettano la conferma dell'osservatore.
       expect(a.reload).to be_status_pending
       expect(b.reload).to be_status_pending
+    end
+
+    # CYRA-1225 — the start time and the job are what SettleStuckDeliveriesJob reads.
+    it "records when the digest was handed to the post and which job carries it" do
+      row = queued(via: :email, bucket: :daily)
+
+      described_class.perform_now("daily", "email")
+
+      row.reload
+      expect(row.delivery_started_at).to be_within(1.minute).of(Time.current)
+      expect(row.delivery_job_id).to eq(enqueued_jobs.sole["job_id"])
+    end
+
+    # CYRA-1225 — the rows go :pending before the enqueue: a job that sends at once is not overwritten.
+    it "a digest sent at once stays sent" do
+      row = queued(via: :email, bucket: :daily)
+
+      perform_enqueued_jobs { described_class.perform_now("daily", "email") }
+
+      expect(row.reload).to be_status_sent
     end
 
     it "vuoto → no-op (nessuna mail)" do

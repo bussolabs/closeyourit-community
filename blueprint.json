@@ -8901,10 +8901,13 @@
       "level": 3,
       "parent": "ntf_flow_deliver",
       "kind": "step",
-      "summary": "Parte subito, aspetta la fine delle ore silenziose o va nel riepilogo. Gli eventi critici scavalcano il silenzio. Diventa «inviata» solo quando la mail esce davvero.",
+      "summary": "Parte subito, aspetta la fine delle ore silenziose o va nel riepilogo. Gli eventi critici scavalcano il silenzio. Diventa «inviata» solo quando la mail esce davvero. Un problema momentaneo della posta si ritenta da solo fino a tre volte; se la posta rinuncia, la notifica risulta fallita, o torna nel riepilogo successivo se ne faceva parte.",
       "files": [
         "app/services/notifications/deliver.rb",
         "app/services/notifications/delivery_observer.rb",
+        "app/services/notifications/email_in_flight.rb",
+        "app/jobs/mail_delivery_job.rb",
+        "app/mailers/application_mailer.rb",
         "app/mailers/alerting/alerts_mailer.rb"
       ]
     },
@@ -8957,6 +8960,19 @@
       "summary": "Ogni 15 minuti manda in un riepilogo le email trattenute durante le ore silenziose, appena il silenzio della persona è finito.",
       "files": [
         "app/jobs/notifications/release_held_job.rb"
+      ]
+    },
+    {
+      "id": "ntf_job_settle_stuck",
+      "name": "Chiude le email rimaste in consegna",
+      "level": 2,
+      "parent": "area_notifications",
+      "kind": "job",
+      "summary": "Ogni 5 minuti cerca le email in consegna da oltre 15 minuti che nessun invio può più spedire. Quelle di un riepilogo tornano nel riepilogo successivo, le altre risultano fallite. Non rispedisce niente, e lascia stare le email ancora in coda o in attesa di un nuovo tentativo.",
+      "files": [
+        "app/jobs/notifications/settle_stuck_deliveries_job.rb",
+        "app/services/notifications/email_in_flight.rb",
+        "config/recurring.yml"
       ]
     },
     {

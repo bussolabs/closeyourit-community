@@ -74,7 +74,8 @@ module Notifications
         rule: @payload.rule, subject: @payload.subject, via: @via, event_type: @payload.event_type,
         title: @payload.title, body: @payload.body, url: @payload.url, details: @payload.details,
         dedup_key: @payload.dedup_key, status: status_for, digest_bucket: @bucket,
-        delivered_at: @via == :in_app ? Time.current : nil
+        delivered_at: @via == :in_app ? Time.current : nil,
+        delivery_started_at: (Time.current if @via == :email && immediate?)
       )
     end
 
@@ -115,7 +116,8 @@ module Notifications
     def deliver_email(notification)
       raise ArgumentError, "payload senza mailer: il canale email non sa quale pagina spedire" if @payload.mailer.nil?
 
-      @payload.mailer.call(notification).deliver_later
+      job = @payload.mailer.call(notification).deliver_later
+      Notifications::EmailInFlight.track([ notification.id ], job)
     end
 
     # Telegram::Send ha un rescue interno e RESTITUISCE un Result: non solleva mai. Buttare quel

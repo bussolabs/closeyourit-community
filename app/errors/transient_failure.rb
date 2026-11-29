@@ -53,11 +53,20 @@ module TransientFailure
   ].freeze
 
   class << self
-    def ===(error) = infrastructure?(error) || transient_domain_error?(error)
+    def ===(error) = infrastructure?(error) || transient_domain_error?(error) || transient_mail_provider_error?(error)
 
     private
 
     def infrastructure?(error) = INFRASTRUCTURE.any? { |klass| error.is_a?(klass) }
+
+    # Amazon's mail service answers through its SDK: the network down, «too many requests» and its own
+    # faults heal by themselves; a rejected message or a paused account does not (CYRA-1225).
+    def transient_mail_provider_error?(error)
+      return true if defined?(Seahorse::Client::NetworkingError) && error.is_a?(Seahorse::Client::NetworkingError)
+      return false unless defined?(Aws::Errors::ServiceError) && error.is_a?(Aws::Errors::ServiceError)
+
+      RETRYABLE_STATUSES.include?(error.context&.http_response&.status_code.to_i)
+    end
 
     def transient_domain_error?(error)
       return false unless error.respond_to?(:code)

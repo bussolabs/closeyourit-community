@@ -52,6 +52,27 @@ RSpec.describe Notifications::Deliver do
     expect(counts).to eq([ 1 ])
   end
 
+  # CYRA-1225 — only an email handed to the post now has a start time and a job to watch.
+  describe "delivery tracking of the email channel" do
+    let(:mailer) { ->(notification) { Alerting::AlertsMailer.triggered(notification) } }
+
+    it "an immediate email records when it was handed to the post and which job carries it" do
+      notification = described_class.email(payload: payload(mailer: mailer)).value
+
+      expect(notification.reload).to be_status_pending
+      expect(notification.delivery_started_at).to be_present
+      expect(notification.delivery_job_id).to eq(ActiveJob::Base.queue_adapter.enqueued_jobs.last["job_id"])
+    end
+
+    it "an email held by quiet hours or waiting for its digest has not started" do
+      held = described_class.email(payload: payload(dedup_key: "motore:held", mailer: mailer), quiet: true).value
+      queued = described_class.email(payload: payload(dedup_key: "motore:digest", mailer: mailer), bucket: :daily).value
+
+      expect([ held.reload.delivery_started_at, queued.reload.delivery_started_at ]).to eq([ nil, nil ])
+      expect([ held.delivery_job_id, queued.delivery_job_id ]).to eq([ nil, nil ])
+    end
+  end
+
   it "il canale email senza mailer si ferma invece di dire che ha spedito" do
     expect { described_class.email(payload: payload) }
       .to raise_error(ArgumentError, /mailer/)

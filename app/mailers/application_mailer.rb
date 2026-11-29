@@ -17,6 +17,9 @@ class ApplicationMailer < ActionMailer::Base
 
   layout "mailer"
 
+  # Retries a passing fault of the post instead of losing the email (CYRA-1225).
+  self.delivery_job = MailDeliveryJob
+
   before_deliver :exclude_service_accounts
 
   # Stile email condiviso (palette/accento/stili inline) disponibile in tutte le view mailer.
