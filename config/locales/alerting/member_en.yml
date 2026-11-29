@@ -64,6 +64,7 @@ en:
         agents_stalled: Automation stalled
         agents_host_failing: Machine failing
         agents_host_stale: Automation stopped
+        release_error_new: New error after a release
         analytics_traffic_drop: Traffic drop
         analytics_traffic_spike: Traffic spike
         idea_created: New idea

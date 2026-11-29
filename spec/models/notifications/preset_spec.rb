@@ -92,6 +92,10 @@ RSpec.describe Notifications::Preset, type: :model do
       end
     end
 
+    it "manda subito l'errore nuovo dopo un rilascio (CYRA-1196)" do
+      expect(cadenze["release_error_new"]).to eq(Notifications::Cadence::IMMEDIATE)
+    end
+
     it "riepiloga il resto una volta al giorno invece di spegnerlo" do
       expect(cadenze["server_cpu"]).to eq(Notifications::Cadence::DAILY)
       expect(cadenze["error_new"]).to eq(Notifications::Cadence::DAILY)
@@ -102,9 +106,9 @@ RSpec.describe Notifications::Preset, type: :model do
     # Il ticket lo chiede a lettere: una configurazione che cambia sotto i piedi fa perdere scelte
     # fatte a mano. Cambiare le liste senza bumpare VERSION rompe qui, di proposito.
     it "resta ferma finché non si bumpa VERSION" do
-      expect(described_class::VERSION).to eq(5)
+      expect(described_class::VERSION).to eq(6)
       expect(Digest::SHA256.hexdigest(described_class::DEFINITIONS.inspect))
-        .to eq("e2c374da9258ab18824e5e6fe070959e1089daec29650a2519305c9191207569"),
+        .to eq("d4b00a9775fbc5a7ab1a171fb46ce5954bb1d70e770476f52c4b94921722a450"),
              "definizioni cambiate: aggiorna il digest E bumpa Notifications::Preset::VERSION"
     end
   end

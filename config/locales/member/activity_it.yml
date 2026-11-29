@@ -88,6 +88,7 @@ it:
           plan_fast_lane_would_approve: Corsia veloce in prova
           delivery_fast_lane_stopped: Corsia veloce tolta alla consegna
           release_resumed: Rilascio ripreso
+          release_watch_error_found: Errore nuovo dopo il rilascio
           linked: Collegato
           branch_created: Ramo creato
           pull_request_opened: Proposta di modifica aperta

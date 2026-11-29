@@ -40,9 +40,19 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
   let(:service_default_events) { %w[embedding_down ai_unavailable ai_available cache_unavailable] }
   # CYRA-528: il rilievo SEO grave. Project-scoped come gli errori.
   let(:seo_default_events) { %w[seo_issue_new] }
+  # CYRA-1196: the new production error after a release. Project-scoped like the errors.
+  let(:release_default_events) { %w[release_error_new] }
   let(:all_default_events) do
     %w[uptime_down uptime_up uptime_slow cron_missed] + org_scoped_default_events +
-      cyra147_default_events + vulnerability_default_events + seo_default_events
+      cyra147_default_events + vulnerability_default_events + seo_default_events + release_default_events
+  end
+
+  # AC-10 of CYRA-1196: a new organization gets the rule once, even when the install runs again.
+  it "installs one org-wide rule for the new error after a release, once even when repeated" do
+    2.times { described_class.call(organization: organization) }
+
+    rule = Alerting::Rule.where(organization: organization, event_type: :release_error_new).sole
+    expect(rule).to have_attributes(enabled: true, project_id: nil, environment_id: nil)
   end
 
   it "does not install the internal service alerts in a customer organization (CYRA-875)" do

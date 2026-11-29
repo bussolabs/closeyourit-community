@@ -52,6 +52,7 @@ module Alerting
       "agents_host_failing" => :agents_host, "agents_host_stale" => :agents_host,
       "vulnerability_new" => :vulnerability_new,
       "vulnerability_ignore_expired" => :vulnerability_ignore_expired,
+      "release_error_new" => :release_error_new,
       "runtime_eol" => :runtime_eol,
       "seo_issue_new" => :seo_issue_new,
       "secret_read" => :secret_access, "secret_denied" => :secret_access,
@@ -406,6 +407,21 @@ module Alerting
       def agents_stalled(_event_type, organization)
         # Punta alla lista degli host di automazione, dove si vedono le lavorazioni ferme.
         organization_alert(organization, key: "agents_stalled", url: routes.member_agents_path)
+      end
+
+      # CYRA-1196 — a new production error in the 30 minutes after a ticket's release. Version and error
+      # come from the watch that saw them; the link goes to the ticket, where the history keeps the line.
+      def release_error_new(_event_type, workflow, release: nil)
+        release = (release || {}).stringify_keys
+        ticket = workflow.ticket
+        version = release["version"].presence || Agents::Workflows::ReleaseWatch.version_for(workflow) || "—"
+        error = Errors::Group.find_by(id: release["error_group_id"], project_id: ticket.project_id)
+        new(title: I18n.t("alerting.content.release_error_new.title", ticket: ticket.code, version: version),
+            body: I18n.t("alerting.content.release_error_new.body",
+                         error: error&.title || I18n.t("alerting.content.release_error_new.unknown_error"),
+                         ticket_title: ticket.title),
+            url: routes.member_ticket_path(ticket),
+            project: ticket.project)
       end
 
       def agents_host(event_type, host)

@@ -2686,6 +2686,7 @@ it:
         question_answered: "%{actor} ha risposto a una domanda"
         question_closed: "%{actor} ha ritirato una domanda"
         release_resumed: "%{actor} ha fatto riprendere il rilascio: il codice era solo in prova"
+        release_watch_error_found: "Errore nuovo in produzione nei 30 minuti dopo il rilascio %{version}: %{error}"
         work_context_captured: "Contesto di lavoro fotografato alla presa in carico"
         dependency_blocked: "La lavorazione automatica si è fermata: %{count} prerequisiti non ancora conclusi (%{dependencies})"
         already_done: "Il lavoro era già scritto nel codice: il ticket si chiude senza pianificare (%{files})"

@@ -334,6 +334,9 @@ en:
         agents_host_stale:
           title: Automation stopped
           description: "The automation on a machine stopped reporting: the computer is often fine and only the automation is down."
+        release_error_new:
+          title: New error after a release
+          description: In the half hour after a ticket's release, an error never seen before appears in production.
         analytics_traffic_drop:
           title: Traffic drop
           description: Visits to a site you monitor drop suddenly.

@@ -195,7 +195,7 @@ module Agents
           @probe.update!(closed_at: @now, next_check_at: nil, last_error_code: nil,
                          evidence: @probe.evidence.merge(evidence).merge("at" => @now))
           @workflow.update!(completed_at: @now, blocked_at: nil, blocked_phase: nil, blocked_kind: nil,
-                            blocked_reason: nil)
+                            blocked_reason: nil, **release_watch(evidence))
           outcome = Ticketing::ChangeStatus.call(organization: @workflow.organization, ticket: @workflow.ticket,
                                                status_id: state.id, channel: :workflow)
           # CYRA-597 — il cancello dei prerequisiti vive dentro quella porta, e qui la sua parola
@@ -210,6 +210,14 @@ module Agents
         return not_yet("dependency_blocked") if rejected
 
         Result.ok(@probe)
+      end
+
+      # CYRA-1196 — a release seen live in production opens its 30-minute watch for new errors. Packages
+      # and releases superseded by a later one are not watched: no site of this ticket went live here.
+      def release_watch(evidence)
+        return {} unless @probe.kind == "deploy_smoke" && evidence["closed_by"] == "probe"
+
+        Agents::Workflows::ReleaseWatch.open_attributes(@now)
       end
 
       # Non ancora: si segna cosa si è visto, si conta il tentativo e si torna a guardare fra due

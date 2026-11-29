@@ -14,6 +14,12 @@ RSpec.describe Ticketing::ActivityPresenter do
       expect(present("created").sentence).to eq("Mario ha creato il ticket")
     end
 
+    # CYRA-1196
+    it "release_watch_error_found names the released version and the error" do
+      sentence = present("release_watch_error_found", data: { "version" => "v0.30.0", "error" => "RuntimeError: boom" }).sentence
+      expect(sentence).to eq("Errore nuovo in produzione nei 30 minuti dopo il rilascio v0.30.0: RuntimeError: boom")
+    end
+
     it "updated (diff vuoto) → frase generica" do
       expect(present("updated").sentence).to eq("Mario ha modificato il ticket")
     end

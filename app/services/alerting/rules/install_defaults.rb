@@ -68,6 +68,8 @@ module Alerting
         # default): una macchina morta resta morta e il giro di rilevamento ogni 15' la ri-notificherebbe
         # 4 volte l'ora — il throttle collassa i re-alert in ~1/h mantenendo tempestivo il primo avviso.
         { event_type: :agents_host_stale,     name: "Macchina silenziosa", throttle_seconds: 3600 },
+        # CYRA-1196: without a rule the new production error after a release would reach nobody.
+        { event_type: :release_error_new,     name: "New error after a release" },
         # CYRA-147: statistiche, idee, attività, dataset — senza una regola default nessuno riceverebbe
         # questi avvisi appena creata l'org. Il PICCO di traffico (analytics_traffic_spike) resta opt-in:
         # spesso è benigno (campagna, bot), lo attiva chi lo vuole. Tutti senza soglia.

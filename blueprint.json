@@ -6385,7 +6385,7 @@
       "level": 3,
       "parent": "agt_flow_phases",
       "kind": "step",
-      "summary": "La macchina mette l'etichetta di versione. Il ticket è «Fatto» solo quando il server vede il rilascio riuscito e la produzione che risponde con quella versione. Se la prova del piano è l'unione del codice, il ticket è «Fatto» appena l'etichetta stabile è messa. Un rilascio fallito si chiude da solo quando un rilascio successivo, riuscito, contiene già quel codice. Dopo un rilascio fallito, «Riprova» fa guardare di nuovo il rilascio per un'ora: se è stato rilanciato su GitHub e riesce, il ticket è «Fatto»; per ogni passaggio conta l'ultimo tentativo, anche quando si rilanciano solo i passaggi falliti. Senza rilancio si riferma con lo stesso motivo. Rimandato allo staging, un lavoro la cui versione è già uscita prende la versione successiva libera. Lo stesso vale per un lavoro approvato e unito che un rilascio provato porta già in produzione. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione.",
+      "summary": "La macchina mette l'etichetta di versione. Il ticket è «Fatto» solo quando il server vede il rilascio riuscito e la produzione che risponde con quella versione. Se la prova del piano è l'unione del codice, il ticket è «Fatto» appena l'etichetta stabile è messa. Un rilascio fallito si chiude da solo quando un rilascio successivo, riuscito, contiene già quel codice. Dopo un rilascio fallito, «Riprova» fa guardare di nuovo il rilascio per un'ora: se è stato rilanciato su GitHub e riesce, il ticket è «Fatto»; per ogni passaggio conta l'ultimo tentativo, anche quando si rilanciano solo i passaggi falliti. Senza rilancio si riferma con lo stesso motivo. Rimandato allo staging, un lavoro la cui versione è già uscita prende la versione successiva libera. Lo stesso vale per un lavoro approvato e unito che un rilascio provato porta già in produzione. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Visto il rilascio in piedi, per 30 minuti un giro al minuto cerca errori nuovi in produzione: un errore aperto mai visto prima in produzione fa partire un solo avviso, col ticket e la versione, tramite le regole di avviso, e resta scritto nella cronologia del ticket. I pacchetti e i rilasci superati da uno successivo non sono sorvegliati.",
       "files": [
         "app/services/agents/attempts/effects/closer_production.rb",
         "app/services/agents/workflows/close_already_released.rb",
@@ -6393,6 +6393,8 @@
         "app/services/agents/probes/bind.rb",
         "app/services/agents/probes/observe.rb",
         "app/jobs/agents/release_probe_job.rb",
+        "app/services/agents/workflows/release_watch.rb",
+        "app/jobs/agents/release_watch_job.rb",
         "app/services/agents/registries/**"
       ]
     },
@@ -7735,7 +7737,7 @@
       "level": 2,
       "parent": "area_coworkers",
       "kind": "job",
-      "summary": "Ogni minuto partono i compiti a orario e i controlli dei progetti. Il modello lavora solo se ci sono segnali nuovi, e le sue proposte aspettano una persona. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda.",
+      "summary": "Ogni minuto partono i compiti a orario e i controlli dei progetti. Il modello lavora solo se ci sono segnali nuovi, e le sue proposte aspettano una persona. Un segnale risulta riferito solo quando il suo controllo finisce bene o una persona lo ferma; un controllo fallito, interrotto o scaduto lo riprova al giro dopo, fino a tre volte. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda.",
       "files": [
         "app/jobs/coworkers/tick_job.rb",
         "app/models/coworkers/schedule.rb",

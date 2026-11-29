@@ -204,6 +204,10 @@ it:
         body: "%{author} l'aveva ignorata fino al %{date} con questo motivo: «%{reason}». La scadenza è arrivata e la vulnerabilità (%{advisory}) è tornata aperta: valutala di nuovo."
         someone: Qualcuno
         no_reason: nessun motivo indicato
+      release_error_new:
+        title: "Errore nuovo dopo il rilascio · %{ticket} · %{version}"
+        body: "%{error}. È comparso in produzione nei 30 minuti dopo il rilascio di «%{ticket_title}»."
+        unknown_error: Un errore nuovo
       runtime_eol:
         title: "Senza più aggiornamenti · %{runtime} %{version}"
         body: "Questa versione non riceve correzioni di sicurezza dal %{date}: pianifica il passaggio a una più recente."

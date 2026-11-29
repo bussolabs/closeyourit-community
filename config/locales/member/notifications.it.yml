@@ -334,6 +334,9 @@ it:
         agents_host_stale:
           title: Automazione ferma
           description: "L'automazione su una macchina ha smesso di dare segnali: spesso il computer sta bene ed è ferma solo l'automazione."
+        release_error_new:
+          title: Errore nuovo dopo un rilascio
+          description: Nella mezz'ora dopo il rilascio di un ticket compare in produzione un errore mai visto prima.
         analytics_traffic_drop:
           title: Traffico in calo
           description: Le visite a un sito che monitori crollano all'improvviso.

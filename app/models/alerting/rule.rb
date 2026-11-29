@@ -172,7 +172,10 @@ module Alerting
       # CYRA-1144 (subject = Vulnerabilities::Finding): una vulnerabilità ignorata è arrivata alla
       # scadenza scelta da chi l'ha ignorata ed è tornata aperta. Project-scoped come
       # vulnerability_new, senza soglia. Valore APPESO (il 59 è measurement_threshold).
-      vulnerability_ignore_expired: 60
+      vulnerability_ignore_expired: 60,
+      # CYRA-1196 (subject = Agents::Workflow): a new production error in the 30 minutes after the
+      # release of a ticket. Project-scoped like the errors. Value APPENDED (60 is vulnerability_ignore_expired).
+      release_error_new: 61
     }, prefix: :event
 
     # Eventi server con soglia numerica (threshold: percent per cpu/mem/disk, °C per temp,

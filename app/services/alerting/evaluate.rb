@@ -11,8 +11,9 @@ module Alerting
     def initialize(event_type:, subject_type:, subject_id:, project_id:,
                    environment: nil, environment_id: nil, level: nil, duration_ms: nil,
                    organization_id: nil, value: nil, handled: nil, actor_id: nil, at: Time.current, rule_id: nil,
-                   metric: nil, breach: nil, above: nil, decision: nil)
+                   metric: nil, breach: nil, above: nil, decision: nil, release: nil)
       @rule_id = rule_id
+      @release = release                 # released version and first new error, frozen by the watch (CYRA-1196)
       @metric = metric.to_s.presence     # measurement back under threshold (server_threshold_recovered)
       @breach = breach.to_s.presence     # identity of a threshold crossing/return: stands in for the time bucket
       @above = above                     # threshold the open breach already alerted: only higher rules fire
@@ -279,6 +280,7 @@ module Alerting
     def content_context
       return { metric: @metric, value: @value } if threshold_recovery?
       return { decision: @decision } if @decision
+      return { release: @release } if @release
 
       {}
     end

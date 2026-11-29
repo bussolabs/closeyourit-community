@@ -68,6 +68,7 @@ it:
         agents_stalled: Automazione bloccata
         agents_host_failing: Macchina in errore
         agents_host_stale: Automazione ferma
+        release_error_new: Errore nuovo dopo un rilascio
         analytics_traffic_drop: Traffico in calo
         analytics_traffic_spike: Picco di traffico
         idea_created: Nuova idea

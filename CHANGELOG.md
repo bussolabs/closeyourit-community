@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.261.0] - 2026-11-29
+
+### Added
+
+- **Avviso per gli errori nuovi dopo un rilascio.** Per mezz'ora dopo il rilascio in produzione di un ticket fatto dall'automazione, un errore mai visto prima ti avvisa una volta sola, con il ticket e la versione. L'avviso resta scritto nella cronologia del ticket e si regola come gli altri avvisi. (CYRA-1196)
+
+## [0.260.2] - 2026-11-29
+
+### Fixed
+
+- **Il controllo automatico del Puck non perde più gli avvisi.** Un errore nuovo o un monitor giù risulta riferito solo quando il controllo finisce bene. Se il controllo fallisce, si interrompe o resta appeso, l'avviso viene ripreso al giro dopo, fino a tre volte. (CYRA-1289)
+
 ## [0.260.1] - 2026-11-29
 
 ### Fixed

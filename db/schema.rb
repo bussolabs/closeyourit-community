@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_29_190100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -822,6 +822,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.string "budget_restart_engine"
     t.datetime "ci_second_fix_requested_at"
     t.datetime "conflict_resolution_used_at"
+    t.datetime "release_watch_ends_at"
+    t.datetime "release_watch_alerted_at"
+    t.datetime "release_watch_closed_at"
     t.index ["approved_by_id"], name: "index_agents_workflows_on_approved_by_id"
     t.index ["autopilot_approved_by_id"], name: "index_agents_workflows_on_autopilot_approved_by_id"
     t.index ["autopilot_by_agent_id"], name: "index_agents_workflows_on_autopilot_by_agent_id"
@@ -840,6 +843,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_120000) do
     t.index ["planned_by_agent_id"], name: "index_agents_workflows_on_planned_by_agent_id"
     t.index ["planned_by_host_id"], name: "idx_agents_workflows_planned_by_host"
     t.index ["planned_by_service_account_id"], name: "idx_agents_workflows_planned_by_sa"
+    t.index ["release_watch_ends_at"], name: "index_agents_workflows_release_watch_open", where: "((release_watch_ends_at IS NOT NULL) AND (release_watch_closed_at IS NULL))"
     t.index ["review_candidate_id"], name: "index_agents_workflows_on_review_candidate_id"
     t.index ["ticket_id"], name: "index_agents_workflows_on_ticket_id", unique: true
     t.index ["triage_by_agent_id"], name: "index_agents_workflows_on_triage_by_agent_id"

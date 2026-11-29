@@ -154,6 +154,92 @@ RSpec.describe "Coworkers autonomy" do
       expect { Coworkers::TickJob.perform_now }.not_to(change { puck.runs.count })
     end
 
+    describe "a run that does not end well (CYRA-1289)" do
+      let!(:group) { create(:error_group, project: project, title: "Boom", first_seen_at: 1.minute.ago) }
+      let(:key) { "error_group:#{group.id}" }
+
+      def tick
+        puck.update!(watch_next_at: 1.minute.ago)
+        Coworkers::TickJob.perform_now
+        puck.reload
+      end
+
+      def watch_runs = puck.runs.where(kind: "watch").order(:created_at)
+      def reports = Alerting::Notification.where(event_type: :puck_report_ready, via: :in_app)
+
+      it "reports a signal only once its run has completed, and not again" do
+        tick
+        run = watch_runs.sole
+        expect(puck.watch_state["reported"]).not_to have_key(key)
+        expect(puck.watch_state["pending"]).to include("run_id" => run.id, "keys" => [ key ])
+        run.update!(status: "completed", output: "Boom matters")
+        expect { tick }.not_to(change { puck.runs.count })
+        expect(puck.watch_state["reported"]).to have_key(key)
+        expect(puck.watch_state).not_to have_key("pending")
+        expect { tick }.not_to(change { puck.runs.count })
+      end
+
+      it "retries a failed run on the same signal and sends one report" do
+        tick
+        watch_runs.sole.update!(status: "failed")
+        expect { tick }.to change { watch_runs.count }.by(1)
+        retry_run = watch_runs.last
+        expect(retry_run.input).to include("SHOP: new error \"Boom\"")
+        expect(puck.watch_state["attempts"]).to eq(key => 1)
+        expect { retry_run.update!(status: "completed", output: "Boom matters") }.to change { reports.count }.by(1)
+        expect { tick }.not_to(change { puck.runs.count })
+        expect(puck.watch_state["reported"]).to have_key(key)
+        expect(puck.watch_state["attempts"]).to eq({})
+        expect(reports.count).to eq(1)
+      end
+
+      it "gives a signal up after the third failed or interrupted run" do
+        tick
+        %w[failed interrupted failed].each_with_index do |status, index|
+          watch_runs.last.update!(status: status)
+          tick
+          expect(watch_runs.count).to eq(index < 2 ? index + 2 : 3)
+        end
+        expect(puck.watch_state["reported"]).to have_key(key)
+        expect(puck.watch_state["attempts"]).to eq({})
+        expect { tick }.not_to(change { puck.runs.count })
+        expect(reports.count).to eq(0)
+      end
+
+      it "brings the signal back when the run outlived its deadline" do
+        tick
+        watch_runs.sole.update!(status: "running", started_at: 10.minutes.ago)
+        expect { tick }.to change { watch_runs.count }.by(1)
+        expect(watch_runs.first.reload.status).to eq("interrupted")
+        expect(watch_runs.last.input).to include("\"Boom\"")
+        expect(puck.watch_state["attempts"]).to eq(key => 1)
+      end
+
+      it "waits a minute while the run is still working, without moving since or reported" do
+        tick
+        watch_runs.sole.update!(status: "running", started_at: 1.minute.ago)
+        before = puck.watch_state
+        expect { tick }.not_to(change { puck.runs.count })
+        expect(puck.watch_state).to eq(before)
+        expect(puck.watch_next_at).to be <= 1.minute.from_now
+      end
+
+      it "counts a run stopped by a person as handled" do
+        tick
+        watch_runs.sole.update!(status: "stopped")
+        expect { tick }.not_to(change { puck.runs.count })
+        expect(puck.watch_state["reported"]).to have_key(key)
+      end
+
+      it "reads a state saved before pending runs as having none" do
+        old = "error_group:#{SecureRandom.uuid}"
+        puck.update_columns(watch_state: { "since" => 5.minutes.ago.utc.iso8601, "reported" => { old => 1.hour.ago.utc.iso8601 } })
+        expect { tick }.to change { watch_runs.count }.by(1)
+        expect(puck.watch_state["pending"]).to include("keys" => [ key ])
+        expect(puck.watch_state["reported"]).to have_key(old)
+      end
+    end
+
     it "reports every error of a burst larger than one check, oldest first" do
       12.times { |index| create(:error_group, project: project, title: "Burst #{index}", first_seen_at: (20 - index).minutes.ago) }
       Coworkers::TickJob.perform_now

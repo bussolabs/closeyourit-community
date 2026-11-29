@@ -246,6 +246,13 @@ RSpec.describe Alerting::Content do
     { event_type: "agents_stalled", subject: -> { organization },
       keys: %w[alerting.content.agents_stalled.body alerting.content.agents_stalled.title],
       url: ->(_s) { "/member/agents" }, project: ->(_s) { nil }, details: nil },
+    { name: "release_error_new (errore non più trovato)", event_type: "release_error_new",
+      subject: -> { create(:ticket, project:, with_agent_workflow: true).agent_workflow },
+      context: { release: { "version" => "v1.2.3", "error_group_id" => nil } },
+      keys: %w[alerting.content.release_error_new.body alerting.content.release_error_new.title
+               alerting.content.release_error_new.unknown_error],
+      url: ->(s) { Rails.application.routes.url_helpers.member_ticket_path(s.ticket) },
+      project: ->(s) { s.ticket.project }, details: nil },
     { event_type: "agents_host_failing", subject: -> { create(:agent_host, hostname: "minion-1.local") },
       keys: %w[alerting.content.agents_host_failing.body alerting.content.agents_host_failing.title],
       url: ->(s) { "/member/agents/#{s.id}" }, project: ->(_s) { nil }, details: nil },

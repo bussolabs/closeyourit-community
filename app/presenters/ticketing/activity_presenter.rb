@@ -104,7 +104,9 @@ module Ticketing
       "plan_fast_lane_would_approve" => "flask-conical",
       "delivery_fast_lane_stopped" => "zap-off",
       # A person sent a release cancelled after staging back to its closers (CYRA-1285).
-      "release_resumed" => "play"
+      "release_resumed" => "play",
+      # A new production error in the 30 minutes after the release (CYRA-1196).
+      "release_watch_error_found" => "bug"
     }.freeze
 
     # Ordine canonico dei campi nella frase `updated`: il jsonb NON preserva l'insertion order,
@@ -150,6 +152,7 @@ module Ticketing
       return linked_sentence if @event.action == "linked"
       return reporter_sentence if @event.action == "reporter_changed"
       return moved_sentence if @event.action == "moved_to_project"
+      return release_watch_sentence if @event.action == "release_watch_error_found"
       return created_on_behalf_sentence if @event.action == "created" && @event.data["on_behalf_of"].present?
       return agent_eligibility_sentence if @event.action.start_with?("agent_eligibility_")
       return github_sentence if @event.action.start_with?("github_")
@@ -185,6 +188,12 @@ module Ticketing
     # CYRA-1352 — both codes are snapshots: the old one names the project the ticket left.
     def moved_sentence
       I18n.t("member.tickets.activity.moved_to_project", actor: actor_name, from: @event.data["from"], to: @event.data["to"])
+    end
+
+    # CYRA-1196 — the new production error seen in the 30 minutes after the release, with its version.
+    def release_watch_sentence
+      I18n.t("member.tickets.activity.release_watch_error_found",
+             version: @event.data["version"].presence || "—", error: @event.data["error"])
     end
 
     # `updated` aggrega più campi: compone la lista dei campi cambiati (label i18n) dal jsonb.

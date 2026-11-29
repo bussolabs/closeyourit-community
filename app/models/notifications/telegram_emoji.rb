@@ -87,6 +87,8 @@ module Notifications
       "agents_stalled" => "🤖",
       "agents_host_failing" => "💥",
       "agents_host_stale" => "💤",
+      # CYRA-1196 — a new production error right after a ticket's release.
+      "release_error_new" => "🐞",
       # CYRA-506 — sicurezza delle dipendenze: scudo per la falla trovata, clessidra per la
       # versione di linguaggio che sta per restare senza patch.
       "vulnerability_new" => "🛡️",
@@ -162,7 +164,9 @@ module Notifications
       "puck" => :puck,
       # CYRA-716: il footer di project_token_expiring porta ai token del progetto, dove si emette la
       # credenziale nuova. È l'unico event_type col prefisso "project".
-      "project" => :project_token
+      "project" => :project_token,
+      # CYRA-1196: release_error_new links to the released ticket.
+      "release" => :ticket
     }.freeze
 
     def self.for(event_type)

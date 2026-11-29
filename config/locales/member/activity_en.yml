@@ -87,6 +87,7 @@ en:
           plan_fast_lane_would_approve: Fast lane in dry run
           delivery_fast_lane_stopped: Fast lane taken away at delivery
           release_resumed: Release resumed
+          release_watch_error_found: New error after the release
           linked: Linked
           branch_created: Branch created
           pull_request_opened: Pull request opened

@@ -72,6 +72,16 @@ RSpec.describe Agents::Probes::Observe do
       expect(probe.reload).to have_attributes(closed_at: be_present, next_check_at: nil)
     end
 
+    # CYRA-1196 — the release seen live opens its 30-minute watch for new production errors.
+    it "opens the 30-minute watch for new errors when the release is proved" do
+      freeze_time do
+        osserva(client_che)
+
+        expect(workflow.reload).to have_attributes(release_watch_ends_at: Time.current + 30.minutes,
+                                                   release_watch_alerted_at: nil, release_watch_closed_at: nil)
+      end
+    end
+
     # CYRA-1068 — the Nuxt template names its smoke step smoke-production, the Rails one smoke-prod.
     it "accepts the Nuxt template smoke-production step as the smoke check" do
       jobs = [ { "name" => "ci / deploy-production", "conclusion" => "success" },
@@ -279,6 +289,12 @@ RSpec.describe Agents::Probes::Observe do
       expect(probe.reload.evidence).to include("closed_by" => "superseded", "superseded_by" => "v0.31.0")
       expect(client).to have_received(:commit_contained?)
         .with(repository.installation.installation_id, repository.full_name, later_sha, sealed_sha)
+    end
+
+    it "does not open a watch for new errors: this release never went live (CYRA-1196)" do
+      osserva(failing_client(contained: true))
+
+      expect(workflow.reload.release_watch_ends_at).to be_nil
     end
 
     it "also closes a workflow the failed release had already blocked" do

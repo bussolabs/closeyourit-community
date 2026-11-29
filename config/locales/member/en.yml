@@ -2606,6 +2606,7 @@ en:
         question_answered: "%{actor} answered a question"
         question_closed: "%{actor} withdrew a question"
         release_resumed: "%{actor} resumed the release: the code was in staging only"
+        release_watch_error_found: "New production error in the 30 minutes after release %{version}: %{error}"
         work_context_captured: "Work context captured on pickup"
         dependency_blocked: "Automated work stopped: %{count} prerequisites are not finished yet (%{dependencies})"
         already_done: "The work was already written in the code: the ticket closes without planning (%{files})"

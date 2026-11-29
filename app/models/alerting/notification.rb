@@ -198,7 +198,10 @@ module Alerting
       server_threshold_recovered: 84,
       # An ignored finding has expired; dispatch through its alerting rule, like vulnerability_new.
       # Append after server_threshold_recovered to preserve released event values (CYRA-1144).
-      vulnerability_ignore_expired: 85
+      vulnerability_ignore_expired: 85,
+      # CYRA-1196: a new production error after a ticket's release (subject = Agents::Workflow), through
+      # its alerting rule. Value APPENDED (85 is vulnerability_ignore_expired).
+      release_error_new: 86
     }, prefix: :event
     # Valori APPESI (mai riordinare): queued (4) = email/telegram trattenuta per il digest (cadenza
     # daily/weekly), raccolta e marcata :sent dal job digest (digest_bucket dice a quale ciclo appartiene).

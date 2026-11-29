@@ -61,6 +61,9 @@ module Agents
 
     delegate :project, to: :ticket
 
+    # CYRA-1196 — releases proved in production whose 30-minute watch for new errors is still open.
+    scope :release_watch_open, -> { where.not(release_watch_ends_at: nil).where(release_watch_closed_at: nil) }
+
     def organization = ticket.project.organization
 
     # CYRA-1197 — a safety stop (an agent tried to skip the gates or to harm production) is never cleared by a

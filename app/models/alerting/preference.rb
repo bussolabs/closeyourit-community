@@ -36,7 +36,8 @@ module Alerting
     # La sorgente di questo tipo di evento è abilitata per l'utente?
     def source_enabled?(event_type)
       case event_type.to_s
-      when "error_new", "error_regression", "error_spike" then errors_enabled?
+      # CYRA-1196: a new error after a release is an error: whoever turned the errors off does not get it.
+      when "error_new", "error_regression", "error_spike", "release_error_new" then errors_enabled?
       when "uptime_down", "uptime_up", "uptime_slow", "uptime_ssl_expiring", "cron_missed" then uptime_enabled?
       when "metric_threshold", "measurement_threshold" then performance_enabled?
       when "ticket_created", "ticket_assigned", "ticket_status_changed",

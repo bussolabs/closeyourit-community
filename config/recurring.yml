@@ -416,6 +416,13 @@ production: &schedule
     queue: maintenance
     schedule: every minute
 
+  # CYRA-1196 — the 30 minutes after a release proved in production: a new production error sends one
+  # alert naming the ticket and the version, and stays in the ticket history.
+  watch_agent_releases_for_new_errors:
+    class: Agents::ReleaseWatchJob
+    queue: maintenance
+    schedule: every minute
+
   # CYRA-620 — le prove di staging non ancora viste. La consegna del closer accoda il job da sé; qui
   # si raccoglie ciò che aspetta perché il servizio non rispondeva o perché la spedizione non era
   # ancora visibile.

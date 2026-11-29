@@ -20,7 +20,8 @@ module Notifications
     # v3 (CYAG-22): cluster_down is critical, cluster_up joins the recoveries.
     # v4 (CYRA-1155): a stalled epic waits for you, so it is personal.
     # v5 (CYRA-1256): a measurement back under its threshold joins the recoveries.
-    VERSION = 5
+    # v6 (CYRA-1196): a new error after a release arrives at once in «Essenziale».
+    VERSION = 6
 
     IMMEDIATE = Cadence::IMMEDIATE
     DAILY = Cadence::DAILY
@@ -52,7 +53,7 @@ module Notifications
     DEFINITIONS = {
       "essential" => {
         default: DAILY,
-        immediate: PERSONAL_EVENT_TYPES + Catalog::CRITICAL_EVENT_TYPES + %w[vulnerability_new],
+        immediate: PERSONAL_EVENT_TYPES + Catalog::CRITICAL_EVENT_TYPES + %w[vulnerability_new release_error_new],
         off: RECOVERY_EVENT_TYPES + BACKGROUND_EVENT_TYPES
       },
       "everything" => { default: IMMEDIATE, immediate: [], off: [] },
