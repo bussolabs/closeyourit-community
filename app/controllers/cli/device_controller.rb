@@ -6,7 +6,10 @@ module Cli
   #   - token:     la CLI fa poll fino al rilascio del token (o agli errori RFC: pending/slow_down/...).
   class DeviceController < Cli::Api::BaseController
     def authorize
-      result = Accounts::Devices::Start.call(client_name: params[:client_name].presence)
+      result = Accounts::Devices::Start.call(client_name:)
+      return render_error(result.error.code, result.error.message,
+                          status: result.error.status, details: result.error.details) if result.err?
+
       grant = result.value[:grant]
       verification_uri = "#{request.base_url}/cli/authorize"
 
@@ -41,6 +44,16 @@ module Cli
           }
         }
       }, status: :created
+    end
+
+    private
+
+    # CYRA-1201 — solo una stringa è un nome: un array o un hash nei parametri vale «nessun nome», e
+    # la concessione prende il nome di default al rilascio del token. Gli spazi ai bordi non contano.
+    # La lunghezza la decide il modello, così il rifiuto ha una sola regola.
+    def client_name
+      value = params[:client_name]
+      value.strip.presence if value.is_a?(String)
     end
   end
 end

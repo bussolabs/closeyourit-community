@@ -30,6 +30,7 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R403-CLIAUTH-002` — permesso negato (gate `Authorization::Resolver#can?` su scope visibile)
 - `R422-CLIAUTH-001` — emissione `Accounts::ApiToken` fallita (validazione)
 - `R422-CLIAUTH-002` — token perpetuo chiesto per un account **umano** (CYRA-717): `expires_at: nil` esplicito è consentito ai soli account di servizio; senza scadenza esplicita il token nasce a `Accounts::Constants::API_TOKEN_DEFAULT_LIFETIME_DAYS` giorni
+- `R422-CLIAUTH-003` — avvio device-flow rifiutato (CYRA-1201): `client_name` oltre `Accounts::Constants::DEVICE_CLIENT_NAME_MAX_LENGTH` caratteri, `details` = `{ field: "client_name", max_length: 100 }`; nessuna concessione salvata. Oltre 10 avvii al minuto per IP risponde invece rack-attack (`R429-SYSTEM-001` con `Retry-After`)
 - `R400-CLIAUTH-002` — `authorization_pending` (poll: non ancora approvato)
 - `R400-CLIAUTH-003` — `slow_down` (poll troppo frequente)
 - `R400-CLIAUTH-005` — `access_denied` / `expired_token` (concessione negata, scaduta o già consumata)

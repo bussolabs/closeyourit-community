@@ -333,6 +333,16 @@ class Rack::Attack
     req.params["device_code"].presence if req.post? && req.path == "/cli/device/token"
   end
 
+  # Throttle dell'avvio device-flow per IP (CYRA-1201) — l'avvio è anonimo e ogni chiamata scrive una
+  # concessione: senza freno uno script in ciclo riempiva la tabella. Per IP perché chi avvia non ha
+  # ancora alcuna credenziale. 10/min: un accesso normale ne usa uno. Path esatto, quindi l'estensione
+  # di formato va scritta, o `.json` aggirerebbe il limite.
+  CLI_DEVICE_AUTHORIZE_PATH = %r{\A/cli/device/authorize#{PATH_FORMAT_SUFFIX}}
+
+  throttle("cli_device_authorize/ip", limit: 10, period: 1.minute) do |req|
+    req.ip if req.post? && req.path.match?(CLI_DEVICE_AUTHORIZE_PATH)
+  end
+
   # Throttle della pagina di approvazione CLI per IP — blunt del guessing del user_code.
   throttle("cli_authorize/ip", limit: 60, period: 1.minute) do |req|
     req.ip if req.path == "/cli/authorize" || req.path.start_with?("/cli/authorize/")

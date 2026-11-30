@@ -80,6 +80,13 @@ production: &schedule
     queue: batch
     schedule: every day at 3am
 
+  # CYRA-1201 — le richieste di accesso dal terminale scadute da più di un giorno, in ogni stato.
+  # Il token già consegnato resta.
+  prune_device_grants:
+    class: Jobs::PruneDeviceGrantsJob
+    queue: batch
+    schedule: every day at 3am
+
   # CYRA-1163 — link previews expired for a month go, with their image.
   prune_link_previews:
     class: Ticketing::LinkPreviews::PruneJob

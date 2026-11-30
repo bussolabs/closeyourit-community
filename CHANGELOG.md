@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.262.3] - 2026-11-30
+
+### Security
+
+- **L'accesso dal terminale è più protetto.** Da uno stesso indirizzo si avviano al massimo 10 accessi al minuto: oltre, la risposta dice quanto aspettare. Il nome del programma che chiede l'accesso ha al massimo 100 caratteri. Ogni notte si cancellano le richieste scadute da più di un giorno. (CYRA-1201)
+
 ## [0.262.2] - 2026-11-30
 
 ### Fixed

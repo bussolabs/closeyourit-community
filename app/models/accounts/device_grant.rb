@@ -22,6 +22,7 @@ module Accounts
     validates :device_code_digest, presence: true, uniqueness: true
     validates :user_code, presence: true, uniqueness: true
     validates :expires_at, presence: true
+    validates :client_name, length: { maximum: Accounts::Constants::DEVICE_CLIENT_NAME_MAX_LENGTH }
 
     # In attesa di approvazione e non scaduta (lookup per la pagina di approvazione browser).
     scope :live, -> { where(status: :pending).where("expires_at > ?", Time.current) }

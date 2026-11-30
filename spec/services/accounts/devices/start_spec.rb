@@ -37,5 +37,19 @@ RSpec.describe Accounts::Devices::Start, type: :service do
 
       expect(described_class.call).to be_ok
     end
+
+    # CYRA-1201 — un rifiuto è un esito, non un'eccezione che diventa 500.
+    it "nome oltre il tetto → err R422-CLIAUTH-003 e nessuna concessione" do
+      max = Accounts::Constants::DEVICE_CLIENT_NAME_MAX_LENGTH
+      result = nil
+
+      expect { result = described_class.call(client_name: "a" * (max + 1)) }
+        .not_to change(Accounts::DeviceGrant, :count)
+
+      expect(result).to be_err
+      expect(result.error.code).to eq("R422-CLIAUTH-003")
+      expect(result.error.status).to eq(:unprocessable_content)
+      expect(result.error.details).to eq(field: "client_name", max_length: max)
+    end
   end
 end

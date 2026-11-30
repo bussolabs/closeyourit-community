@@ -66,5 +66,11 @@ module Accounts
     DEVICE_POLL_INTERVAL = 5 # secondi tra i poll della CLI
     # Alfabeto user-code: niente vocali/0/1/O/I → nessuna parola, nessuna ambiguità di lettura.
     DEVICE_USER_CODE_ALPHABET = "BCDFGHJKLMNPQRSTVWXZ23456789".chars.freeze
+    # CYRA-1201 — il nome del programma arriva da una richiesta anonima, finisce sulla pagina di
+    # approvazione e diventa il nome del token. La CLI ufficiale ne manda una ventina di caratteri.
+    DEVICE_CLIENT_NAME_MAX_LENGTH = 100
+    # CYRA-1201 — oltre la scadenza una concessione non serve più a nessuno: si tiene un giorno, poi
+    # la pota Jobs::PruneDeviceGrantsJob. Molto sopra TTL_DEVICE_GRANT: nessun accesso in corso.
+    DEVICE_GRANT_RETENTION = 1.day
   end
 end

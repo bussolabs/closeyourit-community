@@ -10892,9 +10892,10 @@
       "level": 3,
       "parent": "acc_data",
       "kind": "data",
-      "summary": "Stati: in attesa, approvata, rifiutata, consegnata, scaduta.",
+      "summary": "Stati: in attesa, approvata, rifiutata, consegnata, scaduta. Il nome del programma ha al massimo 100 caratteri. L'avvio è limitato a 10 al minuto per indirizzo. Ogni notte una pulizia cancella le richieste scadute da più di un giorno; il token già consegnato resta.",
       "files": [
-        "app/models/accounts/device_grant.rb"
+        "app/models/accounts/device_grant.rb",
+        "app/jobs/jobs/prune_device_grants_job.rb"
       ]
     },
     {

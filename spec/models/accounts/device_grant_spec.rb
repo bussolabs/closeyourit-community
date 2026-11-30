@@ -33,6 +33,16 @@ RSpec.describe Accounts::DeviceGrant, type: :model do
     it "richiede expires_at" do
       expect(build(:device_grant, expires_at: nil)).not_to be_valid
     end
+
+    it "client_name al massimo DEVICE_CLIENT_NAME_MAX_LENGTH caratteri (CYRA-1201)" do
+      max = Accounts::Constants::DEVICE_CLIENT_NAME_MAX_LENGTH
+      expect(build(:device_grant, client_name: "a" * max)).to be_valid
+      expect(build(:device_grant, client_name: "a" * (max + 1))).not_to be_valid
+    end
+
+    it "client_name può mancare" do
+      expect(build(:device_grant, client_name: nil)).to be_valid
+    end
   end
 
   describe "status" do
