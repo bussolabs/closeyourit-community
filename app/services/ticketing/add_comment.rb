@@ -120,13 +120,16 @@ module Ticketing
       Ticketing::AgentEligibilityQueue.enqueue(ticket: @ticket)
     end
 
-    # Loop di collaborazione: l'autore diventa watcher; i menzionati (@handle, membri dell'org)
-    # diventano watcher e vengono notificati. Il fan-out vero gira nel job (DispatchComment).
+    # Loop di collaborazione: l'autore diventa watcher; i menzionati (@handle, membri dell'org che
+    # vedono il progetto) diventano watcher e vengono notificati. Il fan-out vero gira nel job (DispatchComment).
     def notify(comment)
       organization = @ticket.project.organization
       # The GitHub signature does not follow tickets: it writes, it does not read.
       Subscription.ensure_for(ticket: @ticket, account: @author, source: :commenter) unless comment.from_github?
-      mentioned = Mentions::Parse.call(text: comment.body, organization: organization) - [ @author ]
+      # CYRA-1205 — Parse resta org-wide (la chat la usa così): il confine del progetto lo mette Audience.
+      mentioned = Notifications::Audience.call(
+        ticket: @ticket, accounts: Mentions::Parse.call(text: comment.body, organization: organization) - [ @author ]
+      )
       mentioned.each { |account| Subscription.ensure_for(ticket: @ticket, account: account, source: :mentioned) }
       ActiveRecord.after_all_transactions_commit do
         Ticketing::CommentNotifyJob.perform_later(comment_id: comment.id, mentioned_ids: mentioned.map(&:id))

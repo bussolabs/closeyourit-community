@@ -4,7 +4,7 @@ module Ticketing
   module Notifications
     # Notifica un nuovo commento ai watcher del ticket: chi è menzionato (@handle) riceve una notifica
     # "mentioned", gli altri watcher una "commented" (un menzionato NON riceve anche il commented).
-    # Esclude SEMPRE l'autore. Idempotente (dedup_key per commento+account+canale). Rispetta le
+    # Esclude SEMPRE l'autore e chi non vede il progetto (Audience). Idempotente (dedup_key per commento+account+canale). Rispetta le
     # preferenze (tickets_enabled, canali, quiet hours). Twin di DispatchEvent per il path commenti.
     class DispatchComment < ApplicationService
       def self.call(...) = new(...).call
@@ -21,7 +21,8 @@ module Ticketing
 
         organization = ticket.project.organization
         delivered = 0
-        ticket.subscribers.to_a.each do |account|
+        # Solo chi vede ancora il progetto (CYRA-1205): l'iscrizione resta, l'avviso no.
+        Audience.call(ticket: ticket, accounts: ticket.subscribers.to_a).each do |account|
           next if account.id == @comment.author_id
 
           event_type = @mentioned_ids.include?(account.id.to_s) ? :ticket_mentioned : :ticket_commented

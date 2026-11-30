@@ -20,6 +20,7 @@ RSpec.describe Ticketing::NotifyJob, type: :job do
   describe "#perform" do
     it "delega a DispatchEvent (crea le notifiche per i watcher)" do
       watcher = create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      create(:project_membership, account: watcher, project: project)
       Ticketing::Subscription.ensure_for(ticket: ticket, account: watcher, source: :manual)
       event = create(:ticket_event, ticket: ticket, actor: actor, action: "status_changed")
 

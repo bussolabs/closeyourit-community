@@ -8,15 +8,97 @@ RSpec.describe Ticketing::Notifications::DispatchEvent do
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization: organization) }
   let(:actor) do
-    create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+    project_member
   end
   let(:watcher) do
-    create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+    project_member
   end
   let(:ticket) { create(:ticket, organization: organization, project: project, reporter: actor) }
 
   def dispatch(event, at: Time.current)
     described_class.call(event: event, at: at)
+  end
+
+  # Membro che vede il progetto: gli avvisi arrivano solo a chi lo vede (CYRA-1205).
+  def project_member
+    create(:account).tap do |a|
+      create(:membership, account: a, organization: organization, role: :member)
+      create(:project_membership, account: a, project: project)
+    end
+  end
+
+  def outsider
+    create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+  end
+
+  # CYRA-1205 — giro generico e ping diretti passano dallo stesso filtro sul progetto.
+  describe "solo chi vede il progetto riceve l'avviso" do
+    let(:stranger) { outsider }
+    let(:review_status) { create(:ticket_status, organization: organization, review_gate: true) }
+
+    def reached?(account)
+      Alerting::Notification.where(account: account).exists?
+    end
+
+    def status_event
+      create(:ticket_event, ticket: ticket, actor: actor, action: "status_changed",
+                            data: { "status" => { "from" => "Open", "to" => "In progress" } })
+    end
+
+    it "cambio di stato: il follower che ha perso l'accesso non riceve, gli altri sì" do
+      Ticketing::Subscription.ensure_for(ticket: ticket, account: watcher, source: :manual)
+      Ticketing::Subscription.ensure_for(ticket: ticket, account: stranger, source: :manual)
+
+      dispatch(status_event)
+
+      expect(reached?(watcher)).to be(true)
+      expect(reached?(stranger)).to be(false)
+    end
+
+    it "revisore senza accesso al progetto → nessun ping di revisione" do
+      ticket.update!(status: review_status, reviewer: stranger)
+      Ticketing::Subscription.ensure_for(ticket: ticket, account: stranger, source: :manual)
+
+      dispatch(status_event)
+
+      expect(reached?(stranger)).to be(false)
+    end
+
+    it "assegnatario senza accesso → nessun ping di review respinta, i watcher la ricevono" do
+      ticket.update!(assignee: stranger)
+      Ticketing::Subscription.ensure_for(ticket: ticket, account: watcher, source: :manual)
+      event = create(:ticket_event, ticket: ticket, actor: actor, action: "review_rejected",
+                                    data: { "status" => { "from" => "In Review", "to" => "In Progress" }, "reason" => "no" })
+
+      dispatch(event)
+
+      expect(reached?(stranger)).to be(false)
+      expect(reached?(watcher)).to be(true)
+    end
+
+    it "creazione: né l'assegnatario né il reporter senza accesso ricevono nulla" do
+      other = outsider
+      ticket.update!(reporter: other, assignee: stranger)
+      event = create(:ticket_event, ticket: ticket, actor: actor, action: "created", data: { "on_behalf_of" => other.name })
+
+      result = dispatch(event)
+
+      expect(result.value).to eq(0)
+      expect(reached?(other)).to be(false)
+      expect(reached?(stranger)).to be(false)
+    end
+
+    it "accesso tolto e restituito → l'avviso torna senza reiscriversi" do
+      Ticketing::Subscription.ensure_for(ticket: ticket, account: watcher, source: :manual)
+      Connections::ProjectMembership.where(account: watcher, project: project).destroy_all
+      dispatch(status_event)
+      expect(reached?(watcher)).to be(false)
+
+      create(:project_membership, account: watcher, project: project)
+      dispatch(status_event)
+
+      expect(reached?(watcher)).to be(true)
+    end
   end
 
   describe "evento status_changed (destinatari = watcher)" do
@@ -100,7 +182,7 @@ RSpec.describe Ticketing::Notifications::DispatchEvent do
       create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :owner) }
     end
     let(:assignee) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
     let(:event) do
       create(:ticket_event, ticket: ticket, actor: actor, action: "created",
@@ -137,7 +219,7 @@ RSpec.describe Ticketing::Notifications::DispatchEvent do
   # CYRA-1086 — a ticket typed in for the project's client tells the client it exists.
   describe "created event on behalf of the reporter" do
     let(:client) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
     let(:creator) { actor }
     let(:event) do
@@ -162,7 +244,7 @@ RSpec.describe Ticketing::Notifications::DispatchEvent do
 
   describe "evento assigned" do
     let(:assignee) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
 
     it "auto-iscrive e notifica l'assegnatario (diverso dall'attore)" do
@@ -207,11 +289,11 @@ RSpec.describe Ticketing::Notifications::DispatchEvent do
   # Ping dedicato "pronto per la revisione": SOLO all'ingresso in uno status review_gate, al reviewer.
   describe "ingresso in uno status review_gate → ping al reviewer" do
     let(:reviewer) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
     # attore del cambio, diverso dal reviewer (altrimenti nessuna auto-notifica)
     let(:mover) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
     let(:review_status) { create(:ticket_status, organization: organization, review_gate: true) }
     let(:plain_status)  { create(:ticket_status, organization: organization, review_gate: false) }
@@ -291,10 +373,10 @@ RSpec.describe Ticketing::Notifications::DispatchEvent do
   # Ping dedicato "review respinta": all'assignee (chi deve sistemare), body = motivo del rifiuto.
   describe "evento review_rejected → ping all'assignee col motivo" do
     let(:assignee) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
     let(:rejecter) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
     let(:reason) { "Manca il test sul caso limite" }
 
@@ -357,7 +439,7 @@ RSpec.describe Ticketing::Notifications::DispatchEvent do
 
   describe "evento review_approved → notifica generica ai watcher" do
     let(:approver) do
-      create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+      project_member
     end
 
     def approved_event

@@ -62,8 +62,8 @@ RSpec.describe Ticketing::StalledEpics::Notify do
   end
 
   it "reaches the assignee of the unfinished prerequisite and the epic's assignee" do
-    blocker_assignee = member
-    epic_assignee = member
+    blocker_assignee = member.tap { |account| create(:project_membership, account:, project:) }
+    epic_assignee = member.tap { |account| create(:project_membership, account:, project:) }
     epic.update!(assignee: epic_assignee)
     blocker = create(:ticket, organization:, project:, assignee: blocker_assignee)
     create(:ticket_dependency, organization:, ticket: child, blocker:)
@@ -73,6 +73,20 @@ RSpec.describe Ticketing::StalledEpics::Notify do
     expect(notices(blocker_assignee).sole.body).to include(blocker.code)
     expect(notices(epic_assignee).count).to eq(1)
     expect(notices(cto)).to be_empty
+  end
+
+  # CYRA-1205 — a member who does not see the epic's project hears nothing about it.
+  it "skips an assignee who does not see the epic's project" do
+    blocker_assignee = member.tap { |account| create(:project_membership, account:, project:) }
+    outsider = member
+    epic.update!(assignee: outsider)
+    blocker = create(:ticket, organization:, project:, assignee: blocker_assignee)
+    create(:ticket_dependency, organization:, ticket: child, blocker:)
+
+    notify
+
+    expect(notices(blocker_assignee).count).to eq(1)
+    expect(Alerting::Notification.where(account: outsider)).to be_empty
   end
 
   it "keeps the notice in the notification center only when ticket notices are switched off" do

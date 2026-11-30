@@ -130,10 +130,40 @@ RSpec.describe Ticketing::AddComment do
 
     it "auto-iscrive i menzionati membri e accoda il job di notifica" do
       mate = create(:account, handle: "mate").tap { |a| create(:membership, account: a, organization: org, role: :member) }
+      create(:project_membership, account: mate, project: ticket.project)
       expect do
         described_class.call(ticket: ticket, author: author, params: { body: "ping @mate" })
       end.to have_enqueued_job(Ticketing::CommentNotifyJob)
       expect(ticket.subscriptions.find_by(account: mate)&.source_mentioned?).to be(true)
+    end
+
+    # CYRA-1205 — la menzione riconosce solo chi vede il progetto del ticket.
+    it "menzionare chi non vede il progetto salva il commento, ma non lo iscrive né lo avvisa" do
+      luca = create(:account, handle: "luca").tap { |a| create(:membership, account: a, organization: org, role: :member) }
+
+      result = nil
+      perform_enqueued_jobs(only: Ticketing::CommentNotifyJob) do
+        result = described_class.call(ticket: ticket, author: author, params: { body: "ping @luca" })
+      end
+
+      expect(result).to be_ok
+      expect(ticket.comments.where(body: "ping @luca")).to exist
+      expect(ticket.subscriptions.where(account: luca)).not_to exist
+      expect(Alerting::Notification.where(account: luca)).not_to exist
+    end
+
+    it "chi vede il progetto solo tramite il team collegato viene iscritto e avvisato della menzione" do
+      marco = create(:account, handle: "marco").tap { |a| create(:membership, account: a, organization: org, role: :member) }
+      team = create(:team, organization: org)
+      create(:team_project_access, team: team, project: ticket.project)
+      create(:team_membership, account: marco, team: team)
+
+      perform_enqueued_jobs(only: Ticketing::CommentNotifyJob) do
+        described_class.call(ticket: ticket, author: author, params: { body: "ping @marco" })
+      end
+
+      expect(ticket.subscriptions.find_by(account: marco)&.source_mentioned?).to be(true)
+      expect(Alerting::Notification.where(account: marco, event_type: :ticket_mentioned)).to exist
     end
 
     it "non considera l'autore tra i menzionati (self-mention sottratta)" do

@@ -4,7 +4,7 @@ module Ticketing
   module Notifications
     # Dato un Ticketing::Event notificabile, auto-iscrive l'interessato (reporter/assignee), calcola i
     # destinatari e consegna in-app + email rispettando le preferenze (tickets_enabled, canali, quiet
-    # hours). Esclude SEMPRE l'attore dell'evento. Idempotente/difensivo: ticket o azione non
+    # hours). Esclude SEMPRE l'attore dell'evento e chi non vede il progetto (Audience). Idempotente/difensivo: ticket o azione non
     # notificabile → no-op. Twin di Alerting::Evaluate, ma sui watcher invece che sulle regole.
     class DispatchEvent < ApplicationService
       def self.call(...) = new(...).call
@@ -48,18 +48,20 @@ module Ticketing
         # Ping dedicati: al reviewer sull'ingresso in uno status review_gate (#review_recipient),
         # all'assignee sulla review respinta col motivo (#rejection_recipient). Chi riceve il ping
         # è escluso dal giro generico (niente doppione dello stesso evento).
-        reviewer = review_recipient(ticket)
+        # Ping e giro generico passano dallo stesso filtro, valutato UNA volta per invio (CYRA-1205):
+        # chi non vede il progetto non riceve nulla, nemmeno un ping diretto.
+        pings = [ review_recipient(ticket), rejection_recipient(ticket), opened_for_recipient(ticket) ]
+        generic = recipients(ticket)
+        audience = Audience.call(ticket: ticket, accounts: pings + generic).to_set
+        reviewer, rejected_assignee, reporter = pings.map { |account| account if audience.include?(account) }
         delivered += deliver_review(reviewer, ticket, organization) if reviewer
-        rejected_assignee = rejection_recipient(ticket)
         delivered += deliver_rejection(rejected_assignee, ticket, organization) if rejected_assignee
-        reporter = opened_for_recipient(ticket)
         delivered += deliver_opened_for(reporter, ticket, organization) if reporter
 
-        recipients(ticket).each do |account|
-          next if account.id == @event.actor_id
-          next if reviewer && account.id == reviewer.id
-          next if rejected_assignee && account.id == rejected_assignee.id
-          next if reporter && account.id == reporter.id
+        pinged_ids = [ reviewer, rejected_assignee, reporter ].compact.map(&:id)
+        generic.each do |account|
+          next unless audience.include?(account)
+          next if account.id == @event.actor_id || pinged_ids.include?(account.id)
 
           delivered += deliver_to(account, ticket, organization, event_type, content_for[account.effective_locale])
         end

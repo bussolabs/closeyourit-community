@@ -3993,12 +3993,13 @@
       "level": 3,
       "parent": "tkt_flow_status",
       "kind": "step",
-      "summary": "Salva il nuovo stato e la riga in cronologia. Dopo il salvataggio avvisa chi segue il ticket e sposta la card sulla bacheca di tutti.",
+      "summary": "Salva il nuovo stato e la riga in cronologia. Dopo il salvataggio avvisa chi segue il ticket e vede ancora il progetto, e sposta la card sulla bacheca di tutti.",
       "files": [
         "app/services/ticketing/record_activity.rb",
         "app/services/ticketing/status_broadcasts.rb",
         "app/services/ticketing/dependents_board_refresh.rb",
-        "app/services/ticketing/notifications/dispatch_event.rb"
+        "app/services/ticketing/notifications/dispatch_event.rb",
+        "app/services/ticketing/notifications/audience.rb"
       ]
     },
     {
@@ -4096,9 +4097,10 @@
       "level": 3,
       "parent": "tkt_flow_comments",
       "kind": "step",
-      "summary": "Le @menzioni di membri dell'organizzazione li iscrivono al ticket, come l'autore. Ci si può anche iscrivere a mano.",
+      "summary": "Le @menzioni di membri dell'organizzazione che vedono il progetto li iscrivono al ticket, come l'autore. Chi non vede il progetto non viene iscritto né avvisato. Ci si può anche iscrivere a mano.",
       "files": [
         "app/services/ticketing/mentions/parse.rb",
+        "app/services/ticketing/notifications/audience.rb",
         "app/models/ticketing/subscription.rb",
         "app/controllers/member/tickets/watches_controller.rb"
       ]
@@ -4109,10 +4111,11 @@
       "level": 3,
       "parent": "tkt_flow_comments",
       "kind": "step",
-      "summary": "In coda: chi è menzionato riceve «sei stato citato», gli altri iscritti «nuovo commento». Mai l'autore. Rispetta preferenze e ore di silenzio. I commenti delle macchine restano solo nell'app, tranne le menzioni.",
+      "summary": "In coda: chi è menzionato riceve «sei stato citato», gli altri iscritti «nuovo commento». Mai l'autore, e solo a chi vede il progetto in quel momento. Rispetta preferenze e ore di silenzio. I commenti delle macchine restano solo nell'app, tranne le menzioni.",
       "files": [
         "app/jobs/ticketing/comment_notify_job.rb",
         "app/services/ticketing/notifications/dispatch_comment.rb",
+        "app/services/ticketing/notifications/audience.rb",
         "app/services/ticketing/notifications/deliver.rb"
       ]
     },
@@ -4344,11 +4347,12 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "job",
-      "summary": "Ogni ora cerca gli epic in cui nessun ticket avanza e tutti aspettano qualcuno. Avvisa chi deve decidere e su cosa, una volta sola per ogni situazione.",
+      "summary": "Ogni ora cerca gli epic in cui nessun ticket avanza e tutti aspettano qualcuno. Avvisa chi deve decidere e su cosa, se vede il progetto, una volta sola per ogni situazione.",
       "files": [
         "app/jobs/ticketing/notify_stalled_epics_job.rb",
         "app/services/ticketing/stalled_epics/detect.rb",
         "app/services/ticketing/stalled_epics/notify.rb",
+        "app/services/ticketing/notifications/audience.rb",
         "app/services/agents/workflows/in_flight.rb",
         "config/recurring.yml"
       ]

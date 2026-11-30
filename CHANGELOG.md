@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.261.3] - 2026-11-30
+
+### Security
+
+- **Gli avvisi di un ticket arrivano solo a chi vede il progetto.** Commenti, cambi di stato, assegnazioni, revisioni e attività ferme avvisano solo chi ha accesso al progetto in quel momento. Menzionare chi non lo vede non lo iscrive e non gli manda nulla. Chi riottiene l'accesso torna a ricevere gli avvisi da solo. (CYRA-1205)
+
 ## [0.261.2] - 2026-11-30
 
 ### Security

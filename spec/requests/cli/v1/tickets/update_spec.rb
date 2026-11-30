@@ -12,8 +12,12 @@ RSpec.describe "Cli::V1::Tickets update (CYRA-244)", type: :request do
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
   let(:ticket) { create(:ticket, project:, organization:, with_agent_workflow: true) }
+  # Vede il progetto: gli avvisi arrivano solo a chi lo vede (CYRA-1205).
   let(:member) do
-    create(:account).tap { |a| create(:membership, account: a, organization:, role: :member) }
+    create(:account).tap do |a|
+      create(:membership, account: a, organization:, role: :member)
+      create(:project_membership, account: a, project:)
+    end
   end
 
   before do

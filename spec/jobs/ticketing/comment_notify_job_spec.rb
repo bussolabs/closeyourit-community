@@ -11,7 +11,10 @@ RSpec.describe Ticketing::CommentNotifyJob, type: :job do
     create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
   end
   let(:watcher) do
-    create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :member) }
+    create(:account).tap do |a|
+      create(:membership, account: a, organization: organization, role: :member)
+      create(:project_membership, account: a, project: project)
+    end
   end
   let(:ticket) { create(:ticket, organization: organization, project: project, reporter: author) }
   let(:comment) { create(:ticket_comment, ticket: ticket, author: author, body: "ping") }

@@ -20,12 +20,13 @@ module Ticketing
 
       private
 
-      # Only current members: someone who left the organization hears no more about its epics.
+      # Only current members: someone who left the organization hears no more about its epics. And only
+      # who still sees the epic's project (CYRA-1205), the same check as every other ticket notice.
       def recipients
         accounts = (@stall.waits.map(&:account) + [ @epic.assignee ]).compact.uniq
         members = Connections::Membership.where(organization_id: @organization.id, account_id: accounts.map(&:id))
                                          .pluck(:account_id).to_set
-        accounts.select { |account| members.include?(account.id) }
+        Ticketing::Notifications::Audience.call(ticket: @epic, accounts: accounts.select { |account| members.include?(account.id) })
       end
 
       def deliver_to(account)

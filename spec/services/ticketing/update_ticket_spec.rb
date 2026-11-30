@@ -376,8 +376,12 @@ RSpec.describe Ticketing::UpdateTicket do
     let(:actor) do
       create(:account).tap { |a| create(:membership, account: a, organization: org, role: :member) }
     end
+    # Vede il progetto: gli avvisi arrivano solo a chi lo vede (CYRA-1205).
     let(:member) do
-      create(:account).tap { |a| create(:membership, account: a, organization: org, role: :member) }
+      create(:account).tap do |a|
+        create(:membership, account: a, organization: org, role: :member)
+        create(:project_membership, account: a, project: project)
+      end
     end
 
     it "cambiando stato accoda la notifica ai watcher (come i pulsanti rapidi)" do
@@ -417,6 +421,7 @@ RSpec.describe Ticketing::UpdateTicket do
 
     it "portando il ticket in uno stato di revisione avvisa il revisore" do
       reviewer = create(:account).tap { |a| create(:membership, account: a, organization: org, role: :member) }
+      create(:project_membership, account: reviewer, project: project)
       ticket.update!(reviewer: reviewer)
       review_status = create(:ticket_status, :in_review, organization: org)
 
