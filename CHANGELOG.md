@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.261.5] - 2026-11-30
+
+### Fixed
+
+- **Un rilascio in produzione che non fa ripartire i lavori in sottofondo risulta fallito.** Dopo il rilascio un controllo aspetta fino a cinque minuti un lavoratore partito con la versione nuova; il battito di quello vecchio non basta. Se non arriva, il rilascio diventa rosso e dice di tornare alla versione precedente. (CYRA-1230)
+
 ## [0.261.4] - 2026-11-30
 
 ### Security

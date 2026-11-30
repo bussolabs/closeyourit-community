@@ -144,7 +144,10 @@ RSpec.describe Member::Monitoring::Indexable do
       records = subject.paginated(Projects::Project.where(id: projects.map(&:id)),
                                   columns: { "name" => "LOWER(projects.name)" })
 
-      expect(records.map(&:name)).to eq(records.map(&:name).sort_by(&:downcase).reverse)
+      # L'ordine atteso lo dà il database: la sua collation pesa trattini e spazi diversamente da Ruby,
+      # e i nomi di Faker ("Tres-Zap", "Tresom") facevano fallire a caso un confronto con sort_by.
+      expected = Projects::Project.where(id: projects.map(&:id)).order(Arel.sql("LOWER(projects.name) DESC, projects.id DESC"))
+      expect(records.map(&:id)).to eq(expected.map(&:id))
     end
 
     it "senza columns il sort non entra: l'ordine di default dello scope resta" do

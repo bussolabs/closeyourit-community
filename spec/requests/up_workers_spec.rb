@@ -5,8 +5,8 @@ require "rails_helper"
 # Liveness del motore dei job servita dal WEB, indipendente dal worker (CYRA-209). È l'endpoint che un
 # guardiano ESTERNO interroga per accorgersi che i controlli non girano più — /up resta liveness pura.
 RSpec.describe "Workers health", type: :request do
-  def register_process(last_heartbeat_at:, kind: "Worker", name: "worker-1")
-    SolidQueue::Process.create!(kind:, name:, pid: 1, last_heartbeat_at:)
+  def register_process(last_heartbeat_at:, kind: "Worker", name: "worker-1", created_at: last_heartbeat_at)
+    SolidQueue::Process.create!(kind:, name:, pid: 1, last_heartbeat_at:, created_at:)
   end
 
   def create_job(class_name: "Uptime::CheckJob", queue_name: "uptime", **attributes)
@@ -60,6 +60,41 @@ RSpec.describe "Workers health", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body["workers"]).to eq("up")
       expect(response.parsed_body["last_heartbeat_at"]).to be_present
+    end
+
+    # -------------------------------------------------------------------------------------------
+    # Quando è partito il Worker più recente (CYRA-1230)
+    # -------------------------------------------------------------------------------------------
+    describe "latest_worker_started_at" do
+      it "è l'avvio del Worker vivo partito per ultimo, non il suo battito" do
+        started = 2.minutes.ago.change(usec: 0)
+        register_process(last_heartbeat_at: Time.current, created_at: started, name: "worker-new")
+        register_process(last_heartbeat_at: Time.current, created_at: 3.days.ago, name: "worker-old")
+
+        get "/up/workers"
+
+        expect(response.parsed_body["latest_worker_started_at"]).to eq(started.iso8601)
+        expect(response.parsed_body["last_heartbeat_at"]).not_to eq(started.iso8601)
+      end
+
+      it "ignora i Worker che non battono più e i processi che non eseguono lavori" do
+        started = 1.day.ago.change(usec: 0)
+        register_process(last_heartbeat_at: Time.current, created_at: started)
+        register_process(last_heartbeat_at: 10.minutes.ago, created_at: 1.minute.ago, name: "worker-dead")
+        register_process(last_heartbeat_at: Time.current, created_at: 1.minute.ago, kind: "Supervisor(fork)", name: "sup")
+
+        get "/up/workers"
+
+        expect(response.parsed_body["latest_worker_started_at"]).to eq(started.iso8601)
+      end
+
+      it "è nil quando nessun Worker batte" do
+        register_process(last_heartbeat_at: 10.minutes.ago)
+
+        get "/up/workers"
+
+        expect(response.parsed_body["latest_worker_started_at"]).to be_nil
+      end
     end
 
     it "503 workers:down quando il worker è fermo (nessun battito recente)" do

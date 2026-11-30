@@ -20,6 +20,11 @@
 # l'ha raggiunto (CYRA-1273): contare tutta la coda a ogni chiamata pubblica costava di più proprio a
 # coda piena. Per lo stesso motivo `stalled_lanes` legge una sola riga per coda, la testa, e mai tutta la
 # coda. Le chiamate ripetute dallo stesso indirizzo, GET o HEAD, le frena `workers_health/ip` (rack_attack).
+#
+# `latest_worker_started_at` dice quando è partito il Worker vivo più recente (CYRA-1230): il controllo
+# dopo il rilascio in produzione (.github/scripts/workers_after_deploy.rb) accetta solo un Worker partito
+# dopo l'inizio del rilascio, perché il battito di quello vecchio resta valido per qualche minuto. Sta in
+# fondo per non spingere `stalled_lanes` fuori dalla parte che il guardiano copia nell'avviso.
 class WorkersHealthController < ActionController::Base
   def show
     heartbeat = Ops::WorkerLiveness.last_heartbeat_at
@@ -36,7 +41,8 @@ class WorkersHealthController < ActionController::Base
       stalled_lanes:,
       ready_count:,
       ready_count_capped: Ops::QueueThroughput.ready_count_capped?(ready_count),
-      last_finished_at: Ops::QueueThroughput.last_finished_at&.iso8601
+      last_finished_at: Ops::QueueThroughput.last_finished_at&.iso8601,
+      latest_worker_started_at: Ops::WorkerLiveness.latest_started_at&.iso8601
     }, status: workers_up && !queue_stalled ? :ok : :service_unavailable
   end
 end

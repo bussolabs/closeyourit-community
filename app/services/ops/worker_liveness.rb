@@ -26,9 +26,18 @@ module Ops
       def alive?(now: Time.current) = last_heartbeat_at(now:).present?
 
       # Battito più recente tra i Worker ancora vivi (entro la finestra), o nil se nessun esecutore batte.
-      def last_heartbeat_at(now: Time.current)
+      def last_heartbeat_at(now: Time.current) = alive_executors(now).maximum(:last_heartbeat_at)
+
+      # Quando si è registrato il più recente dei Worker vivi, o nil se nessuno batte (CYRA-1230). Il
+      # battito non basta a dire che un rilascio ha fatto ripartire i lavori: il Worker della versione
+      # vecchia resta "vivo" per HEARTBEAT_TIMEOUT dopo l'ultimo battito. La riga di un processo nasce
+      # quando parte, quindi `created_at` distingue il Worker appena avviato da quello rimasto.
+      def latest_started_at(now: Time.current) = alive_executors(now).maximum(:created_at)
+
+      private
+
+      def alive_executors(now)
         SolidQueue::Process.where(kind: EXECUTOR_KIND, last_heartbeat_at: (now - HEARTBEAT_TIMEOUT)..)
-                           .maximum(:last_heartbeat_at)
       end
     end
   end
