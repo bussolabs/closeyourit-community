@@ -53,8 +53,9 @@ module Account
       end
     end
 
-    # FIX-3 (CYRA-170): disattivare il 2FA richiede di riprovare l'identità (password corrente OPPURE un
-    # codice TOTP/recupero valido). Senza, una sessione rubata rimuoverebbe il secondo fattore da sola.
+    # FIX-3 (CYRA-170): disattivare il 2FA richiede di riprovare l'identità col secondo fattore: un codice
+    # TOTP o di recupero valido. La sola password non basta (CYRA-1254): il 2FA serve proprio quando la
+    # password è rubata, quindi non può essere lei a spegnerlo.
     def destroy
       unless reauthenticated_for_disable?
         flash.now[:alert] = t("account.two_factor.disable_reauth_failed")
@@ -76,14 +77,11 @@ module Account
       redirect_to account_two_factor_path, alert: t("account.shared_demo.locked") if @account.shared_demo?
     end
 
-    # Password corrente valida, oppure un codice TOTP/recupero valido. Il `||` corto-circuita: con una
-    # password valida non si consuma alcun codice TOTP/recupero.
+    # Un codice TOTP valido oppure un codice di recupero non ancora usato; la password non è accettata
+    # (CYRA-1254). Il `||` corto-circuita: con un TOTP valido non si consuma alcun codice di recupero.
     def reauthenticated_for_disable?
-      password = params[:password].to_s
       code = params[:code].to_s
-      (password.present? && @account.authenticate(password)) ||
-        @account.verify_otp(code) ||
-        @account.verify_recovery_code(code)
+      @account.verify_otp(code) || @account.verify_recovery_code(code)
     end
 
     # FIX-5 (CYRA-170): la sessione dell'enrollment ha appena dimostrato il possesso del codice → la

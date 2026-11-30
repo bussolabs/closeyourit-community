@@ -131,13 +131,36 @@ RSpec.describe "Account::TwoFactor", type: :request do
     end
   end
 
-  describe "DELETE /account/2fa (FIX-3: richiede riprova d'identità)" do
-    it "con la password corrente disattiva il 2FA" do
+  describe "DELETE /account/2fa (FIX-3: richiede un codice, la sola password non basta — CYRA-1254)" do
+    it "con la sola password corrente NON disattiva e ri-mostra la pagina con errore (422)" do
       on = create(:account, :with_otp, email: "off@example.com", password: "Secret123!")
       sign_in(on)
       delete account_two_factor_path, params: { password: "Secret123!" }
-      expect(response).to redirect_to(account_two_factor_path)
-      expect(on.reload).not_to be_otp_enabled
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include('data-test="two-factor-disable-code"')
+      expect(response.body).to include(I18n.t("account.two_factor.disable_reauth_failed"))
+      expect(on.reload).to be_otp_enabled
+    end
+
+    it "con la password corrente e un codice errato NON disattiva (422)" do
+      on = create(:account, :with_otp, email: "off7@example.com", password: "Secret123!")
+      sign_in(on)
+      delete account_two_factor_path, params: { password: "Secret123!", code: "000000" }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(on.reload).to be_otp_enabled
+    end
+
+    it "con un codice di recupero già usato NON disattiva (422)" do
+      on = create(:account, email: "off8@example.com", password: "Secret123!")
+      codes = on.enable_otp!
+      post login_path, params: { email: on.email, password: "Secret123!" }
+      post two_factor_challenge_path, params: { code: codes.first } # primo uso: il login lo consuma
+
+      delete account_two_factor_path, params: { code: codes.first }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include(I18n.t("account.two_factor.disable_reauth_failed"))
+      expect(on.reload).to be_otp_enabled
     end
 
     it "con un codice TOTP valido disattiva il 2FA" do
@@ -159,7 +182,7 @@ RSpec.describe "Account::TwoFactor", type: :request do
       expect(on.reload).to be_otp_enabled
     end
 
-    it "con password errata NON disattiva (422)" do
+    it "con password errata e nessun codice NON disattiva (422)" do
       on = create(:account, :with_otp, email: "off4@example.com", password: "Secret123!")
       sign_in(on)
       delete account_two_factor_path, params: { password: "Sbagliata9!" }
@@ -167,7 +190,7 @@ RSpec.describe "Account::TwoFactor", type: :request do
       expect(on.reload).to be_otp_enabled
     end
 
-    it "con un codice di recupero valido disattiva il 2FA (FIX-C: alternativa alla password)" do
+    it "con un codice di recupero valido disattiva il 2FA (FIX-C: alternativa al codice dell'app)" do
       on = create(:account, email: "off5@example.com", password: "Secret123!")
       codes = on.enable_otp!
       sign_in(on)
@@ -176,12 +199,14 @@ RSpec.describe "Account::TwoFactor", type: :request do
       expect(on.reload).not_to be_otp_enabled
     end
 
-    it "la pagina di disattivazione espone sia il campo password sia il campo codice (FIX-C)" do
+    it "la pagina di disattivazione espone solo il campo codice, obbligatorio, senza campo password" do
       on = create(:account, :with_otp, email: "off6@example.com", password: "Secret123!")
       sign_in(on)
       get account_two_factor_path
-      expect(response.body).to include('data-test="two-factor-disable-password"')
-      expect(response.body).to include('data-test="two-factor-disable-code"')
+      form = Nokogiri::HTML(response.body).at_css('form[data-test="two-factor-disable-form"]')
+      expect(form.at_css('input[name="code"]')["required"]).not_to be_nil
+      expect(form.at_css('input[name="password"]')).to be_nil
+      expect(response.body).not_to include('data-test="two-factor-disable-password"')
     end
   end
 
@@ -203,10 +228,22 @@ RSpec.describe "Account::TwoFactor", type: :request do
       expect(victim.reload.otp_secret).to be_nil
     end
 
-    it "destroy con la password del god disattiva il 2FA del GOD, non tocca la vittima" do
+    it "destroy con la sola password del god NON disattiva nulla (422)" do
       delete account_two_factor_path, params: { password: "Secret123!" }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(god.reload).to be_otp_enabled
+    end
+
+    it "destroy con un codice del god disattiva il 2FA del GOD, non tocca la vittima" do
+      victim_codes = victim.enable_otp!
+      # il login e l'avvio dell'impersonation hanno consumato le finestre TOTP precedenti (anti-replay)
+      travel_to(3.minutes.from_now) do
+        delete account_two_factor_path, params: { code: current_totp(god) }
+      end
+      expect(response).to redirect_to(account_two_factor_path)
       expect(god.reload).not_to be_otp_enabled
-      expect(victim.reload.otp_enabled_at).to be_nil
+      expect(victim.reload).to be_otp_enabled
+      expect(victim.verify_recovery_code(victim_codes.first)).to be(true)
     end
   end
 end

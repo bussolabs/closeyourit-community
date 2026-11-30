@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.270.0] - 2026-11-30
+
+### Security
+
+- **Per spegnere la verifica in due passaggi serve un codice.** La password da sola non basta più: inserisci il codice dell'app di autenticazione o un codice di recupero non ancora usato. Senza un codice valido la verifica resta attiva. (CYRA-1254)
+
 ## [0.269.1] - 2026-11-30
 
 ### Added
