@@ -622,6 +622,14 @@ production: &schedule
     queue: notifications
     schedule: every day at 7am
 
+  # Riassunto del mattino (CYRA-1223): alle 7 scrive per ogni organizzazione con agenti cosa ha fatto da solo il
+  # giro automatico il giorno prima (ora italiana), recupera i giorni mancati degli ultimi tre e cancella i
+  # riassunti oltre i 90 giorni. Un giorno senza novità non scrive niente; rilanciato, non fa doppioni.
+  agents_daily_summary:
+    class: Agents::DailySummaryJob
+    queue: maintenance
+    schedule: every day at 7am
+
   # Snapshot di salute dei servizi esterni per /valhalla/health (CYRA-166): mai sondati a
   # request-time (bloccherebbero Puma), qui girano fuori banda e scrivono lo stato in Solid Cache.
   probe_valhalla_services:

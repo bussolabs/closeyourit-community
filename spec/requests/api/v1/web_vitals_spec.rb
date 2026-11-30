@@ -7,6 +7,36 @@ require "rails_helper"
 RSpec.describe "Api::V1::WebVitals (ingest bearer)", type: :request do
   include ActiveJob::TestHelper
 
+  [ :single, :batch ].each do |shape|
+    it "replays the serialized #{shape} job after a post-write failure without duplicates" do
+      base = misura.except(:event_id)
+      body = shape == :single ? base : [ base, base.deep_dup, misura(event_id: nil),
+        misura(event_id: ""), misura(event_id: "   "), misura(event_id: "\u0000"),
+        misura(event_id: "provided"), misura(metric: "invalid"), 42 ]
+      invia(body)
+      expected = shape == :single ? 1 : 7
+      expect(response).to have_http_status(:accepted)
+      expect(response.parsed_body.dig("data", "accepted")).to eq(expected)
+      queued = enqueued_jobs.find { |entry| entry[:job] == Analytics::WebVitalsIngestJob }.deep_dup
+      args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+      ids = args.fetch(:payload).first(expected).map { |item| item.fetch("event_id") }
+      expect(ids).to all(be_present)
+      expect(ids.uniq.size).to eq(expected)
+      expect(ids.last).to eq("provided") if shape == :batch
+
+      allow(Analytics::WebVitals::Record).to receive(:call).and_wrap_original do |original, **kwargs|
+        original.call(**kwargs)
+        raise "failure after write"
+      end
+      expect { Analytics::WebVitalsIngestJob.perform_now(**args) }.to raise_error("failure after write")
+      expect(Analytics::WebVital.where(project: project).count).to eq(expected)
+      allow(Analytics::WebVitals::Record).to receive(:call).and_call_original
+      retry_args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+      Analytics::WebVitalsIngestJob.perform_now(**retry_args)
+      expect(Analytics::WebVital.where(project: project).pluck(:event_id)).to match_array(ids)
+    end
+  end
+
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:, analytics_enabled: true) }
   let(:environment) { create(:environment, organization:).tap { |e| project.environments << e } }

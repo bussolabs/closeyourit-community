@@ -19,6 +19,23 @@ RSpec.describe "Api::Ingest (Sentry-compatibile)", type: :request do
     end
   end
 
+  it "returns the stored identifier of the first event in a mixed envelope" do
+    body = [ {}, { type: "event" }, event(event_id: " "),
+             { type: "event" }, event(event_id: "provided") ].map(&:to_json).join("\n") + "\n"
+    post "/api/#{project.id}/envelope", params: body, headers: auth_header
+    stored = Errors::IngestPayload.all.map { |row| row.payload.fetch("event_id") }
+    expect(stored).to include("provided")
+    expect(response.parsed_body.fetch("id")).to eq((stored - [ "provided" ]).sole)
+    expect(response.parsed_body.fetch("id")).to match(/\A[0-9a-f]{32}\z/)
+  end
+
+  it "returns the staged identifier for a legacy event without an identifier" do
+    post "/api/#{project.id}/store", params: event.except("event_id").to_json,
+         headers: auth_header.merge("CONTENT_TYPE" => "application/json")
+    expect(response.parsed_body.fetch("id")).to eq(Errors::IngestPayload.sole.payload.fetch("event_id"))
+    expect(response.parsed_body.fetch("id")).to match(/\A[0-9a-f]{32}\z/)
+  end
+
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
   let(:environment) { create(:environment, organization:).tap { |e| project.environments << e } }

@@ -38,6 +38,9 @@ module Api
         ).value
         return render(json: { data: { accepted: 0 } }, status: :accepted) if identity.bot
 
+        list.each do |item|
+          item["event_id"] = Analytics::WebVitals::Normalize.call(payload: item).event_id if item.is_a?(Hash)
+        end
         Analytics::WebVitalsIngestJob.perform_later(
           project_id: Current.project.id,
           context: {

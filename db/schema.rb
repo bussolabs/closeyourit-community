@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -380,6 +380,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
     t.index ["project_id", "started_at"], name: "index_agents_council_runs_on_project_id_and_started_at"
     t.index ["project_id"], name: "index_agents_council_runs_on_project_id"
     t.check_constraint "status::text = ANY (ARRAY['running'::character varying::text, 'completed'::character varying::text, 'failed'::character varying::text])", name: "agents_council_runs_status_valid"
+  end
+
+  create_table "agents_daily_summaries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "organization_id", null: false
+    t.date "day", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day"], name: "index_agents_daily_summaries_on_day"
+    t.index ["organization_id", "day"], name: "index_agents_daily_summaries_identity", unique: true
+  end
+
+  create_table "agents_daily_summary_lines", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "summary_id", null: false
+    t.uuid "ticket_id", null: false
+    t.uuid "project_id", null: false
+    t.string "kind", null: false
+    t.string "phase"
+    t.text "reason"
+    t.boolean "hands_off", default: false, null: false
+    t.boolean "marked_by_person", default: false, null: false
+    t.datetime "occurred_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id"], name: "index_agents_daily_summary_lines_on_project_id"
+    t.index ["summary_id"], name: "index_agents_daily_summary_lines_on_summary_id"
+    t.index ["ticket_id"], name: "index_agents_daily_summary_lines_on_ticket_id"
   end
 
   create_table "agents_delivery_candidates", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -4969,6 +4995,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_120000) do
   add_foreign_key "agents_council_runs", "agents_hosts", column: "host_id"
   add_foreign_key "agents_council_runs", "organizations", on_delete: :cascade
   add_foreign_key "agents_council_runs", "projects", on_delete: :cascade
+  add_foreign_key "agents_daily_summaries", "organizations", on_delete: :cascade
+  add_foreign_key "agents_daily_summary_lines", "agents_daily_summaries", column: "summary_id", on_delete: :cascade
+  add_foreign_key "agents_daily_summary_lines", "projects", on_delete: :cascade
+  add_foreign_key "agents_daily_summary_lines", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "agents_delivery_candidates", "agents_attempts", column: "attempt_id"
   add_foreign_key "agents_delivery_candidates", "agents_workflows", column: "workflow_id"
   add_foreign_key "agents_delivery_candidates", "github_repositories", column: "repository_id"

@@ -316,6 +316,30 @@ module Agents
         candidate_verified_at: nil, review_candidate_id: nil, **cleared_block(now) }
     end
 
+    # CYRA-1030 — production to clear: start, end and author. Written directly and not through
+    # #send_phase_back_to_work!, which needs a written start — after a failed release ReportFailure and
+    # MarkStale have already cleared it.
+    PRODUCTION_CLEARED = {
+      closer_production_started_at: nil, closer_production_completed_at: nil,
+      closer_production_by_host_id: nil, closer_production_by_service_account_id: nil
+    }.freeze
+
+    # CYRA-1030 — the proof that staging passed (Staging::VerifyMerge): kept, production would be proposed
+    # before staging is redone.
+    STAGING_PROOF_CLEARED = {
+      closer_staging_verified_at: nil, closer_staging_next_check_at: nil,
+      closer_staging_last_error_code: nil, closer_staging_checks_count: 0
+    }.freeze
+
+    # CYRA-1377 — a person sends approved work back to be redone: #autopilot_rework, plus every mark of the
+    # old release — staging delivery, its proof, the go-ahead and the start of production. With any of them
+    # left, #ready_execution_phase would send the new delivery straight to a release nobody approved.
+    def self.approved_work_rework(now = Time.current)
+      { **autopilot_rework(now), closer_staging_completed_at: nil, closer_staging_by_host_id: nil,
+        closer_staging_by_service_account_id: nil, closer_production_approved_at: nil,
+        closer_production_approved_by_id: nil, **STAGING_PROOF_CLEARED, **PRODUCTION_CLEARED }
+    end
+
     # CYAU-300, CYRA-1154 — the resolution round, asked by any path. The request is cleared at the next
     # delivery; `conflict_resolution_used_at` stays, so the check after a change of main knows it was used.
     def self.conflict_round(now = Time.current)

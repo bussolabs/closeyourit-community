@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## [0.267.0] - 2026-11-30
+
+### Security
+
+- **Accesso protetto anche dai tentativi sparsi su molte reti.** Oltre al limite per rete, l'accesso ha un limite per email: dopo 10 tentativi in 5 minuti sulla stessa email l'app chiede di riprovare più tardi, da qualunque rete arrivino. Maiuscole e spazi non lo aggirano, e l'email non viene mai salvata in chiaro nei contatori né nei registri. (CYRA-1245)
+
+## [0.266.2] - 2026-11-30
+
+### Fixed
+
+- **Niente più doppioni quando il salvataggio si ripete.** Errori, log, misure e visite senza identificativo ne ricevono uno all'arrivo: se il salvataggio riparte dopo un intoppo, il dato compare una volta sola e i contatori salgono di uno. La risposta all'applicazione riporta l'identificativo assegnato. (CYRA-1242)
+
+## [0.266.1] - 2026-11-30
+
+### Security
+
+- **Libreria delle connessioni in tempo reale aggiornata**: la libreria che legge i messaggi delle pagine che si aggiornano da sole passa a una versione che corregge una falla grave. Il controllo di sicurezza torna verde. (CYRA-1377)
+
+### Fixed
+
+- **Un lavoro approvato e poi respinto da rifare torna da te.** Se respingi da rifare un lavoro che avevi già approvato, anche dopo la prova in staging, l'approvazione viene tolta: il lavoro riparte dalla scrittura del codice e torna davanti a una persona prima di qualunque rilascio. [Decisioni](/member/home/approvals) (CYRA-1377)
+
+## [0.266.0] - 2026-11-30
+
+### Added
+
+- **Il riassunto del mattino.** Ogni mattina alle 7 trovi cosa hanno fatto da sole le macchine ieri sui tuoi progetti: i ticket arrivati in produzione senza una persona, i piani e le consegne passati da soli, i lavori fermi con il motivo. [Riassunto del mattino](/member/automation/summaries) (CYRA-1223)
+
+### Fixed
+
+- **Approvi il lavoro fatto a mano.** Se un ticket è stato rifatto a mano e bloccato per le macchine, «Accetta» lo chiude anche quando una vecchia lavorazione della macchina era rimasta aperta. [Decisioni](/member/home/approvals) (CYRA-1376)
+
 ## [0.265.0] - 2026-11-30
 
 ### Changed

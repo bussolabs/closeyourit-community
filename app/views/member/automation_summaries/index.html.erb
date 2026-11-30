@@ -1,0 +1,37 @@
+<% content_for :title, t("member.automation_summaries.index.title") %>
+
+<div class="p-7 space-y-6" data-test="member-automation-summaries">
+  <%= render Ui::PageHeaderComponent.new(
+        title: t("member.automation_summaries.index.title"),
+        subtitle: t(".subtitle"),
+        breadcrumb: [ { label: t("member.automation_summaries.index.title") } ]) %>
+
+  <% if @days.empty? %>
+    <%= render Ui::EmptyStateComponent.new(title: t(".empty"), body: t(".empty_body"), example: t(".empty_example"),
+          icon: "newspaper", framed: true, test_id: "automation-summaries-empty") %>
+  <% else %>
+    <% @days.each do |day| %>
+      <section class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-5"
+               data-test="automation-summary" data-day="<%= day.day.iso8601 %>">
+        <header class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= l(day.day, format: :long) %></h2>
+          <span class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t(".written_at", time: l(day.written_at, format: :short)) %></span>
+        </header>
+
+        <p class="text-[14px] text-zinc-800 dark:text-zinc-200" data-test="automation-summary-hands-off">
+          <%= t(".hands_off", hands_off: day.hands_off, total: day.released.size) %>
+          <% if day.marked_by_person.positive? %>
+            <span class="text-gray-500 dark:text-zinc-400" data-test="automation-summary-marked"><%= t(".marked_by_person", count: day.marked_by_person) %></span>
+          <% end %>
+        </p>
+
+        <%= render "section", lines: day.released, key: "released", test: "automation-summary-released" %>
+        <%= render "section", lines: day.automatic, key: "automatic", test: "automation-summary-automatic" %>
+        <%= render "section", lines: day.of("blocked"), key: "blocked", test: "automation-summary-blocked" %>
+        <%= render "section", lines: day.of("waiting"), key: "waiting", test: "automation-summary-waiting" %>
+        <%= render "section", lines: day.of("started"), key: "started", test: "automation-summary-started" %>
+      </section>
+    <% end %>
+    <%= render Ui::PaginationComponent.new(pagination: @pagination, test_id: "automation-summaries-pagination") %>
+  <% end %>
+</div>

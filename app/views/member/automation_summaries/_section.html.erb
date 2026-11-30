@@ -1,0 +1,22 @@
+<%# One part of a day's summary: a title with its count, then a line per ticket that opens the ticket. %>
+<% unless lines.empty? %>
+  <div class="space-y-2" data-test="<%= test %>">
+    <h3 class="text-[12px] font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">
+      <%= t("member.automation_summaries.index.sections.#{key}", count: lines.size) %>
+    </h3>
+    <ul class="divide-y divide-stone-100 dark:divide-zinc-800">
+      <% lines.each do |line| %>
+        <li class="py-2 flex flex-wrap items-baseline gap-x-3 gap-y-1" data-test="automation-summary-line" data-kind="<%= line.kind %>">
+          <%= link_to line.ticket.code, member_ticket_path(line.ticket),
+                class: "font-mono text-[12px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300",
+                data: { test: "automation-summary-ticket" } %>
+          <span class="text-[13px] text-zinc-900 dark:text-zinc-100"><%= line.ticket.title %></span>
+          <span class="text-[12px] text-gray-500 dark:text-zinc-400" data-test="automation-summary-detail"><%= automation_summary_detail(line) %></span>
+          <% if line.reason.present? %>
+            <span class="basis-full text-[12px] text-zinc-700 dark:text-zinc-300" data-test="automation-summary-reason"><%= line.reason %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

@@ -88,6 +88,9 @@ en:
         agents_leases_tombstones:
           one: "A trace of finished agent work is removed."
           other: "%{count} traces of finished agent work are removed."
+        agents_daily_summary_lines:
+          one: "A line of the morning summary is removed."
+          other: "%{count} lines of the morning summary are removed."
         agents_ticket_queue_deferrals:
           one: "A deferral in the agent queue is removed."
           other: "%{count} deferrals in the agent queue are removed."

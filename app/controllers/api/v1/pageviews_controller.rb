@@ -40,6 +40,9 @@ module Api
         # codice paese anonimo, mai l'IP. Degrado silenzioso a nil se il DB GeoLite2 non è presente.
         country_code = Analytics::Geo.country_code(request.remote_ip)
 
+        list.each do |item|
+          item["event_id"] = SecureRandom.uuid if item.is_a?(Hash) && item["event_id"].blank?
+        end
         Analytics::IngestJob.perform_later(
           project_id: Current.project.id,
           context: {

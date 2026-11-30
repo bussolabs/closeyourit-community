@@ -9,6 +9,55 @@ RSpec.describe Errors::IngestJob, type: :job do
 
   let(:project) { create(:project) }
 
+  it "retries the staged job after a post-write failure without incrementing occurrences again" do
+    Errors::Ingest::Enqueue.call(project: project, payload: { "message" => "boom" })
+    queued = ActiveJob::Base.queue_adapter.enqueued_jobs.find { |entry| entry[:job] == described_class }.deep_dup
+    args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+    allow(Errors::Ingest::Record).to receive(:call).and_wrap_original do |original, **kwargs|
+      original.call(**kwargs)
+      raise "failure after write"
+    end
+    expect { described_class.perform_now(**args) }.to raise_error("failure after write")
+    expect(Errors::IngestPayload.exists?(args.fetch(:payload_id))).to be(true)
+    expect(project.error_events.count).to eq(1)
+    expect(project.error_groups.sole.events_count).to eq(1)
+
+    allow(Errors::Ingest::Record).to receive(:call).and_call_original
+    described_class.perform_now(**ActiveJob::Arguments.deserialize(queued.fetch(:args)).first)
+    expect(project.error_events.count).to eq(1)
+    expect(project.error_groups.sole.events_count).to eq(1)
+    expect(Errors::IngestPayload.exists?(args.fetch(:payload_id))).to be(false)
+  end
+
+  it "keeps identical events distinct and preserves explicit identifiers across two attempts" do
+    base = { "message" => "same error" }
+    payloads = [ base, base.deep_dup, base.merge("event_id" => nil),
+                 base.merge("event_id" => ""), base.merge("event_id" => " "),
+                 base.merge("event_id" => "provided") ]
+    payloads.each { |payload| Errors::Ingest::Enqueue.call(project: project, payload: payload) }
+    queued = ActiveJob::Base.queue_adapter.enqueued_jobs.select { |entry| entry[:job] == described_class }.deep_dup
+    ids = Errors::IngestPayload.all.map { |row| row.payload.fetch("event_id") }
+    expect(ids.uniq.size).to eq(6)
+    expect(ids).to include("provided")
+    allow(Errors::Ingest::Record).to receive(:call).and_wrap_original do |original, **kwargs|
+      original.call(**kwargs)
+      raise "failure after write"
+    end
+    queued.each do |entry|
+      args = ActiveJob::Arguments.deserialize(entry.fetch(:args)).first
+      expect { described_class.perform_now(**args) }.to raise_error("failure after write")
+    end
+    expect(project.error_events.count).to eq(6)
+    expect(project.error_groups.sole.events_count).to eq(6)
+    allow(Errors::Ingest::Record).to receive(:call).and_call_original
+    queued.each do |entry|
+      described_class.perform_now(**ActiveJob::Arguments.deserialize(entry.fetch(:args)).first)
+    end
+    expect(project.error_events.pluck(:event_id)).to match_array(ids)
+    expect(project.error_groups.sole.events_count).to eq(6)
+    expect(Errors::IngestPayload.count).to eq(0)
+  end
+
   it "persists an incomplete event before deleting staging and deduplicates repeated delivery" do
     payload = { "event_id" => "incomplete", "exception" => { "values" => [ {} ] } }
     staged = Errors::Ingest::Enqueue.call(project: project, payload: payload)

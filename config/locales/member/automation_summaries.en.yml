@@ -1,0 +1,52 @@
+en:
+  member:
+    nav:
+      automation_summaries: Morning summary
+    automation_summaries:
+      index:
+        title: Morning summary
+        subtitle: What the automatic round did alone the day before, on the projects you decide on. Written every morning at 7.
+        not_decider: The summary is for who decides on projects with agents.
+        empty: No summary yet
+        empty_body: Every morning at 7 the day before of your projects lands here. On days with no news nothing lands.
+        empty_example: "Example: 2 of 3 reached production without a person, 1 work stopped waiting for you."
+        written_at: "Written on %{time}"
+        hands_off: "%{hands_off} of %{total} reached production without a person"
+        marked_by_person:
+          one: "(1 marked as released by hand by a person)"
+          other: "(%{count} marked as released by hand by a person)"
+        sections:
+          released:
+            one: Reached production
+            other: Reached production
+          automatic:
+            one: Step passed alone
+            other: Steps passed alone
+          blocked:
+            one: Stopped work
+            other: Stopped work
+          waiting:
+            one: Waits for your decision
+            other: Wait for your decision
+          started:
+            one: Ticket started
+            other: Tickets started
+        released:
+          hands_off: without a person
+          with_person: with a person
+          marked_by_person: marked as released by hand
+        rules:
+          supporter: plan approved by the automatic judges
+          council: plan approved by the model council
+          fast_lane: plan approved by the fast lane
+          auto_approve: delivery approved with no click
+        phase: "phase: %{name}"
+        phases:
+          triage: analysis
+          planner: plan
+          autopilot: work on the code
+          closer_staging: trial release
+          closer_production: production release
+          awaiting_approval: plan to approve
+          awaiting_autopilot_approval: work to accept
+          review_blocked: stopped, needs a person

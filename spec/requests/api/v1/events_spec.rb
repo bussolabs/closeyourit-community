@@ -14,6 +14,16 @@ RSpec.describe "Api::V1::Events (ingest bearer custom)", type: :request do
     expect_safe_collision_payload(project.error_events.sole.payload)
   end
 
+  [ nil, "", "   " ].each do |identifier|
+    it "returns the staged identifier for a blank event id #{identifier.inspect}" do
+      post "/api/v1/projects/#{project.id}/events",
+           params: event.merge("event_id" => identifier).to_json, headers: headers
+      id = Errors::IngestPayload.sole.payload.fetch("event_id")
+      expect(id).to match(/\A[0-9a-f]{32}\z/)
+      expect(response.parsed_body.dig("data", "id")).to eq(id)
+    end
+  end
+
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
   let(:environment) { create(:environment, organization:).tap { |e| project.environments << e } }

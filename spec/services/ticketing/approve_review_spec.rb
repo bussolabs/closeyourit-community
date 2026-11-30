@@ -144,6 +144,15 @@ RSpec.describe Ticketing::ApproveReview do
       expect(ticket.reload.status).not_to eq(resolved)
     end
 
+    # CYRA-1376 — the work was redone by hand: the machine's delivery does not go to release.
+    it "resolves the ticket instead of releasing the machine's delivery once a person took the work over" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
+
+      expect(approve).to be_ok
+      expect(ticket.reload.status).to eq(resolved)
+      expect(ticket.agent_workflow.reload.closer_staging_started_at).to be_nil
+    end
+
     it "avanza ai closer anche senza uno status done attivo (il gate post-autopilot non richiede category_done)" do
       resolved.update!(active: false)
 
@@ -284,6 +293,22 @@ RSpec.describe Ticketing::ApproveReview do
 
       expect(result).to be_err
       expect(result.error.code).to eq("R409-TICKET-022")
+    end
+
+    # CYRA-1376 — a person took the work over by hand: the old run no longer owns the review.
+    it "resolves the ticket and closes the old run once a person took the work over" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human,
+                     agent_eligibility_reason: "Worked by hand")
+
+      expect(approve).to be_ok
+      expect(ticket.reload.status).to eq(resolved)
+      expect(ticket.agent_workflow.reload).to have_attributes(cancelled_at: be_present, cancelled_by: actor)
+    end
+
+    it "keeps the run in charge when the machines were blocked automatically" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :automatic)
+
+      expect(approve.error.code).to eq("R409-TICKET-022")
     end
 
     it "resolves again once the closing run has completed" do

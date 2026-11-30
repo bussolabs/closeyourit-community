@@ -59,8 +59,8 @@ module Api
       # un body JSON valido ma non-oggetto (es. `42`, `[..]`) non è un evento: R422, non un 500 da TypeError.
       return render_error("R422-INGEST-001", "Malformed event", status: :unprocessable_content) unless Errors::Ingest::EventPayload.valid?(payload)
 
-      enqueue(payload)
-      render json: { id: payload["event_id"] }
+      staged = enqueue(payload)
+      render json: { id: staged.payload["event_id"] }
     end
 
     def minidump
@@ -143,8 +143,8 @@ module Api
       events.each do |payload|
         next unless Errors::Ingest::EventPayload.valid?(payload) # un item JSON non-oggetto non deve far crashare l'intero batch
 
-        first_id ||= payload["event_id"]
-        enqueue(payload)
+        staged = enqueue(payload)
+        first_id ||= staged.payload["event_id"]
       end
       first_id
     end

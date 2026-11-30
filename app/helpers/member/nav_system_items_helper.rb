@@ -104,7 +104,11 @@ module Member
           active: (cp.start_with?("member/agents") && cp != "member/agents/live_sessions") || cp.start_with?("member/skill_bundles") },
         { label: "member.nav.automation_numbers", path: member_automation_numbers_path, icon: "chart-column",
           test: "member-nav-automation-numbers", visible: agents_nav_visible?,
-          active: cp == "member/automation_numbers" }
+          active: cp == "member/automation_numbers" },
+        # Same permission as the numbers; the page itself turns away who decides on no project (CYRA-1223).
+        { label: "member.nav.automation_summaries", path: member_automation_summaries_path, icon: "newspaper",
+          test: "member-nav-automation-summaries", visible: agents_nav_visible?,
+          active: cp == "member/automation_summaries" }
       ]
     end
 

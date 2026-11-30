@@ -5,6 +5,43 @@ require "rails_helper"
 RSpec.describe "Api::V1::Pageviews (ingest bearer)", type: :request do
   include ActiveJob::TestHelper
 
+  describe "stable identifiers across job retries" do
+    [ :single, :batch ].each do |shape|
+      it "replays the serialized #{shape} job after a post-write failure without duplicates" do
+        base = pageview.except("event_id")
+        body = if shape == :single
+          base
+        else
+          [ base, base.deep_dup, base.merge("event_id" => nil),
+            base.merge("event_id" => ""), base.merge("event_id" => "   "),
+            base.merge("event_id" => "provided"), { "hostname" => "" }, 42 ]
+        end
+        post "/api/v1/projects/#{project.id}/pageviews", params: body.to_json, headers: headers
+        expect(response).to have_http_status(:accepted)
+        expected = shape == :single ? 1 : 6
+        expect(response.parsed_body.dig("data", "accepted")).to eq(expected)
+        queued = enqueued_jobs.find { |entry| entry[:job] == Analytics::IngestJob }.deep_dup
+        args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+        ids = args.fetch(:payload).first(expected).map { |item| item.fetch("event_id") }
+        expect(ids.uniq.size).to eq(expected)
+        expect(ids).to all(be_present)
+        expect(ids.last).to eq("provided") if shape == :batch
+        expect(ids.first).to match(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/)
+
+        allow(Analytics::Ingest::Record).to receive(:call).and_wrap_original do |original, **kwargs|
+          original.call(**kwargs)
+          raise "failure after write"
+        end
+        expect { Analytics::IngestJob.perform_now(**args) }.to raise_error("failure after write")
+        expect(project.analytics_pageviews.count).to eq(expected)
+        allow(Analytics::Ingest::Record).to receive(:call).and_call_original
+        retry_args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+        Analytics::IngestJob.perform_now(**retry_args)
+        expect(project.analytics_pageviews.pluck(:event_id)).to match_array(ids)
+      end
+    end
+  end
+
   let(:organization) { create(:organization) }
   # analytics_enabled: true → l'ingest è gata dal toggle Settings "Raccogli analytics" (opt-in, default false).
   let(:project) { create(:project, organization:, analytics_enabled: true) }

@@ -88,6 +88,9 @@ it:
         agents_leases_tombstones:
           one: "Una traccia di lavoro concluso degli agent viene tolta."
           other: "%{count} tracce di lavori conclusi degli agent vengono tolte."
+        agents_daily_summary_lines:
+          one: "Una riga del riassunto del mattino viene tolta."
+          other: "%{count} righe del riassunto del mattino vengono tolte."
         agents_ticket_queue_deferrals:
           one: "Un rinvio nella coda degli agent viene tolto."
           other: "%{count} rinvii nella coda degli agent vengono tolti."

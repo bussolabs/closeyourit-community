@@ -84,8 +84,50 @@ class Rack::Attack
 
   # Throttle login — 10 tentativi / 15 min per IP. Il POST del login è /login (non /session): con il
   # path sbagliato il throttle non matchava mai e il login restava non protetto (CYRA-170 FIX-1).
+  LOGIN_PATH = %r{\A/login(?:\.[^/]+)?/?\z}
+
   throttle("login/ip", limit: 10, period: 15.minutes) do |req|
-    req.ip if req.path.match?(%r{\A/login(?:\.[^/]+)?/?\z}) && req.post?
+    req.ip if req.path.match?(LOGIN_PATH) && req.post?
+  end
+
+  # Throttle login per email (CYRA-1245) — 10 tentativi / 5 min sulla stessa email, da qualunque IP.
+  # Il limite per IP non vede chi distribuisce i tentativi su molti indirizzi contro un solo account.
+  # Finestra corta di proposito: chi conosce un'email può far scattare il limite, e il titolare resta
+  # rallentato al massimo cinque minuti. Nessun blocco dell'account: chiunque potrebbe chiuderlo fuori.
+  throttle("login/email", limit: 10, period: 5.minutes) do |req|
+    Rack::Attack.login_email_key(req)
+  end
+
+  # Il discriminatore per email, o nil se la richiesta non è un login con un'email leggibile. L'email
+  # si legge dove la legge Auth::SessionsController (`params[:email]`, la query vince sul corpo) e si
+  # ripulisce come la salva Accounts::Account (strip + downcase): maiuscole e spazi non aggirano il
+  # limite. Un'email assente, non stringa o illeggibile resta al solo limite per IP.
+  #
+  # La chiave NON è l'email: finisce nella cache dei contatori e nella riga di log del throttle
+  # scattato. È un HMAC con una chiave derivata dal secret_key_base, troncato come cli_device_code_key.
+  def self.login_email_key(req)
+    return nil unless req.post? && req.path.match?(LOGIN_PATH)
+
+    email = req.GET.key?("email") ? req.GET["email"] : body_param(req, "email")
+    return LOGIN_OVERSIZED_KEY if email == :oversized
+    return nil unless email.is_a?(String) && email.valid_encoding?
+
+    email = email.strip.downcase
+    return nil if email.empty?
+
+    OpenSSL::HMAC.hexdigest("SHA256", login_email_secret, email)[0, 32]
+  rescue Rack::QueryParser::InvalidParameterError, Rack::QueryParser::ParameterTypeError,
+         Rack::QueryParser::ParamsTooDeepError
+    nil
+  end
+
+  # Un corpo JSON oltre il tetto di lettura (CLI_DEVICE_TOKEN_BODY_MAX_BYTES, lo stesso del poll: un
+  # login ne usa una frazione) cade in un contatore solo, come per il poll device-flow: altrimenti
+  # bastava gonfiarlo per provare un'email senza limite per email.
+  LOGIN_OVERSIZED_KEY = "oversized-body"
+
+  def self.login_email_secret
+    @login_email_secret ||= Rails.application.key_generator.generate_key("rack_attack/login_email")
   end
 
   # Throttle secondo fattore 2FA — 10 tentativi / 15 min per IP. Senza, il codice TOTP a 6 cifre è
@@ -369,28 +411,29 @@ class Rack::Attack
   def self.cli_device_code_key(req)
     return nil unless req.post? && req.path.match?(CLI_DEVICE_TOKEN_PATH)
 
-    code = req.GET.key?("device_code") ? req.GET["device_code"] : cli_device_code_from_body(req)
+    code = req.GET.key?("device_code") ? req.GET["device_code"] : body_param(req, "device_code")
     return CLI_DEVICE_TOKEN_OVERSIZED_KEY if code == :oversized
     return nil unless code.is_a?(String) && code.present?
 
     OpenSSL::HMAC.hexdigest("SHA256", cli_device_code_secret, code)[0, 32]
   end
 
-  # Il device_code dal corpo. JSON è ogni content type che Rails analizza come JSON, sinonimi compresi
-  # (`text/x-json`, `application/jsonrequest`): Rack non li legge, e il codice sfuggirebbe al limite.
-  # Un content type malformato non ha corpo leggibile né per Rack né per Rails.
-  def self.cli_device_code_from_body(req)
+  # Un parametro dal corpo (device_code del poll, email del login). JSON è ogni content type che Rails
+  # analizza come JSON, sinonimi compresi (`text/x-json`, `application/jsonrequest`): Rack non li legge,
+  # e il parametro sfuggirebbe al limite. Un content type malformato non ha corpo leggibile né per Rack
+  # né per Rails.
+  def self.body_param(req, name)
     json = req.media_type.present? && Mime::Type.lookup(req.media_type).symbol == :json
-    json ? cli_device_code_from_json(req) : req.POST["device_code"]
+    json ? json_body_param(req, name) : req.POST[name]
   rescue Mime::Type::InvalidMimeType
     nil
   end
 
-  # Il device_code dal corpo JSON, letto entro il tetto e poi riavvolto: Rails rilegge il corpo da
+  # Il parametro dal corpo JSON, letto entro il tetto e poi riavvolto: Rails rilegge il corpo da
   # capo per i parametri del controller, e deve trovarlo intatto. Un input che non si riavvolge non si
   # tocca (Puma ne dà sempre uno che si riavvolge). Un JSON rotto lo rifiuta Rails stesso con un 400,
-  # prima di qualunque poll.
-  def self.cli_device_code_from_json(req)
+  # prima di qualunque poll o login.
+  def self.json_body_param(req, name)
     input = req.get_header(Rack::RACK_INPUT)
     return nil unless input.respond_to?(:rewind)
 
@@ -399,7 +442,7 @@ class Rack::Attack
     return :oversized if raw.bytesize > CLI_DEVICE_TOKEN_BODY_MAX_BYTES
 
     body = raw.empty? ? {} : JSON.parse(raw)
-    body["device_code"] if body.is_a?(Hash)
+    body[name] if body.is_a?(Hash)
   rescue JSON::ParserError, EncodingError
     nil
   ensure

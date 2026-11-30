@@ -1041,6 +1041,8 @@ namespace :member do
   # predizioni) aggiunte nelle fasi successive.
   # The numbers of the automatic round, per project, over the last 30 days. Read-only, gated agents.view.
   get "automation/numbers", to: "automation_numbers#index", as: :automation_numbers
+  # The morning summaries of the automatic round (CYRA-1223). Read-only, gated agents.view and who decides.
+  get "automation/summaries", to: "automation_summaries#index", as: :automation_summaries
   resources :datasets do
     # Righe di dati (valori scalari + celle foto). Controller Member::Datasets::RowsController.
     resources :rows, only: %i[new create edit update destroy], module: :datasets

@@ -64,15 +64,8 @@ module Ticketing
       workflow = @ticket.agent_workflow
       autopilot_pending = workflow&.phase == "awaiting_autopilot_approval"
 
-      if autopilot_pending && closer_pipeline_configured?
-        advance = Agents::Workflows::ApproveAutopilot.call(workflow:, actor: @actor)
-        return advance if advance.err?
-
-        # ApproveAutopilot ha già committato lo spostamento (ticket → in_progress non-gate): come il
-        # path normale, segnala il cambio così board e ticket-stream si aggiornano senza reload manuale.
-        broadcast_status_change(ticket: @ticket, dependents: @broadcast_dependents)
-        return Result.ok(@ticket)
-      end
+      advanced = advance_to_closers(workflow, autopilot_pending)
+      return advanced if advanced
 
       release = release_in_charge(workflow)
       return release if release
@@ -99,6 +92,7 @@ module Ticketing
           workflow.update!(autopilot_approved_by: @actor, autopilot_approved_at: Time.current,
                            completed_at: Time.current)
         end
+        close_run_left_open(workflow)
         event = RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
                                     action: "review_approved",
                                     data: { status: { from: from_status.label, to: target.label } })
@@ -112,14 +106,38 @@ module Ticketing
 
     private
 
+    # The autopilot delivery goes on to the closers when the organization has them. Nil when it does not apply.
+    def advance_to_closers(workflow, autopilot_pending)
+      return unless autopilot_pending && closer_pipeline_configured? && !taken_over_by_hand?
+
+      advance = Agents::Workflows::ApproveAutopilot.call(workflow:, actor: @actor)
+      return advance if advance.err?
+
+      # ApproveAutopilot ha già committato lo spostamento (ticket → in_progress non-gate): come il
+      # path normale, segnala il cambio così board e ticket-stream si aggiornano senza reload manuale.
+      broadcast_status_change(ticket: @ticket, dependents: @broadcast_dependents)
+      Result.ok(@ticket)
+    end
+
     # The release owns the review while it runs, and gets it back when it was cut short: with the code
     # in staging only, the yes sends it to production instead of resolving. Nil when neither. CYRA-1285
     def release_in_charge(workflow)
-      return if workflow.nil?
+      return if workflow.nil? || taken_over_by_hand?
       return give_go_ahead(workflow) if workflow.closing? && Agents::Workflows::StatusProjection::GO_AHEAD_KINDS.include?(workflow.blocked_kind)
       return closing_run if workflow.closing?
 
       resume_release(workflow) if workflow.release_interrupted? && closer_pipeline_configured?
+    end
+
+    # CYRA-1376 — a person blocked the machines and did the work by hand: an old run left open no longer owns it.
+    def taken_over_by_hand?
+      @ticket.agent_eligibility_blocked? && @ticket.agent_eligibility_source_human?
+    end
+
+    def close_run_left_open(workflow)
+      return unless taken_over_by_hand? && workflow && !workflow.terminal?
+
+      workflow.update!(cancelled_by: @actor, cancelled_at: Time.current, cancellation_reason: "Worked by hand")
     end
 
     def resume_release(workflow)

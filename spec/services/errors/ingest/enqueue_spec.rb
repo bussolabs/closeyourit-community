@@ -18,6 +18,26 @@ RSpec.describe Errors::Ingest::Enqueue, type: :service do
     expect(Errors::IngestPayload.exists?(staged.id)).to be(false)
   end
 
+  [ nil, "", "   " ].each do |identifier|
+    it "stages a generated identifier for blank value #{identifier.inspect}" do
+      staged = described_class.call(project: project, payload: payload.merge("event_id" => identifier))
+      expect(staged.reload.payload.fetch("event_id")).to match(/\A[0-9a-f]{32}\z/)
+    end
+  end
+
+  it "assigns distinct identifiers to identical events with no identifier" do
+    events = Array.new(2) { described_class.call(project: project, payload: payload.except("event_id")) }
+    expect(events.map { |event| event.reload.payload.fetch("event_id") }.uniq.size).to eq(2)
+  end
+
+  it "assigns the identifier while preserving staged privacy and user metadata" do
+    raw = payload.except("event_id").merge("user" => { "email" => "person@example.test" })
+    staged = described_class.call(project: project, payload: raw)
+    expect(staged.payload.fetch("event_id")).to be_present
+    expect(staged.payload.to_json).not_to include("person@example.test")
+    expect(staged.user_hash).to be_present
+  end
+
   let(:project) { create(:project) }
   let(:payload) do
     { "event_id" => "e1", "level" => "error",

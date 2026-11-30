@@ -5,6 +5,44 @@ require "rails_helper"
 RSpec.describe "Api::V1::Logs (ingest bearer)", type: :request do
   include ActiveJob::TestHelper
 
+  describe "stable identifiers across job retries" do
+    [ :single, :batch ].each do |shape|
+      it "replays the serialized #{shape} job after a post-write failure without duplicates" do
+        base = log.except("event_id")
+        body = if shape == :single
+          base
+        else
+          [ base, base.deep_dup, base.merge("event_id" => nil),
+            base.merge("event_id" => ""), base.merge("event_id" => "   "),
+            base.merge("event_id" => "\u0000"), base.merge("event_id" => " " * 255 + "x"),
+            base.merge("event_id" => "provided"), { "message" => "" }, 42 ]
+        end
+        post "/api/v1/projects/#{project.id}/logs", params: body.to_json, headers: headers
+        expect(response).to have_http_status(:accepted)
+        expected = shape == :single ? 1 : 8
+        expect(response.parsed_body.dig("data", "accepted")).to eq(expected)
+        queued = enqueued_jobs.find { |entry| entry[:job] == Logs::IngestJob }.deep_dup
+        args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+        ids = args.fetch(:payload).first(expected).map { |item| item.fetch("event_id") }
+        expect(ids.uniq.size).to eq(expected)
+        expect(ids).to all(be_present)
+        expect(ids.last).to eq("provided") if shape == :batch
+        expect(ids.first).to match(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/)
+
+        allow(Logs::Ingest::Record).to receive(:call).and_wrap_original do |original, **kwargs|
+          original.call(**kwargs)
+          raise "failure after write"
+        end
+        expect { Logs::IngestJob.perform_now(**args) }.to raise_error("failure after write")
+        expect(project.logs_entries.count).to eq(expected)
+        allow(Logs::Ingest::Record).to receive(:call).and_call_original
+        retry_args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+        Logs::IngestJob.perform_now(**retry_args)
+        expect(project.logs_entries.pluck(:event_id)).to match_array(ids)
+      end
+    end
+  end
+
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
   let(:environment) { create(:environment, organization:).tap { |e| project.environments << e } }

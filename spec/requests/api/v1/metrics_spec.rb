@@ -5,6 +5,48 @@ require "rails_helper"
 RSpec.describe "Api::V1::Metrics (ingest bearer)", type: :request do
   include ActiveJob::TestHelper
 
+  describe "stable identifiers across job retries" do
+    [ :single, :batch ].each do |shape|
+      it "replays the serialized #{shape} job after a post-write failure without duplicates" do
+        base = sample.except("sample_id")
+        body = if shape == :single
+          base
+        else
+          [ base, base.deep_dup, base.merge("sample_id" => nil),
+            base.merge("sample_id" => ""), base.merge("sample_id" => "   "),
+            base.merge("sample_id" => "provided"), { "kind" => "bogus" }, 42 ]
+        end
+        post "/api/v1/projects/#{project.id}/metrics", params: body.to_json, headers: headers
+        expect(response).to have_http_status(:accepted)
+        expected = shape == :single ? 1 : 6
+        expect(response.parsed_body.dig("data", "accepted")).to eq(shape == :single ? 1 : 8)
+        queued = enqueued_jobs.find { |entry| entry[:job] == Metrics::IngestJob }.deep_dup
+        args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+        ids = args.fetch(:payload).first(expected).map { |item| item.fetch("sample_id") }
+        expect(ids.uniq.size).to eq(expected)
+        expect(ids).to all(be_present)
+        expect(ids.last).to eq("provided") if shape == :batch
+        expect(ids.first).to match(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/)
+
+        allow(Metrics::Ingest::Record).to receive(:call_batch).and_wrap_original do |original, **kwargs|
+          original.call(**kwargs)
+          raise "failure after write"
+        end
+        expect { Metrics::IngestJob.perform_now(**args) }.to raise_error("failure after write")
+        expect(project.metric_samples.count).to eq(expected)
+        group = project.metric_groups.sole
+        expect(group.samples_count).to eq(expected)
+        expect(group.duration_total_ms).to eq(expected * 120.0)
+        aggregates = group.attributes.slice("samples_count", "duration_total_ms", "duration_min_ms", "duration_max_ms")
+        allow(Metrics::Ingest::Record).to receive(:call_batch).and_call_original
+        retry_args = ActiveJob::Arguments.deserialize(queued.fetch(:args)).first
+        Metrics::IngestJob.perform_now(**retry_args)
+        expect(project.metric_samples.pluck(:sample_id)).to match_array(ids)
+        expect(group.reload.attributes.slice(*aggregates.keys)).to eq(aggregates)
+      end
+    end
+  end
+
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
   let(:environment) { create(:environment, organization:).tap { |e| project.environments << e } }

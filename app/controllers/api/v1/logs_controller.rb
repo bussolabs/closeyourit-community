@@ -24,6 +24,10 @@ module Api
         end
 
         payload = list.map { |item| Logs::Ingest::Scrub.call(payload: item) }
+        payload.each do |item|
+          event_id = ::Ingest::Normalization.clean_text(item["event_id"], Logs::Ingest::Normalize::FIELD_MAX)
+          item["event_id"] = event_id.presence || SecureRandom.uuid
+        end
         Logs::IngestJob.perform_later(project_id: Current.project.id, payload: payload)
         render json: { data: { accepted: } }, status: :accepted
       end

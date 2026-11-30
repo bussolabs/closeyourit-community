@@ -190,9 +190,10 @@ RSpec.describe Agents::Workflows::SendBackToStaging do
   end
 
   # Un'altra lavorazione prende lo stesso nome fra la lettura e la scrittura: si rilegge e si riprova.
-  def numero_preso_nel_frattempo(service, volte:)
+  # CYRA-1377 — the number is chosen by Agents::Releases::Rewind, shared with the rejection of approved work.
+  def numero_preso_nel_frattempo(volte:)
     presi = 0
-    allow(service).to receive(:next_beta).and_wrap_original do |original, *args|
+    allow_any_instance_of(Agents::Releases::Rewind).to receive(:next_beta).and_wrap_original do |original, *args|
       original.call(*args).tap do |version|
         next if presi >= volte
 
@@ -206,7 +207,7 @@ RSpec.describe Agents::Workflows::SendBackToStaging do
   it "un numero preso da un'altra lavorazione nel frattempo viene ricalcolato" do
     workflow = ferma_in_produzione
     service = described_class.new(workflow:, actor: cto)
-    numero_preso_nel_frattempo(service, volte: 1)
+    numero_preso_nel_frattempo(volte: 1)
 
     expect(service.call).to be_ok
     expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
@@ -216,7 +217,7 @@ RSpec.describe Agents::Workflows::SendBackToStaging do
   it "se il numero viene preso due volte di fila rifiuta senza toccare niente" do
     workflow = ferma_in_produzione
     service = described_class.new(workflow:, actor: cto)
-    numero_preso_nel_frattempo(service, volte: 2)
+    numero_preso_nel_frattempo(volte: 2)
 
     result = service.call
 

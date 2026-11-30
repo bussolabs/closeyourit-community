@@ -185,7 +185,7 @@
       "level": 3,
       "parent": "ing_flow_sentry",
       "kind": "step",
-      "summary": "Ogni errore valido viene pulito e messo da parte. Si risponde con l'id del primo errore. C'è anche una porta vecchia che accetta un errore singolo.",
+      "summary": "Ogni errore valido viene pulito e messo da parte con un identificativo: quello ricevuto, oppure uno nuovo se assente o vuoto. I tentativi successivi riusano quello conservato. Si risponde con l'id conservato del primo errore, anche sulla porta vecchia per errori singoli.",
       "files": [
         "app/controllers/api/ingest_controller.rb",
         "app/services/errors/ingest/enqueue.rb"
@@ -258,7 +258,7 @@
       "level": 3,
       "parent": "ing_flow_v1",
       "kind": "step",
-      "summary": "Un solo lavoro in coda per richiesta. Si risponde subito con quanti elementi sono stati accettati.",
+      "summary": "Un solo lavoro in coda per richiesta. Errori, log e metriche ricevono identificativi distinti prima dell'accodamento se mancanti, vuoti o fatti di spazi; quelli presenti restano invariati. Gli errori restituiscono l'id conservato, gli altri segnali il conteggio accettato. I tentativi riusano gli stessi identificativi.",
       "files": [
         "app/controllers/api/v1/events_controller.rb",
         "app/controllers/api/v1/logs_controller.rb",
@@ -272,7 +272,7 @@
       "level": 2,
       "parent": "area_ingest",
       "kind": "flow",
-      "summary": "Visite al sito e misure di velocità dei visitatori. L'indirizzo IP e il browser si usano solo qui e non arrivano mai al salvataggio.",
+      "summary": "Visite al sito e misure di velocità dei visitatori. L'indirizzo IP e il browser si usano solo qui e non arrivano mai al salvataggio. Le visite ricevono un identificativo distinto prima dell'accodamento se assente, vuoto o fatto di spazi, preservando quelli presenti e riusandoli nei tentativi successivi. Restano esclusi i lavori già accodati senza id e le ripetizioni tra mesi diversi.",
       "files": [
         "app/controllers/api/v1/pageviews_controller.rb",
         "app/controllers/api/v1/web_vitals_controller.rb"
@@ -3408,7 +3408,7 @@
       "level": 3,
       "parent": "ana_flow_vitals",
       "kind": "step",
-      "summary": "Stesse regole delle visite: indirizzo e browser grezzi restano qui. Un pacchetto senza misure buone è un errore.",
+      "summary": "Stesse regole delle visite: indirizzo e browser grezzi restano qui. Un pacchetto senza misure buone è un errore. Le misure ricevono un identificativo prima della coda, conservato nei ritentativi anche quando il client non lo manda.",
       "files": [
         "app/controllers/api/v1/web_vitals_controller.rb"
       ]
@@ -4034,7 +4034,7 @@
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "La firma la mette solo una persona, mai una macchina. Porta il ticket al primo stato concluso, salvo prerequisiti aperti. Se il lavoro l'ha consegnato il pilota automatico, passa ai rilasci. Se il rilascio aspetta una persona prima della produzione, la firma del CTO è il suo via libera.",
+      "summary": "La firma la mette solo una persona, mai una macchina. Porta il ticket al primo stato concluso, salvo prerequisiti aperti. Se il lavoro l'ha consegnato il pilota automatico, passa ai rilasci. Se il rilascio aspetta una persona prima della produzione, la firma del CTO è il suo via libera. Se una persona ha rifatto il lavoro a mano e ha bloccato le macchine, la firma chiude il ticket e annulla la vecchia lavorazione rimasta aperta.",
       "files": [
         "app/services/ticketing/approve_review.rb",
         "app/controllers/member/tickets/review/approvals_controller.rb",
@@ -4047,9 +4047,10 @@
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "Serve un motivo. Il ticket torna in lavorazione: o rimandato alla macchina per rifarlo, o messo da parte per una persona.",
+      "summary": "Serve un motivo. Il ticket torna in lavorazione: o rimandato alla macchina per rifarlo, o messo da parte per una persona. Se il lavoro era già stato approvato, rifarlo toglie l'approvazione e tutto il rilascio avviato: il lavoro riparte dalla scrittura del codice e torna davanti a una persona prima di qualunque rilascio. Una lavorazione ferma per sicurezza va prima sbloccata da una persona.",
       "files": [
         "app/services/ticketing/reject_review.rb",
+        "app/services/agents/releases/rewind.rb",
         "app/controllers/member/tickets/review/rejections_controller.rb"
       ]
     },
@@ -6484,6 +6485,23 @@
         "app/controllers/member/automation_numbers_controller.rb",
         "app/views/member/automation_numbers/**",
         "app/services/agents/numbers/per_project.rb"
+      ]
+    },
+    {
+      "id": "agt_page_summaries",
+      "name": "Riassunto del mattino",
+      "level": 2,
+      "parent": "area_agents",
+      "kind": "page",
+      "summary": "Ogni mattina alle 7 il sistema scrive, per ogni organizzazione con agenti, cosa ha fatto il giro automatico il giorno prima (da mezzanotte a mezzanotte, ora italiana): ticket partiti, piani e consegne passati senza una persona, ticket arrivati in produzione, lavori fermi con fase e motivo, decisioni in attesa. In cima, quanti ticket sono arrivati in produzione senza una persona sul totale, con la stessa regola della pagina dei numeri; quelli segnati come rilasciati a mano sono contati a parte. Chi legge vede solo i ticket dei progetti su cui decide e un giorno vuoto per lui non compare. Un giorno senza novità non ha riassunto; il giro rilanciato non fa doppioni, recupera i giorni mancati degli ultimi tre e cancella i riassunti oltre i 90 giorni.",
+      "files": [
+        "app/controllers/member/automation_summaries_controller.rb",
+        "app/views/member/automation_summaries/**",
+        "app/helpers/member/automation_summaries_helper.rb",
+        "app/services/agents/daily_summaries/**",
+        "app/models/agents/daily_summary.rb",
+        "app/models/agents/daily_summary_line.rb",
+        "app/jobs/agents/daily_summary_job.rb"
       ]
     },
     {

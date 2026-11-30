@@ -15,7 +15,9 @@ module Ticketing
     #   :rework — rimandala al lavoro. Il motivo scritto qui resta sul ticket e l'agente lo legge al
     #             giro dopo (commento o resoconto, vedi #publish_reason); la fase torna in coda e la
     #             bocciatura conta nel budget, così due rifiuti di fila fermano comunque tutto.
-    #   :hold   — mettila da parte per una persona. Il ticket torna in lavorazione ma nessuno lo
+    #             CYRA-1377 — dopo il sì il lavoro riparte dalla scrittura del codice e il sì si toglie
+    #             (#rework_approved_work): il rifacimento torna davanti a una persona prima del rilascio.
+    #   :hold  — mettila da parte per una persona. Il ticket torna in lavorazione ma nessuno lo
     #             ripropone alle macchine.
     # Default :hold, che è il comportamento storico: un canale che non conosce ancora questa scelta
     # (la CLI, un'integrazione) non deve far ripartire lavorazioni senza averlo chiesto.
@@ -62,6 +64,9 @@ module Ticketing
         return Result.err(AppError.new(I18n.t("member.tickets.errors.no_target_status"), code: "R422-TICKET-008"))
       end
 
+      approved = approved_workflow if @mode == :rework
+      return rework_approved_work(approved, target) if approved
+
       from_status = @ticket.status
       event = nil
       ApplicationRecord.transaction do
@@ -72,14 +77,116 @@ module Ticketing
                                     data: { status: { from: from_status.label, to: target.label },
                                             reason: @reason, mode: @mode.to_s })
       end
-      # Post-commit: notifiche (ping assignee + watcher), motivo pubblicato, board realtime.
+      after_rejection(event)
+    end
+
+    private
+
+    # Post-commit: notifiche (ping assignee + watcher), motivo pubblicato, board realtime.
+    def after_rejection(event)
       Ticketing::NotifyJob.perform_later(event_id: event.id)
       publish_reason
       broadcast_status_change(ticket: @ticket)
       Result.ok(@ticket)
     end
 
-    private
+    # CYRA-1377 — the work a person already approved. Sending back only the last phase left the yes
+    # written: the redone code went straight to the release, and after staging the release started again
+    # with nobody approving it. Before the yes nothing changes (#requeue_agent_phase!).
+    def approved_workflow
+      workflow = @ticket.agent_workflow
+      workflow if workflow && !workflow.terminal? && workflow.autopilot_approved_at?
+    end
+
+    # CYRA-1377 — approved work redone from the start: the yes, the staging delivery, its proof, the go-ahead
+    # and the production numbers all go (Agents::Workflow.approved_work_rework, Agents::Releases::Rewind),
+    # so the next delivery comes back to a person before any release. Code already merged stays on the main
+    # line: the new delivery starts from there and fixes it on top.
+    #
+    # The tags are read before any lock, as in «Rimanda allo staging»; everything else is decided again
+    # under the ticket's and the workflow's locks (the order of the queue's claim) and written in one
+    # transaction: either the ticket, the workflow, the numbers and the probes all change, or none does.
+    def rework_approved_work(workflow, target)
+      return safety_stopped if workflow.blocked_kind == Agents::Workflows::SafetyStop::KIND
+      return work_moved if release_running?(workflow)
+
+      now = Time.current
+      rewind = Agents::Releases::Rewind.new(workflow:, actor: @actor, now:, reason: "rejected_for_rework")
+      return tags_unreadable(rewind) if staging_number?(workflow) && rewind.read_tags.nil?
+
+      from_status = @ticket.status
+      event = nil
+      error = nil
+      ApplicationRecord.transaction do
+        @ticket.lock!
+        workflow.lock!
+        error = changed_meanwhile(workflow)
+        raise ActiveRecord::Rollback if error
+
+        landed_at = (workflow.closer_staging_verified_at || now) if workflow.closer_staging_completed_at?
+        workflow.update!(**Agents::Workflow.approved_work_rework(now))
+        unless rewind.release_numbers!(landed_at)
+          error = rewind.number_taken? ? number_taken : tags_unreadable(rewind)
+          raise ActiveRecord::Rollback
+        end
+
+        rewind.close_live_probes!
+        @ticket.update!(status: target)
+        event = RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
+                                    action: "review_rejected",
+                                    data: { status: { from: from_status.label, to: target.label },
+                                            reason: @reason, mode: @mode.to_s, approval_withdrawn: true })
+      end
+      return error if error
+
+      after_rejection(event)
+    end
+
+    # Read again under the locks: a second click, a claim or a stop that landed after the first look.
+    def changed_meanwhile(workflow)
+      return not_in_review unless @ticket.status&.review_gate?
+      return safety_stopped if workflow.blocked_kind == Agents::Workflows::SafetyStop::KIND
+      return work_moved if workflow.terminal? || !workflow.autopilot_approved_at? || release_running?(workflow)
+
+      nil
+    end
+
+    # A machine is releasing this work right now: clearing its phase under it would let its delivery
+    # land on a workflow that no longer expects it.
+    def release_running?(workflow)
+      workflow.attempts.where(phase: %w[closer_staging closer_production])
+              .where.not(status: Agents::Attempt::TERMINAL_STATUSES).exists?
+    end
+
+    def staging_number?(workflow)
+      Agents::ReleaseAssignment.exists?(workflow:, execution_phase: "closer_staging")
+    end
+
+    def not_in_review
+      Result.err(AppError.new(I18n.t("member.tickets.errors.not_in_review"), code: "R422-TICKET-006"))
+    end
+
+    # CYRA-1197 — only a person's Unblock lifts a safety stop: a rejection is not one, and redoing the work
+    # would hand it back to the machine that was stopped.
+    def safety_stopped
+      Result.err(AppError.new("La lavorazione è ferma per sicurezza: prima va sbloccata da una persona",
+                              code: "R409-WORKFLOW-020", status: :conflict))
+    end
+
+    def work_moved
+      Result.err(AppError.new("Il rilascio è in corso o la lavorazione è cambiata nel frattempo: riprova",
+                              code: "R409-WORKFLOW-021", status: :conflict))
+    end
+
+    def tags_unreadable(rewind)
+      Result.err(AppError.new("Non è stato possibile leggere le versioni già uscite",
+                              code: "R409-WORKFLOW-008", status: :conflict, details: { github: rewind.github_error }))
+    end
+
+    def number_taken
+      Result.err(AppError.new("Il numero di versione è stato assegnato a un'altra lavorazione",
+                              code: "R409-WORKFLOW-009", status: :conflict))
+    end
 
     # Rimette la lavorazione automatica in coda sulla fase che è stata rifiutata.
     #

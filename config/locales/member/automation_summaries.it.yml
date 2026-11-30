@@ -1,0 +1,52 @@
+it:
+  member:
+    nav:
+      automation_summaries: Riassunto del mattino
+    automation_summaries:
+      index:
+        title: Riassunto del mattino
+        subtitle: Cosa ha fatto da solo il giro automatico il giorno prima, sui progetti su cui decidi tu. Si scrive ogni mattina alle 7.
+        not_decider: Il riassunto è per chi decide sui progetti con agenti.
+        empty: Ancora nessun riassunto
+        empty_body: Ogni mattina alle 7 qui arriva il giorno prima dei tuoi progetti. Nei giorni senza novità non arriva niente.
+        empty_example: "Esempio: 2 su 3 arrivati in produzione senza una persona, 1 lavoro fermo in attesa di te."
+        written_at: "Scritto il %{time}"
+        hands_off: "%{hands_off} su %{total} arrivati in produzione senza una persona"
+        marked_by_person:
+          one: "(1 segnato come rilasciato a mano da una persona)"
+          other: "(%{count} segnati come rilasciati a mano da una persona)"
+        sections:
+          released:
+            one: Arrivato in produzione
+            other: Arrivati in produzione
+          automatic:
+            one: Passaggio fatto da solo
+            other: Passaggi fatti da soli
+          blocked:
+            one: Lavoro fermo
+            other: Lavori fermi
+          waiting:
+            one: Aspetta una tua decisione
+            other: Aspettano una tua decisione
+          started:
+            one: Ticket partito
+            other: Ticket partiti
+        released:
+          hands_off: senza una persona
+          with_person: con una persona
+          marked_by_person: segnato come rilasciato a mano
+        rules:
+          supporter: piano approvato dai giudici automatici
+          council: piano approvato dal consiglio di modelli
+          fast_lane: piano approvato dalla corsia veloce
+          auto_approve: consegna approvata senza clic
+        phase: "fase: %{name}"
+        phases:
+          triage: analisi
+          planner: piano
+          autopilot: lavoro sul codice
+          closer_staging: rilascio di prova
+          closer_production: rilascio in produzione
+          awaiting_approval: piano da approvare
+          awaiting_autopilot_approval: lavoro da accettare
+          review_blocked: fermo, serve una persona

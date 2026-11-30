@@ -89,6 +89,8 @@ module Projects
         "agents_limit_reservations" => :delete,
         "agents_leases_tombstones" => :delete,
         "agents_ticket_queue_deferrals" => :delete,
+        # A morning summary stays with the source organization; the lines of a moved project leave it (CYRA-1223).
+        "agents_daily_summary_lines" => :delete,
         # Only the references that cross organizations; the rest follow their message in Execute#follow_chat! (CYRA-879).
         "chat_message_references" => :delete,
         "connections_book_projects" => :delete,

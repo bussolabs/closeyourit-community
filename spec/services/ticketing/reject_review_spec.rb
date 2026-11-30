@@ -134,6 +134,231 @@ RSpec.describe Ticketing::RejectReview do
     end
   end
 
+  # CYRA-1377 — dopo il sì, rimandare indietro solo l'ultima fase lasciava il sì scritto: rifatto, il lavoro
+  # andava dritto al rilascio, e dopo la prova in staging ripartiva la prova senza che nessuno riapprovasse.
+  describe "lavoro già approvato, respinto da rifare" do
+    let(:workflow) { ticket.agent_workflow }
+    let!(:repository) { create(:github_repository, project:) }
+
+    before { versioni_uscite("v0.88.0", "v0.89.0-beta.1") }
+
+    # Approvato, la prova in staging non ancora partita.
+    def approvato!
+      pronta_per!(workflow, "closer_staging")
+    end
+
+    # Provato in staging e fermo ad aspettare il via libera alla produzione (RequestProductionApproval).
+    def in_attesa_del_via_libera!
+      approvato!
+      now = Time.current
+      workflow.update!(closer_staging_started_at: now, closer_staging_completed_at: now,
+                       closer_staging_by_host_id: create(:agent_host, organization: org).id,
+                       closer_staging_checks_count: 2, closer_staging_next_check_at: now + 5.minutes)
+      commit_verificato!(workflow)
+      # The staging run is over: its attempt was accepted, nobody is releasing now.
+      workflow.attempts.where(phase: "closer_staging").find_each { |attempt| attempt.update!(status: :approved) }
+      assigned_version(workflow, "closer_staging", version: "v0.89.0-beta.1")
+      Agents::Workflows::Block.call(workflow:, phase: Agents::Workflows::RequestProductionApproval::PHASE,
+                                    kind: Agents::Workflows::RequestProductionApproval::KIND,
+                                    reason: Agents::Workflows::RequestProductionApproval::KIND)
+      workflow.reload
+    end
+
+    def senza_traccia_del_rilascio
+      have_attributes(
+        autopilot_approved_at: nil, autopilot_approved_by_id: nil, autopilot_started_at: nil,
+        autopilot_completed_at: nil, candidate_verified_at: nil, review_candidate_id: nil,
+        closer_staging_started_at: nil, closer_staging_completed_at: nil, closer_staging_by_host_id: nil,
+        closer_staging_verified_at: nil, closer_staging_next_check_at: nil, closer_staging_checks_count: 0,
+        closer_production_approved_at: nil, closer_production_started_at: nil,
+        closer_production_completed_at: nil, blocked_at: nil, blocked_kind: nil
+      )
+    end
+
+    # AC-1
+    it "prima dello staging: il sì sparisce e il lavoro torna alla scrittura del codice" do
+      approvato!
+
+      expect(reject(mode: :rework)).to be_ok
+
+      expect(workflow.reload).to senza_traccia_del_rilascio
+      expect(workflow.approved_at).to be_present
+      expect(workflow.ready_execution_phase).to eq("autopilot")
+      expect(ticket.reload.status).to eq(in_progress)
+      expect(Ticketing::Event.last.data).to include("mode" => "rework", "approval_withdrawn" => true)
+    end
+
+    it "prima dello staging, senza numero di prova, non chiede niente a GitHub" do
+      approvato!
+      expect(Github::Client).not_to receive(:new)
+
+      expect(reject(mode: :rework)).to be_ok
+    end
+
+    # AC-2, R-2
+    it "dopo la prova in staging: riparte dal codice, senza prova, via libera né numero per la produzione" do
+      in_attesa_del_via_libera!
+      assigned_version(workflow, "closer_production", version: "v0.89.0", sha: "a" * 40)
+      verified_at = workflow.closer_staging_verified_at
+
+      expect(reject(mode: :rework)).to be_ok
+
+      expect(workflow.reload).to senza_traccia_del_rilascio
+      expect(workflow.ready_execution_phase).to eq("autopilot")
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_production")).to be_nil
+      # Il numero di prova già pubblicato avanza; il definitivo resta, perché il codice è già sulla linea
+      # principale con la sua intestazione delle novità (R-1).
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging"))
+        .to have_attributes(version: "v0.89.0-beta.2", landed_at: be_within(1.second).of(verified_at))
+    end
+
+    it "dopo la prova in staging: chiude la prova del rilascio ancora aperta" do
+      in_attesa_del_via_libera!
+      probe = workflow.probes.create!(kind: "deploy_smoke", bound_at: 5.minutes.ago, next_check_at: 1.minute.ago,
+                                      expected: { "version" => "v0.89.0-beta.1", "sha" => "a" * 40 })
+
+      reject(mode: :rework)
+
+      expect(probe.reload.closed_at).to be_present
+      expect(probe.evidence).to include("closed_by" => "human", "reason" => "rejected_for_rework")
+    end
+
+    # AC-3 — the new delivery, verified like any other, stops before a person and nowhere else.
+    it "la nuova consegna aspetta l'approvazione di una persona prima di qualunque rilascio" do
+      in_attesa_del_via_libera!
+      reject(mode: :rework)
+
+      now = Time.current
+      workflow.reload.update!(autopilot_started_at: now, autopilot_completed_at: now, candidate_verified_at: now)
+
+      expect(workflow.ready_execution_phase).to be_nil
+      expect(workflow.phase).to eq("awaiting_autopilot_approval")
+      expect(Agents::Workflows::PhaseResolver.waiting_on_you?(workflow.phase)).to be(true)
+      expect(Agents::Workflow.where(id: workflow.id)
+                             .pick(Arel.sql(Agents::Workflow::READY_EXECUTION_PHASE_SQL))).to be_nil
+
+      # Only a person's yes moves it on, and only to the staging run.
+      expect(Agents::Workflows::ApproveAutopilot.call(workflow:, actor:)).to be_ok
+      expect(workflow.reload.ready_execution_phase).to eq("closer_staging")
+    end
+
+    # R-2, CYRA-1367 — a stable tag already published never moves: the new release takes the next free patch,
+    # and no heading on the main line names that number yet.
+    it "con la versione definitiva già pubblicata, il nuovo rilascio prende il numero libero dopo" do
+      in_attesa_del_via_libera!
+      versioni_uscite("v0.88.0", "v0.89.0-beta.1", "v0.89.0")
+
+      expect(reject(mode: :rework)).to be_ok
+
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging"))
+        .to have_attributes(version: "v0.89.1-beta.1", landed_at: nil)
+    end
+
+    # The checks are made again under the locks: a release claimed after the first look wins, and nothing changes.
+    it "un rilascio preso in carico fra il primo controllo e il lock: non cambia niente" do
+      in_attesa_del_via_libera!
+      allow(workflow).to receive(:lock!).and_wrap_original do |original, *args|
+        create(:agent_attempt, workflow:, phase: "closer_staging", status: :running)
+        original.call(*args)
+      end
+
+      result = reject(mode: :rework)
+
+      expect(result.error.code).to eq("R409-WORKFLOW-021")
+      expect(ticket.reload.status).to eq(in_review)
+      expect(workflow.reload).to have_attributes(autopilot_approved_at: be_present,
+                                                 closer_staging_verified_at: be_present)
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
+        .to eq("v0.89.0-beta.1")
+    end
+
+    # Two people (or two clicks) rejecting at once: the second finds the ticket already out of review.
+    it "un secondo rifiuto arrivato insieme al primo non rifà niente" do
+      in_attesa_del_via_libera!
+      allow(ticket).to receive(:lock!).and_wrap_original do |original, *args|
+        Ticketing::Ticket.where(id: ticket.id).update_all(status_id: in_progress.id)
+        original.call(*args)
+      end
+
+      expect { @result = reject(mode: :rework) }.not_to change(Ticketing::Event, :count)
+
+      expect(@result.error.code).to eq("R422-TICKET-006")
+      expect(workflow.reload).to have_attributes(autopilot_approved_at: be_present,
+                                                 closer_staging_verified_at: be_present)
+    end
+
+    # R-3 — only a person's Unblock lifts a safety stop.
+    it "su una lavorazione ferma per sicurezza non cambia niente" do
+      approvato!
+      Agents::Workflows::SafetyStop.call(workflow:, reason: "push forzato su main", actor_name: "host")
+
+      result = reject(mode: :rework)
+
+      expect(result).to be_err
+      expect(result.error.code).to eq("R409-WORKFLOW-020")
+      expect(ticket.reload.status).to eq(in_review)
+      expect(workflow.reload).to have_attributes(blocked_kind: Agents::Workflows::SafetyStop::KIND,
+                                                 autopilot_approved_at: be_present)
+    end
+
+    it "con una macchina che sta rilasciando non cambia niente" do
+      approvato!
+      create(:agent_attempt, workflow:, phase: "closer_staging", status: :running)
+
+      result = reject(mode: :rework)
+
+      expect(result).to be_err
+      expect(result.error.code).to eq("R409-WORKFLOW-021")
+      expect(ticket.reload.status).to eq(in_review)
+      expect(workflow.reload.autopilot_approved_at).to be_present
+    end
+
+    it "con le versioni del deposito illeggibili non cambia niente" do
+      in_attesa_del_via_libera!
+      allow(Github::Client.new).to receive(:tags).and_raise(Github::Client::Error.new("giù", code: "R502-GITHUB-001"))
+
+      result = reject(mode: :rework)
+
+      expect(result).to be_err
+      expect(result.error.code).to eq("R409-WORKFLOW-008")
+      expect(ticket.reload.status).to eq(in_review)
+      expect(workflow.reload.closer_staging_verified_at).to be_present
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
+        .to eq("v0.89.0-beta.1")
+    end
+
+    it "tutto in una transazione: se l'evento fallisce, il sì e il rilascio restano" do
+      in_attesa_del_via_libera!
+      allow(Ticketing::RecordActivity).to receive(:call).and_raise(ActiveRecord::RecordInvalid)
+
+      expect { reject(mode: :rework) }.to raise_error(ActiveRecord::RecordInvalid)
+
+      expect(ticket.reload.status).to eq(in_review)
+      expect(workflow.reload).to have_attributes(autopilot_approved_at: be_present,
+                                                 closer_staging_verified_at: be_present,
+                                                 blocked_kind: Agents::Workflows::RequestProductionApproval::KIND)
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
+        .to eq("v0.89.0-beta.1")
+    end
+
+    # Open point of the plan: setting it aside after the yes starts no machine.
+    it "messo da parte dopo il sì: nessuna macchina riparte" do
+      in_attesa_del_via_libera!
+      probe = workflow.probes.create!(kind: "deploy_smoke", bound_at: 5.minutes.ago, next_check_at: 1.minute.ago,
+                                      expected: { "version" => "v0.89.0-beta.1", "sha" => "a" * 40 })
+      before = workflow.reload.attributes
+
+      expect { expect(reject(mode: :hold)).to be_ok }.not_to change(Agents::Attempt, :count)
+
+      expect(workflow.reload.attributes).to eq(before)
+      expect(workflow.ready_execution_phase).to be_nil
+      expect(probe.reload.closed_at).to be_nil
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
+        .to eq("v0.89.0-beta.1")
+      expect(Ticketing::Event.last.data).not_to have_key("approval_withdrawn")
+    end
+  end
+
   it "su un ticket senza lavorazione automatica il rifiuto resta quello di prima" do
     plain = create(:ticket, organization: org, project: project, status: in_review)
 
