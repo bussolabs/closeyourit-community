@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.261.4] - 2026-11-30
+
+### Security
+
+- **Interrompere una risposta di CloseYourIt AI non la rende gratis.** Se una risposta a pezzi finisce senza il conteggio del server AI, la chiave paga una stima: un token ogni 4 caratteri della domanda e del testo già consegnato, ragionamento compreso. Quando il conteggio esatto arriva si usa quello. Una richiesta rifiutata dal server AI non costa token. (CYRA-1207)
+
 ## [0.261.3] - 2026-11-30
 
 ### Security
