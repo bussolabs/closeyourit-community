@@ -20,18 +20,42 @@ RSpec.describe Coworkers::Slack do
     end
   end
 
-  describe ".thread_text" do
-    it "reads only the people's messages of the thread" do
-      configure
+  # CYRA-1204 — the thread is context: other people's messages, or a thread Slack did not return whole, make it untrusted.
+  describe ".thread" do
+    def replies(messages, **extra)
       stub_request(:post, "https://slack.com/api/conversations.replies")
         .with(headers: { "Authorization" => "Bearer xoxb-test" }, body: { channel: "C1", ts: "1.1", limit: 20 }.to_json)
-        .to_return(body: { ok: true, messages: [ { text: "Checkout is down" }, { text: "Bot echo", bot_id: "B1" }, { text: "Since 9am" } ] }.to_json)
-      expect(described_class.thread_text(channel: "C1", thread_ts: "1.1")).to eq("Checkout is down\nSince 9am")
+        .to_return(body: { ok: true, messages: messages }.merge(extra).to_json)
     end
 
-    it "calls nothing and reads an empty thread when Slack is not configured" do
+    def thread = described_class.thread(channel: "C1", thread_ts: "1.1", user: "U1", skip_ts: "1.3")
+
+    before { configure }
+
+    it "reads the people's messages without the one that called the Puck, and marks another person's" do
+      replies([ { user: "U2", ts: "1.1", text: "Checkout is down" }, { bot_id: "B1", ts: "1.2", text: "Bot echo" },
+                { user: "U1", ts: "1.3", text: "Puck, what now?" } ])
+      expect(thread).to eq("text" => "Checkout is down", "untrusted" => true)
+    end
+
+    it "trusts a thread only the caller wrote in" do
+      replies([ { user: "U1", ts: "1.1", text: "Checkout is down" }, { user: "U1", ts: "1.2", text: "Since 9am" } ])
+      expect(thread).to eq("text" => "Checkout is down\nSince 9am", "untrusted" => false)
+    end
+
+    it "does not trust a thread Slack returned only in part" do
+      replies([ { user: "U1", ts: "1.1", text: "Checkout is down" } ], has_more: true)
+      expect(thread).to include("untrusted" => true)
+    end
+
+    it "does not trust a thread Slack refused to return" do
+      stub_request(:post, "https://slack.com/api/conversations.replies").to_return(body: { ok: false, error: "not_in_channel" }.to_json)
+      expect(thread).to eq("text" => "", "untrusted" => true)
+    end
+
+    it "calls nothing and does not trust the thread when Slack is not configured" do
       configure(token: nil)
-      expect(described_class.thread_text(channel: "C1", thread_ts: "1.1")).to eq("")
+      expect(thread).to eq("text" => "", "untrusted" => true)
       expect(a_request(:post, /slack\.com/)).not_to have_been_made
     end
   end

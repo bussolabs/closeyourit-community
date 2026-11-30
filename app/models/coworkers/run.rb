@@ -37,6 +37,15 @@ module Coworkers
     def active? = status.in?(%w[queued running])
     def requester = account || puck.account
 
+    # Other people's words reach the model: from this run's Slack thread, or from an older run whose saved
+    # request still has its thread pasted in, here or in the history the model reads. A task approved from
+    # such an answer was drafted from them too (CYRA-1204).
+    def untrusted_thread?
+      inputs = [ input, *Array(context["history"]).map { |turn| turn["input"] } ]
+      context.dig("thread", "untrusted") == true || inputs.any? { |text| text.to_s.include?(Coworkers::Slack::LEGACY_THREAD) } ||
+        proposal_run&.untrusted_thread? == true
+    end
+
     # Stopping a run stops the work it handed to other Puckies too (CYRA-1024).
     def request_stop!
       update!(stop_requested: true) if active?

@@ -11,7 +11,9 @@ module Coworkers
 
     def self.allow?(proposal)
       run = proposal.coworkers_run
-      action = { instructions: run.puck.instructions.first(4000), request: run.input.first(4000), action: proposal.payload }
+      # Only what the caller wrote: the Slack thread is kept apart, and an older run's pasted thread is cut (CYRA-1204).
+      request = run.input.to_s.split(Slack::LEGACY_THREAD, 2).first.to_s
+      action = { instructions: run.puck.instructions.first(4000), request: request.first(4000), action: proposal.payload }
       verdict = Ai::Llm::Client.new.generate_content(system: SYSTEM, contents: [ { role: "user", parts: [ { text: action.to_json } ] } ],
                                                      response_schema: SCHEMA, deadline_seconds: 30)
       verdict.is_a?(Hash) && verdict["verdict"] == "allow"

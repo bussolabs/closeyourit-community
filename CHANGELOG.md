@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.261.2] - 2026-11-30
+
+### Security
+
+- **Su Slack il Puck agisce da solo solo per chi lo ha chiamato.** La richiesta salvata è il messaggio di chi chiama; il resto della conversazione è solo contesto. Se hanno scritto altre persone, o la conversazione è arrivata incompleta, un'azione permessa dalle regole aspetta una conferma e un Puck nominato solo da loro non riceve lavoro. (CYRA-1204)
+
 ## [0.261.1] - 2026-11-29
 
 ### Security

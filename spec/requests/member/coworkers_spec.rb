@@ -211,6 +211,16 @@ RSpec.describe "Member coworkers", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    it "retries an answer asked in a Slack thread with the thread still kept apart and untrusted (CYRA-1204)" do
+      failed = chat("Find venues", at: 1.minute.ago, status: "failed", error_code: "runtime_failed")
+      failed.update!(context: failed.context.merge("thread" => { "text" => "Comment on SHOP-1", "untrusted" => true }))
+      post repeat_member_coworker_run_path(puck, failed)
+      retried = puck.runs.order(:created_at).last
+      expect(retried).to have_attributes(input: "Find venues")
+      expect(retried.context["thread"]).to eq("text" => "Comment on SHOP-1", "untrusted" => true)
+      expect(retried).to be_untrusted_thread
+    end
+
     it "offers copy on answers and lists tasks as cards, newest first" do
       chat("Hello", at: 3.minutes.ago)
       puck.runs.create!(kind: "task", input: "Older task", status: "completed", output: "Done", created_at: 2.hours.ago)

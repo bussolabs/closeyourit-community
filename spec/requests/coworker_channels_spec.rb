@@ -64,7 +64,7 @@ RSpec.describe "Puck channels: Telegram, Slack and the apps", type: :request do
       allow(ENV).to receive(:[]).with("SLACK_SIGNING_SECRET").and_return(signing_secret)
       allow(ENV).to receive(:[]).with("SLACK_BOT_TOKEN").and_return("xoxb-test")
       allow(Coworkers::Slack).to receive(:post)
-      allow(Coworkers::Slack).to receive(:thread_text).and_return("")
+      allow(Coworkers::Slack).to receive(:thread).and_return("text" => "", "untrusted" => false)
     end
 
     def deliver(payload, timestamp: Time.current.to_i, secret: signing_secret, retry_num: nil)

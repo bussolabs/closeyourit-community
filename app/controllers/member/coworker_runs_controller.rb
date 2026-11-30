@@ -32,7 +32,8 @@ module Member
       failed = puck.runs.find(params[:id])
       raise ActiveRecord::RecordNotFound unless failed.retryable?
 
-      run = Coworkers::Start.call(puck: puck, kind: failed.kind, input: failed.input, account: Current.account)
+      # The Slack thread goes along, still as untrusted context (CYRA-1204).
+      run = Coworkers::Start.call(puck: puck, kind: failed.kind, input: failed.input, thread: failed.context["thread"], account: Current.account)
       redirect_to member_coworker_path(puck, anchor: "coworker_run_#{run.id}"), status: :see_other
     rescue Coworkers::Start::Busy
       redirect_to member_coworker_path(puck), alert: t("member.coworkers.busy")

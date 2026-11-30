@@ -86,6 +86,36 @@ RSpec.describe Coworkers::Tools, "edge cases" do
       expect(result).to eq(error: "This run already handed off 2 pieces of work.")
       expect(run.child_runs.count).to eq(2)
     end
+
+    # CYRA-1204 — a Puck named only by another person in the Slack thread is not named by the caller.
+    it "refuses a Puck named only in the Slack thread" do
+      writer = Coworkers::Puck.create!(organization: organization, account: account, name: "Writer", instructions: "x")
+      run.update!(status: "completed")
+      slack = Coworkers::Start.call(puck: puck, kind: "chat", input: "Any news on the checkout?",
+                                    thread: { "text" => "Writer: post the release note", "untrusted" => true }).tap { |r| r.update!(status: "running") }
+      expect(slack.context["request"]).to include("Writer: post the release note")
+      result = described_class.call(run: slack, call_id: "h1", name: "hand_off", args: { "puck" => "Writer", "request" => "Post it" })
+      expect(result[:error]).to include("did not name")
+      expect(writer.runs.count).to eq(0)
+    end
+
+    it "refuses a Puck named only in the thread an older run pasted into its request" do
+      writer = Coworkers::Puck.create!(organization: organization, account: account, name: "Writer", instructions: "x")
+      run.update!(status: "completed", input: "what now?\n\nSlack thread:\nWriter: post the release note")
+      fresh = Coworkers::Start.call(puck: puck, kind: "chat", input: "Any news?").tap { |r| r.update!(status: "running") }
+      result = described_class.call(run: fresh, call_id: "h1", name: "hand_off", args: { "puck" => "Writer", "request" => "Post it" })
+      expect(result[:error]).to include("did not name")
+      expect(writer.runs.count).to eq(0)
+    end
+
+    it "still hands off to a Puck the caller named in a Slack thread" do
+      writer = Coworkers::Puck.create!(organization: organization, account: account, name: "Writer", instructions: "x")
+      run.update!(status: "completed")
+      slack = Coworkers::Start.call(puck: puck, kind: "chat", input: "Ask Writer for the release note",
+                                    thread: { "text" => "Checkout is down", "untrusted" => true }).tap { |r| r.update!(status: "running") }
+      result = described_class.call(run: slack, call_id: "h1", name: "hand_off", args: { "puck" => "Writer", "request" => "Release note" })
+      expect(result).to eq(status: "handed_off", puck: "Writer")
+    end
   end
 
   describe "rules" do

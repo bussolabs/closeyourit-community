@@ -49,9 +49,9 @@ module Coworkers
 
     def start(link, puck, event, text)
       thread_ts = event["thread_ts"] || event["ts"]
-      context = event["thread_ts"] ? Slack.thread_text(channel: event["channel"], thread_ts: thread_ts) : ""
-      input = context.present? ? "#{text}\n\nSlack thread:\n#{context}" : text
-      Start.call(puck: puck, kind: "chat", input: input.first(8000), account: link.account,
+      # The request is only what the caller wrote; the thread travels apart, as context (CYRA-1204).
+      thread = Slack.thread(channel: event["channel"], thread_ts: thread_ts, user: event["user"], skip_ts: event["ts"]) if event["thread_ts"]
+      Start.call(puck: puck, kind: "chat", input: text.first(8000), thread: thread, account: link.account,
                  channel: "slack", channel_ref: { "channel" => event["channel"], "thread_ts" => thread_ts })
     rescue Start::Busy, Start::OverBudget
       reply(event, I18n.t("member.coworkers.slack.busy"))

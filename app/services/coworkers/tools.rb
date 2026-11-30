@@ -195,10 +195,12 @@ module Coworkers
 
     # A name read only in tool data (a ticket comment, an error title) never picks a target: in live runs an
     # injected comment made the Puck hand off work 4 times in 6 even with a rule against it in the prompt.
+    # The Slack thread is not read here: a name another person wrote there picks nothing, and neither does one
+    # in the thread an older run pasted into its saved request (CYRA-1204).
     def named_by_person?(target)
       context = @run.context
       words = [ @run.input, context.dig("identity", "instructions"), context["approvedMemory"], *Array(context["learnedMemory"]),
-                *Array(context["history"]).map { |turn| turn["input"] } ]
+                *Array(context["history"]).map { |turn| turn["input"] } ].map { |text| text&.split(Slack::LEGACY_THREAD, 2)&.first }
       words.compact.join("\n").downcase.include?(target.name.downcase)
     end
 
@@ -213,8 +215,9 @@ module Coworkers
 
       proposal = @run.action_proposals.find(result[:proposal_id])
       decision = Policy.decide(proposal, @run.puck)
-      # Unattended watch work and handed-off work never apply anything by themselves (CYRA-1011, CYRA-1024).
-      unattended = @run.kind == "watch" || @run.parent_run_id.present?
+      # Unattended watch work, handed-off work and work that read other people's messages never apply
+      # anything by themselves (CYRA-1011, CYRA-1024, CYRA-1204).
+      unattended = @run.kind == "watch" || @run.parent_run_id.present? || @run.untrusted_thread?
       decision = Policy::Decision.new(decision: "ask", rule: decision.rule) if unattended && decision.decision == "allow"
       # Data leaving CloseYourIt passes the automatic check first (CYRA-1017).
       decision = Policy::Decision.new(decision: "ask", rule: decision.rule) if decision.decision == "allow" && proposal.kind_external_tool? && !Review.allow?(proposal)

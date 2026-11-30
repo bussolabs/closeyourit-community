@@ -5,7 +5,7 @@ module Coworkers
     class OverBudget < StandardError; end
 
     def self.call(puck:, kind:, input: nil, proposal_run: nil, schedule: nil, slot_at: nil, account: nil, parent_run: nil,
-                  channel: "web", channel_ref: {})
+                  channel: "web", channel_ref: {}, thread: nil)
       account ||= puck.account
       superseded = []
       # A savepoint: a duplicate schedule slot must not abort the caller's transaction (CYRA-1001).
@@ -30,7 +30,7 @@ module Coworkers
                           account: account, parent_run: parent_run, channel: channel, channel_ref: channel_ref,
                           tokens_reserved: Limits.tokens(kind),
                           # Who is asking: without it "my tickets" had no owner and the Puck said none were assigned.
-                          context: puck.context_for(kind, input, scope: scope).merge(person: { name: (account || puck.account).name }))
+                          context: puck.context_for(kind, input, scope: scope, thread: thread).merge(person: { name: (account || puck.account).name }))
       end
       superseded.each(&:publish)
       ExecuteJob.perform_later(run.id) unless Coworkers.remote?

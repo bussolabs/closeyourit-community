@@ -51,10 +51,19 @@ module Coworkers
       call("chat.postEphemeral", channel: channel, user: user, text: text.to_s.first(3000))
     end
 
-    # The thread a mention lives in, so the Puck reads the discussion it was called into.
-    def self.thread_text(channel:, thread_ts:)
+    # Before CYRA-1204 the thread was pasted into the saved request after this line: older runs still carry it.
+    LEGACY_THREAD = "\n\nSlack thread:\n".freeze
+
+    # The thread a mention lives in, so the Puck reads the discussion it was called into. The message that
+    # called it is left out. The thread is untrusted when someone else wrote in it or Slack did not return
+    # all of it: then nothing the Puck proposes applies by itself (CYRA-1204).
+    def self.thread(channel:, thread_ts:, user:, skip_ts:)
       data = call("conversations.replies", channel: channel, ts: thread_ts, limit: 20)
-      Array(data && data["messages"]).filter_map { |message| message["text"] if message["bot_id"].nil? }.join("\n").last(4000)
+      return { "text" => "", "untrusted" => true } unless data.is_a?(Hash) && data["ok"] && data["messages"].is_a?(Array)
+
+      people = data["messages"].select { |message| message["bot_id"].nil? && message["ts"] != skip_ts }
+      others = people.any? { |message| message["user"] != user }
+      { "text" => people.map { |message| message["text"] }.join("\n").last(4000), "untrusted" => others || data["has_more"] == true }
     end
 
     def self.call(method, body)
