@@ -12,7 +12,11 @@ module Agents
 
     PHASES = %w[closer_staging closer_production].freeze
 
-    belongs_to :workflow, class_name: "Agents::Workflow"
+    # CYRA-1331 — il numero sopravvive alla sua lavorazione e al suo ticket: quando l'una o l'altro
+    # sparisce il database svuota il legame e tiene la riga. Resta del progetto (il repository), e un
+    # numero staccato conta sempre come già preso.
+    belongs_to :workflow, class_name: "Agents::Workflow", optional: true
+    belongs_to :ticket, class_name: "Ticketing::Ticket", optional: true
     belongs_to :github_repository, class_name: "Github::Repository"
 
     validates :execution_phase, inclusion: { in: PHASES }
@@ -23,5 +27,8 @@ module Agents
     validates :sha, format: { with: /\A[0-9a-f]{40}\z/ }, allow_nil: true
 
     scope :for_phase, ->(phase) { where(execution_phase: phase) }
+    # I numeri di ALTRE lavorazioni, compresi quelli staccati: `where.not(workflow:)` scarterebbe le
+    # righe senza lavorazione (NULL non è mai diverso da niente in SQL) e ne ridarebbe il nome.
+    scope :not_of, ->(workflow) { where("agents_release_assignments.workflow_id IS DISTINCT FROM ?", workflow.id) }
   end
 end

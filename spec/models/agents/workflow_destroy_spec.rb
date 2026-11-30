@@ -50,6 +50,37 @@ RSpec.describe Agents::Workflow, "distruzione a cascata" do
     end
   end
 
+  # CYRA-1331 — AC-1: una lavorazione annullata dopo la prova in staging ha il suo numero di versione,
+  # e la sua FK rifiutava la cancellazione (PG::ForeignKeyViolation, 500). Il numero ora resta.
+  context "quando la lavorazione annullata dopo la prova ha il suo numero di versione" do
+    let!(:repository) { create(:github_repository, project:) }
+    let!(:numero) { assigned_version(workflow, "closer_staging", version: "v1.4.3-beta.1") }
+
+    before do
+      piano = crea_piano(1)
+      candidato = create(:agent_delivery_candidate, workflow: workflow, attempt: attempt)
+      workflow.update_columns(frozen_plan_id: piano.id, review_candidate_id: candidato.id,
+                              closer_staging_completed_at: 1.hour.ago, closer_staging_verified_at: 50.minutes.ago,
+                              cancelled_at: 10.minutes.ago)
+    end
+
+    it "il ticket si cancella e il numero resta al progetto" do
+      expect { ticket.destroy! }.not_to raise_error
+
+      expect(Ticketing::Ticket.where(id: ticket.id)).to be_empty
+      expect(Agents::Workflow.where(id: workflow.id)).to be_empty
+      expect(numero.reload).to have_attributes(workflow_id: nil, ticket_id: nil, version: "v1.4.3-beta.1",
+                                               github_repository_id: repository.id)
+    end
+
+    it "la sola lavorazione si cancella e il numero resta sul ticket" do
+      expect { workflow.destroy! }.not_to raise_error
+
+      expect(numero.reload).to have_attributes(workflow_id: nil, ticket_id: ticket.id)
+      expect(ticket.reload.agent_release_assignments).to contain_exactly(numero)
+    end
+  end
+
   it "un ticket che nessun agente ha mai toccato continua a cancellarsi" do
     pulito = create(:ticket, organization: organization, project: project)
     expect { pulito.destroy! }.not_to raise_error

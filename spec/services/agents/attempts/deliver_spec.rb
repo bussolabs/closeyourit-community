@@ -1715,6 +1715,19 @@ RSpec.describe Agents::Attempts::Deliver do
       expect(result.error.code).to eq("R409-ATTEMPT-005")
     end
 
+    # CYRA-1331 — un numero staccato (la sua lavorazione è stata eliminata) non è di nessuna lavorazione:
+    # lo stesso nome non fa passare la consegna di un'altra.
+    it "un numero staccato con lo stesso nome non vale come assegnazione" do
+      altro = create(:ticket, organization:, project:, with_agent_workflow: true)
+      staccato = assigned_version(altro.agent_workflow, "closer_staging", version: "v0.30.0-beta.1")
+      altro.agent_workflow.destroy!
+
+      _scope, result = consegna_staging(tag: "v0.30.0-beta.1", assegnato: nil)
+
+      expect(staccato.reload.workflow_id).to be_nil
+      expect(result.error.code).to eq("R409-ATTEMPT-005")
+    end
+
     # Uno stato che non pubblica niente non ha un numero da confrontare: pretenderlo lo boccerebbe
     # per una prova che non poteva portare.
     it "uno stato che non rilascia non ha niente da confrontare" do

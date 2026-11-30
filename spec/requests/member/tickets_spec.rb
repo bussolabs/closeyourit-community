@@ -1375,6 +1375,21 @@ RSpec.describe "Member::Tickets", type: :request do
       expect(response).to redirect_to(member_tickets_path)
     end
 
+    # CYRA-1331 — AC-1: una lavorazione annullata dopo la prova in staging tiene il suo numero di versione,
+    # che rispondeva 500 (PG::ForeignKeyViolation). Ora il ticket si cancella e il numero resta al progetto.
+    it "admin elimina un ticket la cui lavorazione annullata ha un numero di versione" do
+      sign_in(admin)
+      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      create(:github_repository, project:)
+      numero = assigned_version(ticket.agent_workflow, "closer_staging", version: "v1.4.3-beta.1")
+      ticket.agent_workflow.update_columns(closer_staging_verified_at: 1.hour.ago, cancelled_at: 10.minutes.ago)
+
+      expect { delete member_ticket_path(ticket), params: { confirm: "1" } }.to change(Ticketing::Ticket, :count).by(-1)
+
+      expect(response).to redirect_to(member_tickets_path)
+      expect(numero.reload).to have_attributes(workflow_id: nil, ticket_id: nil, version: "v1.4.3-beta.1")
+    end
+
     it "membro → redirect, ticket resta" do
       sign_in(member)
       ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)

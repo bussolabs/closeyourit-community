@@ -55,5 +55,15 @@ RSpec.describe Projects::Moves::Github do
       expect(candidate.reload.repository_id).to be_nil
       expect(Agents::ReleaseAssignment.where(github_repository_id: repository.id)).to be_empty
     end
+
+    # CYRA-1331 — a number whose run and ticket are gone still belongs to the project's repository.
+    it "counts and deletes the numbers whose run is gone too" do
+      Agents::ReleaseAssignment.create!(workflow: nil, ticket: nil, github_repository: repository,
+                                        execution_phase: "closer_staging", version: "0.9.0")
+
+      expect(described_class.preview(subject_)).to include({ table: "agents_release_assignments", count: 2 })
+      described_class.apply!(subject_)
+      expect(Agents::ReleaseAssignment.where(github_repository_id: repository.id)).to be_empty
+    end
   end
 end

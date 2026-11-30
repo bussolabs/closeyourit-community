@@ -31,6 +31,13 @@ module Agents
                foreign_key: :ticket_id,
                inverse_of: :ticket,
                dependent: nil
+      # CYRA-1331 — i numeri di versione dati alle lavorazioni del ticket. Cancellarlo non li elimina:
+      # la FK svuota il legame e il numero resta al progetto, perché il nome non torni libero.
+      has_many :agent_release_assignments,
+               class_name: "Agents::ReleaseAssignment",
+               foreign_key: :ticket_id,
+               inverse_of: :ticket,
+               dependent: nil
       has_many :agent_ticket_queue_deferrals,
                class_name: "Agents::TicketQueueDeferral",
                foreign_key: :ticket_id,

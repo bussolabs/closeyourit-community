@@ -55,7 +55,7 @@ module Agents
           computed = Result.ok(computed.value.merge(version: settled_version(repository, computed.value)))
 
           Result.ok(Agents::ReleaseAssignment.create!(
-                      workflow: @workflow, github_repository: repository,
+                      workflow: @workflow, ticket: @workflow.ticket, github_repository: repository,
                       execution_phase: @execution_phase, version: version_number(repository, computed.value),
                       sha:, baseline_tag: computed.value[:baseline_tag]
                     ))
@@ -101,11 +101,14 @@ module Agents
       # CYRA-1065 — staging numbers other workflows of this repository already merged to main: without a
       # staging channel no tag records them, and only this tells that their heading is already there.
       # CYRA-1030 — a number sent back to staging stays merged while its new staging runs.
+      # CYRA-1331 — a number whose run is gone counts as merged: nothing says it is not, and skipping a
+      # name is safer than giving out one already published.
       def released_sibling_versions(repository)
         Agents::ReleaseAssignment.for_phase("closer_staging")
-                                 .where(github_repository: repository).where.not(workflow: @workflow)
-                                 .joins(:workflow)
-                                 .where("agents_workflows.closer_staging_completed_at IS NOT NULL " \
+                                 .where(github_repository: repository).not_of(@workflow)
+                                 .left_joins(:workflow)
+                                 .where("agents_release_assignments.workflow_id IS NULL " \
+                                        "OR agents_workflows.closer_staging_completed_at IS NOT NULL " \
                                         "OR agents_release_assignments.landed_at IS NOT NULL")
                                  .pluck(:version).map { |version| parse(version.sub(/-beta\.\d+\z/, "")) }
       end
@@ -118,10 +121,11 @@ module Agents
       # Staging numbers of OTHER workflows of this repository that are above the last stable tag, i.e.
       # still waiting for their production release. CYRA-1031 — cancelled workflows count too: their
       # beta tag and CHANGELOG section may already be published, and cancelling takes neither back.
+      # CYRA-1331 — nor does destroying the run or the ticket: a number without its run counts too.
       def pending_versions(repository, baseline_tag)
         floor = baseline_tag ? parse(baseline_tag) : [ 0, 0, 0 ]
         Agents::ReleaseAssignment.for_phase("closer_staging")
-                                 .where(github_repository: repository).where.not(workflow: @workflow)
+                                 .where(github_repository: repository).not_of(@workflow)
                                  .pluck(:version)
                                  .map { |version| parse(version.sub(/-beta\.\d+\z/, "")) }
                                  .select { |version| (version <=> floor) == 1 }

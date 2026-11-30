@@ -95,5 +95,21 @@ RSpec.describe AgentLeaseSerializer do
 
       expect(json["release"]).to be_nil
     end
+
+    # CYRA-1331 — un numero staccato (la sua lavorazione è stata eliminata) non ha lavorazione: un ticket
+    # senza lavorazione che lo cercasse per `workflow_id: nil` riceverebbe il numero di un altro ticket.
+    it "resta nullo su un ticket senza lavorazione, anche se esiste un numero staccato" do
+      altro = create(:ticket, organization:, project:, with_agent_workflow: true)
+      repository = project.github_repository || create(:github_repository, project:)
+      Agents::ReleaseAssignment.create!(workflow: altro.agent_workflow, ticket: altro, github_repository: repository,
+                                        execution_phase: "closer_staging", version: "v1.4.3-beta.1")
+      altro.agent_workflow.destroy!
+      lease = lease_for("closer_staging", on: create(:ticket, organization:, project:))
+
+      json = JSON.parse(described_class.new(lease.reload).serialize)
+
+      expect(lease.ticket.agent_workflow).to be_nil
+      expect(json["release"]).to be_nil
+    end
   end
 end

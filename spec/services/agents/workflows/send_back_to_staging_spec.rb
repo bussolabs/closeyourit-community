@@ -100,6 +100,34 @@ RSpec.describe Agents::Workflows::SendBackToStaging do
       expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
         .to eq("v0.89.4-beta.1")
     end
+
+    # CYRA-1331 — filter 4: a number whose run was destroyed (restart, deleted ticket) still holds its patch.
+    it "skips a patch held by a number whose run is gone" do
+      altro = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true).agent_workflow
+      staccato = assigned_version(altro, "closer_staging", version: "v0.89.1-beta.1")
+      altro.destroy!
+      workflow = ferma_in_produzione
+
+      described_class.call(workflow:, actor: cto)
+
+      expect(staccato.reload.workflow_id).to be_nil
+      expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
+        .to eq("v0.89.2-beta.1")
+    end
+  end
+
+  # CYRA-1331 — the run's own lookups never pick a detached number of the same repository.
+  it "advances its own staging number, not a detached one" do
+    altro = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true).agent_workflow
+    staccato = assigned_version(altro, "closer_staging", version: "v0.90.0-beta.1")
+    altro.destroy!
+    workflow = ferma_in_produzione
+
+    described_class.call(workflow:, actor: cto)
+
+    expect(staccato.reload.version).to eq("v0.90.0-beta.1")
+    expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
+      .to eq("v0.89.0-beta.2")
   end
 
   it "salta un numero di prova già preso nello stesso repository" do

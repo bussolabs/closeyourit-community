@@ -4,6 +4,7 @@ module Agents
   module Workflows
     # CYRA-1070 — a cancelled run is replaced by a new one that starts from triage, as when the ticket
     # is born. One workflow per ticket (unique index), so the cancelled one goes; the ticket history keeps the cancel.
+    # CYRA-1331 — its release number stays, kept by the ticket alone: the new run gets a new one at release.
     class Restart < ApplicationService
       include ConcludedTicketGate
 

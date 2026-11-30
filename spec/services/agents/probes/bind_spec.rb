@@ -88,4 +88,16 @@ RSpec.describe Agents::Probes::Bind do
 
     expect(described_class.call(workflow:)).to be_err
   end
+
+  # CYRA-1331 — un numero staccato (la sua lavorazione è stata eliminata) non è il numero di questa.
+  it "un numero staccato di un'altra lavorazione non vale come il suo" do
+    congela_piano!(workflow, kind: "deploy_smoke", environment_id: 42)
+    Agents::ReleaseAssignment.delete_all
+    altro = create(:ticket, organization:, project:, with_agent_workflow: true)
+    assigned_version(altro.agent_workflow, "closer_production", version: "v0.31.0", sha: sealed_sha)
+    altro.agent_workflow.destroy!
+
+    expect(described_class.call(workflow:)).to be_err
+    expect(workflow.probes).to be_empty
+  end
 end

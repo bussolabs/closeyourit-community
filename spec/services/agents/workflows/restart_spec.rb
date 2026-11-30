@@ -27,6 +27,20 @@ RSpec.describe Agents::Workflows::Restart do
     expect(fresh.ready_execution_phase).to eq("triage")
   end
 
+  # CYRA-1331 — AC-1: a run cancelled after its staging release holds a release number, whose foreign key
+  # refused the destroy (500). The number stays, kept by the ticket; the new run gets a new one at release.
+  it "restarts a run that already holds a release number, keeping the number on the ticket" do
+    create(:github_repository, project:)
+    numero = assigned_version(workflow, "closer_staging", version: "v1.4.3-beta.1")
+    workflow.update_columns(closer_staging_completed_at: 1.hour.ago, closer_staging_verified_at: 50.minutes.ago)
+
+    result = described_class.call(workflow:, actor: owner)
+
+    expect(result).to be_ok
+    expect(numero.reload).to have_attributes(workflow_id: nil, ticket_id: ticket.id, version: "v1.4.3-beta.1")
+    expect(Agents::ReleaseAssignment.where(workflow: ticket.reload.agent_workflow)).to be_empty
+  end
+
   it "refuses a run that is not cancelled" do
     workflow.update!(cancelled_at: nil)
 

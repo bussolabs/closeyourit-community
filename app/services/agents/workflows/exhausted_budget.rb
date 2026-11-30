@@ -130,9 +130,9 @@ module Agents
       # An approved delivery is past the point where starting over means anything: the code is written
       # and a person said yes to it, so planning it again from scratch would throw that away, and
       # setting it aside would send a ticket back to the backlog whose code is already on the main
-      # line. Those attempts ran out on a release, and a release is looked at, not redone. The
-      # structure says the same: from here the run owns its release number, which must outlive even a
-      # cancel (CYRA-1031) and whose foreign key refuses to let the run be destroyed.
+      # line. Those attempts ran out on a release, and a release is looked at, not redone. From here
+      # the run owns its release number, which outlives even a cancel (CYRA-1031); destroying the run
+      # no longer fails on it (CYRA-1331: the number stays, kept by the ticket), but the rule stays.
       def already_releasing?
         @workflow.autopilot_approved_at?
       end

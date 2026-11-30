@@ -129,6 +129,61 @@ RSpec.describe Agents::Releases::Assign do
       .to eq("v1.4.4-beta.1")
   end
 
+  # CYRA-1331 — destroying the run (restart) or the ticket takes back no published tag either: the number
+  # stays, without its run, and still counts. Each of the filters below has its own case.
+  describe "a number whose run is gone" do
+    def staccato(version)
+      altro = create(:ticket, organization:, project:, kind: :bug, with_agent_workflow: true)
+      numero = assigned_version(altro.agent_workflow, "closer_staging", version:)
+      altro.agent_workflow.destroy!
+      numero.reload
+    end
+
+    it "writes the ticket of the run on the new number" do
+      expect(assign("closer_staging").value.ticket).to eq(ticket)
+    end
+
+    it "keeps the number, linked to its ticket alone, when the run is destroyed" do
+      numero = staccato("v1.4.3-beta.1")
+
+      expect(numero).to have_attributes(workflow_id: nil, ticket: be_present, version: "v1.4.3-beta.1")
+    end
+
+    # Filters 1 and 2 — released sibling versions: without its run nothing says it is not merged yet.
+    it "counts as released for the staging numbers below it" do
+      stale = assigned_version(workflow, "closer_staging", version: "v1.4.3-beta.1")
+      staccato("v1.4.4-beta.1")
+
+      expect(assign("closer_staging").value.version).to eq("v1.4.5-beta.1")
+      expect(Agents::ReleaseAssignment.exists?(stale.id)).to be(false)
+    end
+
+    # Filter 3 — pending versions.
+    it "stays taken for the next workflow of the project" do
+      staccato("v1.4.3-beta.1")
+
+      expect(assign("closer_staging").value.version).to eq("v1.4.4-beta.1")
+    end
+
+    # AC-2 — the ticket itself is deleted: the number stays with the project and keeps its name taken.
+    it "stays taken when its ticket is deleted" do
+      altro = create(:ticket, organization:, project:, kind: :bug, with_agent_workflow: true)
+      primo = described_class.call(workflow: altro.agent_workflow, execution_phase: "closer_staging").value
+      altro.destroy!
+
+      expect(primo.reload).to have_attributes(workflow_id: nil, ticket_id: nil, github_repository_id: repository.id)
+      expect(assign("closer_staging").value.version).not_to eq(primo.version)
+      expect(assign("closer_staging").value.version).to eq("v1.4.4-beta.1")
+    end
+
+    # The run's own lookup (idempotence) never takes a detached number for its own.
+    it "is never found as the number of another run" do
+      numero = staccato("v1.4.3-beta.1")
+
+      expect(assign("closer_staging").value.id).not_to eq(numero.id)
+    end
+  end
+
   it "production keeps the number of its own staging release" do
     assign("closer_staging")
     altro = create(:ticket, organization:, project:, kind: :bug, with_agent_workflow: true)

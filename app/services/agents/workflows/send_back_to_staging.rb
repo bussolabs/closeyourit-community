@@ -128,11 +128,12 @@ module Agents
 
       # CYRA-1367 — the stable number stays while its tag is not published. Once published, the next patch
       # nobody uses: no tag (stable or trial) and no other workflow of this repository holding it.
+      # CYRA-1331 — a number whose run is gone still holds its name.
       def free_base(staging, base)
         return base unless @tags.include?(base)
 
         held = Agents::ReleaseAssignment.where(github_repository_id: staging.github_repository_id)
-                                        .where.not(workflow: @workflow).pluck(:version)
+                                        .not_of(@workflow).pluck(:version)
                                         .map { |version| version.sub(/-beta\.\d+\z/, "") }
         used = held + @tags.map { |tag| tag.sub(/-beta\.\d+\z/, "") }
         major, minor, patch = base.delete_prefix("v").split(".").map(&:to_i)

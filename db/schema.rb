@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_29_190100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -631,9 +631,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_190100) do
     t.string "sha"
     t.datetime "updated_at", null: false
     t.string "version", null: false
-    t.uuid "workflow_id", null: false
+    t.uuid "workflow_id"
+    t.uuid "ticket_id"
     t.index ["github_repository_id", "version"], name: "index_agents_release_assignments_version", unique: true
     t.index ["github_repository_id"], name: "index_agents_release_assignments_on_github_repository_id"
+    t.index ["ticket_id"], name: "index_agents_release_assignments_on_ticket_id"
     t.index ["workflow_id", "execution_phase"], name: "index_agents_release_assignments_identity", unique: true
     t.index ["workflow_id"], name: "index_agents_release_assignments_on_workflow_id"
     t.check_constraint "execution_phase::text = ANY (ARRAY['closer_staging'::character varying::text, 'closer_production'::character varying::text])", name: "agents_release_assignments_phase_valida"
@@ -4995,8 +4997,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_29_190100) do
   add_foreign_key "agents_plans", "accounts", column: "approved_by_id", on_delete: :nullify
   add_foreign_key "agents_plans", "agents_attempts", column: "attempt_id", on_delete: :restrict
   add_foreign_key "agents_plans", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_release_assignments", "agents_workflows", column: "workflow_id"
+  add_foreign_key "agents_release_assignments", "agents_workflows", column: "workflow_id", on_delete: :nullify
   add_foreign_key "agents_release_assignments", "github_repositories"
+  add_foreign_key "agents_release_assignments", "ticketing_tickets", column: "ticket_id", on_delete: :nullify
   add_foreign_key "agents_skill_bundles", "organizations", on_delete: :cascade
   add_foreign_key "agents_skill_release_pins", "agents_skill_releases", column: "skill_release_id"
   add_foreign_key "agents_skill_release_pins", "organizations"

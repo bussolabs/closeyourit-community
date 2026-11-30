@@ -19,10 +19,12 @@ class AgentLeaseSerializer < ApplicationSerializer
   # pubblicare. Li ha decisi il server prima che la fase partisse: la macchina li riceve e li esegue.
   # Nullo dove non c'è un rilascio da fare. Additivo: il contratto agent-queue dichiara
   # `lease.additionalProperties: true`, quindi non tocca schema né SHA256SUMS.
+  # CYRA-1331 — senza lavorazione nessun numero: cercare `workflow_id: nil` troverebbe un numero
+  # staccato qualsiasi, magari di un altro ticket.
   attribute(:release) do |lease|
-    assignment = lease.execution_phase.present? &&
-                   Agents::ReleaseAssignment.find_by(workflow_id: lease.ticket.agent_workflow&.id,
-                                                     execution_phase: lease.execution_phase)
+    workflow = lease.ticket.agent_workflow
+    assignment = lease.execution_phase.present? && workflow &&
+                   Agents::ReleaseAssignment.find_by(workflow:, execution_phase: lease.execution_phase)
     { version: assignment.version, sha: assignment.sha } if assignment
   end
 

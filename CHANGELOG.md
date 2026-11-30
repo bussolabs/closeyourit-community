@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.262.1] - 2026-11-30
+
+### Fixed
+
+- **Un ticket con un numero di versione si cancella, e la sua lavorazione annullata si riavvia.** Prima il server rispondeva con un errore. Il numero resta salvato sul ticket, o solo sul progetto se il ticket non c'è più, e nessun'altra lavorazione lo riceve di nuovo. (CYRA-1331)
+
 ## [0.262.0] - 2026-11-30
 
 ### Added

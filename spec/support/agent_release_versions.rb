@@ -30,7 +30,7 @@ module AgentReleaseVersions
   # devono portare QUEL numero: senza la riga, la consegna è rifiutata — ed è il punto.
   def assigned_version(workflow, phase, version:, sha: nil)
     Agents::ReleaseAssignment.create!(
-      workflow:, github_repository: workflow.ticket.project.github_repository,
+      workflow:, ticket: workflow.ticket, github_repository: workflow.ticket.project.github_repository,
       execution_phase: phase, version:, sha:, baseline_tag: "v0.0.1"
     )
   end
