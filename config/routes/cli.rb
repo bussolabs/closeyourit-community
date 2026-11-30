@@ -238,6 +238,9 @@ namespace :cli do
     # "Chiedi ai ticket" (RAG) cross-progetto: fuori da /projects/:id perché la domanda attraversa
     # tutti i ticket visibili al token, come la pagina omologa del sito.
     post "tickets/ask", to: "tickets#ask"
+    # Un ticket dal solo UUID (CYRA-1277): il link della scheda web non porta il progetto, e l'app
+    # iPhone lo apre da lì. Cerca fra tutti i ticket visibili al token, come la scheda del sito.
+    get "tickets/:id", to: "tickets#lookup", as: :ticket_lookup
 
     # Esito delle richieste AI asincrone (il 202 di tickets/ask): finora si leggeva solo dal sito.
     namespace :ai do

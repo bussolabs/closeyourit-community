@@ -81,6 +81,12 @@ RSpec.describe "config/routes" do
       expect(posizione("/(*path)")).to be < posizione_di(:website_root)
     end
 
+    # CYRA-1277 — il documento per Apple sta DOPO il redirect dell'apex: sull'apex rinvia (e l'app
+    # non dichiara l'apex), sugli altri host risponde senza rinvii.
+    it "mette il documento per l'app iPhone dopo il redirect dell'apex" do
+      expect(posizione("/(*path)")).to be < posizione_di(:apple_app_site_association)
+    end
+
     # Il catch-all rende la 404 di prodotto: davanti a una rotta vera se la mangerebbe.
     it "mette il catch-all dell'area utenti dopo ogni altra rotta /member" do
       catch_all = posizione("/member/*path")

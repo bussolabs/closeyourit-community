@@ -29,6 +29,12 @@ end
 # Identità build a runtime (tag/sha/build-time) — usato dallo smoke-test CI (deploy self-verifying).
 get "version" => "version#show", as: :version
 
+# Universal Links dell'app iPhone (CYRA-1277): il documento che Apple scarica per sapere quali link
+# l'app può aprire. Apple non segue rinvii, quindi risponde solo sugli host che non rinviano (www,
+# app): sull'apex vince il redirect qui sopra. Pubblico e senza auth, come /version.
+get ".well-known/apple-app-site-association" => "apple_app_site_association#show",
+    as: :apple_app_site_association, format: false
+
 # Liveness del MOTORE DEI JOB (Solid Queue), distinta da /up che resta liveness PURA dell'app. Servita
 # dal web → indipendente dal worker: a worker fermo vira 503 e un guardiano ESTERNO che la interroga se
 # ne accorge, così l'assenza di controlli non passa più inosservata (CYRA-209). Pubblica e senza auth.

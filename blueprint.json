@@ -12196,7 +12196,19 @@
         "app/controllers/workers_health_controller.rb",
         "app/controllers/recurring_health_controller.rb",
         "app/controllers/embedding_health_controller.rb",
-        "app/controllers/version_controller.rb"
+        "app/controllers/version_controller.rb",
+        "app/controllers/apple_app_site_association_controller.rb"
+      ]
+    },
+    {
+      "id": "val_pr_apple_links",
+      "name": "Link dell'app iPhone",
+      "level": 3,
+      "parent": "val_page_probes",
+      "kind": "step",
+      "summary": "Il documento che Apple legge per sapere quali link apre l'app iPhone: solo la scheda di un ticket. Senza i codici dell'app configurati risponde che non esiste.",
+      "files": [
+        "app/controllers/apple_app_site_association_controller.rb"
       ]
     },
     {

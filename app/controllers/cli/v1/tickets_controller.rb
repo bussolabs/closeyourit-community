@@ -10,8 +10,9 @@ module Cli
     class TicketsController < Cli::V1::BaseController
       include AiEnqueueing
 
-      before_action :set_project!, except: :ask
+      before_action :set_project!, except: %i[ask lookup]
       before_action :set_ticket, only: %i[show update destroy]
+      before_action :set_visible_ticket, only: :lookup
       before_action :reject_mixed_items, only: %i[create update]
 
       def index
@@ -49,6 +50,10 @@ module Cli
         render_ok(TicketSerializer.new(@ticket, params: { guidance: guidance, answered_questions: answered,
                                                           link_previews: previews }))
       end
+
+      # Lo stesso dettaglio di show, dal solo UUID (CYRA-1277): il link della scheda web non porta il
+      # progetto. Un ticket non visibile o di un'altra org è assente, non vietato (vedi set_visible_ticket).
+      def lookup = show
 
       def create
         result = Ticketing::CreateTicket.call(
@@ -115,6 +120,13 @@ module Cli
       # Accetta UUID o code umano ("DRFL-3") via find_ticket! (Cli::V1::BaseController).
       def set_ticket
         @ticket = find_ticket!(@project, params[:id])
+      end
+
+      # Gemello della scheda web (`visible.tickets.find`): lo scope sono i ticket dei progetti visibili al
+      # token nella SUA org, mai una ricerca globale poi filtrata. Fuori scope, UUID inesistente o
+      # malformato → RecordNotFound → lo stesso R404 parola per parola: la risposta non dice se esiste.
+      def set_visible_ticket
+        @ticket = visible_tickets.find(params[:id])
       end
 
       def ticket_params

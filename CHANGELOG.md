@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.262.0] - 2026-11-30
+
+### Added
+
+- **I link ai ticket si possono aprire nell'app iPhone.** Il server pubblica il documento con cui Apple autorizza l'app, solo per la scheda di un ticket: le altre pagine restano nel browser. L'app legge il ticket con gli stessi permessi del sito: un ticket che la persona non vede risponde come uno che non esiste. (CYRA-1277)
+
 ## [0.261.5] - 2026-11-30
 
 ### Fixed
