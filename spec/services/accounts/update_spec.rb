@@ -5,6 +5,7 @@ require "rails_helper"
 RSpec.describe Accounts::Update do
   it "updates display fields while keeping the recovery email unchanged" do
     account = create(:account, name: "Old Name", email: "old@example.com")
+    create(:membership, account: account)
     result = described_class.call(
       account: account,
       attributes: { name: "New Name", handle: "new_handle" }

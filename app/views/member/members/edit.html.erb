@@ -11,6 +11,9 @@
 
     <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
       <div class="p-6">
+        <% if @account.shared_member_identity? %>
+          <%= render(Ui::AlertComponent.new(variant: :info, test_id: "shared-member-identity-notice", class: "mb-5")) { t("member.members.shared_identity_notice") } %>
+        <% end %>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
           <%= render Ui::InputComponent.new(name: "name", label: t("member.members.form.name"), required: true, value: @account.name, test_id: "member-name", error: @errors&.dig(:name)&.first) %>
           <%= render Ui::InputComponent.new(name: "email", type: "email", label: t("member.members.form.email"), readonly: true, value: @account.email, test_id: "member-email", error: @errors&.dig(:email)&.first) %>

@@ -16,6 +16,44 @@ RSpec.describe "Cli::V1::Members", type: :request do
   context "owner (members.manage)" do
     before { create(:membership, account:, organization:, role: :owner) }
 
+    [ false, true ].each do |god|
+      [ { name: "Changed" }, { handle: "changed" }, { name: "Changed", handle: "changed" } ].each do |attributes|
+        it "rejects shared #{attributes.keys.join(" and ")} for an owner with god=#{god}" do
+          account.update!(god: god)
+          target = create(:membership, organization: organization)
+          other = create(:membership, account: target.account)
+          original = target.account.attributes
+
+          patch "/cli/v1/members/#{target.id}", headers: headers, params: attributes
+
+          expect(response).to have_http_status(:unprocessable_content)
+          error = response.parsed_body.fetch("error")
+          expect(error.fetch("message")).to eq(I18n.t("member.members.shared_identity_error"))
+          expect(error.fetch("details").keys).to match_array(attributes.keys.map(&:to_s))
+          expect(other.reload.account.attributes).to eq(original)
+        end
+      end
+    end
+
+    it "accepts normalized equivalent shared names with omitted fields" do
+      target = create(:membership, organization: organization)
+      create(:membership, account: target.account)
+      original = target.account.attributes
+      patch "/cli/v1/members/#{target.id}", headers: headers,
+                                            params: { handle: " #{target.account.handle.upcase} " }
+      expect(response).to have_http_status(:ok)
+      expect(target.account.reload.attributes).to eq(original)
+    end
+
+    it "accepts a shared name that differs only in letter case and keeps the stored one" do
+      target = create(:membership, organization: organization)
+      create(:membership, account: target.account)
+      original = target.account.attributes
+      patch "/cli/v1/members/#{target.id}", headers: headers, params: { name: target.account.name.swapcase }
+      expect(response).to have_http_status(:ok)
+      expect(target.account.reload.attributes).to eq(original)
+    end
+
     it "index → 200 con account_id, email e membership_role" do
       client = create(:account, email: "client@example.com")
       create(:membership, account: client, organization:, role: :customer)

@@ -10,11 +10,15 @@ module Auth
     end
 
     def create
-      account = Accounts::Account.find_by(email: params[:email])
+      # authenticate_by calcola l'hash della password anche quando l'email non esiste: il tempo di
+      # risposta non rivela se un indirizzo ha un account (CYRA-1235). `.to_s` porta parametri assenti
+      # o non stringa al messaggio generico invece che a un'eccezione.
+      account = Accounts::Account.authenticate_by(email: params[:email].to_s, password: params[:password].to_s)
 
       # I service account (non-umani, CLI-only) NON fanno login web: anche con le credenziali giuste
-      # niente sessione. Stesso messaggio generico degli altri fallimenti (non si rivela il tipo account).
-      if account&.human? && account.authenticate(params[:password])
+      # niente sessione. Il controllo segue la password, così anche qui il tempo resta lo stesso.
+      # Stesso messaggio generico degli altri fallimenti (non si rivela il tipo account).
+      if account&.human?
         if account.otp_enabled?
           # 2FA attivo: password superata ma sessione NON ancora creata. Si chiede il secondo fattore.
           start_two_factor_challenge(account)

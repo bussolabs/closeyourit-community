@@ -351,6 +351,81 @@ RSpec.describe "Member::Members", type: :request do
   end
 
   describe "PATCH update" do
+    %w[it en].each do |locale|
+      [ false, true ].each do |god|
+        it "protects shared identities from an owner with god=#{god} in #{locale}" do
+          owner.update!(god: god, locale: locale)
+          other = create(:membership, account: member)
+          original = member.attributes
+          sign_in(owner)
+
+          get edit_member_member_path(member_m)
+          expect(response.body).to include(I18n.t("member.members.shared_identity_notice", locale: locale))
+          notice = Nokogiri::HTML(response.body).at_css('[data-test="shared-member-identity-notice"]')
+          expect(notice.text).not_to include(other.organization.name)
+
+          patch member_member_path(member_m), params: { name: "Changed", handle: "changed" }
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(response.body).to include(I18n.t("member.members.shared_identity_error", locale: locale))
+          expect(response.body.scan("border-red-400").size).to eq(2)
+          expect(other.reload.account.attributes).to eq(original)
+        end
+      end
+    end
+
+    it "accepts equivalent shared names and omitted fields" do
+      create(:membership, account: member)
+      sign_in(owner)
+      patch member_member_path(member_m), params: { name: " #{member.name} " }
+      expect(response).to redirect_to(member_members_path)
+    end
+
+    it "accepts a shared name that differs only in letter case and keeps the stored one" do
+      create(:membership, account: member)
+      original = member.attributes
+      sign_in(owner)
+      patch member_member_path(member_m), params: { name: member.name.upcase, handle: member.handle.upcase }
+      expect(response).to redirect_to(member_members_path)
+      expect(member.reload.attributes).to eq(original)
+    end
+
+    it "re-renders the editable form with the notice and the error under the field after a refusal" do
+      create(:membership, account: member)
+      original_name = member.name
+      sign_in(owner)
+
+      patch member_member_path(member_m), params: { name: "Changed" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      page = Nokogiri::HTML(response.body)
+      expect(count_test("member-edit-form")).to eq(1)
+      expect(count_test("shared-member-identity-notice")).to eq(1)
+      expect(page.at_css("#name_error").text).to eq(I18n.t("member.members.shared_identity_error"))
+      expect(page.at_css("#handle_error")).to be_nil
+      expect(page.at_css('input[name="name"]')["readonly"]).to be_nil
+      expect(page.at_css('input[name="handle"]')["readonly"]).to be_nil
+      expect(page.at_css('input[name="name"]')["value"]).to eq(original_name)
+      expect(member.reload.name).to eq(original_name)
+    end
+
+    it "shows no shared identity notice for a person in a single organization" do
+      sign_in(owner)
+      get edit_member_member_path(member_m)
+      expect(count_test("member-edit-form")).to eq(1)
+      expect(count_test("shared-member-identity-notice")).to eq(0)
+    end
+
+    it "shows no shared identity notice for a service account" do
+      member.update!(kind: :service)
+      create(:membership, account: member)
+      sign_in(owner)
+      get edit_member_member_path(member_m)
+      expect(count_test("shared-member-identity-notice")).to eq(0)
+      patch member_member_path(member_m), params: { name: "Robot", handle: "robot" }
+      expect(response).to redirect_to(member_members_path)
+      expect(member.reload).to have_attributes(name: "Robot", handle: "robot")
+    end
+
     it "allows an owner to update display fields without changing the recovery email" do
       sign_in(owner)
       patch member_member_path(member_m),

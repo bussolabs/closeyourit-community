@@ -350,6 +350,10 @@ module Accounts
     # The person's GitHub name, written by them: it turns a GitHub assignee into a ticket assignee. CYRA-1055
     normalizes :github_login, with: ->(value) { value.to_s.strip.delete_prefix("@").presence }
 
+    def shared_member_identity?
+      human? && memberships.limit(2).count > 1
+    end
+
     # Handle globale per le @menzioni nei commenti: [a-z0-9_], unico. Generato da ensure_handle quando
     # vuoto (nuovi account) a partire dalla parte locale dell'email; i record esistenti via migration.
     before_validation :ensure_handle

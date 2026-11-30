@@ -1096,6 +1096,8 @@ en:
       removed: Member removed.
       access_updated: Access updated.
       updated: Member details updated.
+      shared_identity_notice: This person belongs to multiple organizations. Only they can change their name and username from their personal profile.
+      shared_identity_error: Only this person can change this detail from their personal profile because they belong to multiple organizations.
       edit_action: Edit details
       manage_access: Manage access
       form:

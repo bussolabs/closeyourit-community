@@ -1139,6 +1139,8 @@ it:
       removed: Membro rimosso.
       access_updated: Accessi aggiornati.
       updated: Dati membro aggiornati.
+      shared_identity_notice: Questa persona appartiene a più organizzazioni. Solo la persona interessata può modificare il proprio nome e nome utente dal profilo personale.
+      shared_identity_error: Solo la persona interessata può modificare questo dato dal profilo personale, perché appartiene a più organizzazioni.
       edit_action: Modifica dati
       manage_access: Gestisci accessi
       form:

@@ -15,7 +15,20 @@ module Accounts
         return Result.err(AppError.new(message, code: "R422-ACCOUNT-001", details: { email: [ message ] }))
       end
 
-      if @account.update(@attributes.slice(:name, :handle))
+      display_attributes = @attributes.slice(:name, :handle)
+      if @account.shared_member_identity?
+        restricted_fields = display_attributes.keys.reject { |field| same_identity?(field, display_attributes[field]) }
+        if restricted_fields.any?
+          message = I18n.t("member.members.shared_identity_error")
+          details = restricted_fields.index_with { [ message ] }
+          return Result.err(AppError.new(message, code: "R422-ACCOUNT-001", details: details))
+        end
+
+        # An equivalent value is not a change: the stored name stays as the person wrote it (CYRA-1202).
+        display_attributes = {}
+      end
+
+      if @account.update(display_attributes)
         Result.ok(@account)
       else
         Result.err(AppError.new(
@@ -24,6 +37,13 @@ module Accounts
                      details: @account.errors.to_hash
                    ))
       end
+    end
+
+    private
+
+    # Spaces and letter case do not count, so a client that resends every field is not refused.
+    def same_identity?(field, value)
+      @account.class.normalize_value_for(field, value).to_s.casecmp?(@account.public_send(field).to_s)
     end
   end
 end

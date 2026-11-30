@@ -58,6 +58,46 @@ RSpec.describe "Auth::Sessions", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    it "con email inesistente calcola comunque l'hash della password (nessun indizio dai tempi)" do
+      expect(BCrypt::Engine).to receive(:hash_secret).and_call_original
+      post login_path, params: { email: "nessuno@example.com", password: "sbagliata" }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq(I18n.t("auth.sessions.invalid"))
+    end
+
+    it "password errata: email registrata e inesistente danno lo stesso messaggio e lo stesso calcolo" do
+      # Un calcolo per tentativo: la verifica sull'account esistente e l'hash di pari costo per quello assente.
+      expect(BCrypt::Engine).to receive(:hash_secret).twice.and_call_original
+      alerts = %w[ada@example.com nessuno@example.com].map do |email|
+        post login_path, params: { email: email, password: "sbagliata" }
+        expect(response).to have_http_status(:unprocessable_content)
+        flash[:alert]
+      end
+      expect(alerts).to all(eq(I18n.t("auth.sessions.invalid")))
+    end
+
+    {
+      "senza parametri" => {},
+      "con email e password vuote" => { email: "", password: "" },
+      "senza password" => { email: "ada@example.com" },
+      "senza email" => { password: "Secret123!" },
+      "con email e password non stringa" => { email: { a: "b" }, password: [ "Secret123!" ] }
+    }.each do |label, params|
+      it "#{label} ritorna il messaggio generico senza eccezioni" do
+        post login_path, params: params
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(flash[:alert]).to eq(I18n.t("auth.sessions.invalid"))
+      end
+    end
+
+    it "un service account con credenziali valide passa dal calcolo della password prima del rifiuto" do
+      create(:account, :service, email: "bot@example.com", password: "Secret123!")
+      expect(BCrypt::Engine).to receive(:hash_secret).and_call_original
+      post login_path, params: { email: "bot@example.com", password: "Secret123!" }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(flash[:alert]).to eq(I18n.t("auth.sessions.invalid"))
+    end
+
     it "rifiuta un service account anche con credenziali valide (CLI-only, nessuna sessione)" do
       create(:account, :service, email: "bot@example.com", password: "Secret123!")
       expect {

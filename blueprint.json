@@ -10294,7 +10294,7 @@
       "level": 3,
       "parent": "acc_flow_login",
       "kind": "step",
-      "summary": "Si cerca l'account per email e si prova la password. Gli account di servizio non entrano mai dal browser. L'errore è sempre lo stesso messaggio generico.",
+      "summary": "Si cerca l'account per email e si prova la password. La prova avviene anche quando l'email non esiste, così il tempo di risposta non rivela chi ha un account. Gli account di servizio non entrano mai dal browser. L'errore è sempre lo stesso messaggio generico.",
       "files": [
         "app/controllers/auth/sessions_controller.rb"
       ]
@@ -10801,7 +10801,7 @@
       "level": 2,
       "parent": "area_access",
       "kind": "page",
-      "summary": "Elenco delle persone e degli account di servizio, inviti in attesa, e la scheda accessi di una persona: prima in sola lettura, poi modificabile.",
+      "summary": "Elenco delle persone e degli account di servizio, inviti in attesa, e la scheda accessi di una persona: prima in sola lettura, poi modificabile. Nome e nome utente delle persone in più organizzazioni si cambiano solo dal profilo personale; le utenze automatiche restano rinominabili.",
       "files": [
         "app/controllers/member/members_controller.rb",
         "app/controllers/member/invitations_controller.rb",

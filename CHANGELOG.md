@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.263.0] - 2026-11-30
+
+### Security
+
+- **L'accesso non rivela più quali email hanno un account.** Con una password sbagliata, un'email registrata e una inesistente ricevono lo stesso messaggio nello stesso tempo, perché la password viene sempre controllata. Chi entra con le credenziali giuste non nota differenze. (CYRA-1235)
+
+## [0.262.4] - 2026-11-30
+
+### Security
+
+- **Nomi condivisi protetti**: dalla gestione membri non si possono più cambiare nome e nome utente delle persone presenti in più organizzazioni. La pagina spiega che deve intervenire la persona dal proprio profilo. Le utenze automatiche restano rinominabili. [Membri](/member/members)
+
 ## [0.262.3] - 2026-11-30
 
 ### Security
