@@ -127,7 +127,7 @@ RSpec.describe "Organizzazione sospesa — area utenti", type: :request do
 
     it "entra anche in un'organizzazione sospesa" do
       organization.update!(suspended_at: Time.current)
-      sign_in(god)
+      sign_in_god(god) # the workspace asks a god for the second factor (CYRA-1198)
       post member_organization_switches_path, params: { organization_id: organization.id }
 
       get root_path

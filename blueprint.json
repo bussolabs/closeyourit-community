@@ -10276,7 +10276,7 @@
       "level": 2,
       "parent": "area_access",
       "kind": "flow",
-      "summary": "Una persona entra dal browser. Se ha il secondo fattore lo deve dare, poi nasce la sessione e si sceglie l'organizzazione di lavoro.",
+      "summary": "Una persona entra dal browser. Se ha il secondo fattore lo deve dare, poi nasce la sessione e si sceglie l'organizzazione di lavoro. Il superadmin entra nell'area di lavoro solo col secondo fattore attivo e superato in questa sessione.",
       "files": [
         "app/controllers/auth/sessions_controller.rb",
         "app/controllers/auth/two_factor_sessions_controller.rb",
@@ -10325,9 +10325,11 @@
       "level": 3,
       "parent": "acc_flow_login",
       "kind": "step",
-      "summary": "L'organizzazione di lavoro è una di quelle di cui si è membri; il superadmin può entrare in tutte. Un'organizzazione sospesa mostra solo il motivo.",
+      "summary": "L'organizzazione di lavoro è una di quelle di cui si è membri; il superadmin può entrare in tutte, ma solo dopo il secondo fattore: senza va ad attivarlo, con una sessione non verificata torna al login. Un'organizzazione sospesa mostra solo il motivo.",
       "files": [
         "app/controllers/concerns/organization_context.rb",
+        "app/controllers/member/base_controller.rb",
+        "app/controllers/home_controller.rb",
         "app/controllers/member/organization_switches_controller.rb"
       ]
     },

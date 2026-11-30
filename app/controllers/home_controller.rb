@@ -15,6 +15,8 @@ class HomeController < ApplicationController
 
   layout "member"
 
+  # Same gate as Member::BaseController, which the root of the area does not inherit (CYRA-1198).
+  before_action :require_god_workspace_two_factor
   before_action :set_current_organization
   # CYRA-722 — la radice dell'area non eredita da Member::BaseController: il guard va montato anche
   # qui, o l'organizzazione sospesa resterebbe con la sua porta principale aperta.

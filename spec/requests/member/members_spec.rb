@@ -9,7 +9,10 @@ RSpec.describe "Member::Members", type: :request do
   let(:member) { create(:account, email: "member@example.com") }
   let!(:member_m) { create(:membership, account: member, organization: org, role: :member) }
 
+  # A god enters the workspace only after the second factor (CYRA-1198).
   def sign_in(account)
+    return sign_in_god(account) if account.god?
+
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 
@@ -501,7 +504,7 @@ RSpec.describe "Member::Members", type: :request do
 
     it "god senza membership → entra comunque nella prima org (cross-tenant nativo), 200" do
       god = create(:account, god: true)
-      post login_path, params: { email: god.email, password: "Secret123!" }
+      sign_in(god)
       get member_members_path
       expect(response).to have_http_status(:ok)
     end
@@ -510,7 +513,7 @@ RSpec.describe "Member::Members", type: :request do
       Connections::Membership.delete_all
       Organizations::Organization.delete_all
       god = create(:account, god: true)
-      post login_path, params: { email: god.email, password: "Secret123!" }
+      sign_in(god)
       get member_members_path
       expect(response).to redirect_to(valhalla_root_path)
     end

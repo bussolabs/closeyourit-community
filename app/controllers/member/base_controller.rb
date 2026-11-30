@@ -22,6 +22,8 @@ module Member
 
     layout -> { modal_form_request? ? "member_modal" : "member" }
 
+    # Before picking the organization: a god without the second factor never loads one (CYRA-1198).
+    before_action :require_god_workspace_two_factor
     before_action :set_current_organization
     before_action :require_organization
     # CYRA-722 — l'organizzazione sospesa non apre nessuna pagina dell'area. Sta qui, sulla base di

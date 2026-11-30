@@ -192,6 +192,13 @@ module Authentication
     true
   end
 
+  # A god holds every permission in every organization, so the workspace (Member::BaseController and
+  # HomeController) asks for the same second factor as Valhalla, checked on every request (a god
+  # promoted mid-session included) (CYRA-1198).
+  def require_god_workspace_two_factor
+    require_god_two_factor! if Current.true_account&.god?
+  end
+
   def terminate_session
     # simplecov:disable terminate_session è invocato solo dal logout (auth-required → resume_session popola
     # Current.session) → il ramo `Current.session&` nil è difesa irraggiungibile.

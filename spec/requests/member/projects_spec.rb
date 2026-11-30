@@ -15,7 +15,10 @@ RSpec.describe "Member::Projects", type: :request do
     create(:account).tap { |account| create(:membership, account: account, organization: org, role: role) }
   end
 
+  # A god enters the workspace only after the second factor (CYRA-1198).
   def sign_in(account)
+    return sign_in_god(account) if account.god?
+
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 

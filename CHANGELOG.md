@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.261.1] - 2026-11-29
+
+### Security
+
+- **L'area di lavoro chiede la verifica in due passaggi agli amministratori globali.** Come già il pannello di amministrazione: senza la verifica attiva si va ad attivarla, con una sessione che non l'ha superata si torna al login. Fino ad allora non si vedono né si cambiano i dati di nessuna organizzazione. Per gli altri utenti non cambia niente. (CYRA-1198)
+
 ## [0.261.0] - 2026-11-29
 
 ### Added

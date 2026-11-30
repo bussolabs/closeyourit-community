@@ -15,7 +15,10 @@ RSpec.describe "Member access schema preview", type: :request do
     create(:membership, account: member, organization: org, role: :member)
   end
 
+  # A god enters the workspace only after the second factor (CYRA-1198).
   def sign_in(account)
+    return sign_in_god(account) if account.god?
+
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 

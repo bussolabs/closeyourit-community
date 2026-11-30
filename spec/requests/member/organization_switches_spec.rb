@@ -40,13 +40,21 @@ RSpec.describe "Member::OrganizationSwitches", type: :request do
 
   context "account god (cross-tenant nativo)" do
     let(:god) { create(:account, god: true) }
+    let(:target) { create(:organization, name: "Foreign Org") }
 
-    it "passa a un'org di cui NON è membro" do
-      target = create(:organization, name: "Foreign Org")
-      post login_path, params: { email: god.email, password: "Secret123!" }
+    it "switches to an organization it is not a member of once the second factor is passed" do
+      sign_in_god(god)
       post member_organization_switches_path, params: { organization_id: target.id }
       expect(response).to redirect_to(root_path)
       expect(flash[:notice]).to be_present
+    end
+
+    # With the password alone the switch does not happen: enrollment comes first (CYRA-1198).
+    it "does not switch without the second factor and goes to enrollment" do
+      post login_path, params: { email: god.email, password: "Secret123!" }
+      post member_organization_switches_path, params: { organization_id: target.id }
+      expect(response).to redirect_to(account_two_factor_path)
+      expect(session[:organization_id]).not_to eq(target.id)
     end
   end
 end

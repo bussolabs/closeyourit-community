@@ -20,6 +20,8 @@ class ErrorsController < Member::BaseController
   # CYRA-722 — un indirizzo sbagliato resta un 404 anche quando l'organizzazione è sospesa: qui si
   # dice che la pagina non esiste, non perché l'area è chiusa. Le due notizie non si sostituiscono.
   skip_before_action :require_active_organization
+  # As with suspension, the error stays the error; only the shell degrades (member_context?) (CYRA-1198).
+  skip_before_action :require_god_workspace_two_factor
   # CYRA-554 — PREPEND, non un before_action normale: `around_action :switch_locale` (Localizable) è
   # registrato nella superclasse e avvolgerebbe un callback del figlio. La lingua verrebbe scelta con
   # la sessione non ancora ripresa — Current.account nil → default I18n (:en) — e chi usa il prodotto
@@ -56,7 +58,17 @@ class ErrorsController < Member::BaseController
   # porta che la sospensione ha chiuso. L'errore però resta quello vero (un 500 non diventa una
   # sospensione): questa pagina dice cos'è successo, non chi sei.
   def member_context?
-    Current.account.present? && Current.organization.present? && !Current.organization.suspended?
+    Current.account.present? && Current.organization.present? && !Current.organization.suspended? &&
+      !god_two_factor_pending?
+  end
+
+  # The full shell shows the organization's menu and counts: closed to a god whose session has not
+  # passed the second factor (CYRA-1198).
+  def god_two_factor_pending?
+    god = Current.true_account
+    return false unless god&.god?
+
+    !(god.otp_enabled? && Current.session&.two_factor_verified?)
   end
 
   def error_layout = member_context? ? "member" : "application"
