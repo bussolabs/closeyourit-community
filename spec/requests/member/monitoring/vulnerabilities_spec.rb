@@ -502,6 +502,22 @@ RSpec.describe "Member::Monitoring vulnerabilities", type: :request do
       expect { post rescan_member_monitoring_vulnerabilities_path(project_id: foreign.id) }
         .not_to have_enqueued_job(Vulnerabilities::ScanProjectJob)
     end
+
+    # Vedeva il progetto ma non poteva smistarne le vulnerabilità: la scansione partiva lo stesso e
+    # il secondo redirect finiva in pagina di errore. CYRA-1200
+    it "senza il permesso non fa partire nulla e rimanda con il divieto" do
+      member = create(:account)
+      create(:membership, account: member, organization: org, role: :member)
+      create(:project_membership, project: project, account: member)
+      resolver = Authorization::Resolver.new(account: member, organization: org)
+      expect(resolver.can?("vulnerabilities.triage", scope: project)).to be(false)
+      sign_in(member)
+
+      expect { post rescan_member_monitoring_vulnerabilities_path(project_id: project.id) }
+        .not_to have_enqueued_job(Vulnerabilities::ScanProjectJob)
+      expect(response).to redirect_to(root_path)
+      expect(flash[:alert]).to eq(I18n.t("member.forbidden"))
+    end
   end
 
   it "la voce compare nel gruppo Osservabilità" do

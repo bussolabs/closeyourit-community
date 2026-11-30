@@ -113,6 +113,8 @@ module Member
         end
 
         require_permission!("vulnerabilities.triage", scope: project)
+        return if performed? # il gate reindirizza invece di sollevare: qui si esce, o la scansione partirebbe lo stesso
+
         Vulnerabilities::ScanProjectJob.perform_later(project.id)
 
         redirect_to member_monitoring_vulnerabilities_path(project_id: [ project.id ]),

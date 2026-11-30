@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.262.2] - 2026-11-30
+
+### Fixed
+
+- **Chi vede un progetto ma non può gestirne le vulnerabilità non avvia più una nuova scansione.** La richiesta si ferma con il messaggio di divieto, al posto della pagina di errore. Chi ha il permesso avvia la scansione come prima. (CYRA-1200)
+
 ## [0.262.1] - 2026-11-30
 
 ### Fixed
