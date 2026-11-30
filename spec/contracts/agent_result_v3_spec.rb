@@ -42,4 +42,18 @@ RSpec.describe "Agent result contract v3" do
     expect(contract_errors(contract_schema, "planner_result", v3)).to be_empty
     expect(contract_errors(contract_schema, "planner_result", own_lists)).not_to be_empty
   end
+
+  # CYRA-1379 — the server owns this shape until closeyourit-docs carries it: when the canonical copy
+  # accepts it, this fails and Agents::Staging::AlreadyInProduction::CONTRACT goes.
+  it "leaves «already in production» to the server's own shape until the canonical contract has it" do
+    result = { "contract_version" => 3, "code" => "CYRA-1", "state" => "already-in-production",
+               "tag" => "v1.4.0", "commit" => "a" * 40 }
+    own = JSONSchemer.schema(Agents::Staging::AlreadyInProduction::CONTRACT.merge("$defs" => contract_schema.fetch("$defs")),
+                             regexp_resolver: "ecma")
+
+    expect(contract_errors(contract_schema, "closer_staging_result", result)).not_to be_empty
+    expect(own.valid?(result)).to be(true)
+    expect(own.valid?(result.merge("tag" => "v1.4.0-beta.1"))).to be(false)
+    expect(own.valid?(result.except("commit"))).to be(false)
+  end
 end

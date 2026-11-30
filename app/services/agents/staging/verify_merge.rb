@@ -53,6 +53,9 @@ module Agents
         return Result.ok(@workflow) if @workflow.closer_staging_verified_at?
         return Result.ok(@workflow) unless @workflow.closer_staging_completed_at?
 
+        already = AlreadyInProduction.declared(@workflow)
+        return already_in_production(already) if already
+
         candidate = @workflow.review_candidate
         declared = declared_commit
         return escalate_to_human("staging_evidence_missing") if candidate.nil? || declared.blank?
@@ -67,6 +70,17 @@ module Agents
       def client = @client ||= Github::Client.new
 
       def declared_commit = self.class.declared_commit(@workflow)
+
+      # CYRA-1379 — the step declared the work already shipped in a stable tag: closed when the tag holds the
+      # approved commit, stopped with the reason otherwise. Unblocking sends it back to a normal trial release.
+      def already_in_production(declared)
+        check = AlreadyInProduction.new(workflow: @workflow, declared:, client:, now: @now)
+        code = check.call
+        return Result.ok(@workflow) if code.nil?
+        return retry_later(code, every: DEPLOY_RETRY_EVERY) if code == AlreadyInProduction::DEPENDENCY_BLOCKED
+
+        escalate_to_human(code, detail: "#{check.tag} (approved #{@workflow.review_candidate&.head_sha.to_s.first(12)})")
+      end
 
       def landed?(candidate, declared)
         installation = candidate.repository&.github_installation_id
@@ -133,10 +147,11 @@ module Agents
         Result.ok(@workflow)
       end
 
-      def escalate_to_human(code)
+      def escalate_to_human(code, detail: nil)
         @workflow.update!(closer_staging_next_check_at: nil, closer_staging_last_error_code: code)
         Agents::Workflows::BlockExhaustedPhase.call(
-          workflow: @workflow, phase: "closer_staging", source: "staging_proof", reason: code,
+          workflow: @workflow, phase: "closer_staging", source: "staging_proof",
+          reason: [ code, detail.presence ].compact.join(" on "),
           kind: DEPLOY_STOP_CODES.include?(code) ? DEPLOY_STOP_KIND : "candidate_check"
         )
         Result.ok(@workflow)

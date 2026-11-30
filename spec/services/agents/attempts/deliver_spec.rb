@@ -1747,4 +1747,84 @@ RSpec.describe Agents::Attempts::Deliver do
       expect(result).to be_ok
     end
   end
+
+  # CYRA-1379 — the trial-release step may declare the work already shipped in a stable tag. The delivery
+  # publishes no number, so none is compared; the check after the commit reads the tag and decides.
+  describe "work already in production" do
+    let!(:done) { create(:ticket_status, :done, organization:) }
+    let(:in_progress) { create(:ticket_status, :in_progress, organization:) }
+    let(:approved_sha) { "a" * 40 }
+    let(:tag_sha) { "3f2a91c0d4e6b8079a1c5f3d2e7b4a6c8d0f1e29" }
+    let(:github) { instance_double(Github::Client) }
+
+    before do
+      ticket.update!(status: in_progress)
+      workflow.update!(triage_started_at: nil, triaged_at: Time.current, planned_at: Time.current,
+                       approved_at: Time.current, autopilot_started_at: Time.current,
+                       autopilot_completed_at: Time.current, autopilot_approved_at: Time.current,
+                       ticket_snapshot_digest: "snapshot")
+      candidate = create(:agent_delivery_candidate, :verified_passing, workflow:, organization:, repository:,
+                                                                       repository_full_name: repository.full_name,
+                                                                       head_sha: approved_sha, base_ref: "main")
+      workflow.update!(review_candidate: candidate)
+      allow(Github::Client).to receive(:new).and_return(github)
+      allow(github).to receive(:tag_commit).and_return(tag_sha)
+    end
+
+    def deliver_already_in_production(tag: "v1.4.0")
+      scope = build_delivery_scope(phase: "closer_staging", organization:, project:, ticket:, workflow:)
+      payload = {
+        runtime: "claude", reviewer_runtime: "codex",
+        result: { code: ticket.code, state: "already-in-production", tag:, commit: tag_sha },
+        review: review_for("closer_staging"), observed: observed_head
+      }
+      [ scope, described_class.call(organization:, host: scope[:host], attempt: scope[:attempt], payload:) ]
+    end
+
+    # AC-1
+    it "is accepted without an assigned number and the check closes the ticket as released" do
+      allow(github).to receive(:commit_contained?).and_return(true)
+
+      _scope, result = deliver_already_in_production
+
+      expect(result).to be_ok
+      expect(workflow.reload.closer_staging_completed_at).to be_present
+      Agents::StagingProofJob.perform_now(workflow.id)
+      expect(workflow.reload).to have_attributes(completed_at: be_present, blocked_at: nil)
+      expect(ticket.reload.status).to eq(done)
+      expect(github).to have_received(:commit_contained?).with(anything, repository.full_name, tag_sha, approved_sha)
+    end
+
+    # AC-2
+    it "stops the work with the reason when the tag does not hold the approved commit" do
+      allow(github).to receive(:commit_contained?).and_return(false)
+
+      _scope, result = deliver_already_in_production
+      Agents::StagingProofJob.perform_now(workflow.id)
+
+      expect(result).to be_ok
+      expect(workflow.reload).to have_attributes(completed_at: nil, blocked_phase: "closer_staging")
+      expect(workflow.blocked_reason).to include("already_in_production_not_contained")
+      expect(ticket.reload.status).to eq(in_progress)
+    end
+
+    # AC-3 — a tag that does not exist stops the work; a prerelease tag is not even accepted.
+    it "stops the work with the reason when the declared tag does not exist" do
+      allow(github).to receive(:tag_commit).and_return(nil)
+
+      deliver_already_in_production(tag: "v9.9.9")
+      Agents::StagingProofJob.perform_now(workflow.id)
+
+      expect(workflow.reload.completed_at).to be_nil
+      expect(workflow.blocked_reason).to include("already_in_production_tag_missing", "v9.9.9")
+    end
+
+    it "refuses a prerelease tag at the delivery" do
+      scope, result = deliver_already_in_production(tag: "v1.4.0-beta.1")
+
+      expect(result.error.code).to eq("R422-ATTEMPT-001")
+      expect(scope[:attempt].reload).to be_status_review_failed
+      expect(workflow.reload).to have_attributes(closer_staging_completed_at: nil, completed_at: nil)
+    end
+  end
 end

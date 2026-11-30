@@ -18,7 +18,9 @@ module Agents
         def apply!
           return rework_from_conflict! if result_state == "blocked" && failure_category == "merge_conflict"
           return block_from_agent! if result_state == "blocked"
-          return unless result_state == "staging-released"
+          # CYRA-1379 — «already in production» publishes no tag: the step is done, the check after the commit
+          # reads the stable tag (Staging::AlreadyInProduction).
+          return unless result_state.in?([ "staging-released", Agents::Staging::AlreadyInProduction::STATE ])
 
           workflow.update!(closer_staging_completed_at: Time.current)
         end

@@ -337,4 +337,142 @@ RSpec.describe Agents::Staging::VerifyMerge do
       end
     end
   end
+
+  # CYRA-1379 — the trial-release step declared the approved code already shipped in a stable tag. The
+  # server reads that tag on GitHub; the approved commit is the review candidate's head, never the declared one.
+  describe "work already in production" do
+    let!(:done) { create(:ticket_status, :done, organization:) }
+    let(:in_progress) { create(:ticket_status, :in_progress, organization:) }
+    let(:tag_sha) { "c" * 40 }
+
+    before { ticket.update!(status: in_progress) }
+
+    def declares_production(tag: "v1.4.0", commit: tag_sha, created_at: Time.current)
+      create(:agent_attempt, workflow:, organization:, phase: "closer_staging", status: :approved, created_at:,
+                             result: { "code" => ticket.code, "state" => "already-in-production",
+                                       "tag" => tag, "commit" => commit })
+    end
+
+    def github(tag_commit: tag_sha, contained: true)
+      instance_double(Github::Client).tap do |c|
+        allow(c).to receive(:tag_commit).and_return(tag_commit)
+        allow(c).to receive(:commit_contained?).and_return(contained)
+      end
+    end
+
+    # AC-1
+    it "closes the work as released when the stable tag contains the approved commit, calling nobody" do
+      declares_production
+      client = github
+
+      described_class.call(workflow:, client:)
+
+      expect(workflow.reload).to have_attributes(completed_at: be_present, closer_staging_verified_at: be_present,
+                                                 blocked_at: nil, closer_staging_next_check_at: nil)
+      expect(ticket.reload.status).to eq(done)
+      expect(client).to have_received(:tag_commit)
+        .with(repository.installation.installation_id, "bussolabs/closeyourit-rails", "v1.4.0")
+      expect(client).to have_received(:commit_contained?)
+        .with(repository.installation.installation_id, "bussolabs/closeyourit-rails", tag_sha, "a" * 40)
+    end
+
+    # AC-2
+    it "stops the work with the reason when the tag does not contain the approved commit" do
+      declares_production
+
+      described_class.call(workflow:, client: github(contained: false))
+
+      expect(workflow.reload).to have_attributes(completed_at: nil, blocked_phase: "closer_staging",
+                                                 blocked_kind: "candidate_check")
+      expect(workflow.blocked_reason).to include("already_in_production_not_contained", "v1.4.0")
+      expect(ticket.reload.status).to eq(in_progress)
+    end
+
+    # AC-3
+    it "stops the work with the reason when the declared tag does not exist" do
+      declares_production(tag: "v9.9.9")
+
+      described_class.call(workflow:, client: github(tag_commit: nil))
+
+      expect(workflow.reload).to have_attributes(completed_at: nil, blocked_kind: "candidate_check")
+      expect(workflow.blocked_reason).to include("already_in_production_tag_missing", "v9.9.9")
+    end
+
+    # AC-3 — the delivery contract refuses a prerelease tag; a row that carries one still closes nothing.
+    it "stops the work with the reason on a prerelease tag, without asking GitHub" do
+      declares_production(tag: "v1.4.0-beta.1")
+      client = instance_double(Github::Client)
+
+      described_class.call(workflow:, client:)
+
+      expect(workflow.reload).to have_attributes(completed_at: nil, blocked_kind: "candidate_check")
+      expect(workflow.blocked_reason).to include("already_in_production_not_stable")
+    end
+
+    it "stops when the declared commit is not the one the tag points at" do
+      declares_production(commit: "d" * 40)
+
+      described_class.call(workflow:, client: github)
+
+      expect(workflow.reload.completed_at).to be_nil
+      expect(workflow.blocked_reason).to include("already_in_production_commit_mismatch")
+    end
+
+    # Where the project proves its releases in production, a stable tag that never went live there is not enough.
+    it "stops when the project proves its releases and this tag was never proved in production" do
+      project.releases.create!(version: "v1.3.0", environment: "production", sha: "e" * 40, proved_at: 1.day.ago)
+      declares_production
+
+      described_class.call(workflow:, client: github)
+
+      expect(workflow.reload.completed_at).to be_nil
+      expect(workflow.blocked_reason).to include("already_in_production_not_proved")
+    end
+
+    it "closes when the tag is a release proved in production" do
+      project.releases.create!(version: "v1.4.0", environment: "production", sha: tag_sha, proved_at: 1.hour.ago)
+      declares_production
+
+      described_class.call(workflow:, client: github)
+
+      expect(workflow.reload.completed_at).to be_present
+    end
+
+    # «I could not look» is not «it is not there»: nothing is closed and nobody is called.
+    it "retries without closing anything while GitHub does not answer" do
+      declares_production
+      client = instance_double(Github::Client)
+      allow(client).to receive(:tag_commit).and_raise(Github::Client::Error.new("down", code: "R502-GITHUB-001"))
+
+      described_class.call(workflow:, client:)
+
+      expect(workflow.reload).to have_attributes(completed_at: nil, blocked_at: nil, closer_staging_verified_at: nil,
+                                                 closer_staging_next_check_at: be_present,
+                                                 closer_staging_last_error_code: "R502-GITHUB-001")
+      expect(ticket.reload.status).to eq(in_progress)
+    end
+
+    it "keeps the work open and looks again while a prerequisite is still open" do
+      blocker = create(:ticket, organization:, project:, status: in_progress)
+      create(:ticket_dependency, ticket:, blocker:)
+      declares_production
+
+      described_class.call(workflow:, client: github)
+
+      expect(workflow.reload).to have_attributes(completed_at: nil, closer_staging_verified_at: nil, blocked_at: nil,
+                                                 closer_staging_last_error_code: "dependency_blocked",
+                                                 closer_staging_next_check_at: be_present)
+      expect(ticket.reload.status).to eq(in_progress)
+    end
+
+    # A later normal trial release (after a person unblocked the work) is the one that counts.
+    it "follows the latest delivery when a normal trial release came after" do
+      declares_production(created_at: 1.hour.ago)
+      dichiara
+
+      described_class.call(workflow:, client: client_che_risponde(true, true))
+
+      expect(workflow.reload).to have_attributes(completed_at: nil, closer_staging_verified_at: be_present)
+    end
+  end
 end

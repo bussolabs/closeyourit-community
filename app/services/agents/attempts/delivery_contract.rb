@@ -48,6 +48,12 @@ module Agents
                                           "$defs" => CONTRACT_SCHEMAS.fetch(2).fetch("$defs")),
         regexp_resolver: "ecma"
       )
+      # CYRA-1379 — «already in production» is not in the vendored contract yet (Staging::AlreadyInProduction::CONTRACT).
+      ALREADY_IN_PRODUCTION_VALIDATOR = JSONSchemer.schema(
+        Agents::Staging::AlreadyInProduction::CONTRACT.merge("$schema" => CONTRACT_SCHEMAS.fetch(3).fetch("$schema"),
+                                                             "$defs" => CONTRACT_SCHEMAS.fetch(3).fetch("$defs")),
+        regexp_resolver: "ecma"
+      )
 
       def initialize(attempt:, payload:)
         @attempt = attempt
@@ -102,6 +108,7 @@ module Agents
       #
       # Vale solo sui rami che hanno DAVVERO rilasciato: uno stato che non pubblica niente non ha un
       # numero da confrontare, e pretenderlo lo boccerebbe per una prova che non poteva portare.
+      # CYRA-1379 — «already in production» publishes nothing either: its tag is checked after the commit.
       RELEASED_STATES = %w[staging-released production-released].freeze
 
       def valid_release?
@@ -269,11 +276,17 @@ module Agents
       # Parità col contratto vendorizzato: il result valida contro il $def della propria fase.
       def contract_valid?(result)
         definition = RESULT_DEFINITIONS[@attempt.phase] or return false
+        return ALREADY_IN_PRODUCTION_VALIDATOR.valid?(result) if already_in_production?(result)
+
         version = result_contract_version(result) or return false
         result = without_plan_children(result) if plan_children?(result, version)
         return false if result.nil?
 
         RESULT_VALIDATORS.fetch(version).fetch(definition).valid?(result)
+      end
+
+      def already_in_production?(result)
+        @attempt.phase == "closer_staging" && result["state"] == Agents::Staging::AlreadyInProduction::STATE
       end
 
       # CYRA-1152 — the planner's v2 plan may carry `children`: checked against the server's own shape,

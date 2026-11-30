@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.269.1] - 2026-11-30
+
+### Added
+
+- **Il lavoro già uscito in produzione si chiude da solo.** Quando il codice approvato è già dentro una versione stabile, il ticket passa a «Fatto» senza un nuovo rilascio di prova. Prima il sistema controlla che quella versione esista e contenga davvero il codice approvato; se no, il lavoro si ferma e la scheda dice perché. (CYRA-1379)
+
 ## [0.269.0] - 2026-11-30
 
 ### Fixed
