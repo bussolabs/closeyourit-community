@@ -80,8 +80,18 @@ RSpec.describe Agents::Staging::VerifyMerge do
                                                blocked_kind: "production_approval")
   end
 
-  # CYRA-1050 — the code is in staging now: the ticket reads «in review» until production proves it.
-  it "puts the ticket on the review status once the merge is verified" do
+  # CYRA-1375 — In Review only when a person can accept the work for production.
+  it "keeps the ticket out of review when production goes on without a person" do
+    in_review = create(:ticket_status, :in_review, organization:)
+    dichiara
+
+    described_class.call(workflow:, client: client_che_risponde(true, true))
+
+    expect(ticket.reload.status).not_to eq(in_review)
+  end
+
+  it "puts the ticket on the review status when production waits for a go-ahead" do
+    project.update!(production_approval_required: true)
     in_review = create(:ticket_status, :in_review, organization:)
     dichiara
 

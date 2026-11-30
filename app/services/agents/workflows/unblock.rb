@@ -46,6 +46,7 @@ module Agents
           stalled = @workflow.stopped_execution_phase
           rearm = @workflow.blocked_kind == "candidate_check"
           go_ahead = @workflow.blocked_kind == RequestProductionApproval::KIND
+          @left_review = StatusProjection::GO_AHEAD_KINDS.include?(@workflow.blocked_kind)
           # CYRA-1366 — a trial release stopped before the staging check is looked at again (a tag sent again).
           recheck_staging = @workflow.blocked_kind == Staging::VerifyMerge::DEPLOY_STOP_KIND &&
                             @workflow.blocked_phase == "closer_staging"
@@ -65,6 +66,8 @@ module Agents
           @workflow.probes.live.find_each(&:rearm!) if recheck_release
           settle_production_approval(go_ahead)
         end
+        # CYRA-1375 — once a person said yes, production is the machine's again: the ticket leaves review.
+        StatusProjection.call(workflow: @workflow, actor: @actor) if @left_review
         Result.ok(@workflow)
       end
 

@@ -327,10 +327,87 @@ class Rack::Attack
     Rack::Attack.agent_ingest_key(req)
   end
 
-  # Throttle del polling device-flow — chiave = device_code (la CLI fa poll a `interval`; lo slow_down
-  # alza l'intervallo). Limita l'abuso di un singolo device_code senza penalizzare il polling legittimo.
+  # Il poll del token device-flow. Path esatto, quindi l'estensione di formato va scritta: Rails
+  # instrada anche `/cli/device/token.json` e `/cli/device/token/`, e il limite deve contarle insieme.
+  CLI_DEVICE_TOKEN_PATH = %r{\A/cli/device/token#{PATH_FORMAT_SUFFIX}}
+
+  # Il corpo del poll si legge solo fino a qui: la CLI ufficiale manda `{"device_code":"…"}`, meno di
+  # cento byte. Oltre, la lettura si ferma senza analizzare niente.
+  CLI_DEVICE_TOKEN_BODY_MAX_BYTES = 4.kilobytes
+
+  # Un corpo che non si può leggere per intero entro il tetto cade in un contatore solo, condiviso:
+  # altrimenti bastava gonfiare il JSON oltre i 4 KB per interrogare un codice vero senza limite per
+  # codice. La CLI ufficiale non ci finisce mai, quindi chi lo riempie rallenta solo sé stesso.
+  CLI_DEVICE_TOKEN_OVERSIZED_KEY = "oversized-body"
+
+  # Throttle del poll device-flow per IP (CYRA-1237) — l'unico che conta anche i codici inventati: un
+  # codice sconosciuto riceve subito invalid_grant, senza slow_down, e il limite per codice non lo
+  # vede mai due volte. 60/min: la CLI chiede ogni 5 secondi, cioè 12 al minuto, quindi stanno larghi
+  # cinque accessi insieme dalla stessa rete. Oltre, la CLI legge il 429 come temporaneo e riprova.
+  throttle("cli_device_token/ip", limit: 60, period: 1.minute) do |req|
+    req.ip if req.post? && req.path.match?(CLI_DEVICE_TOKEN_PATH)
+  end
+
+  # Throttle del poll device-flow per codice — chi conosce un codice vero non lo interroga da molti
+  # indirizzi. La CLI fa poll a `interval` e lo slow_down lo alza: il polling legittimo resta lontano
+  # dai 30/min.
   throttle("cli_device_token/code", limit: 30, period: 1.minute) do |req|
-    req.params["device_code"].presence if req.post? && req.path == "/cli/device/token"
+    Rack::Attack.cli_device_code_key(req)
+  end
+
+  # Il discriminatore per codice, o nil se la richiesta non è un poll con un codice leggibile.
+  # rack-attack gira PRIMA del router: `req.params` di Rack legge solo query e form, e la CLI ufficiale
+  # manda JSON (closeyourit-cli, device-flow.ts) — prima di CYRA-1237 il limite non scattava mai. Il
+  # codice va letto dove lo legge il controller: Rails fonde corpo e query facendo vincere la QUERY
+  # (`request_parameters.merge(query_parameters)`). Se qui vincesse il corpo, un codice vero in query
+  # con uno inventato a ogni giro nel corpo sfuggirebbe al limite per codice.
+  #
+  # La chiave NON è il codice: finisce nella cache dei contatori e nella riga di log del throttle
+  # scattato. Non è neppure il digest con cui il DB riconosce la concessione (SHA256 nudo, vedi
+  # Accounts::Devices::Poll): è un HMAC con una chiave derivata dal secret_key_base, troncato come
+  # bearer_token_key. Da cache e log non si risale né al codice né alla riga.
+  def self.cli_device_code_key(req)
+    return nil unless req.post? && req.path.match?(CLI_DEVICE_TOKEN_PATH)
+
+    code = req.GET.key?("device_code") ? req.GET["device_code"] : cli_device_code_from_body(req)
+    return CLI_DEVICE_TOKEN_OVERSIZED_KEY if code == :oversized
+    return nil unless code.is_a?(String) && code.present?
+
+    OpenSSL::HMAC.hexdigest("SHA256", cli_device_code_secret, code)[0, 32]
+  end
+
+  # Il device_code dal corpo. JSON è ogni content type che Rails analizza come JSON, sinonimi compresi
+  # (`text/x-json`, `application/jsonrequest`): Rack non li legge, e il codice sfuggirebbe al limite.
+  # Un content type malformato non ha corpo leggibile né per Rack né per Rails.
+  def self.cli_device_code_from_body(req)
+    json = req.media_type.present? && Mime::Type.lookup(req.media_type).symbol == :json
+    json ? cli_device_code_from_json(req) : req.POST["device_code"]
+  rescue Mime::Type::InvalidMimeType
+    nil
+  end
+
+  # Il device_code dal corpo JSON, letto entro il tetto e poi riavvolto: Rails rilegge il corpo da
+  # capo per i parametri del controller, e deve trovarlo intatto. Un input che non si riavvolge non si
+  # tocca (Puma ne dà sempre uno che si riavvolge). Un JSON rotto lo rifiuta Rails stesso con un 400,
+  # prima di qualunque poll.
+  def self.cli_device_code_from_json(req)
+    input = req.get_header(Rack::RACK_INPUT)
+    return nil unless input.respond_to?(:rewind)
+
+    input.rewind
+    raw = input.read(CLI_DEVICE_TOKEN_BODY_MAX_BYTES + 1).to_s
+    return :oversized if raw.bytesize > CLI_DEVICE_TOKEN_BODY_MAX_BYTES
+
+    body = raw.empty? ? {} : JSON.parse(raw)
+    body["device_code"] if body.is_a?(Hash)
+  rescue JSON::ParserError, EncodingError
+    nil
+  ensure
+    input.rewind if input.respond_to?(:rewind)
+  end
+
+  def self.cli_device_code_secret
+    @cli_device_code_secret ||= Rails.application.key_generator.generate_key("rack_attack/cli_device_code")
   end
 
   # Throttle dell'avvio device-flow per IP (CYRA-1201) — l'avvio è anonimo e ogni chiamata scrive una

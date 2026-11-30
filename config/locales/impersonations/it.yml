@@ -2,6 +2,7 @@ it:
   impersonations:
     action: "Impersona"
     cannot_self: "Non puoi impersonare te stesso."
+    cannot_god: "Non puoi impersonare un amministratore globale."
     started: "Stai impersonando %{email}."
     entered: "Sei entrato in %{name}."
     no_member: "L'organizzazione non ha membri in cui entrare."

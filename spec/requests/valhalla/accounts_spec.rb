@@ -54,6 +54,19 @@ RSpec.describe "Valhalla::Accounts", type: :request do
       expect(rows).not_to match(/\bcustomer\b/)
     end
 
+    # CYRA-1238: nel menu di un god la voce per impersonarlo non c'è; per gli altri resta.
+    it "nasconde la voce impersona nel menu degli account god" do
+      other_god = create(:account, god: true)
+      regular = create(:account)
+
+      get valhalla_accounts_path
+
+      doc = Nokogiri::HTML(response.body)
+      impersonate = '[data-test="valhalla-account-impersonate"]'
+      expect(doc.at_css("##{ActionView::RecordIdentifier.dom_id(other_god)} #{impersonate}")).to be_nil
+      expect(doc.at_css("##{ActionView::RecordIdentifier.dom_id(regular)} #{impersonate}")).to be_present
+    end
+
     it "pagina i risultati (seconda pagina)" do
       create_list(:account, App::Constants::TABLE_PER_PAGE + 1)
 

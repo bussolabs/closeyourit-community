@@ -27,6 +27,10 @@ module Agents
       # esattamente il guasto che si sta togliendo.
       Destination = Data.define(:category, :execution_phase, :picker)
 
+      # The stops before production that a person lifts, where accepting the review is the go-ahead.
+      GO_AHEAD_KINDS = [ RequestProductionApproval::KIND, HoldProduction::KIND ].freeze
+      GO_AHEAD = "awaiting_go_ahead"
+
       DESTINATIONS = {
         # Il sistema ha guardato la proposta: il lavoro arriva davanti a una persona.
         "awaiting_autopilot_approval" => Destination.new(
@@ -39,8 +43,13 @@ module Agents
           category: :in_progress, execution_phase: "closer_staging",
           picker: ->(statuses) { statuses.active.where(review_gate: false).category_in_progress.ordered.last }
         ),
-        # CYRA-1050 — the merge is verified: the code is in staging, and in review until production proves it.
+        # CYRA-1375 — the merge is verified, but production is still the machine's work: no review yet.
         "closer_production_queued" => Destination.new(
+          category: :in_progress, execution_phase: "closer_production",
+          picker: ->(statuses) { statuses.active.where(review_gate: false).category_in_progress.ordered.last }
+        ),
+        # CYRA-1375 — In Review only while a person can accept the work for production.
+        GO_AHEAD => Destination.new(
           category: :in_progress, execution_phase: "closer_production",
           picker: ->(statuses) { statuses.review_gates.active.ordered.first }
         )
@@ -72,7 +81,7 @@ module Agents
       # Scrive la parola sul ticket per la fase in cui la lavorazione si trova ADESSO. Chi chiama non
       # nomina nessuno stato: consuma la corrispondenza, non la conosce.
       def call
-        destination = self.class.destination(@workflow.phase)
+        destination = self.class.destination(moment)
         return Result.ok(@workflow.ticket) if destination.nil?
 
         status = destination.picker.call(@workflow.organization.ticket_statuses)
@@ -80,10 +89,14 @@ module Agents
 
         Ticketing::ChangeStatus.call(organization: @workflow.organization, ticket: @workflow.ticket,
                                      status_id: status.id, channel: :workflow, actor: @actor,
-                                     dependency_mode: self.class.prerequisites(@workflow.phase), broadcast: @broadcast)
+                                     dependency_mode: self.class.prerequisites(moment), broadcast: @broadcast)
       end
 
       private
+
+      def moment
+        @moment ||= GO_AHEAD_KINDS.include?(@workflow.blocked_kind) && !@workflow.terminal? ? GO_AHEAD : @workflow.phase
+      end
 
       def without_destination
         Result.err(AppError.new(I18n.t("member.tickets.errors.no_target_status"), code: "R422-TICKET-008"))

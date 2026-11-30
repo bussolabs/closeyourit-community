@@ -67,17 +67,48 @@ RSpec.describe Agents::Workflows::StatusProjection do
       expect(ticket.reload.status).to eq(in_chiusura)
     end
 
-    # CYRA-1050 — code verified on the main line is in staging: a person reviews it before production.
-    it "moves the ticket back to the review status once the staging merge is verified" do
-      in_chiusura = create(:ticket_status, :in_progress, organization:, position: 5, label: "In chiusura")
-      ticket.update_columns(status_id: in_chiusura.id)
-      workflow.update!(autopilot_started_at: 3.minutes.ago, autopilot_completed_at: 2.minutes.ago,
-                       candidate_verified_at: 2.minutes.ago, autopilot_approved_at: 2.minutes.ago,
-                       closer_staging_started_at: 1.minute.ago, closer_staging_completed_at: 1.minute.ago,
-                       closer_staging_verified_at: Time.current)
+    # CYRA-1375 — code verified in staging is still the machine's: In Review only once a person can say yes.
+    context "once the staging merge is verified" do
+      let!(:in_chiusura) { create(:ticket_status, :in_progress, organization:, position: 5, label: "In chiusura") }
 
-      expect(described_class.call(workflow:)).to be_ok
-      expect(ticket.reload.status).to eq(in_review)
+      before do
+        ticket.update_columns(status_id: in_chiusura.id)
+        workflow.update!(autopilot_started_at: 3.minutes.ago, autopilot_completed_at: 2.minutes.ago,
+                         candidate_verified_at: 2.minutes.ago, autopilot_approved_at: 2.minutes.ago,
+                         closer_staging_started_at: 1.minute.ago, closer_staging_completed_at: 1.minute.ago,
+                         closer_staging_verified_at: Time.current)
+      end
+
+      it "keeps the ticket on the work status while the machine goes on to production" do
+        expect(described_class.call(workflow:)).to be_ok
+        expect(ticket.reload.status).to eq(in_chiusura)
+      end
+
+      it "moves the ticket to review while the release waits for a person's go-ahead" do
+        workflow.update!(blocked_at: Time.current, blocked_phase: "closer_production", blocked_kind: "production_approval",
+                         blocked_reason: "production_approval")
+
+        expect(described_class.call(workflow:)).to be_ok
+        expect(ticket.reload.status).to eq(in_review)
+      end
+
+      it "moves the ticket to review while a person holds the release" do
+        workflow.update!(blocked_at: Time.current, blocked_phase: "closer_production", blocked_kind: "held_by_person",
+                         blocked_reason: "held_by_person: CTO")
+
+        described_class.call(workflow:)
+
+        expect(ticket.reload.status).to eq(in_review)
+      end
+
+      it "leaves the ticket alone when the machine stopped for another reason" do
+        workflow.update!(blocked_at: Time.current, blocked_phase: "closer_production", blocked_kind: "agent_blocked",
+                         blocked_reason: "agent_blocked")
+
+        described_class.call(workflow:)
+
+        expect(ticket.reload.status).to eq(in_chiusura)
+      end
     end
 
     it "asks the prerequisites question of the production run for staging-verified work" do

@@ -40,17 +40,18 @@ module Agents
         @workflow.organization.memberships.find_by(account: @actor)&.role.in?(%w[admin owner])
       end
 
-      # CYRA-1050 — the in-progress status the run put on the ticket goes back to open. Not once the code
-      # is verified on the main line (it is in staging: in review), nor while a person holds the ticket.
+      # CYRA-1050 — the in-progress status the run put on the ticket goes back to open, unless a person holds it.
+      # CYRA-1375 — once the code is verified in staging it goes to review instead: accepting resumes the release.
       def give_status_back
         ticket = @workflow.ticket
-        return if @workflow.closer_staging_verified_at? || ticket.agent_lease&.human?
-        return unless ticket.status&.category_in_progress?
+        return if ticket.agent_lease&.human?
+        return unless ticket.status&.category_in_progress? && !ticket.status.review_gate?
 
-        open_status = @workflow.organization.ticket_statuses.active.category_open.ordered.first
-        return if open_status.nil?
+        statuses = @workflow.organization.ticket_statuses.active
+        status = @workflow.release_interrupted? ? statuses.review_gates.ordered.first : statuses.category_open.ordered.first
+        return if status.nil? || (@workflow.closer_staging_verified_at? && !@workflow.release_interrupted?)
 
-        Ticketing::ChangeStatus.call(organization: @workflow.organization, ticket:, status_id: open_status.id,
+        Ticketing::ChangeStatus.call(organization: @workflow.organization, ticket:, status_id: status.id,
                                      channel: :workflow, actor: @actor)
       end
 

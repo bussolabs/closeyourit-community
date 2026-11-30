@@ -2,6 +2,7 @@ en:
   impersonations:
     action: "Impersonate"
     cannot_self: "You can't impersonate yourself."
+    cannot_god: "You can't impersonate a global administrator."
     started: "You are now impersonating %{email}."
     entered: "Entered %{name}."
     no_member: "This organization has no members to enter as."

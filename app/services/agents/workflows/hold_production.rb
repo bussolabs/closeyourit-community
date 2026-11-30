@@ -27,6 +27,7 @@ module Agents
           Block.call(workflow: @workflow, phase: "closer_production", kind: KIND,
                      reason: "#{KIND}: #{@actor.name}")
         end
+        StatusProjection.call(workflow: @workflow, actor: @actor) # CYRA-1375
         Result.ok(@workflow)
       end
 

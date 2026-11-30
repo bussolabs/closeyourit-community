@@ -9,8 +9,6 @@ module Ticketing
     include StatusBroadcasts
     include ::Agents::Workflows::ConcludedTicketGate
 
-    GO_AHEAD_KINDS = [ Agents::Workflows::RequestProductionApproval::KIND, Agents::Workflows::HoldProduction::KIND ].freeze
-
     # `broadcast_dependents: false` quando l'approvazione è una di tante nella stessa richiesta
     # (Home::Approvals::BulkApprove): il refresh delle board dei dependents lo fa il chiamante sul lotto
     # intero con UNA query, invece di una per ticket dentro il loop. Vedi StatusBroadcasts.
@@ -118,7 +116,7 @@ module Ticketing
     # in staging only, the yes sends it to production instead of resolving. Nil when neither. CYRA-1285
     def release_in_charge(workflow)
       return if workflow.nil?
-      return give_go_ahead(workflow) if workflow.closing? && GO_AHEAD_KINDS.include?(workflow.blocked_kind)
+      return give_go_ahead(workflow) if workflow.closing? && Agents::Workflows::StatusProjection::GO_AHEAD_KINDS.include?(workflow.blocked_kind)
       return closing_run if workflow.closing?
 
       resume_release(workflow) if workflow.release_interrupted? && closer_pipeline_configured?

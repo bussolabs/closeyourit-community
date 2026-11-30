@@ -25,7 +25,8 @@
         <%= button_to reset_password_valhalla_account_path(account), method: :post, class: Ui::RowMenuComponent.item_class do %><%= t("valhalla.accounts.actions.reset_password") %><% end %>
         <%= button_to toggle_god_valhalla_account_path(account), method: :patch, class: Ui::RowMenuComponent.item_class, data: { test: "valhalla-account-toggle-god" } do %><%= account.god? ? t("valhalla.accounts.actions.unset_god") : t("valhalla.accounts.actions.set_god") %><% end %>
         <%# CYRA-719 — l'impersonation non parte più da un click solo: si passa dalla conferma col secondo fattore. %>
-        <%= link_to t("impersonations.action"), new_impersonation_path(account_id: account.id), class: Ui::RowMenuComponent.item_class, data: { test: "valhalla-account-impersonate" } %>
+        <%# CYRA-1238 — mai nei panni di un altro god: il server rifiuta, la voce non compare. %>
+        <%= link_to t("impersonations.action"), new_impersonation_path(account_id: account.id), class: Ui::RowMenuComponent.item_class, data: { test: "valhalla-account-impersonate" } unless account.god? %>
         <div class="my-1 border-t border-stone-200 dark:border-zinc-800"></div>
         <%= dialog.menu_trigger(label: t("valhalla.accounts.actions.delete"), icon: "trash", test_id: "valhalla-account-delete") %>
       <% end %>

@@ -55,10 +55,12 @@ RSpec.describe Agents::Workflows::Cancel do
       expect(ticket.reload.status).to eq(open_status)
     end
 
-    it "leaves the ticket alone once its code is verified on the main line" do
+    # CYRA-1375 — a release cut short after staging waits for a person: accepting it resumes it.
+    it "moves the ticket to review once its code is verified on the main line" do
       in_review = create(:ticket_status, :in_review, organization:, position: 2)
-      ticket.update_columns(status_id: in_review.id)
-      workflow.update!(closer_staging_completed_at: 10.minutes.ago, closer_staging_verified_at: 5.minutes.ago)
+      ticket.update_columns(status_id: in_progress.id)
+      workflow.update!(autopilot_approved_at: 20.minutes.ago, closer_staging_completed_at: 10.minutes.ago,
+                       closer_staging_verified_at: 5.minutes.ago)
 
       expect(described_class.call(workflow:, actor: owner, reason: "Stop")).to be_ok
       expect(ticket.reload.status).to eq(in_review)

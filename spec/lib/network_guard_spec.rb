@@ -71,6 +71,28 @@ RSpec.describe NetworkGuard do
     it "blocca IPv6 loopback ::1" do
       expect(described_class.resolved_public_address("::1")).to be_nil
     end
+
+    # CYRA-1240 — famiglie ponte IPv6→IPv4: bloccate per intero, qualunque IPv4 incapsulino.
+    it "blocca NAT64 64:ff9b::/96 con IPv4 interno incorporato (127.0.0.1)" do
+      expect(described_class.resolved_public_address("64:ff9b::7f00:1")).to be_nil
+    end
+
+    it "blocca NAT64 64:ff9b::/96 anche con IPv4 pubblico incorporato" do
+      expect(described_class.resolved_public_address("64:ff9b::101:101")).to be_nil
+    end
+
+    it "blocca 6to4 2002::/16 (qui con 10.0.0.1 incorporato)" do
+      expect(described_class.resolved_public_address("2002:a00:1::1")).to be_nil
+    end
+
+    it "blocca un host il cui DNS risolve a un indirizzo NAT64" do
+      allow(described_class).to receive(:resolve).and_return([ "64:ff9b::a9fe:a9fe" ])
+      expect(described_class.safe_url?("https://ponte.test/x")).to be(false)
+    end
+
+    it "IPv6 pubblico normale resta accettato" do
+      expect(described_class.resolved_public_address("2606:4700:4700::1111")).to eq("2606:4700:4700::1111")
+    end
   end
 
   describe ".resolve — timeout DNS (CYRA-273)" do

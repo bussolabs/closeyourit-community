@@ -71,6 +71,9 @@ class ImpersonationsController < ApplicationController
   # con fallback al primo membro). Gli esiti impossibili — se stesso, organizzazione senza membri —
   # fermano già la CONFERMA: chiedere un codice per poi rifiutare il bersaglio brucerebbe un codice
   # TOTP (che è monouso nella sua finestra) per un'azione che non poteva riuscire.
+  # CYRA-1238: mai nei panni di un altro god. Valhalla guarda l'account impersonato, quindi un god
+  # impersonato terrebbe aperto il pannello con l'identità di un altro god. Per le organizzazioni si
+  # rifiuta, senza ripiegare su un altro membro: il bersaglio resta owner → primo membro.
   def set_impersonation_target
     if params[:organization_id].present?
       @organization = Organizations::Organization.find(params[:organization_id])
@@ -78,11 +81,17 @@ class ImpersonationsController < ApplicationController
 
       if @target.nil? || @target == Current.true_account
         redirect_to(valhalla_organization_path(@organization), alert: t("impersonations.no_member"))
+      elsif @target.god?
+        redirect_to(valhalla_organization_path(@organization), alert: t("impersonations.cannot_god"))
       end
     else
       @target = Accounts::Account.find(params[:account_id])
 
-      redirect_to(valhalla_accounts_path, alert: t("impersonations.cannot_self")) if @target == Current.true_account
+      if @target == Current.true_account
+        redirect_to(valhalla_accounts_path, alert: t("impersonations.cannot_self"))
+      elsif @target.god?
+        redirect_to(valhalla_accounts_path, alert: t("impersonations.cannot_god"))
+      end
     end
   end
 

@@ -26,6 +26,9 @@ module Agents
         return false unless self.class.pending?(@workflow)
 
         Block.call(workflow: @workflow, phase: PHASE, kind: KIND, reason: KIND)
+        # CYRA-1375 — now a person can accept it: the ticket goes to review.
+        StatusProjection.call(workflow: @workflow)
+        true
       end
 
       # The go-ahead is still owed: staging is proved, nobody said yes, production has not started.

@@ -9,10 +9,13 @@ require "ipaddr"
 # è chiuso dai chiamanti: risolvono l'IP UNA volta con `resolved_public_address` e lo pinnano sulla
 # connessione (`Net::HTTP#ipaddr=`), così l'host non viene ri-risolto al momento del connect.
 module NetworkGuard
+  # 64:ff9b::/96 (NAT64) e 2002::/16 (6to4) incapsulano un IPv4 che `native` non riconduce: un ponte
+  # verso la rete interna. Bloccate per intero, senza estrarre l'IPv4 nascosto (CYRA-1240).
   BLOCKED_RANGES = [
     "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16",
     "172.16.0.0/12", "192.0.0.0/24", "192.168.0.0/16", "198.18.0.0/15",
-    "224.0.0.0/4", "240.0.0.0/4", "::/128", "::1/128", "fc00::/7", "fe80::/10", "ff00::/8"
+    "224.0.0.0/4", "240.0.0.0/4", "::/128", "::1/128", "64:ff9b::/96", "2002::/16",
+    "fc00::/7", "fe80::/10", "ff00::/8"
   ].map { |cidr| IPAddr.new(cidr) }.freeze
 
   # Tempi limite (in secondi) della risoluzione DNS: due tentativi progressivi per nameserver. Senza

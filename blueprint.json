@@ -4008,7 +4008,7 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "flow",
-      "summary": "Un ticket in uno stato di revisione aspetta la decisione del revisore. Si approva per chiuderlo o si respinge con un motivo.",
+      "summary": "Un ticket in uno stato di revisione aspetta la decisione del revisore. Si approva per chiuderlo o si respinge con un motivo. Il lavoro della macchina va in revisione solo quando una persona può accettarlo: alla consegna e, dopo la prova in staging, quando il rilascio aspetta il via libera alla produzione. Mentre la macchina rilascia, il ticket resta in lavorazione.",
       "files": [
         "app/services/ticketing/approve_review.rb",
         "app/services/ticketing/reject_review.rb",
@@ -6548,6 +6548,7 @@
         "app/services/agents/workflows/hold_production.rb",
         "app/services/agents/workflows/browser_proof.rb",
         "app/services/agents/workflows/request_production_approval.rb",
+        "app/services/agents/workflows/status_projection.rb",
         "app/services/agents/probes/mark_released.rb"
       ]
     },
@@ -10393,10 +10394,11 @@
       "level": 3,
       "parent": "acc_flow_cli_login",
       "kind": "step",
-      "summary": "Il programma chiede a intervalli. Quando la richiesta è approvata nasce il token, consegnato una volta sola. Di norma scade dopo 90 giorni.",
+      "summary": "Il programma chiede a intervalli. Quando la richiesta è approvata nasce il token, consegnato una volta sola. Di norma scade dopo 90 giorni. Le domande sono limitate per indirizzo e per codice.",
       "files": [
         "app/services/accounts/devices/poll.rb",
-        "app/services/accounts/api_tokens/issue.rb"
+        "app/services/accounts/api_tokens/issue.rb",
+        "config/initializers/rack_attack.rb"
       ]
     },
     {
@@ -10777,7 +10779,7 @@
       "level": 3,
       "parent": "acc_flow_impersonate",
       "kind": "step",
-      "summary": "La sessione segna la persona impersonata: l'app mostra lei, ma chi agisce davvero resta noto.",
+      "summary": "La sessione segna la persona impersonata: l'app mostra lei, ma chi agisce davvero resta noto. Non si entra mai nei panni di un altro superadmin, nemmeno come titolare di un'organizzazione.",
       "files": [
         "app/controllers/impersonations_controller.rb",
         "app/models/accounts/session.rb"

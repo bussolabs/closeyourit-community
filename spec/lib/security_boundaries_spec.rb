@@ -5,7 +5,7 @@ require "net/http"
 
 RSpec.describe "Resource and delivery security boundaries" do
   describe NetworkGuard do
-    %w[::ffff:127.0.0.1 ::ffff:10.0.0.1 ::ffff:169.254.169.254 ::127.0.0.1 :: ff02::1 224.0.0.1].each do |address|
+    %w[::ffff:127.0.0.1 ::ffff:10.0.0.1 ::ffff:169.254.169.254 ::127.0.0.1 :: ff02::1 224.0.0.1 64:ff9b::7f00:1 2002:a00:1::1].each do |address|
       it "blocks #{address} before opening a connection" do
         expect(NetworkGuard.resolved_public_address(address)).to be_nil
       end
@@ -13,6 +13,10 @@ RSpec.describe "Resource and delivery security boundaries" do
 
     it "accepts a mapped public address" do
       expect(NetworkGuard.resolved_public_address("::ffff:1.1.1.1")).to eq("::ffff:1.1.1.1")
+    end
+
+    it "accepts a public IPv6 address" do
+      expect(NetworkGuard.resolved_public_address("2606:4700:4700::1111")).to eq("2606:4700:4700::1111")
     end
   end
 

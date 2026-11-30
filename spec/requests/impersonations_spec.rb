@@ -38,6 +38,19 @@ RSpec.describe "Impersonations", type: :request do
       expect(response).to redirect_to(valhalla_accounts_path)
     end
 
+    # CYRA-1238: Valhalla guarda l'account impersonato, quindi nei panni di un altro god il pannello
+    # resterebbe aperto con un'identità che non è la propria. Anche con un codice valido non si entra.
+    it "non può impersonare un altro god: rifiuta senza avviare né registrare nulla" do
+      other_god = create(:account, god: true)
+      sign_in_as(god)
+
+      expect { impersonate(account_id: other_god.id) }
+        .not_to change(Accounts::ImpersonationEvent, :count)
+      expect(response).to redirect_to(valhalla_accounts_path)
+      expect(flash[:alert]).to eq(I18n.t("impersonations.cannot_god"))
+      expect(Accounts::Session.where.not(impersonated_account_id: nil)).not_to exist
+    end
+
     it "un account non-god non può impersonare" do
       non_god = create(:account, god: false)
       sign_in_as(non_god)
@@ -96,6 +109,21 @@ RSpec.describe "Impersonations", type: :request do
       expect(response).to redirect_to(valhalla_organization_path(empty_org))
     end
 
+    # CYRA-1238: owner god → si rifiuta, senza ripiegare su un altro membro.
+    it "org con owner god: rifiuta senza avviare né registrare nulla" do
+      god_org = create(:organization, name: "Divina")
+      create(:membership, organization: god_org, account: create(:account, god: true), role: :owner)
+      create(:membership, organization: god_org, account: create(:account), role: :member)
+      sign_in_as(god)
+
+      expect { impersonate(organization_id: god_org.id) }
+        .not_to change(Accounts::ImpersonationEvent, :count)
+      expect(response).to redirect_to(valhalla_organization_path(god_org))
+      expect(flash[:alert]).to eq(I18n.t("impersonations.cannot_god"))
+      expect(session[:organization_id]).to be_nil
+      expect(Accounts::Session.where.not(impersonated_account_id: nil)).not_to exist
+    end
+
     it "un account non-god non puo' entrare" do
       sign_in_as(create(:account, god: false))
 
@@ -137,6 +165,28 @@ RSpec.describe "Impersonations", type: :request do
       get new_impersonation_path, params: { organization_id: empty_org.id }
 
       expect(response).to redirect_to(valhalla_organization_path(empty_org))
+    end
+
+    # CYRA-1238: il rifiuto arriva già alla conferma, così non si spreca un codice per niente.
+    it "verso un altro god: nessun modulo, torna all'elenco con l'avviso" do
+      other_god = create(:account, god: true)
+      sign_in_as(god)
+
+      get new_impersonation_path, params: { account_id: other_god.id }
+
+      expect(response).to redirect_to(valhalla_accounts_path)
+      expect(flash[:alert]).to eq(I18n.t("impersonations.cannot_god"))
+    end
+
+    it "org con owner god: nessun modulo, torna alla scheda con l'avviso" do
+      god_org = create(:organization, name: "Divina")
+      create(:membership, organization: god_org, account: create(:account, god: true), role: :owner)
+      sign_in_as(god)
+
+      get new_impersonation_path, params: { organization_id: god_org.id }
+
+      expect(response).to redirect_to(valhalla_organization_path(god_org))
+      expect(flash[:alert]).to eq(I18n.t("impersonations.cannot_god"))
     end
 
     it "un account non-god non raggiunge il modulo" do

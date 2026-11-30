@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.265.0] - 2026-11-30
+
+### Changed
+
+- **In revisione solo quando tocca a te.** Mentre la macchina rilascia, il ticket resta in lavorazione e non lo trovi più tra quelli da approvare. Va in revisione quando il rilascio, provato in staging, aspetta il tuo via libera per la produzione. [Decisioni](/member/home/approvals) (CYRA-1375)
+
+## [0.264.0] - 2026-11-30
+
+### Security
+
+- **Controlli dei siti e webhook rifiutano anche gli indirizzi ponte verso la rete interna.** Gli indirizzi IPv6 che traducono o incapsulano un indirizzo IPv4 (NAT64 `64:ff9b::/96` e 6to4 `2002::/16`) vengono rifiutati come ogni altro indirizzo interno; gli indirizzi IPv6 pubblici restano accettati. (CYRA-1240)
+
+## [0.263.2] - 2026-11-30
+
+### Security
+
+- **Un superadmin non entra più nei panni di un altro superadmin.** Dal pannello l'ingresso viene rifiutato con un messaggio chiaro, anche entrando in un'organizzazione il cui titolare è superadmin, e la voce non compare più nel menu di quegli account. L'ingresso nei panni degli utenti normali non cambia. (CYRA-1238)
+
+## [0.263.1] - 2026-11-30
+
+### Security
+
+- **L'accesso dal terminale è protetto meglio.** In attesa dell'approvazione, uno stesso indirizzo può chiedere al massimo 60 volte al minuto, con codici veri o inventati, e un codice al massimo 30 volte al minuto da qualunque indirizzo. Oltre, la risposta dice di riprovare più tardi. Chi accede normalmente non nota differenze. (CYRA-1237)
+
 ## [0.263.0] - 2026-11-30
 
 ### Security
@@ -86,6 +110,7 @@
 
 - **Le email non si perdono più per un intoppo della posta.** Se il servizio di posta ha un problema di pochi secondi, l'email viene ritentata da sola. Un avviso non resta più «in consegna» per sempre: o arriva, o risulta non consegnato. Gli avvisi di un riepilogo non partito tornano nel riepilogo successivo. (CYRA-1225)
 
+||||||| parent of d8d77a234 (Show machine work In Review only when a person can accept it for production)
 ## [0.260.0] - 2026-11-28
 
 ### Added

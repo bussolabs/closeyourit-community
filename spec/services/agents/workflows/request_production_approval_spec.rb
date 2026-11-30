@@ -51,6 +51,19 @@ RSpec.describe Agents::Workflows::RequestProductionApproval do
       expect(workflow.ready_execution_phase).to be_nil
     end
 
+    # CYRA-1375 — the go-ahead is the moment a person can accept the work for production.
+    it "moves the ticket to review when production waits for the go-ahead" do
+      project.update!(production_approval_required: true)
+      in_progress = create(:ticket_status, :in_progress, organization:, position: 1)
+      in_review = create(:ticket_status, :in_review, organization:, position: 2)
+      workflow = waiting_for_production
+      workflow.ticket.update_columns(status_id: in_progress.id)
+
+      described_class.call(workflow:)
+
+      expect(workflow.ticket.reload.status).to eq(in_review)
+    end
+
     it "stops the work when only the group asks for a go-ahead" do
       group.update!(production_approval_required: true)
       workflow = waiting_for_production

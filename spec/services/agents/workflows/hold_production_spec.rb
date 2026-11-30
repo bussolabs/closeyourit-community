@@ -45,6 +45,20 @@ RSpec.describe Agents::Workflows::HoldProduction do
     expect(workflow.ready_execution_phase).to eq("closer_production")
   end
 
+  # CYRA-1375 — In Review only while a person can say yes: holding asks for it, lifting gives it back.
+  it "moves the ticket to review while held and back to the work status once lifted" do
+    in_progress = create(:ticket_status, :in_progress, organization:, position: 1)
+    in_review = create(:ticket_status, :in_review, organization:, position: 2)
+    workflow = in_attesa_della_produzione
+    workflow.ticket.update_columns(status_id: in_progress.id)
+
+    described_class.call(workflow:, actor: cto)
+    expect(workflow.ticket.reload.status).to eq(in_review)
+
+    Agents::Workflows::Unblock.call(workflow:, actor: cto)
+    expect(workflow.ticket.reload.status).to eq(in_progress)
+  end
+
   it "lo può fare solo il CTO effettivo" do
     workflow = in_attesa_della_produzione
     altro = create(:account).tap { |account| create(:membership, :owner, account:, organization:) }
