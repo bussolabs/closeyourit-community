@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.268.0] - 2026-11-30
+
+### Security
+
+- **Chi entra dopo un'altra persona sullo stesso browser parte da zero.** All'accesso, all'uscita e quando la sessione scade, l'app dimentica organizzazione aperta, filtri, periodo e ogni altra scelta di chi c'era prima. Resta solo la pagina che si stava cercando di aprire, così dopo l'accesso si arriva ancora lì; il messaggio di uscita si vede come prima. (CYRA-1246)
+
 ## [0.267.0] - 2026-11-30
 
 ### Security

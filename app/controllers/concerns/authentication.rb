@@ -47,6 +47,7 @@ module Authentication
     if session.expired? || session.idle?
       session.destroy
       cookies.delete(:session_id)
+      reset_browser_memory
       return
     end
 
@@ -76,9 +77,9 @@ module Authentication
   end
 
   def start_new_session_for(account)
-    # Remembered filters and period belong to whoever used the browser before this login.
-    session.delete(RememberableFilters::SESSION_KEY)
-    session.delete(TimeRangeable::SESSION_KEY)
+    # Organization, filters, period and every other choice belong to whoever used the browser before
+    # this login (CYRA-1246): only the page this person was trying to open survives.
+    reset_browser_memory(keep: :return_to_after_authenticating)
     now = Time.current
     expires_at = now + Accounts::Constants::SESSION_ABSOLUTE_TTL
     account.sessions.create!(
@@ -205,8 +206,20 @@ module Authentication
     Current.session&.destroy
     # simplecov:enable
     cookies.delete(:session_id)
+    reset_browser_memory
     Current.session = nil
     Current.true_account = nil
     Current.account = nil
+  end
+
+  # Empties the rack session (the browser's memory: organization, filters, period, skipped cards, a
+  # pending second factor) at every login and every session end, expiry and idle timeout included, so
+  # choices added later are covered without listing them (CYRA-1246). It also renews the CSRF token:
+  # login and logout always redirect to a fresh page. A flash written after this call still reaches
+  # the next page. Drafts kept by the browser scripts are not in it: they are keyed by account.
+  def reset_browser_memory(keep: nil)
+    kept = session[keep] if keep
+    reset_session
+    session[keep] = kept if kept
   end
 end

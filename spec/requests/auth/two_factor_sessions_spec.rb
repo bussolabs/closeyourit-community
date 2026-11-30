@@ -81,6 +81,29 @@ RSpec.describe "Auth::TwoFactorSessions", type: :request do
     end
   end
 
+  # CYRA-1246 — l'azzeramento della memoria del browser avviene solo a codice accettato.
+  describe "memoria del browser al secondo passaggio" do
+    it "riapre la pagina che si cercava di aprire e non conserva la challenge" do
+      get account_cli_tokens_path
+      start_pending
+      post two_factor_challenge_path, params: { code: ROTP::TOTP.new(account.otp_secret).now }
+
+      expect(response).to redirect_to(account_cli_tokens_url)
+      expect(session[:pending_2fa_token]).to be_nil
+      expect(session[:return_to_after_authenticating]).to be_nil
+    end
+
+    it "un codice errato non azzera nulla: la pagina cercata resta per il tentativo successivo" do
+      get account_cli_tokens_path
+      start_pending
+      post two_factor_challenge_path, params: { code: "000000" }
+      expect(response).to have_http_status(:unprocessable_content)
+
+      post two_factor_challenge_path, params: { code: ROTP::TOTP.new(account.otp_secret).now }
+      expect(response).to redirect_to(account_cli_tokens_url)
+    end
+  end
+
   # FIX-5: la sessione creata al superamento del secondo fattore è marcata verificata (gate god Valhalla).
   describe "marcatura della sessione verificata (FIX-5)" do
     it "la sessione appena creata dal 2FA ha two_factor_verified_at valorizzato" do

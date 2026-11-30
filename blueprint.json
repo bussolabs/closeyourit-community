@@ -10299,7 +10299,7 @@
       "level": 2,
       "parent": "area_access",
       "kind": "flow",
-      "summary": "Una persona entra dal browser. Se ha il secondo fattore lo deve dare, poi nasce la sessione e si sceglie l'organizzazione di lavoro. Il superadmin entra nell'area di lavoro solo col secondo fattore attivo e superato in questa sessione.",
+      "summary": "Una persona entra dal browser. Se ha il secondo fattore lo deve dare, poi nasce la sessione e si sceglie l'organizzazione di lavoro. All'accesso e a ogni fine sessione (uscita, scadenza, inattività) la memoria del browser si azzera: resta solo la pagina che si cercava di aprire, così nessuno eredita le scelte di chi c'era prima. Il superadmin entra nell'area di lavoro solo col secondo fattore attivo e superato in questa sessione.",
       "files": [
         "app/controllers/auth/sessions_controller.rb",
         "app/controllers/auth/two_factor_sessions_controller.rb",

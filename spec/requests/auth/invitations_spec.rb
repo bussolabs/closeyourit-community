@@ -81,6 +81,42 @@ RSpec.describe "Auth::Invitations", type: :request do
       expect(invitation.organization.accounts.exists?(email: "new@example.com")).to be(true)
     end
 
+    # CYRA-1246 — chi accetta un invito con un account nuovo entra nell'organizzazione dell'invito, senza
+    # le scelte di chi ha usato il browser prima.
+    describe "dopo un'altra persona sullo stesso browser" do
+      let(:previous) { create(:account, email: "prev@example.com") }
+      let(:previous_org) { create(:organization) }
+
+      before do
+        create(:membership, account: previous, organization: create(:organization), role: :owner)
+        create(:membership, account: previous, organization: previous_org, role: :owner)
+        post login_path, params: { email: previous.email, password: "Secret123!" }
+        post member_organization_switches_path, params: { organization_id: previous_org.id }
+        expect(session[:organization_id]).to eq(previous_org.id)
+      end
+
+      def accept
+        patch invitation_path(token), params: { name: "Bob", password: "Secret123!", password_confirmation: "Secret123!" }
+      end
+
+      it "dopo l'uscita: entra nell'organizzazione dell'invito senza scelte precedenti" do
+        delete logout_path
+        accept
+
+        expect(response).to redirect_to(root_path)
+        expect(session[:organization_id]).to be_nil
+        invitee = Accounts::Account.find_by(email: "new@example.com")
+        expect(invitee.memberships.pluck(:organization_id)).to eq([ invitation.organization_id ])
+      end
+
+      it "senza uscita: il nuovo accesso azzera comunque l'organizzazione scelta prima" do
+        accept
+
+        expect(response).to redirect_to(root_path)
+        expect(session[:organization_id]).to be_nil
+      end
+    end
+
     it "token scaduto → redirect al login" do
       scaduto = invitation.generate_token_for(:invitation)
       travel_to(Connections::Constants::TTL_INVITATION.from_now + 1.second) do

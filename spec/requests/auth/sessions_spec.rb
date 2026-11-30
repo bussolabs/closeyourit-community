@@ -122,6 +122,96 @@ RSpec.describe "Auth::Sessions", type: :request do
       expect { delete logout_path }.to change(Accounts::Session, :count).by(-1)
       expect(response).to redirect_to(login_path)
     end
+
+    it "dopo l'uscita la pagina di accesso mostra il messaggio di uscita" do
+      post login_path, params: { email: "ada@example.com", password: "Secret123!" }
+      delete logout_path
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(I18n.t("auth.sessions.signed_out"))
+    end
+  end
+
+  # CYRA-1246 — accesso e uscita azzerano la memoria del browser: chi entra dopo un'altra persona sullo
+  # stesso browser non eredita organizzazione, filtri, periodo né altre scelte.
+  describe "memoria del browser fra due persone" do
+    let(:own_org) { create(:organization, name: "Org Propria") }
+    let(:shared_org) { create(:organization, name: "Org Condivisa") }
+    let(:colleague) { create(:account, email: "bob@example.com") }
+
+    # Le chiavi che la rack session porta con sé a prescindere da chi la usa.
+    def remembered_choices = session.to_h.keys - %w[flash _csrf_token session_id]
+
+    before do
+      create(:membership, account: colleague, organization: own_org, role: :owner)
+      create(:membership, account: colleague, organization: shared_org, role: :member)
+      create(:membership, account: account, organization: shared_org, role: :owner)
+      create(:membership, account: account, organization: create(:organization), role: :owner)
+      create(:project, organization: own_org, name: "Progetto Proprio")
+      create(:project, organization: shared_org, name: "Progetto Condiviso")
+      Types::InstallDefaults.call(organization: shared_org)
+    end
+
+    def choose_everything
+      post login_path, params: { email: "ada@example.com", password: "Secret123!" }
+      post member_organization_switches_path, params: { organization_id: shared_org.id }
+      get list_member_tickets_path(kind: [ "bug" ])
+      get member_monitoring_error_groups_path(range: "7d")
+      expect(session[:organization_id]).to eq(shared_org.id)
+    end
+
+    it "dopo l'uscita non resta nessuna scelta della persona precedente" do
+      choose_everything
+      delete logout_path
+      expect(remembered_choices).to be_empty
+    end
+
+    it "chi entra dopo parte dalla propria organizzazione e dalla propria pagina iniziale" do
+      choose_everything
+      delete logout_path
+      post login_path, params: { email: "bob@example.com", password: "Secret123!" }
+
+      expect(response).to redirect_to(root_path)
+      expect(session[:organization_id]).to be_nil
+      get member_projects_path
+      expect(response.body).to include("Progetto Proprio")
+      expect(response.body).not_to include("Progetto Condiviso")
+    end
+
+    it "anche senza uscita, il nuovo accesso azzera le scelte rimaste nel browser" do
+      choose_everything
+      post login_path, params: { email: "bob@example.com", password: "Secret123!" }
+      expect(remembered_choices).to be_empty
+    end
+
+    it "la pagina che si cercava di aprire sopravvive all'azzeramento" do
+      choose_everything
+      delete logout_path
+      get account_cli_tokens_path
+      post login_path, params: { email: "bob@example.com", password: "Secret123!" }
+
+      expect(response).to redirect_to(account_cli_tokens_url)
+      expect(remembered_choices).to be_empty
+    end
+
+    it "una sessione scaduta lascia il browser senza le scelte di prima" do
+      choose_everything
+      Accounts::Session.order(:created_at).last.update_column(:expires_at, 1.hour.ago)
+      get account_cli_tokens_path
+
+      expect(response).to redirect_to(login_path)
+      expect(remembered_choices).to eq([ "return_to_after_authenticating" ])
+    end
+
+    it "una sessione inattiva lascia il browser senza le scelte di prima" do
+      choose_everything
+      Accounts::Session.order(:created_at).last
+        .update_column(:last_active_at, (Accounts::Constants::SESSION_IDLE_TIMEOUT + 1.hour).ago)
+      get account_cli_tokens_path
+
+      expect(response).to redirect_to(login_path)
+      expect(remembered_choices).to eq([ "return_to_after_authenticating" ])
+    end
   end
 
   describe "scadenza e idle-timeout della sessione (CYRA-170)" do
