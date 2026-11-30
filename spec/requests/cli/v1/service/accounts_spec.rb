@@ -53,6 +53,23 @@ RSpec.describe "Cli::V1::Service::Accounts", type: :request do
       expect(account.account_permissions.where(permission_key: "secrets.manage", effect: "allow")).to exist
     end
 
+    # CYRA-1248 — creare un service account con ruoli e secrets scrive righe di registro con l'autore
+    # completo: prima il canale CLI non passava chi agisce davvero e l'autore vero restava vuoto.
+    it "con ruoli e secrets → righe di registro con autore e autore vero = chi usa il terminale" do
+      role = create(:role, organization: organization)
+
+      post "/cli/v1/service/accounts", headers: headers,
+                                       params: { confirm: "1", name: "Deploy Bot", role_ids: [ role.id ], grant_secrets: "1" }
+
+      expect(response).to have_http_status(:created)
+      events = Authorization::Event.where(organization: organization, action: %w[account_role_added personal_override_set])
+      expect(events.pluck(:action)).to include("account_role_added", "personal_override_set")
+      events.each do |event|
+        expect(event).to have_attributes(actor_id: owner.id, true_actor_id: owner.id)
+        expect(event).not_to be_impersonated
+      end
+    end
+
     it "senza nome → errore envelope R422" do
       post "/cli/v1/service/accounts", headers: headers, params: { name: "" }
       expect(response).to have_http_status(:unprocessable_content)

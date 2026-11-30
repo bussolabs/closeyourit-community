@@ -70,6 +70,19 @@ RSpec.describe "Member::Members access", type: :request do
   end
 
   describe "PATCH update_access" do
+    # CYRA-1248 — dal sito la riga resta registrata come prima: autore e autore vero dalla sessione.
+    it "cambio dei ruoli dal sito → riga con autore e autore vero = chi è loggato" do
+      sign_in(owner)
+      role = create(:role, organization: org)
+
+      patch access_member_member_path(member_membership), params: { confirm: "1", role_ids: [ role.id ] }
+
+      expect(response).to redirect_to(member_members_path)
+      event = Authorization::Event.where(organization: org, action: "account_role_added").sole
+      expect(event).to have_attributes(actor_id: owner.id, true_actor_id: owner.id, actor_name: owner.name)
+      expect(event).not_to be_impersonated
+    end
+
     it "admin assegna gruppi e progetti al membro" do
       sign_in(owner)
       group = create(:group, organization: org)

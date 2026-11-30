@@ -57,7 +57,8 @@ module Cli
                        status: result.error.status, details: result.error.details)
         end
 
-        # Ruoli diretti (full-replace dell'insieme dell'org). true_actor nil in CLI (nessuna impersonation).
+        # Ruoli diretti (full-replace dell'insieme dell'org). In CLI true_account coincide con account
+        # (pinnato da UserTokenAuthentication, CYRA-1248): l'audit registra l'autore completo.
         def apply_roles(account)
           Authorization::SetAccountRoles.call(
             organization: Current.organization, account: account, role_ids: params[:role_ids],

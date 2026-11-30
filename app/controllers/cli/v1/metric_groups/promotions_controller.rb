@@ -12,10 +12,10 @@ module Cli
 
         def update
           group = @project.metric_groups.find(params[:metric_group_id])
-          # true_actor = Current.account: la CLI è account-proxy senza impersonation (Current.true_account
-          # è sempre nil qui) → l'audit deve registrare l'account, coerente col resto del canale CLI.
+          # La CLI è account-proxy senza impersonation: Current.true_account coincide con Current.account
+          # (pinnato da UserTokenAuthentication, CYRA-1248), come nel resto del canale CLI.
           result = Metrics::PromoteToTicket.call(
-            group:, reporter: Current.account, true_actor: Current.account
+            group:, reporter: Current.account, true_actor: Current.true_account
           )
           return render_created(TicketSerializer.new(result.value)) if result.ok?
 

@@ -131,6 +131,68 @@ RSpec.describe "Cli::V1::Members::Accesses", type: :request do
     end
   end
 
+  # CYRA-1248 — dal terminale l'autore della riga di registro è completo come dal sito: chi presenta il
+  # token è anche chi agisce davvero, e la riga non risulta mai fatta al posto di un altro.
+  describe "registro delle modifiche ai permessi (CYRA-1248)" do
+    def events(action)
+      Authorization::Event.where(organization:, action:)
+    end
+
+    it "cambio dei ruoli → riga con autore e autore vero = chi usa il terminale" do
+      role = create(:role, organization:)
+
+      put "/cli/v1/members/#{target.id}/access", headers: headers, params: { confirm: "1", role_ids: [ role.id ] }
+
+      expect(response).to have_http_status(:ok)
+      event = events("account_role_added").sole
+      expect(event).to have_attributes(actor_id: account.id, true_actor_id: account.id, actor_name: account.name)
+      expect(event).not_to be_impersonated
+    end
+
+    it "cambio dei permessi personali → riga con autore completo, non fatta al posto di un altro" do
+      put "/cli/v1/members/#{target.id}/access", headers: headers,
+                                                 params: { confirm: "1", overrides: { "tickets.edit" => "allow" } }
+
+      expect(response).to have_http_status(:ok)
+      event = events("personal_override_set").sole
+      expect(event).to have_attributes(actor_id: account.id, true_actor_id: account.id)
+      expect(event).not_to be_impersonated
+    end
+
+    it "nessuna riga del canale CLI resta con l'autore vero vuoto" do
+      role = create(:role, organization:)
+
+      put "/cli/v1/members/#{target.id}/access", headers: headers,
+                                                 params: { confirm: "1", role_ids: [ role.id ], overrides: { "tickets.edit" => "deny" } }
+
+      expect(response).to have_http_status(:ok)
+      expect(Authorization::Event.where(organization:)).to be_present
+      expect(Authorization::Event.where(organization:, true_actor_id: nil)).to be_empty
+    end
+  end
+
+  # CYRA-1248 — chi agisce davvero ora è valorizzato anche in CLI: non deve dare poteri in più. I gate
+  # che leggono Current.true_account (god cross-tenant, owner-or-god, visibilità god) vivono solo nel web.
+  describe "privilegi invariati con l'autore vero valorizzato (CYRA-1248)" do
+    it "il canale CLI non include le concern web che danno poteri in base a Current.true_account" do
+      expect(Cli::V1::BaseController.ancestors).not_to include(OrganizationContext, PermissionGates, VisibleResources)
+    end
+
+    it "un membro senza members.manage resta rifiutato e non scrive righe di registro" do
+      member = create(:account)
+      create(:membership, account: member, organization:, role: :member)
+      member_secret = Accounts::ApiTokens::Issue.call(account: member, organization:, name: "CLI").value[:secret]
+      role = create(:role, organization:)
+
+      put "/cli/v1/members/#{target.id}/access",
+          headers: { "Authorization" => "Bearer #{member_secret}" }, params: { confirm: "1", role_ids: [ role.id ] }
+
+      expect(response).to have_http_status(:forbidden)
+      expect(target.account.account_roles.where(organization_id: organization.id)).to be_empty
+      expect(Authorization::Event.where(organization:, action: "account_role_added")).to be_empty
+    end
+  end
+
   # CYRA-156: parità CLI del guard anti-escalation. Un delegato con members.manage (NON owner) supera il
   # gate del controller ma NON può concedere permessi/ruoli che non possiede → R403-ACCESS-001.
   describe "guard anti-escalation (CYRA-156) — attore delegato non-owner" do

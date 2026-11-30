@@ -73,20 +73,21 @@ module Cli
       # non ingoiato (era un falso 2xx). Ritorna l'ultimo Result applicato (nil se non c'era nulla da fare).
       def sync_team(team)
         actor = Current.account
+        true_actor = Current.true_account
         result = nil
         if params.key?(:role_ids)
-          result = Teams::SetTeamRoles.call(team:, role_ids: params[:role_ids], actor:, true_actor: actor)
+          result = Teams::SetTeamRoles.call(team:, role_ids: params[:role_ids], actor:, true_actor:)
           return result if result.err?
         end
         scope = {}
         scope[:group_ids] = params[:group_ids] if params.key?(:group_ids)
         scope[:project_ids] = params[:project_ids] if params.key?(:project_ids)
         if scope.any?
-          result = Teams::SetTeamScope.call(team:, **scope, actor:, true_actor: actor)
+          result = Teams::SetTeamScope.call(team:, **scope, actor:, true_actor:)
           return result if result.err?
         end
         if params.key?(:member_ids)
-          result = Teams::SetTeamMembers.call(team:, account_ids: params[:member_ids], actor:, true_actor: actor)
+          result = Teams::SetTeamMembers.call(team:, account_ids: params[:member_ids], actor:, true_actor:)
           return result if result.err?
         end
         result

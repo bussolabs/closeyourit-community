@@ -31,7 +31,7 @@ module Cli
             project_ids: params[:project_ids], group_ids: params[:group_ids], role_ids: params[:role_ids],
             grant_secrets: ActiveModel::Type::Boolean.new.cast(params[:grant_secrets]),
             secret_environment_codes: params[:secret_environment_codes],
-            actor: Current.account
+            actor: Current.account, true_actor: Current.true_account
           )
 
           if result.ok?

@@ -73,7 +73,7 @@ module Cli
 
         Authorization::SetRolePermissions.call(
           role:, permission_keys: Array(params[:permission_keys]).reject(&:blank?),
-          actor: Current.account, true_actor: Current.account
+          actor: Current.account, true_actor: Current.true_account
         )
       end
 

@@ -34,6 +34,9 @@ module UserTokenAuthentication
 
     Current.api_token = token
     Current.account = token.account
+    # CYRA-1248 — dal terminale nessuno agisce al posto di un altro: chi presenta il token è anche chi
+    # agisce davvero. Senza questo il registro dei permessi scriveva l'autore vero vuoto.
+    Current.true_account = token.account
     Current.organization = token.organization
 
     # CYRA-722 — la riga di comando non è una porta di servizio: se l'organizzazione è sospesa, il

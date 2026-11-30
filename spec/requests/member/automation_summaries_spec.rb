@@ -161,19 +161,27 @@ RSpec.describe "Member::AutomationSummaries", type: :request do
     expect(summaries).to be_empty
   end
 
+  # Two memberships and no stored choice: the open organization is chosen explicitly, never left to the database order.
   it "never shows another organization's summary" do
     other = create(:organization)
     create(:membership, account: alice, organization: other, role: :owner)
     elsewhere = create(:project, organization: other)
     elsewhere.update_column(:cto_id, alice.id)
-    create(:ticket, organization: other, project: elsewhere, with_agent_workflow: true).agent_workflow
-      .update!(created_at: noon - 3.days, completed_at: noon)
+    shipped = create(:ticket, organization: other, project: elsewhere, with_agent_workflow: true).agent_workflow
+    shipped.update!(created_at: noon - 3.days, completed_at: noon)
     write
     expect(Agents::DailySummary.where(organization: other).count).to eq(1)
     sign_in(alice)
+    post member_organization_switches_path, params: { organization_id: org.id }
     get member_automation_summaries_path
 
     expect(summaries).to be_empty
+
+    post member_organization_switches_path, params: { organization_id: other.id }
+    get member_automation_summaries_path
+
+    expect(summaries.size).to eq(1)
+    expect(tickets("automation-summary-released")).to eq([ shipped.ticket.code ])
   end
 
   it "puts the newest day on top" do

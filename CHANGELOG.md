@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.269.0] - 2026-11-30
+
+### Fixed
+
+- **Le modifiche ai permessi fatte dal terminale riportano l'autore completo.** Quando cambi ruoli o permessi di un membro, di un team o crei un account di servizio dal terminale, il registro delle modifiche ai permessi riporta il tuo nome come autore, come per le modifiche fatte dal sito. (CYRA-1248)
+
+## [0.268.1] - 2026-11-30
+
+### Fixed
+
+- **Il controllo sul riassunto del mattino non fallisce più a caso.** Il controllo che verifica che ogni organizzazione veda solo i propri riepiloghi ora sceglie l'organizzazione da aprire e prova anche che, passando all'altra, il riepilogo compare. Per chi usa l'app non cambia nulla. (CYRA-1378)
+
 ## [0.268.0] - 2026-11-30
 
 ### Security

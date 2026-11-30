@@ -55,6 +55,16 @@ RSpec.describe "Cli::V1::Roles", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    # CYRA-1248 — l'autore vero arriva da Current.true_account, pinnato al riconoscimento del token.
+    it "create con permission_keys → righe di registro con autore completo (CYRA-1248)" do
+      post "/cli/v1/roles", headers: headers, params: { confirm: "1", name: "Client", permission_keys: %w[tickets.edit] }
+
+      expect(response).to have_http_status(:created)
+      event = Authorization::Event.where(organization:, action: "permission_granted").sole
+      expect(event).to have_attributes(actor_id: account.id, true_actor_id: account.id)
+      expect(event).not_to be_impersonated
+    end
+
     it "create → 201 e applica le permission_keys" do
       expect do
         post "/cli/v1/roles", headers: headers, params: { confirm: "1",

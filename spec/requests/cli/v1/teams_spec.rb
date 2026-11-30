@@ -42,6 +42,26 @@ RSpec.describe "Cli::V1::Teams", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    # CYRA-1248 — ruoli, visibilità e membri del team: ogni riga di registro ha l'autore completo.
+    it "create con ruolo, scope e membri → righe di registro con autore completo (CYRA-1248)" do
+      role = create(:role, organization:)
+      group = create(:group, organization:)
+      member = create(:account)
+      create(:membership, account: member, organization:, role: :member)
+
+      post "/cli/v1/teams", headers: headers, params: { confirm: "1",
+        name: "DriverOne", role_ids: [ role.id ], group_ids: [ group.id ], member_ids: [ member.id ]
+      }
+
+      expect(response).to have_http_status(:created)
+      events = Authorization::Event.where(organization:, action: %w[team_role_added team_scope_changed team_member_added])
+      expect(events.pluck(:action)).to include("team_role_added", "team_scope_changed", "team_member_added")
+      events.each do |event|
+        expect(event).to have_attributes(actor_id: account.id, true_actor_id: account.id)
+        expect(event).not_to be_impersonated
+      end
+    end
+
     it "create → 201 con ruolo, scope gruppo e membri applicati" do
       role = create(:role, organization:, name: "Client")
       group = create(:group, organization:, name: "DriverOne")
