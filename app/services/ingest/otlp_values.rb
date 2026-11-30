@@ -59,7 +59,7 @@ module Ingest
     end
 
     def sensitive_attribute?(key)
-      key.match?(PRIVATE_KEY) || key.match?(::Ingest::PiiScrubbing::SENSITIVE_KEY)
+      key.match?(PRIVATE_KEY) || ::Ingest::PiiScrubbing.sensitive_name?(key)
     end
 
     def any_value(value, depth:)

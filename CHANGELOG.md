@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.271.0] - 2026-11-30
+
+### Security
+
+- **Si nascondono solo i campi davvero riservati.** Un campo il cui nome contiene per caso una parola breve, come «mapping» o «author», ora resta leggibile. Le chiavi private, le chiavi di accesso, le credenziali e i codici monouso ora vengono nascosti. I nomi tutti attaccati, come «userpassword», restano nascosti. (CYRA-1255)
+
 ## [0.270.0] - 2026-11-30
 
 ### Security

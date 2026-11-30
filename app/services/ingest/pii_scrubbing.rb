@@ -14,9 +14,32 @@ module Ingest
   module PiiScrubbing
     REDACTED = "[FILTERED]"
 
-    # Chiavi il cui valore va redatto (autorità PII backend). Va letta come sottostringa: si applica a
-    # sezioni di metadati liberi, dove `user_email` e `authToken` devono cadere entrambi.
-    SENSITIVE_KEY = /pass|secret|token|bearer|api[_-]?key|apikey|authorization|cookie|csrf|session|pin|credit|card|cvv|pan|iban|e[_-]?mail|phone|telephone|mobile|dob|birth|ssn|passport/i
+    # Chiavi il cui valore va redatto (autorità PII backend). La decisione è una sola, #sensitive_name?,
+    # e legge due elenchi.
+    #
+    # Parole lunghe: contano ovunque nel nome, così `userpassword`, `user_email` e `authToken` cadono
+    # anche scritti tutti attaccati. Ci sono anche le forme attaccate più comuni delle parole brevi
+    # (`cardholder`, `userpin`): scritte così oggi si redigono e devono continuare. CYRA-1255
+    SENSITIVE_KEY = /pass|secret|token|bearer|api[_-]?key|apikey|authorization|cookie|csrf|session|credit|iban|e[_-]?mail|phone|telephone|mobile|birth|passport|credential|private[_-]?key|access[_-]?key|jwt|card(?:holder|number|num|no)|pin(?:code|number)|userpin/i
+
+    # Parole brevi: contano solo come parola intera del nome, perché dentro un'altra parola sono quasi
+    # sempre innocue — `span_id` contiene "pan", `mapping` e `shipping` contengono "pin", `author`
+    # contiene "auth", `company` contiene "pan". CYRA-1255
+    SENSITIVE_WORD = /\A(?:pin|pan|card|cvv|dob|ssn|mail|auth|otp)\z/i
+
+    # I confini di parola del nome: separatori, cifre e maiuscole in mezzo (`privateKey`, `userPIN`,
+    # `PINCode` si leggono come `private_key`, `user_pin`, `pin_code`).
+    NAME_WORD_BOUNDARY = /[^a-z]+/
+    CAMEL_CASE_BOUNDARY = /([a-z\d])([A-Z])|([A-Z]+)([A-Z][a-z])/
+
+    # La decisione comune, usabile anche da chi non include il modulo (il canale delle tracce).
+    def self.sensitive_name?(key)
+      name = key.to_s
+      return true if SENSITIVE_KEY.match?(name)
+
+      words = name.gsub(CAMEL_CASE_BOUNDARY) { "#{Regexp.last_match(1) || Regexp.last_match(3)}_#{Regexp.last_match(2) || Regexp.last_match(4)}" }
+      words.downcase.split(NAME_WORD_BOUNDARY).any? { |word| SENSITIVE_WORD.match?(word) }
+    end
 
     # Header sempre redatti per NOME (oltre a quelli che matchano SENSITIVE_KEY): autenticazione e
     # indirizzo di chi ha chiamato.
@@ -103,7 +126,7 @@ module Ingest
     # e per questo ancora la denylist al segmento intero della chiave — `span_id` contiene "pan",
     # `mapping` contiene "pin", e redarli romperebbe la correlazione fra campione e richiesta.
     def sensitive_key?(key)
-      SENSITIVE_KEY.match?(key.to_s)
+      PiiScrubbing.sensitive_name?(key)
     end
 
     def url_key?(key)

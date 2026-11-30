@@ -52,13 +52,14 @@ RSpec.describe "Sentry admission contract", type: :service do
     expect(normalized.payload["breadcrumbs"].sole).to eq("message" => "Contact [FILTERED]", "data" => { "token" => "[FILTERED]" })
   end
 
-  it "preserves validated trace protocol identifiers without exempting free metadata" do
+  # CYRA-1255 — `span_id` no longer counts as private: "pan" is reserved only as a whole word.
+  it "preserves trace protocol identifiers and free metadata named like them" do
     trace = { "trace_id" => "a" * 32, "span_id" => "b" * 16, "parent_span_id" => "c" * 16 }
-    payload = { "contexts" => { "trace" => trace }, "extra" => { "span_id" => "private-value" } }
+    payload = { "contexts" => { "trace" => trace }, "extra" => { "span_id" => "free-value", "pan" => "4111" } }
     normalized = Errors::Ingest::Normalize.call(payload: payload)
     expect(normalized.payload.dig("contexts", "trace")).to eq(trace)
     expect(normalized.context.dig("contexts", "trace")).to eq(trace)
-    expect(normalized.payload.dig("extra", "span_id")).to eq("[FILTERED]")
+    expect(normalized.payload["extra"]).to eq("span_id" => "free-value", "pan" => "[FILTERED]")
     expect(Errors::Ingest::Normalize.call(payload: normalized.payload).payload).to eq(normalized.payload)
   end
 

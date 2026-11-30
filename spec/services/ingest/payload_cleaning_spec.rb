@@ -74,7 +74,7 @@ RSpec.describe Ingest::PayloadCleaning, type: :service do
 
     it "un nome riservato rinominato resta riconoscibile dall'oscuramento" do
       pulito = cleaner.deep_clean({ "token" => "a", "tok#{nullo}en" => "b" })
-      expect(pulito.keys).to all(match(Ingest::PiiScrubbing::SENSITIVE_KEY))
+      expect(pulito.keys).to all(satisfy { |nome| Ingest::PiiScrubbing.sensitive_name?(nome) })
     end
 
     it "lascia stare i nomi che non sono testo" do

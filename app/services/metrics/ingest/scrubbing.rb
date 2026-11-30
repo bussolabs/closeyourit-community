@@ -7,8 +7,8 @@ module Metrics
       include ::Ingest::QueueScrubbing
 
       UUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i
-      SENSITIVE_SEGMENT = /\A(?:password|passwd|pwd|secret|token|bearer|authorization|cookie|csrf|session|pin|cvv|pan|ssn|iban|email|mail|phone|telephone|mobile|dob|birth|passport|credit|card)\z/
-      SENSITIVE_COMPOUND = /apikey/
+      SENSITIVE_SEGMENT = /\A(?:password|passwd|pwd|secret|token|bearer|authorization|auth|cookie|csrf|session|pin|cvv|pan|ssn|iban|email|mail|phone|telephone|mobile|dob|birth|passport|credit|card|credentials?|jwt|otp)\z/
+      SENSITIVE_COMPOUND = /apikey|privatekey|accesskey/
       URL_KEY = /\A(url|uri|href|http_url|http_path|location|referer|referrer)\z/i
       SQL_KEY = /\Asql\z/i
 

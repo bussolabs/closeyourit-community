@@ -33,6 +33,20 @@ RSpec.describe "Error staging privacy", type: :service do
     end
   end
 
+  # CYRA-1255 — a short reserved word inside a harmless name no longer hides it; credentials still go.
+  it "hides only what is really private before staging" do
+    raw = { "event_id" => "precise-scrub", "message" => "Failed",
+      "extra" => { "mapping" => "orders-v2", "company" => "Acme", "author" => "bob", "privateKey" => "pk-private",
+        "accessKey" => "ak-private", "auth" => "auth-private", "otp" => "otp-private", "userpassword" => "pw-private",
+        "creditcard" => "cc-private", "cardholder" => "ch-private" },
+      "contexts" => { "trace" => { "trace_id" => "a" * 32, "span_id" => "b" * 16 } } }
+    staged = Errors::Ingest::Enqueue.call(project: project, payload: raw)
+    expect(staged.payload["extra"]).to include("mapping" => "orders-v2", "company" => "Acme", "author" => "bob")
+    expect(staged.payload["extra"].except("mapping", "company", "author").values).to all(eq("[FILTERED]"))
+    expect(staged.payload.dig("contexts", "trace")).to eq("trace_id" => "a" * 32, "span_id" => "b" * 16)
+    expect(staged.payload.to_json).not_to include("-private")
+  end
+
   it "preserves legacy staged rows, inline jobs and anonymous events" do
     staged = Errors::IngestPayload.create!(project: project, payload: { "event_id" => "legacy-staged", "message" => "Legacy", "user" => { "email" => "legacy@example.test" } })
     Errors::IngestJob.perform_now(payload_id: staged.id)

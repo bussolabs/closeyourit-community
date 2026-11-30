@@ -119,7 +119,7 @@ RSpec.describe "Api::V1::Events (ingest bearer custom)", type: :request do
     enriched = event.merge(
       "tags" => { "area" => "checkout", "api_key" => "sk_live_x" },
       "extra" => { "order_id" => "9", "password" => "p" },
-      "contexts" => { "runtime" => { "name" => "ruby", "version" => "4.0" }, "auth" => { "token" => "t" } }
+      "contexts" => { "runtime" => { "name" => "ruby", "version" => "4.0" }, "client" => { "token" => "t" } }
     )
     perform_enqueued_jobs(except: Errors::EmbedGroupJob) do
       post "/api/v1/projects/#{project.id}/events", params: enriched.to_json, headers: headers
@@ -129,7 +129,7 @@ RSpec.describe "Api::V1::Events (ingest bearer custom)", type: :request do
     expect(stored.context["extra"]).to eq("order_id" => "9", "password" => "[FILTERED]")
     expect(stored.context.dig("contexts", "runtime")).to eq("name" => "ruby", "version" => "4.0")
     expect(stored.payload.dig("tags", "api_key")).to eq("[FILTERED]")
-    expect(stored.payload.dig("contexts", "auth", "token")).to eq("[FILTERED]")
+    expect(stored.payload.dig("contexts", "client", "token")).to eq("[FILTERED]")
   end
 
   it "CYRA-211: il corpo dell'evento non entra negli argomenti del job in coda (solo un riferimento)" do

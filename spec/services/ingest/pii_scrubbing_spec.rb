@@ -289,6 +289,86 @@ RSpec.describe Ingest::PiiScrubbing, type: :service do
     end
   end
 
+  # CYRA-1255 — le parole brevi contano solo come parola intera del nome, le lunghe ovunque.
+  describe "nomi riservati e nomi innocui che ci somigliano" do
+    let(:innocui) do
+      %w[trace_id span_id parent_span_id mapping shipping company spinner panel author authored_by discard
+         expand mailbox_count traccia mappatura azienda scarto]
+    end
+    let(:credenziali) do
+      %w[auth x_auth credentials user_credential private_key private-key privateKey accessKey access_key
+         jwt id_jwt otp otp_code]
+    end
+    let(:attaccati) do
+      %w[userpassword creditcard cardholder cardnumber userpin pincode useremail authtoken userPIN PINCode]
+    end
+    let(:parole_brevi) { %w[pin user_pin pan card card_number cvv dob ssn mail e_mail] }
+
+    it "i nomi innocui che contengono una parola breve restano leggibili" do
+      innocui.each { |nome| expect(described_class.sensitive_name?(nome)).to be(false), nome }
+    end
+
+    it "le credenziali che prima passavano vengono riconosciute, anche con le maiuscole in mezzo" do
+      credenziali.each { |nome| expect(described_class.sensitive_name?(nome)).to be(true), nome }
+    end
+
+    it "i nomi riservati scritti tutti attaccati restano riconosciuti" do
+      attaccati.each { |nome| expect(described_class.sensitive_name?(nome)).to be(true), nome }
+    end
+
+    it "le parole brevi da sole o separate restano riconosciute" do
+      parole_brevi.each { |nome| expect(described_class.sensitive_name?(nome)).to be(true), nome }
+    end
+
+    it "la stessa regola vale per le intestazioni" do
+      expect(scrubber.scrub_headers("X-Mapping" => "a", "X-Auth" => "b", "X-Private-Key" => "c", "X-Card-Pin" => "d"))
+        .to eq("X-Mapping" => "a", "X-Auth" => "[FILTERED]", "X-Private-Key" => "[FILTERED]", "X-Card-Pin" => "[FILTERED]")
+    end
+
+    it "la stessa regola vale per la query" do
+      expect(scrubber.scrub_query_string("shipping=fast&pin=1234&company=acme&otp=99&cardholder=x"))
+        .to eq("shipping=fast&pin=[FILTERED]&company=acme&otp=[FILTERED]&cardholder=[FILTERED]")
+    end
+
+    it "la stessa regola vale per il testo libero" do
+      testo = %(span_id=abc auth=xyz {"privateKey":"k","mapping":"m","userpassword":"p"})
+      expect(scrubber.scrub_message(testo))
+        .to eq(%(span_id=abc auth=[FILTERED] {"privateKey":"[FILTERED]","mapping":"m","userpassword":"[FILTERED]"}))
+    end
+
+    it "tutti i canali lasciano leggibili gli stessi nomi innocui e nascondono le stesse credenziali" do
+      canali = {
+        errori: Errors::Ingest::Normalize.new(payload: {}), pulizia_errori: Errors::Ingest::Scrub.new(payload: {}),
+        log: Logs::Ingest::Normalize.new(payload: {}), coda_log: Logs::Ingest::Scrub.new(payload: {}),
+        server: Servers::Ingest::Normalize.new(payload: {}), eventi: Analytics::Ingest::Properties.new(raw: {}),
+        coda_eventi: Analytics::Ingest::Scrub.new(payload: {}), misure: Metrics::Ingest::Normalize.new(payload: {})
+      }
+      canali.each do |canale, oggetto|
+        innocui.each { |nome| expect(oggetto.send(:sensitive_key?, nome)).to be(false), "#{canale}: #{nome}" }
+        credenziali.each { |nome| expect(oggetto.send(:sensitive_key?, nome)).to be(true), "#{canale}: #{nome}" }
+      end
+
+      tracce = Traces::Ingest::Decode.new(payload: {})
+      innocui.each { |nome| expect(tracce.send(:sensitive_attribute?, nome)).to be(false), "tracce: #{nome}" }
+      credenziali.each { |nome| expect(tracce.send(:sensitive_attribute?, nome)).to be(true), "tracce: #{nome}" }
+    end
+
+    # Le misure hanno una regola propria a parola intera e restano fuori: unificarle è un punto aperto.
+    it "i canali della regola comune nascondono anche i nomi scritti tutti attaccati" do
+      canali = [
+        Errors::Ingest::Normalize.new(payload: {}), Errors::Ingest::Scrub.new(payload: {}),
+        Logs::Ingest::Normalize.new(payload: {}), Logs::Ingest::Scrub.new(payload: {}),
+        Servers::Ingest::Normalize.new(payload: {}), Analytics::Ingest::Properties.new(raw: {}),
+        Analytics::Ingest::Scrub.new(payload: {})
+      ]
+      canali.each do |oggetto|
+        attaccati.each { |nome| expect(oggetto.send(:sensitive_key?, nome)).to be(true), "#{oggetto.class}: #{nome}" }
+      end
+      tracce = Traces::Ingest::Decode.new(payload: {})
+      attaccati.each { |nome| expect(tracce.send(:sensitive_attribute?, nome)).to be(true), "tracce: #{nome}" }
+    end
+  end
+
   # Scenario 1 del ticket: lo stesso dato sporco entra dai tre canali e ne esce ripulito allo stesso
   # modo. Non è una prova di implementazione: è la promessa che il ticket chiede di mantenere.
   describe "la stessa pulizia per errori, log e campioni dei server (Scenario 1)" do

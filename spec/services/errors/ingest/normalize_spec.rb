@@ -254,7 +254,8 @@ RSpec.describe Errors::Ingest::Normalize, type: :service do
         "extra" => { "order_id" => "9", "password" => "p" },
         "contexts" => {
           "runtime" => { "name" => "ruby", "version" => "4.0" },
-          "auth" => { "token" => "t", "scheme" => "bearer" }
+          "client" => { "token" => "t", "scheme" => "bearer" },
+          "auth" => { "scheme" => "bearer" }
         }
       }
     end
@@ -264,14 +265,17 @@ RSpec.describe Errors::Ingest::Normalize, type: :service do
       expect(n.context["tags"]).to eq("area" => "checkout", "api_key" => "[FILTERED]")
       expect(n.context["extra"]).to eq("order_id" => "9", "password" => "[FILTERED]")
       expect(n.context.dig("contexts", "runtime")).to eq("name" => "ruby", "version" => "4.0")
-      expect(n.context.dig("contexts", "auth")).to eq("token" => "[FILTERED]", "scheme" => "bearer")
+      expect(n.context.dig("contexts", "client")).to eq("token" => "[FILTERED]", "scheme" => "bearer")
+      # CYRA-1255 — `auth` è un nome riservato come parola intera: il blocco si nasconde tutto.
+      expect(n.context.dig("contexts", "auth")).to eq("[FILTERED]")
     end
 
     it "redige anche nel payload conservato (top-level tags/extra/contexts), runtime intatto" do
       n = normalize(payload)
       expect(n.payload.dig("tags", "api_key")).to eq("[FILTERED]")
       expect(n.payload.dig("extra", "password")).to eq("[FILTERED]")
-      expect(n.payload.dig("contexts", "auth", "token")).to eq("[FILTERED]")
+      expect(n.payload.dig("contexts", "client", "token")).to eq("[FILTERED]")
+      expect(n.payload.dig("contexts", "auth")).to eq("[FILTERED]")
       expect(n.payload.dig("contexts", "runtime")).to eq("name" => "ruby", "version" => "4.0")
     end
   end
