@@ -8158,10 +8158,11 @@
       "level": 3,
       "parent": "ai_flow_gateway",
       "kind": "step",
-      "summary": "Richieste e token si sommano al contatore del mese della chiave, senza perdere conteggi.",
+      "summary": "Richieste e token si sommano al contatore del mese della chiave, senza perdere conteggi. Se un riordino o un embedding riuscito arriva senza il conteggio del server, i token si stimano dal testo inviato: circa uno ogni 4 caratteri.",
       "files": [
         "app/services/ai_gateway/record_usage.rb",
-        "app/models/ai_gateway/usage.rb"
+        "app/models/ai_gateway/usage.rb",
+        "app/models/ai_gateway/stream_meter.rb"
       ]
     },
     {

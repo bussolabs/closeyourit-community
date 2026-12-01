@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.272.0] - 2026-11-30
+
+### Fixed
+
+- **Riordino ed embedding di CloseYourIt AI ora consumano la quota della chiave.** Se il server dei modelli manda il suo conteggio si usa quello. Se il conteggio manca, una richiesta riuscita costa una stima del testo inviato: circa un token ogni 4 caratteri. Una richiesta rifiutata dal server conta come richiesta, senza token. (CYRA-1262)
+
 ## [0.271.0] - 2026-11-30
 
 ### Security
