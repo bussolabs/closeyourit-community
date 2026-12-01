@@ -46,6 +46,14 @@ RSpec.describe MailDeliveryJob do
     expect { Auth::PasswordsMailer.reset(account).deliver_later }.to have_enqueued_job(described_class)
   end
 
+  # CYRA-1267 AC-2 — the email goes to its own queue, served before the generic one.
+  it "puts every email on the mailers queue, not on the generic one" do
+    expect { Auth::PasswordsMailer.reset(account).deliver_later }
+      .to have_enqueued_job(described_class).on_queue("mailers")
+    expect { Connections::InvitationsMailer.invite(create(:invitation, organization: organization)).deliver_later }
+      .to have_enqueued_job(described_class).on_queue("mailers")
+  end
+
   # AC-1 — the post goes down for a moment: the email leaves at the next attempt.
   it "retries a network fault and sends at the next attempt" do
     post_fails_with(Errno::ECONNRESET.new)

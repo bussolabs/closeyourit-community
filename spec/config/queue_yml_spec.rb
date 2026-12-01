@@ -446,6 +446,50 @@ RSpec.describe "config/queue.yml" do
     end
   end
 
+  # CYRA-1267 — le email finivano su `default` e aspettavano in fondo a ogni raffica di lavori generici,
+  # comprese quelle di accesso. La domanda la si fa a Solid Queue: con molti lavori generici in attesa,
+  # il worker real-time deve prendere per prima l'email, anche se è arrivata per ultima.
+  describe "le email superano una raffica di lavori generici (CYRA-1267)" do
+    include ActiveJob::TestHelper
+
+    let(:burst) { 50 }
+    let(:process) { SolidQueue::Process.create!(kind: "Worker", name: "mail-burst-spec", pid: Process.pid, last_heartbeat_at: Time.current) }
+
+    before do
+      clear_enqueued_jobs
+      SolidQueue::ReadyExecution.delete_all
+      SolidQueue::ClaimedExecution.delete_all
+      SolidQueue::Job.delete_all
+      burst.times do
+        SolidQueue::Job.create!(queue_name: "default", class_name: "ActiveStorage::AnalyzeJob", active_job_id: SecureRandom.uuid)
+      end
+    end
+
+    # L'email passa dal vero deliver_later; il job che ne esce entra in Solid Queue così com'è, con la sua coda.
+    def enqueue_mail(delivery)
+      delivery.deliver_later
+      ActiveJob::Base.deserialize(enqueued_jobs.last).tap { |job| SolidQueue::Job.enqueue(job) }
+    end
+
+    def first_claimed
+      SolidQueue::ReadyExecution.claim(realtime_pool.fetch("queues"), 1, process.id).sole.job
+    end
+
+    it "la reimpostazione della password è presa prima di tutti i lavori generici in attesa" do
+      mail = enqueue_mail(Auth::PasswordsMailer.reset(create(:account)))
+
+      expect(first_claimed.active_job_id).to eq(mail.job_id)
+      expect(SolidQueue::ReadyExecution.where(queue_name: "default").count).to eq(burst)
+    end
+
+    it "l'invito nell'organizzazione è preso prima di tutti i lavori generici in attesa" do
+      mail = enqueue_mail(Connections::InvitationsMailer.invite(create(:invitation)))
+
+      expect(first_claimed.active_job_id).to eq(mail.job_id)
+      expect(SolidQueue::ReadyExecution.where(queue_name: "default").count).to eq(burst)
+    end
+  end
+
   # CYRA-1122 — `seo`, `batch` e `ai` condividevano un solo thread. Una visita a un sito lento (un
   # byte ogni pochi secondi, pagina dopo pagina) teneva quel thread per ore, e i giri notturni e
   # l'AI accodati dietro aspettavano. I tetti di tempo su lettura e giro limitano il danno; la corsia

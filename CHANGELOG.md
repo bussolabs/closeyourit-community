@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.272.1] - 2026-12-01
+
+### Fixed
+
+- **Le email di accesso arrivano subito anche quando il sistema è carico.** Reimpostazione della password, inviti e le altre email non aspettano più in fila dietro i lavori in sottofondo: partono per prime. (CYRA-1267)
+
 ## [0.272.0] - 2026-11-30
 
 ### Fixed

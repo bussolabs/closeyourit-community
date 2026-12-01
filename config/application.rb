@@ -53,6 +53,10 @@ module CloseyouritRails
     # i18n — default inglese, fallback italiano, locali per dominio in config/locales/**.
     config.i18n.default_locale = :en
     config.i18n.fallbacks = [ :it ]
+    # CYRA-1267 — TUTTE le email (reset password, inviti, avvisi, digest) partono dalla corsia `mailers`,
+    # che in config/queue.yml sta prima di `default`. Senza questa riga Rails le mette su `default`, e
+    # una raffica di lavori generici faceva aspettare anche l'email di accesso.
+    config.action_mailer.deliver_later_queue_name = :mailers
     # CYRA-372 — le pagine di errore le rende l'applicazione (ErrorsController), non i file statici:
     # in italiano, col menu quando la sessione c'è, e con una via d'uscita. I file in public/
     # restano come rete per quando Rails non gira affatto.
