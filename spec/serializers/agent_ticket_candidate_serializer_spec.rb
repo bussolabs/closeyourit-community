@@ -314,9 +314,31 @@ RSpec.describe AgentTicketCandidateSerializer do
       expect(described_class.new(ticket.reload).as_json.dig("workflow", :rework)).to be_nil
     end
 
+    # CYRA-1380 — seen in production: the guidance reached the coding round, then the release round too, which
+    # redid the fix. Once any phase finished an attempt after the decision, no later phase receives it.
+    it "does not carry the supporter's guidance to the release once a coding attempt answered it" do
+      org = ticket.project.organization
+      create(:agent_attempt, organization: org, workflow:, phase: "autopilot", status: "failed", created_at: 10.minutes.ago)
+      Agents::SupporterDecision.create!(organization: org, workflow:, target_type: "consult", target_id: workflow.id,
+                                        target_digest: "sha256:x", outcome: "retried", engine: "codex", risk_score: 3,
+                                        evidence: { "guidance" => "Use the factory in spec/factories/items.rb." })
+      create(:agent_attempt, organization: org, workflow:, phase: "autopilot", status: "approved",
+                             review_status: "accepted", created_at: 1.minute.from_now)
+      workflow.update!(autopilot_started_at: 1.minute.from_now, autopilot_approved_at: 2.minutes.from_now)
+      create(:agent_attempt, organization: org, workflow:, phase: "closer_staging", status: "running",
+                             created_at: 3.minutes.from_now)
+
+      json = described_class.new(ticket.reload).as_json.fetch("workflow")
+      expect(json[:execution_phase]).to eq("closer_staging")
+      expect(json).not_to have_key(:rework)
+    end
+
     # CYRA-1197 — the notes the supporter wrote when it approved the plan reach the first coding attempt.
+    # CYRA-1380 — the planning attempt finished before the approval, so it does not count as having received them.
     it "carries the supporter's notes on the approved plan to the first coding attempt" do
       org = ticket.project.organization
+      create(:agent_attempt, organization: org, workflow:, phase: "planner", status: "approved",
+                             review_status: "accepted", created_at: 10.minutes.ago)
       Agents::SupporterDecision.create!(organization: org, workflow:, target_type: "plan", target_id: SecureRandom.uuid,
                                         target_digest: "sha256:p", outcome: "approved", engine: "codex", risk_score: 4,
                                         evidence: { "guidance" => "Add the migration that only adds the column." })
@@ -357,6 +379,20 @@ RSpec.describe AgentTicketCandidateSerializer do
                                review_status: "accepted", created_at: 1.minute.from_now)
 
         expect(described_class.new(ticket.reload).as_json.fetch("workflow")).not_to have_key(:rework)
+      end
+
+      # CYRA-1380 — the coding round answered it: the release round must not receive it again.
+      it "does not carry it to the release once a coding attempt answered it" do
+        reject(mode: "rework")
+        create(:agent_attempt, organization: org, workflow:, phase: "autopilot", status: "approved",
+                               review_status: "accepted", created_at: 1.minute.from_now)
+        workflow.update!(autopilot_started_at: 1.minute.from_now, autopilot_approved_at: 2.minutes.from_now)
+        create(:agent_attempt, organization: org, workflow:, phase: "closer_staging", status: "running",
+                               created_at: 3.minutes.from_now)
+
+        json = described_class.new(ticket.reload).as_json.fetch("workflow")
+        expect(json[:execution_phase]).to eq("closer_staging")
+        expect(json).not_to have_key(:rework)
       end
 
       it "does not carry the reason of a rejection set aside for a person" do

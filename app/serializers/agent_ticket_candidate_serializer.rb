@@ -99,7 +99,7 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     return ci_fix if ci_fix
 
     guidance = supporter_guidance_for(workflow, phase)
-    human = human_rejection_for(workflow, phase)
+    human = human_rejection_for(workflow)
 
     # The claim creates the new attempt BEFORE this payload is built, so "the last attempt" is the one
     # just started: skip attempts still open and those that ended without a verdict (stale, cancelled).
@@ -157,13 +157,10 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
   # review had accepted that delivery, so no finding said what to change: the next round only had the plan and
   # delivered the same commit again. It travels once, to the first attempt after the rejection, in the same
   # shape as review findings. A rejection set aside for a person (`hold`) is not work for the machine.
-  def self.human_rejection_for(workflow, phase)
+  def self.human_rejection_for(workflow)
     event = Ticketing::Event.where(ticket_id: workflow.ticket_id, action: "review_rejected").order(:created_at).last
     return if event.nil? || event.data["mode"] != "rework" || event.data["reason"].blank?
-
-    finished = workflow.attempts.where(phase:).where.not(status: %w[running awaiting_review stale cancelled])
-                       .order(:created_at).last
-    return if finished && finished.created_at > event.created_at
+    return if answered_since?(workflow, event.created_at)
 
     { severity: "major", title: "A person rejected the delivery and asked for this change",
       detail: event.data["reason"].to_s.truncate(REWORK_TEXT_LIMIT * 4) }
@@ -179,14 +176,19 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     end
     decision = decisions.order(:created_at).last
     return if decision.nil? || decision.evidence["guidance"].blank?
-
-    finished = workflow.attempts.where(phase:).where.not(status: %w[running awaiting_review stale cancelled])
-                       .order(:created_at).last
-    return if finished && finished.created_at > decision.created_at
+    return if answered_since?(workflow, decision.created_at)
 
     title = decision.target_type == "plan" ? "Supporter notes on the approved plan" : "Supporter guidance after the stop"
     { severity: "major", title:,
       detail: decision.evidence["guidance"].to_s.truncate(REWORK_TEXT_LIMIT * 2) }
+  end
+
+  # CYRA-1380 — a decision travels once: the latest finished attempt of ANY phase started after it already
+  # received it. Looking only at the ready phase sent the coding guidance again to the release, which redid it.
+  def self.answered_since?(workflow, decided_at)
+    finished = workflow.attempts.where.not(status: %w[running awaiting_review stale cancelled])
+                       .order(:created_at).last
+    finished.present? && finished.created_at > decided_at
   end
 
   # CYRA-1195 — the fix round after red checks: the failing checks of the delivered pull request, in the

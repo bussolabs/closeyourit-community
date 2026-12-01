@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.272.2] - 2026-12-01
+
+### Fixed
+
+- **Il consiglio del supporter e il rifiuto di una persona arrivano una volta sola.** Li riceve solo il primo giro di lavoro dopo la decisione; i passi successivi, come il rilascio, non li ricevono più. Le note sul piano approvato arrivano ancora al primo giro di scrittura. (CYRA-1380)
+
 ## [0.272.1] - 2026-12-01
 
 ### Fixed
