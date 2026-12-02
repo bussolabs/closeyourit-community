@@ -225,6 +225,60 @@ RSpec.describe Ticketing::AddComment do
         described_class.call(ticket:, author:, params: { body: "Another note." })
       end.not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
     end
+
+    # CYRA-1381 — only a person's words change what the check read: a machine's comment keeps the go-ahead.
+    context "with an automatic go-ahead" do
+      def allow_automatically(record)
+        record.update!(agent_eligibility: :allowed, agent_eligibility_source: :automatic, agent_eligibility_advice: :allowed,
+                       agent_eligibility_checksum: Ticketing::AgentEligibilityText.checksum(ticket: record))
+        record.agent_eligibility_checksum
+      end
+
+      it "keeps checksum and go-ahead when a service account comments" do
+        checksum = allow_automatically(ticket)
+        agent = create(:account, :service).tap { |a| create(:membership, account: a, organization:, role: :member) }
+
+        expect do
+          described_class.call(ticket:, author: agent, params: { body: "Picked up by the agent." })
+        end.not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+
+        ticket.reload
+        expect(ticket.comments.sole.body).to eq("Picked up by the agent.")
+        expect(Ticketing::AgentEligibilityText.checksum(ticket:)).to eq(checksum)
+        expect(ticket).to have_attributes(agent_eligibility: "allowed", agent_eligibility_checksum: checksum)
+        expect(ticket).not_to be_agent_eligibility_stale
+      end
+
+      it "withdraws the go-ahead and asks again when a person comments" do
+        checksum = allow_automatically(ticket)
+
+        expect do
+          described_class.call(ticket:, author:, params: { body: "The texts are in the attached chat." })
+        end.to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ticket.id)
+
+        ticket.reload
+        expect(Ticketing::AgentEligibilityText.checksum(ticket:)).not_to eq(checksum)
+        expect(ticket).to have_attributes(agent_eligibility: "pending", agent_eligibility_source: "automatic")
+      end
+
+      it "withdraws the go-ahead and asks again when a person comments on GitHub" do
+        link = create(:github_issue)
+        linked = link.ticket
+        checksum = allow_automatically(linked)
+        signature = Github::Issues::SystemAccount.call(installation: link.repository.installation,
+                                                       project: link.repository.project).value
+
+        expect do
+          Github::Issues::Comments.import(link:, account: signature,
+                                          comment: { "id" => 888, "body" => "Still broken here.", "user" => { "login" => "bob" } })
+        end.to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: linked.id)
+
+        linked.reload
+        expect(signature).to be_service
+        expect(Ticketing::AgentEligibilityText.checksum(ticket: linked)).not_to eq(checksum)
+        expect(linked).to have_attributes(agent_eligibility: "pending", agent_eligibility_source: "automatic")
+      end
+    end
   end
 
   # CYRA-781 — l'aggancio dal commento non è più il canale: è la rete per chi risponde da una strada

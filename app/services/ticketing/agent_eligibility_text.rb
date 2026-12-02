@@ -44,9 +44,14 @@ module Ticketing
     end
 
     # CYRA-1343 — a person's comment often carries what the ticket was missing; the machines' ones never decide.
+    # CYRA-1381 — nor do they change the checksum: an agent's comment no longer withdraws the automatic go-ahead.
+    # No PROMPT_VERSION bump: a go-ahead stored while an agent's comment was already there reads stale once, at
+    # the next comment, and the new checksum stays stable after that. The recovery job does not touch it.
     def self.people_comments(ticket)
-      bodies = ticket.comments.sort_by { |comment| [ comment.created_at, comment.id ] }
-                     .reject(&:automation_generated?).map { |comment| "- #{comment.body}" }
+      comments = ticket.comments.to_a
+      ActiveRecord::Associations::Preloader.new(records: comments, associations: :author).call
+      bodies = comments.sort_by { |comment| [ comment.created_at, comment.id ] }
+                       .select(&:written_by_person?).map { |comment| "- #{comment.body}" }
       return if bodies.empty?
 
       "Commenti delle persone:\n#{bodies.join("\n").truncate(Ticketing::Constants::AGENT_ELIGIBILITY_MAX_INLINE_TEXT_CHARS)}"

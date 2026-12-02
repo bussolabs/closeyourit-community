@@ -58,6 +58,23 @@ module Ticketing
     # Written on GitHub and imported: signed by the GitHub account, with the real writer beside it. CYRA-1055
     def from_github? = github_author_login.present?
 
+    # CYRA-1381 — written by a person: the only comments the agent eligibility check reads. Service rows,
+    # marked messages and service accounts (agents, hosts) stay out; a comment imported from GitHub counts,
+    # because a person typed it there. A marked message stays out even when it comes from GitHub.
+    def written_by_person?
+      return false if automation_generated?
+
+      !author&.service? || github_import?
+    end
+
+    # Born on GitHub and provably so: the twin id and the writer's login, which only
+    # Github::Issues::Comments.import sets, under the GitHub signature of the ticket's organization.
+    # A login alone is not enough: any other service account stays a machine.
+    def github_import?
+      from_github? && github_comment_id.present? && author_id.present? &&
+        author_id == ticket&.project&.organization&.github_installation&.system_account_id
+    end
+
     private
 
     # Isolamento tenant (anti-BOLA): l'autore deve essere membro dell'organizzazione del

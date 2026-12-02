@@ -65,7 +65,7 @@ module Ticketing
     def recoverable
       Ticketing::Ticket
         .joins(:status)
-        .includes(:scenarios, :conditions, :comments)
+        .includes(:scenarios, :conditions, comments: :author)
         .with_attached_files
         .where(types_ticket_statuses: { category: Types::TicketStatus.categories.fetch("open") })
         .where(agent_eligibility_advice: :unknown)

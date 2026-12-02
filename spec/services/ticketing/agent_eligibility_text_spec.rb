@@ -37,6 +37,39 @@ RSpec.describe Ticketing::AgentEligibilityText do
       expect(text).not_to include("Automatic note.")
     end
 
+    # CYRA-1381 — an agent or a host writes as a service account: its comment is a machine's, even unmarked.
+    it "leaves out the comments of a service account" do
+      ticket = create(:ticket)
+      agent = create(:account, :service).tap do |account|
+        create(:membership, account:, organization: ticket.project.organization, role: :member)
+      end
+      create(:ticket_comment, ticket:, author: agent, body: "Working on it.")
+
+      expect(described_class.call(ticket: ticket.reload)).not_to include("Working on it.", "Commenti delle persone:")
+    end
+
+    # CYRA-1381 — on GitHub a person writes: the comment imported under the GitHub signature still counts.
+    it "includes a comment a person wrote on GitHub" do
+      link = create(:github_issue)
+      signature = Github::Issues::SystemAccount.call(installation: link.repository.installation,
+                                                     project: link.repository.project).value
+      Github::Issues::Comments.import(link:, account: signature,
+                                      comment: { "id" => 777, "body" => "Same here on Safari.", "user" => { "login" => "bob" } })
+
+      expect(described_class.call(ticket: link.ticket.reload)).to include("Commenti delle persone:", "Same here on Safari.")
+    end
+
+    # A login alone does not prove GitHub: only the organization's GitHub signature carries a person's words.
+    it "leaves out a service account comment with a GitHub login but not the GitHub signature" do
+      ticket = create(:ticket)
+      agent = create(:account, :service).tap do |account|
+        create(:membership, account:, organization: ticket.project.organization, role: :member)
+      end
+      create(:ticket_comment, ticket:, author: agent, body: "Pretending.", github_comment_id: 1, github_author_login: "bob")
+
+      expect(described_class.call(ticket: ticket.reload)).not_to include("Pretending.")
+    end
+
     it "include gli scenari BDD" do
       ticket = create(:ticket, with_default_body: false, description: "corpo")
       create(:ticketing_scenario, ticket: ticket, title: "Caso limite", step_given: "sono sulla pagina")

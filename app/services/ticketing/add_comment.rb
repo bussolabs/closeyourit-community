@@ -113,8 +113,9 @@ module Ticketing
 
     # CYRA-1343 — a person's comment may answer what kept an open ticket from the agents: evaluated again.
     # Manual approvals survive content changes; automatic approvals are withdrawn before this check.
+    # CYRA-1381 — a machine's comment asks for nothing: only what a person wrote, here or on GitHub.
     def enqueue_agent_eligibility(comment)
-      return if comment.automation_generated? || !@ticket.status.category_open? || @ticket.agent_eligibility_allowed?
+      return if !comment.written_by_person? || !@ticket.status.category_open? || @ticket.agent_eligibility_allowed?
       return unless @ticket.agent_eligibility_stale?
 
       Ticketing::AgentEligibilityQueue.enqueue(ticket: @ticket)

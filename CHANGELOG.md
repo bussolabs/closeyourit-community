@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.272.3] - 2026-12-02
+
+### Fixed
+
+- **Un messaggio automatico non toglie più il permesso dato agli agenti.** I commenti degli account automatici non fanno più rivalutare se gli agenti possono lavorare il ticket. I commenti delle persone, anche quelli arrivati da GitHub, continuano a farlo. (CYRA-1381)
+
 ## [0.272.2] - 2026-12-01
 
 ### Fixed
