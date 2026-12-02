@@ -103,6 +103,19 @@ RSpec.describe Agents::Workflows::Unblock do
     expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_next_check_at: be_present)
   end
 
+  # CYRA-1388 — the staging check also stops with `candidate_check` (a merge it could not prove): a retry
+  # rearmed the delivery proposal instead, and the work stayed "checking staging" for ever.
+  it "looks at the trial release again when the staging check stopped on a proof" do
+    workflow.update!(closer_staging_completed_at: 10.minutes.ago, closer_staging_next_check_at: nil,
+                     blocked_phase: "closer_staging", blocked_kind: "candidate_check",
+                     blocked_reason: "staging_proof: merge_not_found")
+
+    described_class.call(workflow:, actor: cto)
+
+    expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_next_check_at: be_present)
+    expect(workflow.delivery_candidates).to be_empty
+  end
+
   # CYRA-1367 — a retry after a failed production release looks at the release again, for a full hour.
   describe "when the release check stopped the work" do
     let!(:repository) { create(:github_repository, project:, full_name: "bussolabs/closeyourit-rails") }

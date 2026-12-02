@@ -23,9 +23,9 @@ RSpec.describe Ticketing::EvaluateAgentEligibilityJob do
 
   # CYRA-770: il giro automatico informa, non decide. Il ticket resta fuori dalla coda finché una
   # persona non lo consente, e questo vale anche quando il parere è favorevole.
-  # CYRA-1219 — it still holds with the automatic go-ahead off, how every project is born.
+  # CYRA-1219 — it still holds with the automatic go-ahead off (CYRA-1383: projects are born with it on).
   it "leaves the decision pending on a favourable advice, with the automatic go-ahead off" do
-    expect(ticket.project.auto_go_ahead_enabled).to be(false)
+    ticket.project.update!(auto_go_ahead_enabled: false)
     stub_evaluation(eligibility: "allowed")
 
     described_class.perform_now(ticket_id: ticket.id)

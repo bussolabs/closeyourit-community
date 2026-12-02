@@ -191,11 +191,13 @@ RSpec.describe Agents::TicketQueues::ClaimNext do
       expect(result.value.attempt.phase).to eq("autopilot")
     end
 
-    it "lascia primo il ticket nuovo con priorità più alta" do
-      urgent = nuovo(priority: create(:ticket_priority, organization:, position: 10))
-      in_correzione(nuovo)
+    # CYRA-1389 — started work goes first whatever the priority: with one machine, new tickets with a higher
+    # priority kept it planning for hours while nothing reached staging.
+    it "gives started work before a new ticket with a higher priority" do
+      nuovo(priority: create(:ticket_priority, organization:, position: 10))
+      fix = in_correzione(nuovo)
 
-      expect(result.value.ticket).to eq(urgent)
+      expect(result.value.ticket).to eq(fix)
     end
 
     it "fra due lavori avviati prende ancora il numero più basso" do

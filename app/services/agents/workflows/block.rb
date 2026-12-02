@@ -34,8 +34,10 @@ module Agents
       # CYRA-1330 — `review_fault`: the review of the phase kept producing no verdict for a technical fault.
       # Told as `attempt_limit` the sentence would count rejections that are zero: nothing was ever judged.
       # CYRA-1366 — `staging_deploy`: the trial release failed, was cancelled or never came.
+      # CYRA-1382 — `revisions_exhausted`: the plan revisions ran out twice and the server set the work aside
+      # (ExhaustedBudget). Not a machine stop the supporter reads again: it is already the end of its budget.
       KINDS = %w[attempt_limit agent_blocked candidate_check release_probe held_by_person safety_stop
-                 production_approval review_fault staging_deploy].freeze
+                 production_approval review_fault staging_deploy revisions_exhausted].freeze
 
       def initialize(workflow:, phase:, reason:, kind:)
         @workflow = workflow

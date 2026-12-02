@@ -68,6 +68,9 @@ module Agents
 
       # Every stopped workflow, oldest stop first: two queries whatever the backlog.
       def call
+        # CYRA-1386 — a paused machine takes no new work, and judging is work.
+        return Result.ok(nil) if @host.paused?
+
         workflows = candidates.to_a
         decisions = SupporterDecision.where(target_type: "consult", workflow_id: workflows.map(&:id))
                                      .pluck(:workflow_id, :target_digest, :outcome)
@@ -88,9 +91,11 @@ module Agents
 
       private
 
+      # CYRA-1382 — a run the server set aside stays open and stopped now, yet its budget is spent: sending it
+      # back would give it a third run. It waits for a person or for a change to the ticket.
       def candidates
         Agents::Workflow.joins(ticket: :project)
-          .where(cancelled_at: nil, completed_at: nil, blocked_kind: CONSULTABLE_KINDS)
+          .where(cancelled_at: nil, completed_at: nil, set_aside_at: nil, blocked_kind: CONSULTABLE_KINDS)
           .where.not(blocked_at: nil)
           .where.not(Ticketing::Ticket.table_name => { status_id: Types::TicketStatus.category_done.select(:id) })
           .where(projects: { organization_id: @host.organization_id, supporter_enabled: true })

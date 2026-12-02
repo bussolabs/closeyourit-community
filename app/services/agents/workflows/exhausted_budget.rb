@@ -4,7 +4,9 @@ module Agents
   module Workflows
     # CYRA-1327 — what happens when a piece of work runs out of attempts. Point 3 of the 2026-11-19
     # decision: it starts over on another engine ONCE, and if the attempts run out again it is set
-    # aside — the ticket goes back to the backlog with a note, and no request reaches a person.
+    # aside. CYRA-1382 — set aside means stopped, not closed: the run stays open with the reason of its
+    # last try, so it waits in the approvals queue, and the ticket stays allowed to the agents. Before,
+    # the run was closed and the ticket held: the work left the queue and nobody saw it again.
     #
     # Before this, every exhausted budget called a person: on 2026-11-19 the decision queue held 228
     # requests and nothing moved. The second run is not a retry of the same reader: the same engine on
@@ -24,10 +26,24 @@ module Agents
       EXHAUSTION_REASONS = %w[retries_exhausted revisions_exhausted].freeze
 
       # CYRA-1364 — the fixed head of a set-aside's close reason. With no author on the close, it is what tells a run
-      # the server set aside from one a person cancelled (ResumeSetAside reads it).
+      # the server set aside from one a person cancelled (ResumeSetAside reads it). CYRA-1382 — only the runs set
+      # aside before `set_aside_at` existed carry it: they stay closed, and are read as before.
       REASON_MARK = "exhausted_budget:"
 
-      def self.set_aside?(workflow)
+      # CYRA-1382 — the reason of a plan stop written when its revisions ran out: that plan was never stopped
+      # by an attempt, so the set-aside writes the stop itself (see #hold_the_run!).
+      REVISIONS_REASON = "revisions_exhausted: the plan revisions ran out twice"
+
+      def self.set_aside?(workflow) = held?(workflow) || closed?(workflow)
+
+      # Set aside today: open and stopped, with the mark. A stop lifted since then clears the mark with it
+      # (Agents::Workflow.cleared_block), so a run back at work is never read as set aside.
+      def self.held?(workflow)
+        workflow.present? && workflow.set_aside_at? && workflow.blocked_at? && !workflow.terminal?
+      end
+
+      # Set aside before CYRA-1382: closed by the server, with the ticket held.
+      def self.closed?(workflow)
         return false unless workflow&.cancelled_at? && workflow.cancelled_by_id.nil?
 
         workflow.cancellation_reason.to_s.start_with?(REASON_MARK)
@@ -95,9 +111,8 @@ module Agents
 
       # Result.ok(:restarted | :set_aside), or Result.ok(nil) when this stop is not ours to settle.
       #
-      # The whole thing is one transaction: half of a set-aside — a closed run with no note and
-      # nothing holding the ticket — would look exactly like a ticket ready to be picked up again,
-      # and the `terminal?` check above would refuse to finish the job on the next try.
+      # The whole thing is one transaction: half of a set-aside — a marked run with no note — would be
+      # left that way, since the mark makes the next try stop at once (see #stale?).
       def call
         outcome = nil
         ApplicationRecord.transaction do
@@ -120,8 +135,12 @@ module Agents
       # Read again under the lock: a run that is over, a stop only a person lifts, work already out on
       # its way to release, or any move since the decision (a person's retry, an approval, a cancel)
       # leaves everything where it is.
+      #
+      # CYRA-1382 — a run already set aside stays as it is (R-2): it is open now, so a late settlement would
+      # otherwise find it again and leave a second note.
       def stale?
         return true if @workflow.terminal? || PERSON_ONLY_KINDS.include?(@workflow.blocked_kind)
+        return true if @workflow.set_aside_at?
         return true if already_releasing?
 
         @digest.present? && @digest != self.class.state_digest(@workflow)
@@ -148,15 +167,27 @@ module Agents
         Result.ok(:restarted)
       end
 
+      # CYRA-1382 — the run stays open and stopped and the ticket stays allowed: the approvals queue shows
+      # the run with the reason of its last try, and a change to the ticket starts it over (ResumeSetAside).
       def set_aside
-        result = Cancel.call(workflow: @workflow, actor: nil, by_server: true, reason: cancellation_reason)
-        return result if result.err?
-
+        hold_the_run!
         Ticketing::RecordActivity.call(ticket: @ticket, action: "workflow_set_aside", actor_name: system_actor,
                                        data: { phase: @workflow.blocked_phase })
-        hold_the_ticket!
         leave_a_note!
         Result.ok(:set_aside)
+      end
+
+      # A phase out of attempts is already stopped with its true reason (BlockExhaustedPhase), and that
+      # stop is kept: Block leaves a stopped run as it is. A plan whose revisions ran out is not stopped at
+      # all (Supporters::JudgePlan), so its stop is written here, with a reason that says so.
+      #
+      # The machine's lease goes, as on a close (Cancel): no machine works this run any more, and a lease left
+      # behind would keep the ticket body locked (Agents::Workflow#work_in_progress?). Never a person's.
+      def hold_the_run!
+        Block.call(workflow: @workflow, phase: "planner", kind: "revisions_exhausted", reason: REVISIONS_REASON)
+        @workflow.update!(set_aside_at: Time.current)
+        lease = @ticket.agent_lease
+        lease.destroy! if lease && !lease.human?
       end
 
       # The engine of the second run: the other one from the engine that just failed, read from the last
@@ -165,30 +196,6 @@ module Agents
       def next_engine
         failed = @workflow.attempts.order(:created_at).last&.runtime
         (Council::ENGINES - [ failed ]).first || Council::ENGINES.first
-      end
-
-      # An audit line, not the sentence a person reads: one language, stable shape.
-      def cancellation_reason
-        "#{REASON_MARK} #{@workflow.blocked_phase.presence || "the work"} ran out of attempts twice"
-      end
-
-      # The ticket is back in the backlog and must not be picked up on its own. Written like the
-      # supporter's own decision (Ticketing::AutoDecideAgentEligibility): the DECISION column, the
-      # reason a person reads, and the source left on `automatic` — so editing the ticket runs the
-      # assessment again and may open it, while nothing automatic opens it meanwhile.
-      def hold_the_ticket!
-        from = @ticket.agent_eligibility
-        ApplicationRecord.transaction do
-          @ticket.update!(agent_eligibility: :blocked, agent_eligibility_reason: note("eligibility_reason"),
-                          agent_eligibility_decided_at: Time.current, agent_eligibility_decided_by: nil)
-          record_hold(from) unless from == @ticket.agent_eligibility
-        end
-      end
-
-      def record_hold(from)
-        Ticketing::RecordActivity.call(ticket: @ticket, action: "agent_eligibility_overridden",
-                                       actor_name: system_actor,
-                                       data: { agent_eligibility: { from: from, to: @ticket.agent_eligibility } })
       end
 
       # The note, as a fixed line: a comment has a hard length cap and the audit reason does not. A

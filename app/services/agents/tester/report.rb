@@ -12,16 +12,17 @@ module Agents
       PASSED = "passed"
       FAILED = "failed"
 
-      VALIDATOR = begin
-        schema = Agents::Attempts::DeliveryContract::CONTRACT_SCHEMAS.fetch(2)
+      # CYRA-1387 — v2 names the criteria DOD-N, v3 AC-N: a block of either contract is read.
+      VALIDATORS = [ 2, 3 ].map do |version|
+        schema = Agents::Attempts::DeliveryContract::CONTRACT_SCHEMAS.fetch(version)
         JSONSchemer.schema(
           { "$schema" => schema.fetch("$schema"), "$defs" => schema.fetch("$defs"), "$ref" => "#/$defs/tester_envelope" },
           regexp_resolver: "ecma"
         )
-      end
+      end.freeze
 
       def self.parse(block)
-        new(block) if block.is_a?(Hash) && VALIDATOR.valid?(block)
+        new(block) if block.is_a?(Hash) && VALIDATORS.any? { |validator| validator.valid?(block) }
       end
 
       def initialize(block)

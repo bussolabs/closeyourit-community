@@ -32,9 +32,11 @@ module Ticketing
 
     private
 
+    # CYRA-1382 — the server no longer holds the ticket when it sets the work aside: only a ticket held by the
+    # set-asides that came before (a closed run) still waits here for the go-ahead.
     def awaiting_go_ahead?
       @ticket.agent_eligibility_pending? ||
-        (@ticket.agent_eligibility_blocked? && Agents::Workflows::ExhaustedBudget.set_aside?(@ticket.agent_workflow))
+        (@ticket.agent_eligibility_blocked? && Agents::Workflows::ExhaustedBudget.closed?(@ticket.agent_workflow))
     end
 
     def decidable?
@@ -43,7 +45,7 @@ module Ticketing
 
     def switched_on? = @ticket.project.reload.auto_go_ahead_enabled?
 
-    def from_the_team? = @ticket.team_authored?
+    def from_the_team? = @ticket.team_authored? || Ticketing::Ticket::SYSTEM_ORIGINS.include?(@ticket.origin)
 
     def withdrawable?
       @ticket.agent_eligibility_allowed? &&

@@ -95,6 +95,59 @@ RSpec.describe Agents::Workflows::ResumeSetAside do
     end
   end
 
+  # CYRA-1382 — the set-aside now leaves the run open and stopped: it starts over the same way.
+  describe "a run set aside and left stopped" do
+    def hold!
+      workflow.update!(budget_restart_engine: "codex", blocked_at: 1.hour.ago, blocked_phase: "autopilot",
+                       blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: autopilot failed 2 times",
+                       set_aside_at: 1.hour.ago)
+    end
+
+    it "is started over by the server from triage, with a fresh budget" do
+      hold!
+
+      expect(described_class.call(ticket:, by_server: true).value).to eq(:restarted)
+
+      fresh = ticket.reload.agent_workflow
+      expect(fresh.id).not_to eq(workflow.id)
+      expect(fresh).to have_attributes(triage_requested_at: be_present, budget_restart_engine: nil,
+                                       blocked_at: nil, set_aside_at: nil)
+    end
+
+    it "is started over by an administrator" do
+      hold!
+
+      expect(described_class.call(ticket:, actor: admin).value).to eq(:restarted)
+      expect(ticket.events.find_by(action: "workflow_resumed").actor).to eq(admin)
+    end
+
+    it "still asks for an administrator when a person allows the ticket" do
+      hold!
+
+      expect(described_class.call(ticket:, actor: editor).value).to eq(:needs_admin)
+      expect(ticket.reload.agent_workflow).to eq(workflow)
+    end
+
+    it "keeps the cap on the server's own restarts" do
+      described_class::AUTOMATIC_LIMIT.times do
+        Ticketing::RecordActivity.call(ticket:, action: "workflow_resumed_automatically", actor_name: "supporter")
+      end
+      hold!
+
+      expect(described_class.call(ticket:, by_server: true).value).to eq(:limit_reached)
+      expect(ticket.reload.agent_workflow).to eq(workflow)
+    end
+
+    # A stop that is not a set-aside — any machine stop waiting for a person — is never replaced.
+    it "does not touch a stopped run with no set-aside mark" do
+      hold!
+      workflow.update_columns(set_aside_at: nil)
+
+      expect(described_class.call(ticket:, by_server: true).value).to be_nil
+      expect(ticket.reload.agent_workflow).to eq(workflow)
+    end
+  end
+
   describe ".outcome_key" do
     it "names a run a person cancelled, so the reply can say how to restart it" do
       workflow.update!(cancelled_at: 1.hour.ago, cancelled_by: admin, cancellation_reason: "Duplicate")

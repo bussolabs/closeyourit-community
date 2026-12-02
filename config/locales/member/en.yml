@@ -2061,6 +2061,8 @@ en:
         manual_reason: "Decision made manually by %{name}."
         closed_run:
           set_aside: "The ticket is workable, but the machines could not finish the work twice and the run is closed: no machine picks it up. An administrator has to restart it from the Automation tab."
+          # CYRA-1382 — set aside by the server but not closed: it waits among the requests.
+          set_aside_held: "The ticket is workable, but the machines could not finish the work twice: the run is stopped among the requests, with its reason, and no machine picks it up. If the ticket changes, it can start over."
           cancelled: "The ticket is workable, but the work was cancelled by hand: no machine picks it up. It has to be restarted from the Automation tab."
         actions:
           allow: Allow agents
@@ -2170,6 +2172,8 @@ en:
             missing_release_probe: "It cannot start: the project does not declare how one can tell that a release of its own succeeded, and without that the machine does not know where to open the proposal nor when to call itself done. Set it from the project's GitHub panel, then it starts again on its own."
             cancelled_no_reason: A person stopped it, without giving a reason.
             set_aside_by_machines: "The machines could not finish this work, twice, and the run closed. It starts over if an administrator allows the ticket to the agents again, or with «Restart the work»."
+            # CYRA-1382 — the run set aside stays stopped among the requests, with the reason of its last try.
+            set_aside_held: "The machines could not finish this work, twice: it is stopped among the requests and waits for a decision. %{reason} If the ticket changes, it can start over."
             completed: "It reached the end."
             inactive: "It never started: nobody requested it on this ticket."
             queued: "It is waiting for a free machine."
@@ -2627,7 +2631,7 @@ en:
         plan_reopened_items_changed: "The acceptance items changed after the plan was approved: planning again"
         workflow_supporter_retried: "The supporter looked at why the work stopped and sent it back to the agent with its guidance"
         workflow_restarted_other_engine: "The attempts had run out: the work started over from scratch on another engine, once"
-        workflow_set_aside: "The attempts ran out again: the run closes and the ticket goes back to the backlog. It starts over only if it is allowed to the agents again."
+        workflow_set_aside: "The attempts ran out again: the run stays stopped among the requests, with its reason, and waits for a decision. If the ticket changes, it can start over."
         workflow_resumed: "The ticket was allowed to the agents again: the work that was set aside starts over from triage, with fresh attempts"
         workflow_resumed_automatically: "The ticket changed and the supporter allowed it to the agents again: the work that was set aside starts over from triage, with fresh attempts"
         agent_safety_stopped: "Work stopped for safety: an agent tried to skip the checks or to touch production. It resumes only when a person releases it: the reason is in the Automation tab."

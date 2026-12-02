@@ -36,6 +36,9 @@ module Agents
     # would wait and retry for ever. Higher than PHASE_REVIEW_LIMIT on purpose: equal or lower, and
     # leaving the faults out of the attempts count would buy nothing.
     PHASE_REVIEW_FAULT_LIMIT = 3
+    # CYRA-1384 — how many attempts of a phase the MACHINE may lose (stale, or failed with no verdict) before
+    # the phase stops. Its own cap, twice the review budget: a machine fault spends nothing of the ticket's.
+    PHASE_MACHINE_FAULT_LIMIT = PHASE_REVIEW_LIMIT * 2
 
     # Finestra di osservazione dell'allarme "lavorazioni bloccate" (CYRA-212, Scenario 2): con host attivi,
     # se per questo intervallo il sistema chiude tentativi senza mai concluderne uno con successo, gira a

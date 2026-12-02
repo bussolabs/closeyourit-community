@@ -39,6 +39,9 @@ module Agents
       # Every waiting plan, not a fixed window: the oldest may all be judged already, and the next one to
       # judge can sit far behind them. Three queries whatever the backlog: workflows, latest plans, verdicts.
       def call
+        # CYRA-1386 — a paused machine takes no new work, and judging is work.
+        return Result.ok(nil) if @host.paused?
+
         workflows = candidates.to_a
         plans = latest_plans(workflows)
         judged = judged_digests(plans.values)

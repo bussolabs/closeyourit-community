@@ -3,6 +3,7 @@
 require "rails_helper"
 require Rails.root.join("db/migrate/20261127090100_switch_the_automatic_go_ahead_on_for_supporter_projects")
 
+# The projects start with the switch off, as every project was born before CYRA-1383.
 # CYRA-1219 — the switch goes on where the supporter is on, LegalBloom excepted; the tickets the old supporter
 # held on a contrary advice wait for a person, and `down` puts back exactly what `up` changed.
 RSpec.describe SwitchTheAutomaticGoAheadOnForSupporterProjects do
@@ -20,13 +21,13 @@ RSpec.describe SwitchTheAutomaticGoAheadOnForSupporterProjects do
   end
 
   describe "the projects" do
-    let!(:on) { create(:project, organization:, name: "Shop", supporter_enabled: true) }
-    let!(:off) { create(:project, organization:, name: "Blog", supporter_enabled: false) }
+    let!(:on) { create(:project, organization:, name: "Shop", supporter_enabled: true, auto_go_ahead_enabled: false) }
+    let!(:off) { create(:project, organization:, name: "Blog", supporter_enabled: false, auto_go_ahead_enabled: false) }
     let!(:in_the_group) do
-      create(:project, organization:, name: "Portal", supporter_enabled: true,
+      create(:project, organization:, name: "Portal", supporter_enabled: true, auto_go_ahead_enabled: false,
                        group: create(:group, organization:, name: "LegalBloom"))
     end
-    let!(:by_name) { create(:project, organization:, name: "Legal Bloom Rails", supporter_enabled: true) }
+    let!(:by_name) { create(:project, organization:, name: "Legal Bloom Rails", supporter_enabled: true, auto_go_ahead_enabled: false) }
 
     # AC-15
     it "switches the automatic go-ahead on where the supporter is on, except LegalBloom" do

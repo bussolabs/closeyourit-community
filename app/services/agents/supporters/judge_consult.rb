@@ -46,11 +46,14 @@ module Agents
 
       def project = workflow.ticket.project
       def ticket = workflow.ticket
-      def verdict = @verdict ||= (@payload["verdict"].is_a?(Hash) ? @payload["verdict"] : {})
+      def verdict = @verdict ||= ReservedStop.soften(raw_verdict, project:, as: "retry", reason_key: "guidance")
+      def raw_verdict = @payload["verdict"].is_a?(Hash) ? @payload["verdict"] : {}
       def guidance = verdict["guidance"].to_s.strip.truncate(GUIDANCE_MAX)
 
+      # CYRA-1382 — a verdict on a run set aside meanwhile is refused, as NextConsult no longer offers one.
       def consultable?
-        workflow.blocked_at? && !workflow.terminal? && NextConsult::CONSULTABLE_KINDS.include?(workflow.blocked_kind)
+        workflow.blocked_at? && !workflow.terminal? && !workflow.set_aside_at? &&
+          NextConsult::CONSULTABLE_KINDS.include?(workflow.blocked_kind)
       end
 
       def decide(digest)

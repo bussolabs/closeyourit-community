@@ -19,6 +19,16 @@ RSpec.describe Agents::Tester::Report do
     expect(report.status_of("DOD-9")).to be_nil
   end
 
+  # CYRA-1387 — contract v3 names the criteria AC-N: that proof was dropped without a word, and the work
+  # looked untested.
+  it "reads a block of contract v3, whose criteria are AC-N" do
+    fixture = Rails.root.join("contracts/agent-result/v3/fixtures/valid/delivery_envelope_tester_passed.json")
+    report = described_class.parse(JSON.parse(fixture.read).fetch("tester"))
+
+    expect(report).to be_present
+    expect(report.passed_ids).to eq(%w[AC-1])
+  end
+
   it "reads nothing from a delivery that carries no block" do
     expect(described_class.parse(nil)).to be_nil
     expect(described_class.parse("passed")).to be_nil

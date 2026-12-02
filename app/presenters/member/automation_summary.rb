@@ -236,7 +236,8 @@ module Member
 
     def cancelled_line
       # CYRA-1364 — the server closed it after two failed runs: no person stopped it, and its reason is an audit line.
-      return t("stopped.set_aside_by_machines") if ::Agents::Workflows::ExhaustedBudget.set_aside?(@workflow)
+      # CYRA-1382 — only the runs set aside before it stopped closing them (see #blocked_line for the others).
+      return t("stopped.set_aside_by_machines") if ::Agents::Workflows::ExhaustedBudget.closed?(@workflow)
 
       reason = @workflow.cancellation_reason.presence
       reason ? t("stopped.cancelled", reason:) : t("stopped.cancelled_no_reason")
@@ -248,6 +249,10 @@ module Member
     # direbbe un numero più alto del tetto che ha fatto scattare il blocco.
     def blocked_line
       return t("stopped.retrying") unless @workflow.blocked_at?
+      # CYRA-1382 — set aside by the server after two runs: open and stopped, with the reason of its last try.
+      if ::Agents::Workflows::ExhaustedBudget.held?(@workflow)
+        return t("stopped.set_aside_held", reason: ::Agents::StopReason.for(workflow: @workflow).reason)
+      end
       # CYRA-598 — quando a fermarsi è stata la macchina, la frase del tetto è falsa due volte:
       # nomina la revisione, che non c'entra, e mostra un conteggio che è ZERO — una consegna che
       # dichiara un blocco è valida e si chiude approved, quindi di bocciature non ne produce

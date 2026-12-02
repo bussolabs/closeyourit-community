@@ -305,7 +305,8 @@ module Agents
       # più, e lasciare il conteggio farebbe bloccare al primo «non riesco a guardare» dopo lo
       # sblocco — un giro concesso che non è un giro.
       { blocked_at: nil, blocked_phase: nil, blocked_reason: nil, blocked_kind: nil,
-        unreachable_count: 0, review_budget_from: now }
+        unreachable_count: 0, review_budget_from: now,
+        set_aside_at: nil } # CYRA-1382: a run back at work is no longer set aside.
     end
 
     # CYRA-1069, CYRA-1154 — main moved and the delivered branch no longer merges: the autopilot delivers
@@ -425,6 +426,7 @@ module Agents
     def work_in_progress?
       return false unless triage_started_at?
       return false if completed_at? || cancelled_at?
+      return false if set_aside_at? && blocked_at? # CYRA-1382: set aside, the ticket stays editable.
 
       someone_working?
     end

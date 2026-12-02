@@ -36,6 +36,14 @@ RSpec.describe Agents::Supporters::NextConsult do
     expect(described_class.call(host:).value).to be_nil
   end
 
+  # CYRA-1382 — a run the server set aside stays open and stopped, but its budget is spent: a retry from the
+  # supporter would give it a third run.
+  it "skips a stop the server set aside" do
+    stopped(kind: "attempt_limit").update!(set_aside_at: Time.current)
+
+    expect(described_class.call(host:).value).to be_nil
+  end
+
   # CYRA-1197 — a proposal whose CI stays red after its fix round: the supporter reads the failure and may send
   # it back to the agent with guidance, within the same retry limit.
   it "serves a red proposal that already had its fix round" do
@@ -125,5 +133,13 @@ RSpec.describe Agents::Supporters::NextConsult do
     expect(described_class.call(host:).value[:workflow_id]).to eq(other.id)
   ensure
     Rails.cache = original
+  end
+
+  # CYRA-1386 — a paused machine takes no new work, and judging is work.
+  it "offers nothing to a paused machine" do
+    stopped
+    host.update!(paused_at: 1.minute.ago)
+
+    expect(described_class.call(host:).value).to be_nil
   end
 end

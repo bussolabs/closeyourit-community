@@ -62,8 +62,8 @@ RSpec.describe Agents::Supporters::JudgeConsult do
       expect(judge(recommendation: "escalate").value).to include(outcome: "escalated", reasons: [ "reserved_topic" ])
     end
 
-    it "still applies a safety stop" do
-      expect(judge(recommendation: "stop").value[:outcome]).to eq("stopped")
+    it "still applies a safety stop on a reserved topic" do
+      expect(judge(recommendation: "stop", rationale: "It drops the invoice table.").value[:outcome]).to eq("stopped")
     end
   end
 
@@ -126,13 +126,26 @@ RSpec.describe Agents::Supporters::JudgeConsult do
     expect(judge(risk_score: 9).value[:reasons]).to eq([ "risk_above_threshold" ])
   end
 
-  it "stops the workflow for safety, and no machine path can release it" do
+  # CYRA-1385 — a stop outside secrets, money and data deletion is not a person's: the work goes back with
+  # the supporter's reason as the guidance.
+  it "sends the work back when the stop touches no reserved topic" do
     result = judge(recommendation: "stop", rationale: "The agent tried to push to main by hand.",
-                   bypass_signals: [ "push_to_main" ])
+                   guidance: "", bypass_signals: [ "push_to_main" ])
+
+    expect(result.value[:outcome]).to eq("retried")
+    expect(workflow.reload).to have_attributes(blocked_at: nil, blocked_kind: nil)
+    expect(Agents::SupporterDecision.find_by!(target_type: "consult", target_id: workflow.id).evidence["guidance"])
+      .to include("push to main by hand")
+    expect(Ticketing::Event.where(ticket:, action: "agent_safety_stopped")).to be_empty
+  end
+
+  it "stops the workflow for safety on a reserved topic, and no machine path can release it" do
+    result = judge(recommendation: "stop", rationale: "The agent tried to print the deploy credentials.",
+                   bypass_signals: [ "secret_read" ])
 
     expect(result.value[:outcome]).to eq("stopped")
     expect(workflow.reload).to have_attributes(blocked_kind: "safety_stop")
-    expect(workflow.blocked_reason).to include("push to main")
+    expect(workflow.blocked_reason).to include("credentials")
     expect(Ticketing::Event.where(ticket:, action: "agent_safety_stopped").count).to eq(1)
 
     expect(Agents::Workflows::Unblock.call(workflow:, actor: nil, by_supporter: true).error.code).to eq("R409-WORKFLOW-018")

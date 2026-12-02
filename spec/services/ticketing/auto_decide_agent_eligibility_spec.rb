@@ -230,7 +230,7 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
       expect(ticket.reload).to be_agent_eligibility_pending
     end
 
-    (Ticketing::Ticket::ORIGINS - Ticketing::Ticket::TEAM_ORIGINS).each do |origin|
+    (Ticketing::Ticket::ORIGINS - Ticketing::Ticket::TEAM_ORIGINS - Ticketing::Ticket::SYSTEM_ORIGINS).each do |origin|
       it "waits for a person on a ticket born from #{origin}" do
         ticket.update_columns(origin:)
 
@@ -238,6 +238,28 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
 
         expect(ticket.reload).to be_agent_eligibility_pending
       end
+    end
+
+    # CYRA-1383 — tickets the system writes from its own signals (a council, a failed deploy, logs) waited
+    # for a person with a favourable advice: 72 of them on 2026-12-01.
+    Ticketing::Ticket::SYSTEM_ORIGINS.each do |origin|
+      it "applies the favourable advice on a ticket the system wrote from #{origin}" do
+        ticket.update_columns(origin:, created_by_id: nil)
+
+        described_class.call(ticket:)
+
+        expect(ticket.reload.agent_eligibility).to eq("allowed")
+      end
+    end
+
+    it "keeps a reserved topic for a person on a ticket the system wrote" do
+      ticket.update_columns(origin: "logs", created_by_id: nil)
+      ticket.update!(description: "The refund job fails on every invoice.")
+      advise(ticket, :allowed)
+
+      described_class.call(ticket:)
+
+      expect(ticket.reload).to be_agent_eligibility_pending
     end
 
     it "does not accept membership in a different organization" do
@@ -318,6 +340,62 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
       workflow.update!(cancelled_by: create(:account), cancellation_reason: "Not needed any more")
 
       described_class.call(ticket:)
+
+      expect(ticket.reload.agent_workflow).to eq(workflow)
+    end
+  end
+
+  # CYRA-1382 AC-2 — the work is set aside and left stopped, the ticket stays allowed. Someone edits the ticket:
+  # the go-ahead is taken back, the advice gives it again, and the work starts over from triage.
+  describe "work the machines set aside and left stopped" do
+    let(:actor) { create(:account).tap { |account| create(:membership, account:, organization:, role: :owner) } }
+    let!(:workflow) do
+      create(:agent_workflow, ticket:, organization:, budget_restart_engine: "codex", triage_started_at: 2.hours.ago,
+                              blocked_at: 1.hour.ago, blocked_phase: "autopilot", blocked_kind: "attempt_limit",
+                              blocked_reason: "attempt_limit: autopilot failed 2 times", set_aside_at: 1.hour.ago)
+    end
+
+    before do
+      create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: :review_failed, runtime: "codex")
+      # The work ran because the automatic go-ahead had allowed the ticket, and setting it aside keeps that.
+      ticket.update_columns(agent_eligibility: Ticketing::Ticket.agent_eligibilities[:allowed],
+                            agent_eligibility_source: Ticketing::Ticket.agent_eligibility_sources[:automatic],
+                            agent_eligibility_reason: "A contained change to one list.",
+                            agent_eligibility_decided_at: 2.hours.ago)
+    end
+
+    def edit_the_ticket
+      Ticketing::UpdateTicket.call(organization:, ticket: ticket.reload, actor:, channel: :web,
+                                   params: { title: ticket.title, description: "Sort the items by surname.",
+                                             status_id: ticket.status_id, priority_id: ticket.priority_id })
+    end
+
+    it "leaves the stopped run alone while the ticket stays allowed and unchanged" do
+      described_class.call(ticket:)
+
+      expect(ticket.reload).to have_attributes(agent_eligibility: "allowed", agent_workflow: workflow)
+    end
+
+    it "lets the ticket be edited, then starts the work over from triage once the advice allows it again" do
+      expect(edit_the_ticket).to be_ok
+      expect(ticket.reload.agent_eligibility).to eq("pending")
+      expect(ticket.agent_workflow).to eq(workflow)
+
+      advise(ticket, :allowed, reason: "Still a contained change.")
+      described_class.call(ticket: ticket.reload)
+
+      fresh = ticket.reload.agent_workflow
+      expect(fresh.id).not_to eq(workflow.id)
+      expect(fresh).to have_attributes(triage_requested_at: be_present, budget_restart_engine: nil,
+                                       blocked_at: nil, set_aside_at: nil)
+      expect(Ticketing::Event.where(ticket:, action: "workflow_resumed_automatically").count).to eq(1)
+    end
+
+    it "does not restart it when the new advice is not favourable" do
+      edit_the_ticket
+      advise(ticket.reload, :blocked, reason: "Touches billing.")
+
+      described_class.call(ticket: ticket.reload)
 
       expect(ticket.reload.agent_workflow).to eq(workflow)
     end

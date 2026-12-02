@@ -45,7 +45,7 @@ RSpec.describe Agents::Attempts::ReportFailure do
   # perché il tetto ai tentativi viveva sulla sola strada della consegna e un fallimento non ci passa.
   describe "tetto ai tentativi" do
     it "ferma la lavorazione quando i fallimenti sulla stessa fase esauriscono il budget" do
-      (Agents::Constants::PHASE_REVIEW_LIMIT - 1).times do
+      (Agents::Constants::PHASE_MACHINE_FAULT_LIMIT - 1).times do
         create(:agent_attempt, workflow:, organization:, host:, phase: "triage", status: :failed)
       end
 

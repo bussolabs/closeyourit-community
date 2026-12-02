@@ -160,6 +160,19 @@ RSpec.describe Member::AutomationSummary do
       expect(summary.stopped).to eq(I18n.t("member.tickets.automation.summary.stopped.set_aside_by_machines"))
       expect(summary.stopped).not_to include("Una persona", "ran out")
     end
+
+    # CYRA-1382 — set aside now means stopped and open: the line says it waits among the requests, with the
+    # reason of its last try, and not that the run closed.
+    it "says work the server set aside is stopped among the requests, with its reason" do
+      workflow.update!(triage_started_at: 2.hours.ago, blocked_at: 1.hour.ago, blocked_phase: "autopilot",
+                       blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: autopilot failed 2 times",
+                       set_aside_at: 1.hour.ago)
+
+      reason = Agents::StopReason.for(workflow: workflow.reload).reason
+      expect(summary.stopped).to eq(I18n.t("member.tickets.automation.summary.stopped.set_aside_held", reason:))
+      expect(summary.stopped).to include("ferma tra le richieste")
+      expect(summary.stopped).not_to include("si è chiusa")
+    end
   end
 
   # CYRA-1308 — a delivery rejected «for a person» leaves the review status: the ticket has no decision

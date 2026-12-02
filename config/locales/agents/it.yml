@@ -53,10 +53,10 @@ it:
       service_line: "Chi doveva pianificare ha trovato questo lavoro già fatto nel codice: il ticket si chiude senza pianificare. Cosa ha guardato è nella scheda Automazione."
     # CYRA-1327 — i tentativi sono finiti due volte. Righe a lunghezza FISSA per lo stesso motivo
     # della riga qui sopra: un commento ha un tetto di caratteri, il motivo tecnico no. Il motivo
-    # tecnico sta nella scheda Automazione.
+    # tecnico sta nella scheda Automazione. CYRA-1382 — la lavorazione resta ferma, non si chiude: il
+    # commento dice dove aspetta.
     exhausted_budget:
-      service_line: "Le macchine non sono riuscite a finire questo lavoro, nemmeno al secondo giro. Ora il ticket aspetta il team: tu non devi fare niente. Cosa è stato provato è nella scheda Automazione."
-      eligibility_reason: "Le macchine non sono riuscite a finire questo lavoro, due volte: ora aspetta il team. Se un amministratore lo consente di nuovo agli agenti, il lavoro riparte da capo, dallo smistamento."
+      service_line: "Le macchine non sono riuscite a finire questo lavoro, nemmeno al secondo giro. La lavorazione è ferma tra le richieste, con il motivo, e aspetta una decisione del team. Se il ticket cambia, può ripartire da capo."
     clarifications:
       ask:
         # Riga di servizio: ANNUNCIA le domande, non le contiene. Le domande sono righe loro e si
@@ -80,6 +80,8 @@ it:
       staging_deploy:
         failed: "Il rilascio di prova è fallito o è stato annullato: la produzione non parte."
         missing: "Il rilascio di prova non è mai arrivato: la produzione non parte."
+      # CYRA-1382 — il piano messo da parte dal server: le correzioni sono finite due volte.
+      revisions_exhausted: "Le correzioni del piano sono finite due volte e il piano non va ancora bene: non riprova più da sola."
       held_by_person: "L'ha fermata %{name} prima del rilascio sul sito vero."
       production_approval: "Aspetta il via libera di una persona prima del rilascio sul sito vero."
       safety_stop: "Fermata per sicurezza: %{reason} Riparte solo se una persona la sblocca."

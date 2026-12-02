@@ -44,12 +44,10 @@ module Agents
           # BLOCCO, non quella dedotta dagli attempt. La regola sta su Agents::Workflow
           # (#stopped_execution_phase) perché la legge anche #reassessable?: due copie divergono.
           stalled = @workflow.stopped_execution_phase
-          rearm = @workflow.blocked_kind == "candidate_check"
+          rearm = @workflow.blocked_kind == "candidate_check" && !staging_stop?
           go_ahead = @workflow.blocked_kind == RequestProductionApproval::KIND
           @left_review = StatusProjection::GO_AHEAD_KINDS.include?(@workflow.blocked_kind)
-          # CYRA-1366 — a trial release stopped before the staging check is looked at again (a tag sent again).
-          recheck_staging = @workflow.blocked_kind == Staging::VerifyMerge::DEPLOY_STOP_KIND &&
-                            @workflow.blocked_phase == "closer_staging"
+          recheck_staging = staging_stop?
           # CYRA-1367 — a release stop looks at the release again, for a full hour: a rerun on GitHub can close it.
           recheck_release = @workflow.blocked_kind == "release_probe"
           # Non è un errore sbloccare ciò che non è bloccato: due click ravvicinati sono la stessa
@@ -72,6 +70,14 @@ module Agents
       end
 
       private
+
+      # CYRA-1366 — a trial release stopped before the staging check is looked at again (a tag sent again).
+      # CYRA-1388 — the staging check stops with `candidate_check` too: on closer_staging it is the staging
+      # check that looks again, never the delivery proposal.
+      def staging_stop?
+        @workflow.blocked_phase == "closer_staging" &&
+          [ Staging::VerifyMerge::DEPLOY_STOP_KIND, "candidate_check" ].include?(@workflow.blocked_kind)
+      end
 
       # CYRA-1278 — lifting the wait for production IS the go-ahead: who and when stay on the workflow.
       # Lifting any other stop asks for it again while it is still owed.

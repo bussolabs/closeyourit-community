@@ -84,67 +84,102 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
     end
   end
 
-  # AC-2, AC-5, AC-6 — it ran out again: the work is set aside, the ticket goes back to the backlog
-  # with a note, and nothing starts it again on its own.
+  # CYRA-1382 — it ran out again: the work is set aside, which now means stopped and NOT closed. The run
+  # waits in the approvals queue with the reason of its last try, and the ticket stays allowed.
   describe "the second time the attempts run out" do
-    let!(:open_status) { create(:ticket_status, organization:, position: 0) }
-    let!(:in_progress) { create(:ticket_status, :in_progress, organization:, position: 1) }
+    let(:account) { create(:account) }
 
     before do
       workflow.update!(budget_restart_engine: "codex")
-      ticket.update_columns(status_id: in_progress.id)
+      ticket.update!(agent_eligibility: :allowed, agent_eligibility_source: :automatic)
     end
 
-    it "closes the run and says why" do
+    def queue_row
+      create(:membership, account:, organization:, role: :owner)
+      organization.update_column(:cto_id, account.id)
+      projects = Projects::Project.where(id: project.id)
+      Home::Approvals::Queue.call(account:, organization:, visible_projects: projects,
+                                  visible_tickets: Ticketing::Ticket.where(project_id: project.id))
+                            .items.find { |item| item.key == "agent_plan:#{workflow.id}" }
+    end
+
+    it "keeps the run open and stopped, marked as set aside" do
       attempt_on("codex")
       stop!
 
-      expect(described_class.call(workflow:)).to be_ok
-      expect(workflow.reload.cancelled_at).to be_present
-      expect(workflow.cancellation_reason).to include("autopilot")
-    end
-
-    # CYRA-1364 — the fixed mark, with no author, is how a set-aside is told from a person's cancel.
-    it "closes with the fixed mark and no author, so the set-aside can be recognised" do
-      attempt_on("codex")
-      stop!
-
-      described_class.call(workflow:)
-
-      expect(workflow.reload.cancellation_reason).to start_with(described_class::REASON_MARK)
-      expect(workflow.cancelled_by).to be_nil
+      expect(described_class.call(workflow:).value).to eq(:set_aside)
+      expect(workflow.reload).to have_attributes(cancelled_at: nil, set_aside_at: be_present, blocked_at: be_present)
       expect(described_class.set_aside?(workflow)).to be(true)
+      expect(described_class.held?(workflow)).to be(true)
     end
 
-    it "gives the ticket back to the backlog" do
+    # AC-1 — the true reason of the last try is the one the stop already had.
+    it "keeps the stop it had, with its reason" do
       attempt_on("codex")
       stop!
 
       described_class.call(workflow:)
 
-      expect(ticket.reload.status).to eq(open_status)
+      expect(workflow.reload).to have_attributes(blocked_kind: "attempt_limit", blocked_phase: "autopilot",
+                                                 blocked_reason: "attempt_limit: autopilot failed twice")
     end
 
-    it "holds the ticket so nothing starts it again, with the note on why" do
+    # AC-1 — the run is in the approvals queue, with the reason of its last try, and the ticket stays allowed.
+    it "shows the run in the approvals queue with its reason, and leaves the ticket allowed" do
       attempt_on("codex")
       stop!
 
       described_class.call(workflow:)
 
-      expect(ticket.reload).to have_attributes(agent_eligibility: "blocked",
-                                               agent_eligibility_reason: be_present,
-                                               agent_eligibility_decided_at: be_present)
+      row = queue_row
+      expect(row).to be_present
+      expect(row.stop_reason).to have_attributes(kind: "attempt_limit", phase: "autopilot")
+      expect(row.stop_reason.reason).to be_present
+      expect(ticket.reload.agent_eligibility).to eq("allowed")
     end
 
-    # The source stays on `automatic`: editing the ticket runs the assessment again and may open it,
-    # which is what "not until someone changes it" means. A person's own decision is never touched.
-    it "leaves the decision open to a later assessment" do
+    it "does not touch the ticket's eligibility at all" do
+      attempt_on("codex")
+      stop!
+
+      expect { described_class.call(workflow:) }
+        .not_to(change { ticket.reload.attributes.slice("agent_eligibility", "agent_eligibility_reason", "agent_eligibility_decided_at") })
+      expect(ticket.events.where(action: "agent_eligibility_overridden")).to be_empty
+    end
+
+    it "writes the set-aside in the ticket history" do
       attempt_on("codex")
       stop!
 
       described_class.call(workflow:)
 
-      expect(ticket.reload.agent_eligibility_source).to eq("automatic")
+      expect(ticket.events.where(action: "workflow_set_aside").count).to eq(1)
+    end
+
+    # R-2 — a late second settlement on the same stopped run changes nothing: one note, one line.
+    it "sets the work aside once: a second settlement finds it already marked" do
+      attempt_on("codex")
+      stop!
+      described_class.call(workflow:)
+
+      expect(described_class.call(workflow:).value).to be_nil
+      expect(ticket.events.where(action: "workflow_set_aside").count).to eq(1)
+      expect(ticket.reload.comments.count).to eq(1)
+    end
+
+    # AC-3 — a plan whose revisions ran out twice was never stopped: the set-aside stops it, with a reason
+    # that speaks of the revisions, and the queue shows it.
+    it "stops a plan whose revisions ran out, with a reason about the revisions" do
+      create(:agent_attempt, organization:, workflow:, phase: "planner", status: :approved, runtime: "codex")
+      workflow.update!(triaged_at: 2.minutes.ago, planned_at: 1.minute.ago)
+
+      expect(described_class.call(workflow:).value).to eq(:set_aside)
+      expect(workflow.reload).to have_attributes(blocked_kind: "revisions_exhausted", blocked_phase: "planner",
+                                                 cancelled_at: nil, set_aside_at: be_present)
+
+      row = queue_row
+      expect(row.stop_reason.kind).to eq("revisions_exhausted")
+      expect(row.stop_reason.reason).to eq(I18n.t("agents.stop_reason.revisions_exhausted"))
     end
 
     it "leaves a note on the ticket, written by the machine that worked it" do
@@ -178,9 +213,30 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
       expect(described_class.set_aside?(workflow)).to be(false)
     end
 
-    it "is false for a run that is not closed, or no run at all" do
+    it "is false for a run that is neither closed nor marked, or no run at all" do
       expect(described_class.set_aside?(workflow)).to be(false)
       expect(described_class.set_aside?(nil)).to be(false)
+    end
+
+    # The runs set aside before CYRA-1382 were closed by the server: they are still recognised.
+    it "is true for a run the server closed with the fixed mark" do
+      workflow.update!(cancelled_at: Time.current, cancellation_reason: "#{described_class::REASON_MARK} autopilot ran out")
+
+      expect(described_class.set_aside?(workflow)).to be(true)
+      expect(described_class.closed?(workflow)).to be(true)
+      expect(described_class.held?(workflow)).to be(false)
+    end
+
+    # A person who lets the work go on lifts the stop, and the mark goes with it.
+    it "is false once the stop is lifted" do
+      stop!
+      workflow.update!(set_aside_at: Time.current)
+      expect(described_class.set_aside?(workflow)).to be(true)
+
+      workflow.update!(**Agents::Workflow.cleared_block)
+
+      expect(workflow.reload.set_aside_at).to be_nil
+      expect(described_class.set_aside?(workflow)).to be(false)
     end
   end
 
@@ -208,10 +264,14 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
     end
   end
 
-  # CYRA-1344 — the customer reads the note too: it says the ticket waits for the team, not for them.
-  it "tells the reader the ticket waits for the team and they have nothing to do" do
-    expect(I18n.t("agents.exhausted_budget.service_line", locale: :it)).to include("aspetta il team", "non devi fare niente")
-    expect(I18n.t("agents.exhausted_budget.service_line", locale: :en)).to include("waits for the team", "nothing to do")
+  # CYRA-1382 — the note says where the work waits: stopped among the requests, for the team to decide.
+  it "tells the reader the work waits among the requests for the team" do
+    italian = I18n.t("agents.exhausted_budget.service_line", locale: :it)
+    english = I18n.t("agents.exhausted_budget.service_line", locale: :en)
+    expect(italian).to include("ferma tra le richieste", "decisione del team")
+    expect(italian).not_to include("non devi fare niente")
+    expect(english).to include("stopped among the requests", "team to decide")
+    expect(english).not_to include("nothing to do")
   end
 
   # ── The state the settlement was decided on ───────────────────────────────────────────────────
@@ -249,8 +309,7 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
     end
   end
 
-  # Half a set-aside — a closed run with no note and nothing holding the ticket — reads exactly like a
-  # ticket ready to be picked up again, and the next try would refuse to finish it.
+  # Half a set-aside — a marked run with no note — would stay that way: the mark stops the next try.
   it "writes the whole set-aside or nothing at all" do
     workflow.update!(budget_restart_engine: "codex")
     attempt_on("codex")
@@ -258,8 +317,7 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
     allow(Ticketing::RecordActivity).to receive(:call).and_raise(ActiveRecord::StatementInvalid, "boom")
 
     expect { described_class.call(workflow:) }.to raise_error(ActiveRecord::StatementInvalid)
-    expect(workflow.reload.cancelled_at).to be_nil
-    expect(ticket.reload.agent_eligibility).not_to eq("blocked")
+    expect(workflow.reload).to have_attributes(set_aside_at: nil, cancelled_at: nil)
   end
 
   # Those attempts ran out on a RELEASE: the code is written, a person said yes, and the run holds a

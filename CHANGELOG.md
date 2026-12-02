@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.272.4] - 2026-12-02
+
+### Fixed
+
+- **Un lavoro messo da parte resta visibile tra le richieste.** Non sparisce più dagli elenchi dopo due giri esauriti: resta fermo con il suo motivo. (CYRA-1382)
+- **I guasti della macchina non consumano i tentativi del ticket.** Sessione persa o quota finita hanno un loro limite, separato da quello del lavoro. (CYRA-1384)
+- **Il supporter chiama una persona solo su segreti, soldi e cancellazioni.** Negli altri casi il lavoro torna indietro con il motivo. (CYRA-1385)
+- **La prova dei test nel formato nuovo viene letta.** I criteri AC-N del contratto v3 non vengono più scartati. (CYRA-1387)
+- **Chiusi due vicoli ciechi nel rilascio.** Un lavoro fermo in prova trova sempre un passo successivo. (CYRA-1388)
+- **Ogni piano lo giudica una macchina sola, mai una in pausa.** (CYRA-1386)
+- **Via libera automatico anche ai ticket scritti dal sistema.** I progetti nuovi nascono con gli agenti accesi. (CYRA-1383)
+- **La coda dà prima i lavori già iniziati, poi quelli nuovi.** (CYRA-1389)
+
 ## [0.272.3] - 2026-12-02
 
 ### Fixed

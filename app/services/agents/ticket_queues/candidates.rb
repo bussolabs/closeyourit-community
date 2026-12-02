@@ -67,10 +67,11 @@ module Agents
                 .where(production_slot_free_sql)
                 .where(production_hold_released_sql)
                 .where(OverlapHold.sql(project: @project, now: @now))
-                .order(Arel.sql("types_ticket_priorities.position DESC"), Arel.sql(started_work_first_sql), :number)
+                .order(Arel.sql(started_work_first_sql), Arel.sql("types_ticket_priorities.position DESC"), :number)
       end
 
-      # CYRA-1354 — fra priorità e numero: prima il lavoro avviato (0), poi smistamento e pianificazione (1).
+      # CYRA-1354 — prima il lavoro avviato (0), poi smistamento e pianificazione (1). CYRA-1389 — viene anche
+      # prima della priorità: la priorità decide solo dentro lo stesso gruppo, poi il numero.
       # Le correzioni riaprono lo sviluppo ed entrano da sole; un piano riaperto torna al planner e conta
       # come nuovo. Legge la fase pronta FUORI da READY_EXECUTION_PHASE_SQL, che ha un gemello Ruby.
       def started_work_first_sql

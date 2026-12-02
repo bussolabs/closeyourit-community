@@ -17,6 +17,9 @@ module Agents
           next false unless @workflow.release_interrupted?
 
           @workflow.update!(cancelled_at: nil, cancelled_by: nil, cancellation_reason: nil)
+          # CYRA-1388 — the cancel ended the machine's attempt but left the start mark: no machine took the
+          # release up again, and the production lane stayed held. With nobody working it, the phase reopens.
+          @workflow.reopen_execution_phase!("closer_production") unless release_attempt_alive?
           Ticketing::RecordActivity.call(ticket: @workflow.ticket, actor: @actor, action: "release_resumed", data: {})
           true
         end
@@ -24,6 +27,10 @@ module Agents
       end
 
       private
+
+      def release_attempt_alive?
+        @workflow.attempts.where(phase: "closer_production").where.not(status: Agents::Attempt::TERMINAL_STATUSES).exists?
+      end
 
       def not_interrupted
         Result.err(AppError.new(I18n.t("member.tickets.errors.release_not_interrupted"),

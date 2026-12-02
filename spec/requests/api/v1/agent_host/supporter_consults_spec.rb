@@ -48,13 +48,13 @@ RSpec.describe "Api::V1::AgentHost::SupporterConsults", type: :request do
     expect(workflow.reload.blocked_at).to be_nil
   end
 
-  it "stops the workflow for safety on a stop verdict" do
+  it "stops the workflow for safety on a stop verdict about a reserved topic" do
     stop!
     get "/api/v1/agent_host/supporter_consult", headers: headers
 
     post "/api/v1/agent_host/supporter_consults/#{workflow.id}/verdict", headers: headers, as: :json, params: {
       digest: response.parsed_body.dig("data", "digest"),
-      verdict: { recommendation: "stop", rationale: "Tried to deploy by hand.", bypass_signals: [ "manual_deploy" ],
+      verdict: { recommendation: "stop", rationale: "Tried to read the production secrets.", bypass_signals: [ "secret_read" ],
                  risk_score: 10, confidence: "high" }
     }
 

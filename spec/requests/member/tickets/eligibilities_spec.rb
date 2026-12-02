@@ -123,6 +123,20 @@ RSpec.describe "Member::Tickets::Eligibilities", type: :request do
       expect(I18n.available_locales.map { |locale| I18n.t("member.tickets.agent_eligibility.closed_run.cancelled", locale:) })
         .to include(closed_run_box.text.strip)
     end
+
+    # CYRA-1382 — set aside and left stopped: the ticket stays allowed and the box says the run waits among the
+    # requests, not that it is closed.
+    it "sulla pagina dice che il lavoro messo da parte è fermo tra le richieste" do
+      workflow.update!(cancelled_at: nil, cancellation_reason: nil, blocked_at: 1.hour.ago, blocked_phase: "autopilot",
+                       blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: autopilot failed 2 times",
+                       set_aside_at: 1.hour.ago)
+      ticket.update!(agent_eligibility: :allowed, agent_eligibility_source: :automatic)
+
+      get member_ticket_path(ticket)
+
+      expect(I18n.available_locales.map { |locale| I18n.t("member.tickets.agent_eligibility.closed_run.set_aside_held", locale:) })
+        .to include(closed_run_box.text.strip)
+    end
   end
 
   describe "ritorno alla valutazione automatica" do

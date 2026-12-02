@@ -2121,6 +2121,8 @@ it:
         manual_reason: "Decisione presa a mano da %{name}."
         closed_run:
           set_aside: "Il ticket è lavorabile, ma le macchine non sono riuscite a finire il lavoro due volte e la lavorazione è chiusa: nessuna macchina la prende. Deve riavviarla un amministratore dalla scheda Automazione."
+          # CYRA-1382 — messa da parte dal server ma non chiusa: aspetta tra le richieste.
+          set_aside_held: "Il ticket è lavorabile, ma le macchine non sono riuscite a finire il lavoro due volte: la lavorazione è ferma tra le richieste, con il motivo, e nessuna macchina la prende. Se il ticket cambia, può ripartire da capo."
           cancelled: "Il ticket è lavorabile, ma la lavorazione è stata annullata a mano: nessuna macchina la prende. Va riavviata dalla scheda Automazione."
         actions:
           allow: Consenti agli agenti
@@ -2233,6 +2235,8 @@ it:
             missing_release_probe: "Non può partire: il progetto non dichiara come si capisce che un suo rilascio è riuscito, e senza quel dato la macchina non sa dove aprire la proposta né quando dirsi finita. Si imposta dalla scheda GitHub del progetto, poi riparte da sola."
             cancelled_no_reason: Una persona l'ha fermata, senza indicare il motivo.
             set_aside_by_machines: "Le macchine non sono riuscite a finire questo lavoro, due volte, e la lavorazione si è chiusa. Riparte da capo se il ticket viene consentito di nuovo agli agenti da un amministratore, o con «Riavvia la lavorazione»."
+            # CYRA-1382 — la lavorazione messa da parte resta ferma tra le richieste, col motivo dell'ultimo giro.
+            set_aside_held: "Le macchine non sono riuscite a finire questo lavoro, due volte: è ferma tra le richieste e aspetta una decisione. %{reason} Se il ticket cambia, può ripartire da capo."
             completed: "È arrivata in fondo."
             inactive: "Non è mai partita: su questo ticket non l'ha chiesta nessuno."
             queued: "Aspetta una macchina libera."
@@ -2707,7 +2711,7 @@ it:
         plan_reopened_items_changed: "Le voci di accettazione sono cambiate dopo l'approvazione del piano: si ripianifica"
         workflow_supporter_retried: "Il supporter ha guardato perché la lavorazione si era fermata e l'ha rimandata all'agente con le sue indicazioni"
         workflow_restarted_other_engine: "I tentativi erano finiti: la lavorazione è ripartita da zero con un altro motore, una volta sola"
-        workflow_set_aside: "I tentativi sono finiti di nuovo: la lavorazione si chiude e il ticket torna tra quelli da fare. Riparte da capo solo se viene consentito di nuovo agli agenti."
+        workflow_set_aside: "I tentativi sono finiti di nuovo: la lavorazione resta ferma tra le richieste, con il motivo, e aspetta una decisione. Se il ticket cambia, può ripartire da capo."
         workflow_resumed: "Il ticket è stato consentito di nuovo agli agenti: la lavorazione messa da parte riparte da capo, dallo smistamento, con tentativi nuovi"
         workflow_resumed_automatically: "Il ticket è cambiato e il supporter lo ha consentito di nuovo agli agenti: la lavorazione messa da parte riparte da capo, dallo smistamento, con tentativi nuovi"
         agent_safety_stopped: "Lavorazione fermata per sicurezza: un agente ha provato ad aggirare i controlli o a toccare la produzione. Riparte solo se una persona la sblocca: il motivo è nella scheda Automazione."

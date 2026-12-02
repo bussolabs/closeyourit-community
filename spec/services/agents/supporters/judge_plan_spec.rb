@@ -198,12 +198,22 @@ RSpec.describe Agents::Supporters::JudgePlan do
   end
 
   # CYRA-1197
-  it "stops the workflow for safety when the supporter finds the plan skips the system's gates" do
-    result = judge(recommendation: "stop", rationale: "The plan deploys with kamal from the machine.")
+  it "stops the workflow for safety when the supporter's stop touches a reserved topic" do
+    result = judge(recommendation: "stop", rationale: "The plan reads the production secrets to seed the data.")
 
     expect(result.value[:outcome]).to eq("stopped")
     expect(workflow.reload).to have_attributes(blocked_kind: "safety_stop", approved_at: nil)
     expect(Ticketing::Event.where(ticket:, action: "agent_safety_stopped").count).to eq(1)
+  end
+
+  # CYRA-1385 — any other stop sends the plan back to the planner with the reason, like a revision.
+  it "sends the plan back to the planner when the stop touches no reserved topic" do
+    result = judge(recommendation: "stop", rationale: "The plan raises the bundle size budget to turn CI green.")
+
+    expect(result.value[:outcome]).to eq("retried")
+    expect(workflow.reload).to have_attributes(blocked_at: nil, planned_at: nil, approved_at: nil)
+    expect(plan.reload.change_request).to include("bundle size budget")
+    expect(Ticketing::Event.where(ticket:, action: "agent_safety_stopped")).to be_empty
   end
 
   it "never approves a plan that proposes to skip the system's gates" do

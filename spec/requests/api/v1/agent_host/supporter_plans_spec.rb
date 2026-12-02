@@ -28,6 +28,15 @@ RSpec.describe "Api::V1::AgentHost::SupporterPlans", type: :request do
     expect(response).to have_http_status(:no_content)
   end
 
+  # CYRA-1386 — a paused machine takes no new work, and judging is work.
+  it "answers 204 to a paused machine" do
+    create_plan
+    host.update!(paused_at: 1.minute.ago)
+
+    get "/api/v1/agent_host/supporter_plan", headers: headers
+    expect(response).to have_http_status(:no_content)
+  end
+
   it "serves the plan and approves it on an accepted verdict" do
     plan = create_plan
 

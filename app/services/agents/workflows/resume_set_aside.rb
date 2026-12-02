@@ -5,6 +5,9 @@ module Agents
     # CYRA-1364 — a ticket allowed again after its work was set aside (ExhaustedBudget) starts over from triage,
     # with a fresh budget. Only a run the server closed: a person's cancel stays where it is. A person needs the
     # same role as the restart button; the server's own restart is capped per ticket so it cannot loop.
+    # CYRA-1382 — a run set aside now stays open and stopped, and the ticket stays allowed: what brings it here
+    # is a change to the ticket, which takes back the automatic go-ahead until the advice gives it again
+    # (Ticketing::AutoDecideAgentEligibility). The runs set aside before that are closed, and still resumed.
     class ResumeSetAside < ApplicationService
       AUTOMATIC_LIMIT = 2
 
@@ -53,8 +56,10 @@ module Agents
         Result.ok(:limit_reached) if @by_server && self.class.automatic_limit_reached?(@ticket)
       end
 
+      # Restart asks a person for a CLOSED run; an open one stopped by the server is started over the way the
+      # server starts over a stopped run (its machine lease goes too). The role was checked in #refusal.
       def restart(workflow)
-        result = Restart.call(workflow:, actor: @actor, by_server: @by_server)
+        result = Restart.call(workflow:, actor: @actor, by_server: @by_server || !workflow.cancelled_at?)
         return result if result.err?
 
         Ticketing::RecordActivity.call(ticket: @ticket, actor: @actor, actor_name: (system_actor if @by_server),

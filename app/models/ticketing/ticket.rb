@@ -56,6 +56,10 @@ module Ticketing
     # CYRA-1219 — the channel a ticket was born from, declared by each caller of Ticketing::CreateTicket.
     # Only the first three are typed by a person from their own account; nil is a ticket born before.
     TEAM_ORIGINS = %w[form cli telegram].freeze
+    # CYRA-1383 — the channels the system writes from its own signals, with no outside person typing the text:
+    # their favourable advice is applied like a team ticket's. Helpdesk, ideas, the assistant and GitHub imports
+    # carry text from outside the team and keep waiting for a person.
+    SYSTEM_ORIGINS = %w[council deploy_failure epic_split logs observability workload].freeze
     ORIGINS = (TEAM_ORIGINS + %w[helpdesk council deploy_failure epic_split logs ideas observability workload
                                  assistant github_import]).freeze
     validates :origin, inclusion: { in: ORIGINS }, allow_nil: true

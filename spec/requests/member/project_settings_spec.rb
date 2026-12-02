@@ -497,6 +497,7 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       member = create(:account)
       create(:membership, account: member, organization: org, role: :member)
       create(:project_membership, account: member, project:)
+      project.update!(auto_go_ahead_enabled: false)
       sign_in(member)
 
       patch member_project_settings_path(project), params: { auto_go_ahead_enabled: "1" }, as: :json
@@ -506,7 +507,7 @@ RSpec.describe "Member::ProjectSettings", type: :request do
     end
 
     it "cannot enable automatic approval for another organization" do
-      other_project = create(:project, organization: create(:organization))
+      other_project = create(:project, organization: create(:organization), auto_go_ahead_enabled: false)
       sign_in(owner)
 
       patch member_project_settings_path(other_project), params: { auto_go_ahead_enabled: "1" }, as: :json
@@ -689,8 +690,9 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       expect(project.reload.supporter_enabled).to be(true)
     end
 
-    # CYRA-1219 — the automatic go-ahead has its own switch, off when the project is born.
+    # CYRA-1219 — the automatic go-ahead has its own switch. CYRA-1383 — born on; here a project that has it off.
     it "shows the automatic go-ahead switch, off, and switches it on by itself" do
+      project.update!(auto_go_ahead_enabled: false)
       get member_project_settings_path(project)
       expect(response.body).to include('data-test="project-auto-go-ahead-toggle"')
       expect(project.auto_go_ahead_enabled).to be(false)

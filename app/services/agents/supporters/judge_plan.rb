@@ -64,7 +64,8 @@ module Agents
       def workflow = plan.workflow
       def project = workflow.ticket.project
       def ticket = workflow.ticket
-      def verdict = @verdict ||= (@payload["verdict"].is_a?(Hash) ? @payload["verdict"] : {})
+      def verdict = @verdict ||= ReservedStop.soften(raw_verdict, project:, as: "revise", reason_key: "reasons_against")
+      def raw_verdict = @payload["verdict"].is_a?(Hash) ? @payload["verdict"] : {}
 
       # Only the newest version of a plan still waiting for its approval can be judged.
       def judgeable?

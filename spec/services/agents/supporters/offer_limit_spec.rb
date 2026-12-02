@@ -22,7 +22,6 @@ RSpec.describe Agents::Supporters::OfferLimit do
 
     expect(described_class.resting?(host, "sha256:a")).to be(true)
     expect(described_class.resting?(host, "sha256:b")).to be(false)
-    expect(described_class.resting?(create(:agent_host), "sha256:a")).to be(false)
   end
 
   it "offers the item again once the window has passed" do
@@ -30,6 +29,27 @@ RSpec.describe Agents::Supporters::OfferLimit do
 
     travel_to(described_class::WINDOW.from_now + 1.minute) do
       expect(described_class.resting?(host, "sha256:a")).to be(false)
+    end
+  end
+
+  # CYRA-1386 — every machine was offered the same plan at once: 712 verdicts for 170 plans on one shared quota.
+  describe "one machine at a time" do
+    let(:other) { create(:agent_host) }
+
+    it "holds an item offered to one machine away from the others" do
+      described_class.offered!(host, "sha256:a")
+
+      expect(described_class.resting?(other, "sha256:a")).to be(true)
+      expect(described_class.resting?(host, "sha256:a")).to be(false)
+      expect(described_class.resting?(other, "sha256:b")).to be(false)
+    end
+
+    it "lets another machine take the item once the reservation is over" do
+      described_class.offered!(host, "sha256:a")
+
+      travel_to(described_class::RESERVATION.from_now + 1.minute) do
+        expect(described_class.resting?(other, "sha256:a")).to be(false)
+      end
     end
   end
 end

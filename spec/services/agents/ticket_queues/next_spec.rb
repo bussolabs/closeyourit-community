@@ -157,11 +157,13 @@ RSpec.describe Agents::TicketQueues::Next do
       expect(result.value).to eq(fix)
     end
 
-    it "lascia primo il ticket nuovo con priorità più alta" do
-      urgent = nuovo(priority: create(:ticket_priority, organization:, position: 10))
-      in_correzione(nuovo)
+    # CYRA-1389 — started work goes first whatever the priority: with one machine, new tickets with a higher
+    # priority kept it planning for hours while nothing reached staging.
+    it "gives started work before a new ticket with a higher priority" do
+      nuovo(priority: create(:ticket_priority, organization:, position: 10))
+      fix = in_correzione(nuovo)
 
-      expect(result.value).to eq(urgent)
+      expect(result.value).to eq(fix)
     end
 
     it "fra due lavori avviati dà ancora il numero più basso" do

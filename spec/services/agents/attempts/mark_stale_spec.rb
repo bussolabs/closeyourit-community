@@ -42,7 +42,7 @@ RSpec.describe Agents::Attempts::MarkStale do
   describe "tetto ai tentativi" do
     it "ferma la lavorazione quando le scadenze sulla stessa fase esauriscono il budget" do
       attempt = lavorazione
-      (Agents::Constants::PHASE_REVIEW_LIMIT - 1).times do
+      (Agents::Constants::PHASE_MACHINE_FAULT_LIMIT - 1).times do
         create(:agent_attempt, workflow: attempt.workflow, organization:, host:,
                                phase: attempt.phase, status: :stale)
       end

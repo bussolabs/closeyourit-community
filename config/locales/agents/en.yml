@@ -54,8 +54,7 @@ en:
     # comment has a character cap and the technical reason does not. That reason is in the
     # Automation panel.
     exhausted_budget:
-      service_line: "The machines could not finish this work, not even on the second run. The ticket now waits for the team: you have nothing to do. What was tried is in the Automation panel."
-      eligibility_reason: "The machines could not finish this work, twice: it now waits for the team. If an administrator allows it to the agents again, the work starts over from triage."
+      service_line: "The machines could not finish this work, not even on the second run. The run is stopped among the requests, with its reason, and waits for the team to decide. If the ticket changes, it can start over."
     clarifications:
       ask:
         # Service line: it ANNOUNCES the questions, it does not contain them. See the Italian file
@@ -77,6 +76,8 @@ en:
       staging_deploy:
         failed: "The trial release failed or was cancelled: production does not start."
         missing: "The trial release never came: production does not start."
+      # CYRA-1382 — a plan the server set aside: its revisions ran out twice.
+      revisions_exhausted: "The plan revisions ran out twice and the plan is still not right: it will not retry on its own."
       held_by_person: "%{name} held it before the live site release."
       production_approval: "It is waiting for a person's go-ahead before the live site release."
       safety_stop: "Stopped for safety: %{reason} Only a person can release it."

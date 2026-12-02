@@ -23,6 +23,12 @@ module Agents
     class BlockExhaustedPhase < ApplicationService
       COUNTED_STATUSES = %w[review_failed failed stale].freeze
 
+      # CYRA-1384 — a `stale` attempt, or a `failed` one the review never judged, is the MACHINE failing
+      # (lost session, nothing delivered, quota): it says nothing about the work. It no longer spends the
+      # ticket's budget of PHASE_REVIEW_LIMIT, and has a cap of its own (PHASE_MACHINE_FAULT_LIMIT) so a phase
+      # that never delivers still stops (CYRA-504) instead of being redone for ever.
+      MACHINE_FAULT_STATUSES = %w[failed stale].freeze
+
       # CYRA-618 — due ingressi, una porta sola.
       #
       # Il primo prende un `attempt:` e conta: è il tetto ai tentativi. Il secondo non ne ha uno, e non
@@ -50,16 +56,13 @@ module Agents
         return block_observed_fact! if @attempt.nil?
         return block_repeated_review_fault! if review_faults_exhausted?
 
-        count = failures_on_phase.count
-        return false if count < Agents::Constants::PHASE_REVIEW_LIMIT
+        reason = exhausted_reason
+        return false unless reason
 
         # La scrittura passa da Block: due punti che scrivono gli stessi quattro campi divergono, e
         # il campo che divergerebbe per primo è proprio `blocked_kind`, da cui dipende la frase che
         # legge chi deve decidere.
-        blocked = Agents::Workflows::Block.call(
-          workflow: @workflow, phase: @phase, kind: "attempt_limit",
-          reason: "attempt_limit: #{@phase} failed #{count} times"
-        )
+        blocked = Agents::Workflows::Block.call(workflow: @workflow, phase: @phase, kind: "attempt_limit", reason:)
         # CYRA-1327 — the stop is the BRAKE (the phase must stop being offered), not the end of the
         # story: right after the commit the budget is settled — over once on another engine, set aside
         # the second time. Nothing is asked of a person any more.
@@ -68,6 +71,21 @@ module Agents
       end
 
       private
+
+      def exhausted_reason
+        failures = failures_on_phase.to_a
+        faults, judged = failures.partition { |attempt| machine_fault?(attempt) }
+        if judged.size >= Agents::Constants::PHASE_REVIEW_LIMIT
+          "attempt_limit: #{@phase} failed #{judged.size} times"
+        elsif faults.size >= Agents::Constants::PHASE_MACHINE_FAULT_LIMIT
+          "attempt_limit: #{@phase} machine faults #{faults.size} times"
+        end
+      end
+
+      # A `failed` attempt the review DID judge (review_fault `work`) is a rejection, not a fault.
+      def machine_fault?(attempt)
+        attempt.status.in?(MACHINE_FAULT_STATUSES) && attempt.review_fault.nil?
+      end
 
       def invalid_input?
         @workflow.nil? || @phase.blank? || (@attempt.nil? && @reason.blank?)
