@@ -69,6 +69,49 @@ RSpec.describe Seo::Robots do
     expect(robots).not_to be_allowed("/admin")
   end
 
+  describe "wildcards and end anchors (RFC 9309)" do
+    it "allows only the exact paths a trailing $ names, the way Google reads it" do
+      robots = described_class.parse(<<~TXT)
+        User-agent: *
+        Allow: /$
+        Allow: /privacy$
+        Allow: /_nuxt/
+        Disallow: /
+      TXT
+
+      expect(robots).to be_allowed("/")
+      expect(robots).to be_allowed("/privacy")
+      expect(robots).to be_allowed("/_nuxt/app.js")
+      expect(robots).not_to be_allowed("/privacy-old")
+      expect(robots).not_to be_allowed("/privacy?ref=x")
+      expect(robots).not_to be_allowed("/login")
+    end
+
+    it "lets * stand for any run of characters" do
+      robots = described_class.parse(<<~TXT)
+        User-agent: *
+        Disallow: /*.pdf$
+        Disallow: /search*q=
+      TXT
+
+      expect(robots).not_to be_allowed("/docs/guide.pdf")
+      expect(robots).to be_allowed("/docs/guide.pdf.html")
+      expect(robots).not_to be_allowed("/search?lang=it&q=seo")
+      expect(robots).to be_allowed("/blog")
+    end
+
+    it "treats a $ or * inside a rule as ordinary only where the standard says so" do
+      robots = described_class.parse(<<~TXT)
+        User-agent: *
+        Disallow: /a$b
+      TXT
+
+      # Only a final $ anchors: in the middle it is a literal character.
+      expect(robots).not_to be_allowed("/a$b/c")
+      expect(robots).to be_allowed("/ab")
+    end
+  end
+
   it "riconosce un sito che chiude la porta a tutti" do
     robots = described_class.parse("User-agent: *\nDisallow: /")
 

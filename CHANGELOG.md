@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.277.3] - 2026-12-07
+
+### Fixed
+
+- **Controllo SEO più preciso sulle pagine permesse**: le regole che permettono un indirizzo esatto o che usano l'asterisco ora si leggono come fa Google. Prima pagine aperte ai motori di ricerca risultavano vietate.
+
 ## [0.277.2] - 2026-12-07
 
 ### Fixed

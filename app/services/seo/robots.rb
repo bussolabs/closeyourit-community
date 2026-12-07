@@ -6,11 +6,19 @@ module Seo
   #
   # Implementa la parte dello standard che serve davvero: gruppi `User-agent`, `Disallow`, `Allow`
   # con la regola del match più lungo (quella che usano i motori veri), e le righe `Sitemap:`.
-  # Fuori restano `Crawl-delay` — abbiamo già una pausa fissa, più prudente di quasi ogni valore
-  # dichiarato — e i pattern con `$`/`*`, che si vedono raramente e la cui approssimazione
-  # sbagliata farebbe più danni del non averli.
+  # `Crawl-delay` is left out: the crawler already waits a fixed, more cautious pause.
   class Robots
-    Rule = Data.define(:path, :allow)
+    # RFC 9309: `*` matches any run of characters and only a final `$` anchors the end. Ignoring
+    # them marked pages like `Allow: /$` as blocked while Google reads them.
+    Rule = Data.define(:path, :allow) do
+      def matches?(candidate) = pattern.match?(candidate)
+
+      def pattern
+        anchored = path.end_with?("$")
+        body = (anchored ? path.delete_suffix("$") : path).split("*", -1).map { |part| Regexp.escape(part) }.join(".*")
+        Regexp.new("\\A#{body}#{'\\z' if anchored}")
+      end
+    end
 
     attr_reader :sitemaps
 
@@ -64,7 +72,7 @@ module Seo
     # Match più lungo, e a parità vince `Allow`: è la regola dei motori, e sbagliarla significa
     # escludere pagine che il proprietario voleva farci vedere.
     def allowed?(path)
-      candidate = @rules.select { |rule| rule.path.present? && path.to_s.start_with?(rule.path) }
+      candidate = @rules.select { |rule| rule.path.present? && rule.matches?(path.to_s) }
                         .max_by { |rule| [ rule.path.length, rule.allow ? 1 : 0 ] }
       return true if candidate.nil?
 
