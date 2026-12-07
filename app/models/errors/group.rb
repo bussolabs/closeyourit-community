@@ -37,6 +37,9 @@ module Errors
     enum :level, { debug: 0, info: 1, warning: 2, error: 3, fatal: 4 }, prefix: true
     # Stati di triage gestiti dal sistema/operatore (workflow tecnico) → enum legittimo.
     enum :status, { unresolved: 0, resolved: 1, ignored: 2 }, prefix: true
+    # CYRA-1143 — errore o blocco dell'app (l'interfaccia ferma, vedi Errors::Ingest::Normalize.hang_in?).
+    # Lo decide il primo evento del gruppo; i gruppi nati prima restano errori.
+    enum :kind, { error: 0, hang: 1 }, prefix: true
 
     validates :fingerprint, presence: true, uniqueness: { scope: :project_id }
     validates :title, presence: true

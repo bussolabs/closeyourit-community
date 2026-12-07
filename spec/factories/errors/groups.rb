@@ -28,5 +28,11 @@ FactoryBot.define do
     trait :unhandled do
       has_unhandled { true }
     end
+
+    # CYRA-1143: un blocco dell'app (l'interfaccia ferma), non un errore.
+    trait :hang do
+      kind { :hang }
+      title { "App Hanging: App hanging for at least 2000 ms." }
+    end
   end
 end

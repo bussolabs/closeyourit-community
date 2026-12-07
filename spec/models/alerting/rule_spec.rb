@@ -108,11 +108,21 @@ RSpec.describe Alerting::Rule, type: :model do
                             "ai_unavailable", "ai_available", "server_ingest_rejected",
                             "cache_unavailable", "cluster_down", "cluster_up", "cluster_node_not_ready",
                             "cluster_node_pressure", "cluster_workload_crashloop", "cluster_workload_degraded",
-                            "measurement_threshold", "vulnerability_ignore_expired", "release_error_new")
+                            "measurement_threshold", "vulnerability_ignore_expired", "release_error_new",
+                            "cron_failed")
     end
 
     it "predicato di tipo" do
       expect(build(:alerting_rule, :uptime_down)).to be_event_uptime_down
+    end
+
+    # CYRA-1257: il gemello di cron_missed resta in append e chiede gli stessi campi (progetto e
+    # ambiente), non quelli degli eventi org-scoped.
+    it "cron_failed è appeso dopo release_error_new e si restringe per progetto e ambiente come cron_missed" do
+      expect(described_class.event_types["cron_failed"]).to eq(62)
+      expect(described_class.fields_for("cron_failed")).to eq(described_class.fields_for("cron_missed"))
+      expect(described_class.fields_for("cron_failed")).to contain_exactly("project_id", "environment_id")
+      expect(described_class.org_scoped_event?("cron_failed")).to be(false)
     end
   end
 

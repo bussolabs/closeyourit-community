@@ -10,7 +10,7 @@
       "line": 37,
       "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
       "code": "connection.execute(\"UPDATE agents_workflows w\\nSET #{column_prefix}_by_host_id = a.host_id,\\n    #{column_prefix}_by_service_account_id = a.service_account_id\\nFROM (\\n  SELECT DISTINCT ON (workflow_id) workflow_id, host_id, service_account_id\\n  FROM agents_attempts\\n  WHERE phase = #{connection.quote(attempt_phase)}\\n  ORDER BY workflow_id, created_at DESC, id DESC\\n) a\\nWHERE a.workflow_id = w.id\\n\".squish)",
-      "note": "Falso positivo: column_prefix proviene SOLO dalle chiavi costanti di PHASE_COLUMNS (triage/planned/autopilot/closer_staging/closer_production) \u2014 nomi colonna hardcoded, mai input utente; attempt_phase e gia quotato via connection.quote. Backfill one-shot interno host-first (CYAU-83)."
+      "note": "Falso positivo: column_prefix proviene SOLO dalle chiavi costanti di PHASE_COLUMNS (triage/planned/autopilot/closer_staging/closer_production) — nomi colonna hardcoded, mai input utente; attempt_phase e gia quotato via connection.quote. Backfill one-shot interno host-first (CYAU-83)."
     },
     {
       "code": "Arel.sql(\"#{pressure_sql} DESC NULLS LAST\")",
@@ -38,18 +38,18 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "4aed3cb3778a71fc03b339ad411b9e8e3743aaa0759c8d380736e28b6c54e758",
+      "fingerprint": "0f55428f57d4492420e5d8f4e855e6ba76d0d5a3844770f6f068e573a70881bf",
       "check_name": "SQL",
       "message": "Possible SQL injection",
       "file": "app/services/agents/ticket_queues/candidates.rb",
-      "line": 56,
+      "line": 86,
       "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "project.tickets.joins(:status, :priority, :agent_workflow).left_joins(:agent_lease).where(:agent_eligibility => :allowed).where.not(:types_ticket_statuses => ({ :category => Types::TicketStatus.categories.fetch(\"done\") })).where(\"agents_leases.id IS NULL OR agents_leases.expires_at <= ?\", now).where.not(deferrals.arel.exists).where(\"(#{ready_phase_sql}) IS NOT NULL\")",
+      "code": "scope.where(\"(#{ready_phase_sql}) IS NOT NULL\")",
       "render_path": null,
       "location": {
         "type": "method",
         "class": "Agents::TicketQueues::Candidates",
-        "method": "relation"
+        "method": "filters"
       },
       "user_input": "ready_phase_sql",
       "confidence": "Weak",
@@ -61,13 +61,13 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "9dcf658f869882e5e8fe3686039f65de08003fe5a3bf908730ecfe479678f80f",
+      "fingerprint": "3d9dbbd3acd5baa5898fdc1e857abec56b21276fa17982927c1b09120b3ac4e2",
       "check_name": "SQL",
       "message": "Possible SQL injection",
       "file": "app/services/agents/ticket_queues/candidates.rb",
-      "line": 80,
+      "line": 267,
       "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "Agents::TicketQueueDeferral.where(\"agents_ticket_queue_deferrals.ticket_id = ticketing_tickets.id\").where(:host_id => host.id).where(\"agents_ticket_queue_deferrals.execution_phase = (#{ready_phase_sql})\")",
+      "code": "Agents::TicketQueueDeferral.where(\"agents_ticket_queue_deferrals.ticket_id = ticketing_tickets.id\").then do\n host ? (scope.where(:host_id => host.id)) : (scope)\n end.where(\"agents_ticket_queue_deferrals.execution_phase = (#{ready_phase_sql})\")",
       "render_path": null,
       "location": {
         "type": "method",
@@ -75,7 +75,7 @@
         "method": "deferrals"
       },
       "user_input": "ready_phase_sql",
-      "confidence": "Medium",
+      "confidence": "Weak",
       "cwe_id": [
         89
       ],

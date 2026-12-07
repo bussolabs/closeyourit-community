@@ -140,21 +140,90 @@ RSpec.describe Agents::Supporters::JudgePlan do
     expect(workflow.reload.approved_at).to be_present
   end
 
-  it "approves a plan that changes the payments with a warning" do
-    ticket.update!(title: "Retry a failed payment once")
+  # CYRA-1333 — what reserves a plan is what it changes: the files of secrets and money, a deletion its work
+  # items declare, the supporter's own declaration. A built-in word in the text is only a mention.
+  describe "a reserved topic" do
+    def work_items(*items)
+      plan.update_columns(contract_version: 2, content: { "summary" => "Sort the list.", "work_items" => items })
+    end
 
-    result = judge(confidence: "medium")
+    it "is only a mention when the plan names a token and touches a page" do
+      ticket.update!(title: "Show the token expiry date on the settings page")
 
-    expect(result.value).to include(outcome: "approved", risk_score: 10)
-    expect(result.value[:reasons]).to include("reserved_topic")
-    expect(workflow.reload.approved_at).to be_present
-  end
+      result = judge
 
-  it "warns when the plan hits a reserved topic the supporter did not clear" do
-    ticket.update!(title: "Change the invoice totals")
+      expect(result.value).to include(outcome: "approved", risk_score: 3)
+      expect(result.value[:reasons]).not_to include("reserved_topic")
+      expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence)
+        .to include("reserved_matches" => [], "reserved_mentions" => include("token"))
+    end
 
-    expect(judge(recommendation: "escalate").value).to include(outcome: "approved")
-    expect(judge(recommendation: "escalate").value[:reasons]).to include("reserved_topic")
+    it "is only a mention when the supporter asks for a person on a plan that names the invoices" do
+      ticket.update!(title: "Change the invoice totals")
+
+      expect(judge(recommendation: "escalate").value[:reasons]).not_to include("reserved_topic")
+    end
+
+    it "is reserved when the plan touches the secrets" do
+      result = judge(touched_paths: [ "app/models/secrets/variable.rb" ])
+
+      expect(result.value).to include(outcome: "approved", risk_score: 10)
+      expect(result.value[:reasons]).to include("reserved_topic")
+      expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence["reserved_matches"])
+        .to eq([ "app/models/secrets/variable.rb" ])
+    end
+
+    it "is reserved when a work item of the plan names a file of prices, whatever words it uses" do
+      work_items({ "id" => "WI-1", "title" => "Round the amounts", "files" => [ { "path" => "app/services/pricing/quote.rb" } ] })
+
+      result = judge
+
+      expect(result.value).to include(risk_score: 10)
+      expect(result.value[:reasons]).to include("reserved_topic")
+    end
+
+    it "is reserved when a work item declares a deletion of data" do
+      work_items({ "id" => "WI-1", "title" => "Clean up", "description" => "Purge the archived tickets older than a year." })
+
+      result = judge
+
+      expect(result.value).to include(risk_score: 10)
+      expect(result.value[:reasons]).to include("reserved_topic")
+    end
+
+    it "is only a mention when the deletion is named outside the work items" do
+      work_items({ "id" => "WI-1", "title" => "Sort the list", "description" => "Order by name." })
+      plan.update_columns(content: plan.content.merge("rationale" => [ "We do not purge anything here." ]))
+
+      expect(judge.value[:reasons]).not_to include("reserved_topic")
+    end
+
+    it "is reserved when the supporter declares a change to money" do
+      result = judge(reserved_changes: [ "money" ])
+
+      expect(result.value).to include(outcome: "approved", risk_score: 10)
+      expect(result.value[:reasons]).to include("reserved_topic")
+    end
+
+    it "ignores a declaration of a topic that is not a reserved one" do
+      expect(judge(reserved_changes: [ "layout" ]).value).to include(risk_score: 3, reasons: [])
+    end
+
+    it "waits for a person on a project with strict caps when the plan touches the secrets" do
+      project.update!(strict_caps: "1")
+
+      result = judge(touched_paths: [ "config/credentials/production.yml.enc" ])
+
+      expect(result.value).to include(outcome: "escalated", risk_score: 10)
+      expect(result.value[:reasons]).to include("reserved_topic")
+      expect(workflow.reload.approved_at).to be_nil
+    end
+
+    it "is not reserved by a file outside the list, even when its name sounds like money" do
+      result = judge(touched_paths: [ "app/models/ticketing/subscription.rb", "app/views/items/index.html.erb" ])
+
+      expect(result.value).to include(risk_score: 3, reasons: [])
+    end
   end
 
   it "warns when the reserved topic is in a file the plan touches" do
@@ -174,27 +243,11 @@ RSpec.describe Agents::Supporters::JudgePlan do
     expect(workflow.reload.approved_at).to be_present
   end
 
-  # CYRA-1197 — a built-in word in the text ("billing", "pagamento") does not stop a plan the supporter read and
-  # approved with high confidence: it judged the content, and the word alone is not a change to money.
-  it "approves a plan whose text only mentions a built-in reserved word when the supporter clears it" do
-    ticket.update!(title: "Billing page shows a 0 € offer that cannot exist")
-
-    result = judge
-
-    expect(result.value).to include(outcome: "approved", risk_score: 3)
-    expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence["reserved_matches"]).to include("billing")
-  end
-
-  it "clears a built-in word with medium confidence only when the risk is minimal" do
+  # CYRA-1333 — a built-in word in the text is a mention whatever the confidence: it is no longer cleared.
+  it "approves a plan whose text only mentions a built-in reserved word, with any confidence" do
     ticket.update!(title: "Guest 404 page mentions the payment link")
 
-    expect(judge(confidence: "medium", risk_score: 2).value).to include(outcome: "approved")
-  end
-
-  it "keeps a built-in word in front of a medium-confidence plan above minimal risk" do
-    ticket.update!(title: "Guest 404 page mentions the payment link")
-
-    expect(judge(confidence: "medium", risk_score: 3).value[:reasons]).to include("reserved_topic")
+    expect(judge(confidence: "medium", risk_score: 3).value).to include(outcome: "approved", risk_score: 3, reasons: [])
   end
 
   # CYRA-1197

@@ -26,7 +26,7 @@ module Ticketing
     def perform
       decide_waiting_advice
       total = 0
-      recoverable.find_each do |ticket|
+      recoverable.find_each.chain(withdrawn_in_progress.find_each).each do |ticket|
         # La staleness si legge in Ruby perché il checksum è uno SHA calcolato lato app, non
         # filtrabile in SQL. Il predicato salta da sé le decisioni umane (sticky).
         next unless ticket.agent_eligibility_stale?
@@ -57,6 +57,18 @@ module Ticketing
                        .where(agent_eligibility_advice: :allowed, origin: Ticketing::Ticket::TEAM_ORIGINS)
                        .where(projects: { auto_go_ahead_enabled: true })
                        .find_each { |ticket| Ticketing::AutoDecideAgentEligibility.call(ticket:) }
+    end
+
+    # CYRA-1397 — a change took the go-ahead back while the work was under way. Nothing else asks for a new
+    # advice once the ticket left Open, so without this it stays out of the queue for ever. Narrow on purpose:
+    # a favourable advice the change made old, never the whole stale backlog (see #recoverable).
+    def withdrawn_in_progress
+      Ticketing::Ticket
+        .joins(:status)
+        .includes(:scenarios, :conditions, comments: :author)
+        .with_attached_files
+        .where(types_ticket_statuses: { category: Types::TicketStatus.categories.fetch("in_progress") })
+        .where(agent_eligibility: :pending, agent_eligibility_source: :automatic, agent_eligibility_advice: :allowed)
     end
 
     # Solo i ticket APERTI: quelli in lavorazione hanno già qualcuno addosso, i chiusi non entrano

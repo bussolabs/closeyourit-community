@@ -6,7 +6,8 @@
       counts_test_id: "ticket-header-counts", tabs_test_id: "ticket-tabs") do |h| %>
   <%= render "member/tickets/ticket_tabs", h: h, ticket: @ticket, tab: @tab, comments_count: @comments_count,
         pending_questions: @pending_questions, has_report: @report.present? || @work_report_attempt.present?,
-        report_version: @report&.version, automation_attention: automation_needs_person?(@workflow) %>
+        report_version: @report&.version, automation_attention: automation_needs_person?(@workflow),
+        has_changes: @has_changes %>
   <%# CYRA-65 — sotto il titolo solo il TTL "aperto da": codice/tipologia/status/gravità + persone
       e contesto vivono ora nel pannello Dettagli della colonna destra (rivede la direzione di
       CYRA-23/CYRA-25, che li teneva come pill sotto il titolo). %>

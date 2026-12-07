@@ -162,6 +162,26 @@ module Github
       token_request(Net::HTTP::Get, installation_id, "/repos/#{repo_full_name}/issues?state=#{URI.encode_www_form_component(state)}&per_page=20")
     end
 
+    # CYRA-1135 — the files a pull request changes, each with its patch, up to `max_files`.
+    # `truncated` says the list stopped at the cap: GitHub itself never returns more than 3000.
+    PULL_REQUEST_FILES_PAGE_SIZE = 100
+
+    def pull_request_file_patches(installation_id, repo_full_name, number, max_files:)
+      collected = []
+      page = 1
+      loop do
+        batch = Array(token_request(
+          Net::HTTP::Get, installation_id,
+          "/repos/#{repo_full_name}/pulls/#{number.to_i}/files?per_page=#{PULL_REQUEST_FILES_PAGE_SIZE}&page=#{page}"
+        ))
+        collected.concat(batch)
+        break if batch.size < PULL_REQUEST_FILES_PAGE_SIZE || collected.size > max_files
+
+        page += 1
+      end
+      { files: collected.first(max_files), truncated: collected.size > max_files }
+    end
+
     # --- Issue sync (CYRA-1055). Writing needs the App permission "Issues" read/write; the board needs
     #     the organization permission "Projects". A missing permission answers 403/404 → R404-GITHUB-010. ---
 
@@ -386,7 +406,9 @@ module Github
     FILES_PAGE_SIZE = 100
     FILES_MAX_PAGES = 10
 
-    def pull_request_files(installation_id, repo_full_name, number)
+    def pull_request_files(installation_id, repo_full_name, number, max_files: nil)
+      return pull_request_file_patches(installation_id, repo_full_name, number, max_files:) if max_files
+
       paths = []
       files = []
       truncated = false

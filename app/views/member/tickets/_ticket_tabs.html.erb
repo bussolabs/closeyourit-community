@@ -1,10 +1,12 @@
-<%# locals: (h:, ticket:, tab:, comments_count:, pending_questions:, has_report: false, report_version: nil, automation_attention: false) %>
+<%# locals: (h:, ticket:, tab:, comments_count:, pending_questions:, has_report: false, report_version: nil, automation_attention: false, has_changes: false) %>
 <%# The ticket tabs, on the page header's bottom row (T2). Order by use (CYRA-883): Detail, Discussion,
-    Questions, Automation, Report, Analysis. The active tab comes from ?tab= and is rendered on the
-    server: the address is shareable. Report shows only when one exists (CYRA-265), Analysis only
-    when written. The amber count on Questions and the dot on Automation mark what waits on a person. %>
-<% [ [ "detail", "file-text" ], [ "discussion", "messages-square" ], [ "questions", "circle-question-mark" ], [ "automation", "bot" ], [ "report", "clipboard-check" ], [ "analysis", "microscope" ] ].each do |name, icon| %>
+    Questions, Automation, Report, Changes, Analysis. The active tab comes from ?tab= and is rendered on the
+    server: the address is shareable. Report shows only when one exists (CYRA-265), Changes only on a ticket
+    machines work on, for the organization's own people (CYRA-1135), Analysis only when written. The amber count on Questions and
+    the dot on Automation mark what waits on a person. %>
+<% [ [ "detail", "file-text" ], [ "discussion", "messages-square" ], [ "questions", "circle-question-mark" ], [ "automation", "bot" ], [ "report", "clipboard-check" ], [ "changes", "git-compare" ], [ "analysis", "microscope" ] ].each do |name, icon| %>
   <% next if name == "report" && !has_report %>
+  <% next if name == "changes" && !has_changes %>
   <% next if name == "analysis" && ticket.technical_analysis.blank? && tab != "analysis" %>
   <% h.with_tab(label: t("member.tickets.tabs.#{name}"), href: member_ticket_path(ticket, tab: (name == "detail" ? nil : name)),
        active: tab == name, icon: icon, test_id: "ticket-tab-#{name}",

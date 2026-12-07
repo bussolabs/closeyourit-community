@@ -10,9 +10,11 @@ module Agents
       AUTONOMOUS_MAX = 8
       RESERVED = 10
       SENSITIVE_PATH = 9
+      # CYRA-1333 — the encrypted credentials: sensitive here, and a reserved topic too (ReservedTopics::BUILT_IN_PATHS).
+      SECRET_PATHS = [ %r{\Aconfig/credentials} ].freeze
       # CI, secrets and access code: a plan that touches them goes to a person.
       SENSITIVE_PATHS = [
-        %r{\A\.github/}, %r{\A\.gitlab-ci}, %r{\A\.kamal/}, %r{(\A|/)auth(/|_|\.|\z)}, %r{\Aconfig/credentials}
+        %r{\A\.github/}, %r{\A\.gitlab-ci}, %r{\A\.kamal/}, %r{(\A|/)auth(/|_|\.|\z)}, *SECRET_PATHS
       ].freeze
       # CYRA-1197 — database, deploy and release files are never trivial, but what decides is the content the
       # supporter checked (an added column, a version bump), so the floor stays inside its range.

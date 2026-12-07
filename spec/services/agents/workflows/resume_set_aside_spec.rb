@@ -36,12 +36,44 @@ RSpec.describe Agents::Workflows::ResumeSetAside do
     expect(ticket.reload.agent_workflow).to eq(workflow)
   end
 
-  # AC-5 — a cancel a person decided is never undone by allowing the ticket.
-  it "does not touch a run a person cancelled" do
-    workflow.update!(cancelled_at: 1.hour.ago, cancelled_by: admin, cancellation_reason: "Duplicate")
+  # CYRA-1390 — allowing the ticket is the decision that it should be worked: a run a person cancelled starts over.
+  describe "a run a person cancelled" do
+    before { workflow.update!(cancelled_at: 1.hour.ago, cancelled_by: admin, cancellation_reason: "Paused by hand") }
 
-    expect(described_class.call(ticket:, actor: admin).value).to be_nil
-    expect(ticket.reload.agent_workflow).to eq(workflow)
+    it "is started over from triage when an administrator allows the ticket" do
+      expect(described_class.call(ticket:, actor: admin).value).to eq(:restarted)
+
+      fresh = ticket.reload.agent_workflow
+      expect(fresh.id).not_to eq(workflow.id)
+      expect(fresh).to have_attributes(triage_requested_at: be_present, cancelled_at: nil)
+    end
+
+    it "is started over by the server when the automatic evaluation allows the ticket" do
+      expect(described_class.call(ticket:, by_server: true).value).to eq(:restarted)
+      expect(ticket.reload.agent_workflow.cancelled_at).to be_nil
+    end
+
+    it "still asks for an administrator when an editor allows the ticket" do
+      expect(described_class.call(ticket:, actor: editor).value).to eq(:needs_admin)
+      expect(ticket.reload.agent_workflow).to eq(workflow)
+    end
+
+    # AC-2 — a ticket that stays blocked or pending keeps its cancelled run.
+    it "is left as it is while the ticket is not allowed" do
+      ticket.update_columns(agent_eligibility: Ticketing::Ticket.agent_eligibilities[:pending])
+
+      expect(described_class.call(ticket:, actor: admin).value).to be_nil
+      expect(ticket.reload.agent_workflow).to eq(workflow)
+    end
+
+    # AC-3 — a done ticket is never restarted.
+    it "is left as it is when the ticket is done" do
+      done = create(:ticket_status, :done, organization:)
+      ticket.update_columns(status_id: done.id)
+
+      expect(described_class.call(ticket:, actor: admin).value).to be_nil
+      expect(ticket.reload.agent_workflow).to eq(workflow)
+    end
   end
 
   it "does not touch a run that is still going" do

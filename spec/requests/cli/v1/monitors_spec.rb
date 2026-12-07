@@ -60,6 +60,20 @@ RSpec.describe "Cli::V1::Monitors", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body["data"]["id"]).to eq(monitor.id)
+      expect(response.parsed_body["data"]["last_check"]).to be_nil
+    end
+
+    it "monitor fallito → last_check con motivo, codice e ora dell'ultimo tentativo (CYRA-1280)" do
+      monitor = create(:uptime_monitor, project:, environment:)
+      create(:uptime_check, monitor:, checked_at: 2.minutes.ago)
+      failed = create(:uptime_check, monitor:, up: false, status_code: 502, response_time_ms: 40,
+                                     error: "unexpected_status_502", checked_at: 1.minute.ago)
+
+      get "/cli/v1/projects/#{project.id}/monitors/#{monitor.id}", headers: headers
+
+      last_check = response.parsed_body["data"]["last_check"]
+      expect(last_check).to include("up" => false, "error" => "unexpected_status_502", "status_code" => 502)
+      expect(Time.zone.parse(last_check["checked_at"])).to be_within(1.second).of(failed.checked_at)
     end
 
     it "monitor di un altro progetto della stessa org → 404 (scope progetto)" do

@@ -93,6 +93,13 @@ module Ticketing
              inverse_of: :ticket,
              dependent: :destroy
 
+    # CYRA-1135 — notes on lines of the delivered code; they go away with the ticket.
+    has_many :review_notes,
+             class_name: "Ticketing::ReviewNote",
+             foreign_key: :ticket_id,
+             inverse_of: :ticket,
+             dependent: :delete_all
+
     # Resoconti di lavorazione (CYRA-220): uno per ticket, versionato. Il corrente è la versione col
     # numero più alto — non c'è una riga HEAD da mantenere allineata alla cronologia.
     has_many :reports,

@@ -91,6 +91,22 @@ RSpec.describe Alerting::Content do
       keys: %w[alerting.content.cron_missed.body_never alerting.content.cron_missed.title],
       url: ->(_s) { "/member/monitoring/cron" },
       project: ->(s) { s.project }, details: nil },
+    { name: "cron_failed (con il motivo del fallimento)",
+      event_type: "cron_failed",
+      subject: lambda {
+        create(:cron_monitor, project:, status: :failing).tap do |monitor|
+          monitor.check_ins.create!(status: :fail, reason: "disco pieno", checked_in_at: Time.current)
+        end
+      },
+      keys: %w[alerting.content.cron_failed.body alerting.content.cron_failed.title],
+      url: ->(_s) { "/member/monitoring/cron" },
+      project: ->(s) { s.project }, details: nil },
+    { name: "cron_failed (senza motivo)",
+      event_type: "cron_failed",
+      subject: -> { create(:cron_monitor, project:, status: :failing) },
+      keys: %w[alerting.content.cron_failed.body_no_reason alerting.content.cron_failed.title],
+      url: ->(_s) { "/member/monitoring/cron" },
+      project: ->(s) { s.project }, details: nil },
     { event_type: "uptime_ssl_expiring",
       subject: -> { create(:uptime_monitor, project:, ssl_expires_at: 10.days.from_now) },
       keys: %w[alerting.content.uptime_ssl_expiring.body alerting.content.uptime_ssl_expiring.title],

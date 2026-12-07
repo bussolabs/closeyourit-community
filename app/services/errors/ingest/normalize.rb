@@ -13,7 +13,7 @@ module Errors
         :event_id, :occurred_at, :level, :environment, :release, :server_name, :runtime,
         :os_name, :os_version, :app_version,
         :user_hash, :title, :culprit, :payload, :stacktrace, :context, :trace_id, :span_id,
-        :replay_session_id, :sdk_name, :sdk_version, :handled
+        :replay_session_id, :sdk_name, :sdk_version, :handled, :hang, :hang_duration_ms
       )
 
       LEVELS = %w[debug info warning error fatal].freeze
@@ -68,7 +68,9 @@ module Errors
           replay_session_id: replay_session_id,
           sdk_name: sdk_name,
           sdk_version: sdk_version,
-          handled: self.class.handled_in(@payload)
+          handled: self.class.handled_in(@payload),
+          hang: self.class.hang_in?(@payload),
+          hang_duration_ms: self.class.hang_duration_ms_in(@payload)
         )
       end
 
@@ -91,6 +93,51 @@ module Errors
         value = mechanism["handled"]
         value if [ true, false ].include?(value)
       end
+
+      # CYRA-1143 — l'app che non risponde: l'interfaccia è rimasta ferma, l'app non è caduta. Si
+      # riconosce dal marchio sull'ultima exception: mechanism.type «AppHang» (il nostro SDK Dart, Cocoa e
+      # Flutter ufficiali) o «ANR» (Android), oppure il tipo «ApplicationNotResponding», che Android usa
+      # anche quando il blocco arriva al riavvio (mechanism «AppExitInfo»). Così valgono anche SDK non nostri.
+      HANG_MECHANISMS = %w[AppHang ANR].freeze
+      HANG_EXCEPTION_TYPES = %w[ApplicationNotResponding].freeze
+      # «App hanging for at least 2000 ms.» (Cocoa), «Application Not Responding for at least 5000 ms.»
+      # (Android): gli SDK ufficiali dicono la durata solo nel value.
+      HANG_DURATION_RE = /for at least (-?\d+(?:\.\d+)?) ?ms/i
+      # Oltre l'ora non è un'app ferma ma un orologio sbagliato o un debugger in pausa: la durata si scarta.
+      HANG_DURATION_MAX_MS = 3_600_000
+
+      # Stessa forma di handled_in: metodo di classe, così il dettaglio lo rilegge dal payload conservato.
+      def self.hang_in?(payload)
+        last = last_exception_in(payload)
+        return false if last.nil?
+
+        mechanism = last["mechanism"]
+        type = mechanism["type"] if mechanism.is_a?(Hash)
+        HANG_MECHANISMS.include?(type) || HANG_EXCEPTION_TYPES.include?(last["type"])
+      end
+
+      # Durata del blocco in millisecondi: il campo del nostro SDK (mechanism.data.duration_ms) quando
+      # c'è, altrimenti la frase degli SDK ufficiali nel value. Assente, zero, negativa o oltre l'ora →
+      # nil: meglio nessun numero che uno inventato.
+      def self.hang_duration_ms_in(payload)
+        return nil unless hang_in?(payload)
+
+        last = last_exception_in(payload)
+        mechanism = last["mechanism"]
+        data = mechanism["data"] if mechanism.is_a?(Hash)
+        ms = data["duration_ms"] if data.is_a?(Hash)
+        ms = last["value"].to_s[HANG_DURATION_RE, 1]&.to_f if ms.nil?
+        ms.round if ms.is_a?(Numeric) && ms.to_f.finite? && ms.positive? && ms <= HANG_DURATION_MAX_MS
+      end
+
+      def self.last_exception_in(payload)
+        return nil unless payload.is_a?(Hash)
+
+        values = EventPayload.exception_values(payload)
+        last = values.is_a?(Array) ? values.last : nil
+        last.is_a?(Hash) ? last : nil
+      end
+      private_class_method :last_exception_in
 
       private
 

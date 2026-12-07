@@ -5,6 +5,14 @@
       counts_test_id: "error-group-meta") do |h| %>
   <% h.with_counts do %>
     <%= render Ui::StatLabelComponent.new(label: t("member.monitoring.label_level"), value: error_level_label(@group.level), value_color: error_level_color(@group.level), test_id: "error-level") %>
+    <%# CYRA-1143 — un'app che non risponde lo dice in testa, con la durata dell'ultima occorrenza solo
+        quando è valida: altrimenti resta il segno, senza numeri. Gli errori normali restano com'erano. %>
+    <% if @group.kind_hang? %>
+      <%= render Ui::StatLabelComponent.new(label: t("member.monitoring.label_kind"), value: t("member.monitoring.kind.hang"), value_color: :violet, test_id: "error-kind") %>
+      <% if (duration = error_hang_duration(@latest)) %>
+        <%= render Ui::StatLabelComponent.new(label: t("member.monitoring.hang.label_duration"), value: duration, test_id: "error-hang-duration") %>
+      <% end %>
+    <% end %>
     <%= render Ui::StatLabelComponent.new(label: t("member.monitoring.label_status"), value: t("member.monitoring.status.#{@group.status}"), value_color: error_status_color(@group.status), test_id: "error-status") %>
     <%= render Ui::StatLabelComponent.new(label: t("member.monitoring.label_events"), value: @group.events_count, test_id: "error-events") %>
     <%# CYRA-380: quando il contesto utente non è MAI arrivato (users_count 0) il chip mostrava «0».

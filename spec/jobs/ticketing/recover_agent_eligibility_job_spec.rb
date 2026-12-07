@@ -141,6 +141,40 @@ RSpec.describe Ticketing::RecoverAgentEligibilityJob do
       .not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
   end
 
+  # CYRA-1397 — a change took the go-ahead back while the work was under way: only a new advice gives it again,
+  # and nothing else asks for one once the ticket left Open.
+  describe "a ticket in progress whose go-ahead a change took back" do
+    def withdrawn_in_progress(**attributes)
+      create_ticket(:in_progress, title: "Bump tar", **attributes).tap do |ticket|
+        mark_evaluated(ticket)
+        ticket.update!(title: "Bump tar to 7.5.23", agent_eligibility: :pending, agent_eligibility_source: :automatic)
+      end
+    end
+
+    it "asks for the advice again" do
+      ticket = withdrawn_in_progress
+
+      expect { described_class.perform_now }
+        .to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ticket.id)
+    end
+
+    it "leaves it alone when its advice is not favourable: a person reads it" do
+      ticket = withdrawn_in_progress
+      ticket.update!(agent_eligibility_advice: :blocked)
+
+      expect { described_class.perform_now }
+        .not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+    end
+
+    it "leaves it alone when its advice is current" do
+      ticket = withdrawn_in_progress
+      mark_evaluated(ticket)
+
+      expect { described_class.perform_now }
+        .not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+    end
+  end
+
   describe "tetto per giro" do
     it "non accoda più ticket del tetto" do
       3.times { create_ticket }

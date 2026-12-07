@@ -47,7 +47,7 @@ module Member
       # CYRA-694 — i filtri, DOPO il periodo: se entrambi vanno ripristinati, il primo redirect
       # ferma la catena e il secondo riparte con la query già arricchita (al più due, poi converge).
       # `from`/`to` restano di TimeRangeable: qui solo i filtri veri.
-      remembers_filters :status, :level, :handled, :environment, :project_id, :q, :sort, only: :index
+      remembers_filters :status, :level, :handled, :kind, :environment, :project_id, :q, :sort, only: :index
       before_action :set_group, only: %i[show promote similar knowledge replay assign destroy]
       before_action :require_triage_role, only: %i[promote similar]
       # CYRA-192: fondere ed eliminare distruggono dati e non si annullano → chiave PROPRIA
@@ -63,8 +63,7 @@ module Member
         # nell'ambiente scelto (è la domanda che si fa chi filtra: "questo ha toccato la produzione?").
         scope = filter_by_environment(scope)
         scope = scope.where(status: status_filter) if status_filter.any?
-        scope = scope.where(level: level_filter) if level_filter.any?
-        scope = scope.where(has_unhandled: true) if unhandled_only_filter?
+        scope = filter_by_group_fields(scope)
         scope = filter_by_project(scope)
         scope = filter_by_search(scope, "errors_groups.title", "errors_groups.culprit")
         # CYRA-340 — la finestra di tempo, la stessa di prestazioni e log: «cos'è successo nell'ultima
@@ -390,8 +389,7 @@ module Member
         # CYRA-383 vale anche per il tempo: i conteggi descrivono LO STESSO insieme dell'elenco,
         # altrimenti le pill direbbero numeri di un periodo che la lista non mostra.
         scope = current_time_range.apply(scope, column: :last_seen_at)
-        scope = scope.where(level: level_filter) if level_filter.any?
-        scope = scope.where(has_unhandled: true) if unhandled_only_filter?
+        scope = filter_by_group_fields(scope)
         scope = scope.where(project_id: filter_ids(:project_id)) if filter_ids(:project_id).any?
         if search_q.present?
           scope = scope.where("errors_groups.title ILIKE :q OR errors_groups.culprit ILIKE :q", q: "%#{search_q}%")
@@ -414,10 +412,21 @@ module Member
         # l'insieme vuoto, e l'insieme vuoto mostra tutto — non il restringimento di default.
         params.key?(RememberableFilters::MARKER_PARAM) ||
           params.key?(:status) || params.key?(:environment) || params.key?(:level) ||
-          params.key?(:project_id) || params.key?(:handled) || params[:q].present?
+          params.key?(:project_id) || params.key?(:handled) || params.key?(:kind) || params[:q].present?
+      end
+
+      # CYRA-1143 — livello, «solo non gestiti» e tipo: i filtri sulle colonne del gruppo, gli stessi
+      # per l'elenco e per i conteggi delle pill.
+      def filter_by_group_fields(scope)
+        scope = scope.where(level: level_filter) if level_filter.any?
+        scope = scope.where(has_unhandled: true) if unhandled_only_filter?
+        scope = scope.where(kind: kind_filter) if kind_filter.any?
+        scope
       end
 
       def level_filter = enum_filter(:level, Errors::Group.levels.keys)
+      # CYRA-1143 — errori o blocchi dell'app: lo stesso filtro per l'elenco e per i conteggi.
+      def kind_filter = enum_filter(:kind, Errors::Group.kinds.keys)
       def event_level_filter = enum_filter(:level, Errors::Event.levels.keys)
 
       # Filtro "solo non-gestiti" (CYRA-49, fedele al DoD). has_unhandled=true INCLUDE anche i gruppi

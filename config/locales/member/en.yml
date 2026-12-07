@@ -1597,6 +1597,41 @@ en:
         title: Connections
       context:
         title: Context
+      changes:
+        title: Delivered changes
+        subtitle_manage: "The code the machine delivered. Click a line, or drag over several lines, to leave a note: it goes out when you send the delivery back to the agent."
+        subtitle_read: "The code the machine delivered, with the notes of whoever reviewed it."
+        no_delivery: "Nothing has been delivered yet: the changes of the agent's first delivery will show here."
+        empty: "The delivery changes no file."
+        truncated: "The delivery is very large: this page shows at most %{files} files and %{lines} lines."
+        open_on_github: "Open on GitHub"
+        file_omitted: "The lines of this file are not shown here: it is too large or it is not text."
+        loose_notes: "Notes on lines not shown here"
+        pick_line: "Write a note on this line"
+        range_one: "Line %{line}"
+        range_many: "Lines %{from}–%{to}"
+        line_add: "Added line"
+        line_del: "Removed line"
+        line_ctx: "Unchanged line"
+        errors:
+          no_repository: "This delivery is not linked to the project's GitHub repository."
+          unreachable: "GitHub does not answer: the changes cannot be shown right now. The notes stay visible below."
+          no_delivery: "There is no delivery to write a note on yet."
+        notes:
+          placeholder: "What should change in these lines?"
+          hint: "The machine reads it as material to weigh, not as an order."
+          save: Save note
+          save_edit: Save
+          cancel: Cancel
+          edit: Edit
+          delete: Delete
+          delete_confirm: "Delete this note?"
+          created: Note saved.
+          updated: "Note updated: it goes out again when you send the delivery back to the agent."
+          deleted: Note deleted.
+          pending: to send
+          sent: sent
+          outdated: "written on an earlier version (%{sha})"
       evidence:
         title: Delivery record
         subtitle: "What the system saw with its own eyes. It cannot be edited and it moves nothing forward."
@@ -1766,6 +1801,10 @@ en:
         confirm: Reject and send back to work
         confirm_rework: Send back to the agent
         confirm_hold: Hold for a person
+        reject_notes:
+          one: "If you send it back to the agent, %{count} line note goes out with the reason."
+          other: "If you send it back to the agent, %{count} line notes go out with the reason."
+        reject_notes_link: "See the changes"
       vote:
         added: Vote added.
         removed: Vote removed.
@@ -2059,6 +2098,23 @@ en:
           person: A person
         unknown_actor: Someone
         manual_reason: "Decision made manually by %{name}."
+        # CYRA-1391 — allowed but not offered: the queue filter that holds it.
+        queue_hold:
+          test_account: "Machines do not take it: the project has a test environment but no test account. Add one in the project settings."
+          no_run: "Machines do not take it: the ticket has no run yet."
+          machine_working: "A machine is working on it now."
+          deferred: "A machine put it off for a short time: it comes back to the queue on its own."
+          run_closed: "Machines do not take it: the run is closed."
+          stopped: "Machines do not take it: the run is stopped and waits for an answer among the requests."
+          plan_awaiting_approval: "Machines do not take it: the plan waits to be approved."
+          step_running: "A step of the run is under way: the next one starts when it ends."
+          plan_without_fence: "Machines do not take it: the approved plan does not say which repository to work on or how the result is proven."
+          blocking_question: "Machines do not take it: a blocking question has no answer."
+          prerequisite: "Machines do not take it: it waits for another ticket to finish first."
+          production_slot: "It waits for its turn: another production release of the same project is under way."
+          staging_soak: "It is in staging: it goes to production when the wait ends with no new errors."
+          file_overlap: "It waits: another run under way touches the same files."
+          no_machine: "Machines do not take it: no machine works on this project."
         closed_run:
           set_aside: "The ticket is workable, but the machines could not finish the work twice and the run is closed: no machine picks it up. An administrator has to restart it from the Automation tab."
           # CYRA-1382 — set aside by the server but not closed: it waits among the requests.
@@ -2082,6 +2138,7 @@ en:
         detail: Detail
         analysis: Technical analysis
         report: Work report
+        changes: Changes
         automation: Automation
         questions: Questions
         discussion: Discussion
@@ -3373,6 +3430,16 @@ en:
         unhandled: Unhandled
       unhandled_badge: Unhandled
       unhandled_badge_tip: "At least one unhandled crash: not a deliberate capture."
+      # CYRA-1143 — "Not responding", never "Blocked": that word already belongs to a stopped job (glossary).
+      filter_kind: Type
+      label_kind: Type
+      kind:
+        error: Error
+        hang: Not responding
+      hang:
+        badge_tip: "The app did not crash: its interface froze and stopped responding."
+        label_duration: Not responding for
+        duration_s: "%{seconds} s"
       no_match: No error matches the filters.
       # CYRA-883 — the reorganised list.
       list:

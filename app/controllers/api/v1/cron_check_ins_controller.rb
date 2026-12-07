@@ -76,7 +76,8 @@ module Api
             status: params[:status], duration_ms: params[:duration_ms], reason: params[:reason],
             name: params[:name],
             expected_interval_minutes: params[:expected_interval_minutes],
-            grace_minutes: params[:grace_minutes], environment: params[:environment], at:
+            grace_minutes: params[:grace_minutes], environment: params[:environment], at:,
+            alert_on_fail: params[:hang].blank?
           )
           raise ActiveRecord::Rollback if result.err?
 

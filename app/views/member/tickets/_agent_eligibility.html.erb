@@ -32,6 +32,14 @@
       <% key = if held_run then "set_aside_held" elsif Agents::Workflows::ExhaustedBudget.closed?(workflow) then "set_aside" else "cancelled" end %>
       <%= t("member.tickets.agent_eligibility.closed_run.#{key}") %>
     </p>
+  <% else %>
+    <%# CYRA-1391 — allowed and not offered: the queue filter that holds it, from the queue's own list. %>
+    <% hold = Agents::TicketQueues::HoldReason.call(ticket:) %>
+    <% if hold %>
+      <p class="rounded-md border border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-800 px-3 py-2 text-[12px] text-gray-700 dark:text-zinc-300" data-test="agent-eligibility-queue-hold">
+        <%= t("member.tickets.agent_eligibility.queue_hold.#{hold}") %>
+      </p>
+    <% end %>
   <% end %>
 
   <%# Su un ticket su cui nessuno ha deciso non c'è niente da attribuire: niente paragrafo, così non

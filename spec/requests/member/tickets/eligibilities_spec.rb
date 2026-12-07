@@ -111,17 +111,15 @@ RSpec.describe "Member::Tickets::Eligibilities", type: :request do
         .to include(closed_run_box.text.strip)
     end
 
-    # AC-5 — a run a person cancelled stays where it is, and the page says to restart it from Automation.
-    it "non fa ripartire una lavorazione annullata a mano e lo dice" do
-      workflow.update!(cancelled_by: owner, cancellation_reason: "Duplicato")
+    # CYRA-1390 — allowing the ticket starts over a run a person cancelled, and the message says so.
+    it "starts over a run a person cancelled and says so" do
+      workflow.update!(cancelled_by: owner, cancellation_reason: "Paused by hand")
 
       patch member_ticket_eligibility_path(ticket), params: { eligibility: "allowed" }
 
-      expect(ticket.reload.agent_workflow).to eq(workflow)
-      expect(notice_for("allowed_cancelled")).to include(flash[:notice])
-      get member_ticket_path(ticket)
-      expect(I18n.available_locales.map { |locale| I18n.t("member.tickets.agent_eligibility.closed_run.cancelled", locale:) })
-        .to include(closed_run_box.text.strip)
+      expect(ticket.reload.agent_workflow.id).not_to eq(workflow.id)
+      expect(ticket.agent_workflow.cancelled_at).to be_nil
+      expect(notice_for("allowed_restarted")).to include(flash[:notice])
     end
 
     # CYRA-1382 — set aside and left stopped: the ticket stays allowed and the box says the run waits among the

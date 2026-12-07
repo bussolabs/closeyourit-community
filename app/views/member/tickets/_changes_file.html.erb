@@ -1,0 +1,53 @@
+<%# locals: (ticket:, file:, tab:, can_manage:) %>
+<%# CYRA-1135 — one delivered file: added lines in green, removed in red. Lines of the new file can be
+    picked (click, drag, or Enter on the number) to write a note; removed lines have no new number. %>
+<% row_class = { "add" => "bg-emerald-50 dark:bg-emerald-500/15", "del" => "bg-red-50 dark:bg-red-500/15", "ctx" => "" } %>
+<% sign = { "add" => "+", "del" => "−", "ctx" => " " } %>
+<section class="rounded-md border border-stone-200 dark:border-zinc-800 overflow-hidden" data-test="ticket-changes-file"
+         <%= tag.attributes(data: ({ controller: "review-lines", action: "mouseup@window->review-lines#finish",
+                                     review_lines_one_value: t("member.tickets.changes.range_one", line: "__FROM__"),
+                                     review_lines_many_value: t("member.tickets.changes.range_many", from: "__FROM__", to: "__TO__") } if can_manage)) %>>
+  <header class="px-3 py-2 bg-stone-50 dark:bg-zinc-800 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+    <p class="font-mono text-[12px] text-zinc-800 dark:text-zinc-200 [overflow-wrap:anywhere]" data-test="ticket-changes-file-path"><%= file.path %></p>
+    <p class="shrink-0 font-mono text-[11px]">
+      <span class="text-emerald-700 dark:text-emerald-300">+<%= file.additions %></span>
+      <span class="text-red-700 dark:text-red-300">−<%= file.deletions %></span>
+    </p>
+  </header>
+  <% if file.omitted %>
+    <p class="px-3 py-2 text-[12px] text-gray-500 dark:text-zinc-400" data-test="ticket-changes-file-omitted"><%= t("member.tickets.changes.file_omitted") %></p>
+  <% else %>
+    <table class="w-full font-mono text-[11.5px] leading-relaxed <%= "select-none" if can_manage %>">
+      <% file.lines.each do |line| %>
+        <% if line.kind == "hunk" %>
+          <tr class="bg-stone-50 dark:bg-zinc-800 text-gray-500 dark:text-zinc-400"><td colspan="3" class="px-2 py-0.5"><%= line.text %></td></tr>
+        <% else %>
+          <tr class="<%= row_class.fetch(line.kind) %> data-[selected=true]:bg-indigo-100 dark:data-[selected=true]:bg-indigo-500/25"
+              data-test="ticket-changes-line-<%= line.kind %>"
+              <%= tag.attributes(data: ({ review_lines_target: "line", line: line.new_number,
+                                          action: "mousedown->review-lines#start mouseenter->review-lines#extend" } if can_manage && line.selectable?)) %>>
+            <td class="w-10 px-2 text-right text-gray-400 dark:text-zinc-500 align-top"><%= line.old_number %></td>
+            <td class="w-10 px-2 text-right text-gray-400 dark:text-zinc-500 align-top">
+              <% if can_manage && line.selectable? %>
+                <span role="button" tabindex="0" class="cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400"
+                      title="<%= t("member.tickets.changes.pick_line") %>" data-test="ticket-changes-pick"
+                      data-action="keydown.enter->review-lines#pick keydown.space->review-lines#pick"><%= line.new_number %></span>
+              <% else %>
+                <%= line.new_number %>
+              <% end %>
+            </td>
+            <td class="px-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-zinc-800 dark:text-zinc-200"><span class="sr-only"><%= t("member.tickets.changes.line_#{line.kind}") %></span><%= sign.fetch(line.kind) %> <%= line.text %></td>
+          </tr>
+          <% tab.notes_at(file.path, line.new_number).each do |note| %>
+            <tr><td colspan="3" class="px-3 py-2 select-text">
+              <%= render "member/tickets/review_note", ticket: ticket, note: note, outdated: false, show_path: false, can_manage: can_manage %>
+            </td></tr>
+          <% end %>
+        <% end %>
+      <% end %>
+    </table>
+  <% end %>
+  <% if can_manage && !file.omitted %>
+    <%= render "member/tickets/review_note_form", ticket: ticket, path: file.path %>
+  <% end %>
+</section>

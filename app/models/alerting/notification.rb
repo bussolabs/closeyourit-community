@@ -201,7 +201,10 @@ module Alerting
       vulnerability_ignore_expired: 85,
       # CYRA-1196: a new production error after a ticket's release (subject = Agents::Workflow), through
       # its alerting rule. Value APPENDED (85 is vulnerability_ignore_expired).
-      release_error_new: 86
+      release_error_new: 86,
+      # CYRA-1257: a scheduled job that ran and failed (subject = Crons::Monitor), through its alerting
+      # rule like cron_missed. Value APPENDED (86 is release_error_new).
+      cron_failed: 87
     }, prefix: :event
     # Valori APPESI (mai riordinare): queued (4) = email/telegram trattenuta per il digest (cadenza
     # daily/weekly), raccolta e marcata :sent dal job digest (digest_bucket dice a quale ciclo appartiene).

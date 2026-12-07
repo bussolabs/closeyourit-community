@@ -26,6 +26,10 @@ en:
         title: "Cron missed · %{name} · %{project}"
         body: "Stuck for %{since} (expected every %{interval} min): the job may have stopped running."
         body_never: "No check-in received yet (expected every %{interval} min): the job may never have started."
+      cron_failed:
+        title: "Cron failed · %{name} · %{project}"
+        body: "The job ran but ended with an error: %{reason}"
+        body_no_reason: "The job ran but ended with an error, without saying why."
       agents_stalled:
         title: "Automation stalled · %{organization}"
         body: "Machines are online but no work has completed in the last hour."

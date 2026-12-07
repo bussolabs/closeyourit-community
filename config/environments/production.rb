@@ -87,6 +87,11 @@ Rails.application.configure do
   # (links in emails, allowed WebSocket origins). Set in config/deploy*.yml or by the installer.
   app_hosts = ENV.fetch("APP_HOSTS", "localhost").split(",").map(&:strip).reject(&:empty?)
 
+  # The uptime check of the site's own names goes to this internal address, an IP (CYRA-1280,
+  # app/lib/self_check.rb). Set on the worker role only; unset, every URL goes through NetworkGuard.
+  config.x.self_check_hosts = app_hosts
+  config.x.self_check_address = ENV["SELF_CHECK_ADDRESS"].presence
+
   # Host usato nei link generati nei template mailer: MAIL_HOST, altrimenti il primo di APP_HOSTS.
   config.action_mailer.default_url_options = {
     host: ENV.fetch("MAIL_HOST", app_hosts.first),

@@ -4,7 +4,8 @@ module Agents
   module Supporters
     # CYRA-1193 — the supporter judges a plan, the server decides. The server's own checks give the reasons a
     # person should know about: the score raised by the server's rules (never lowered) above the autonomous
-    # range, a reserved topic hit by the text or the paths the plan touches, a confidence below medium.
+    # range, a reserved topic the plan really changes (CYRA-1333: a file, a declared deletion, the supporter's
+    # word, a topic the organization or the project added), a confidence below medium.
     # CYRA-1345 — those reasons no longer hold the plan: it is approved and a person is warned. Only a
     # suspected bypass, a concluded ticket, an epic's split and a project with strict caps still wait for a
     # person. Every verdict is written to the ledger, pinned to the plan version it read; approvals wait in
@@ -19,8 +20,6 @@ module Agents
       # CYRA-1197 — after the last revision a plan up to this risk is approved and its remaining gaps travel to the
       # implementer as notes: review, CI and the staging soak still stand before production.
       ACCEPT_WITH_NOTES_MAX = 5
-      # A built-in word in the text is cleared with medium confidence only up to this risk.
-      MEDIUM_CLEAR_MAX = 2
       NOTES_MAX = 4_000
       # CYRA-1345 — the only reasons that still keep a plan for a person. Every other reason is a warning: the
       # plan is approved, the work goes on to staging and production like any other, and a person is told why.
@@ -77,24 +76,35 @@ module Agents
       def judgement
         paths = (Array(verdict["touched_paths"]) + plan_paths).map(&:to_s).uniq
         text = [ ticket.title, ticket.description, NextPlan.document(plan) ].join("\n")
-        matches = ReservedTopics.new(organization: project.organization, project: project).match(text: text, paths: paths)
-        reserved = matches.reject { |entry| cleared?(entry) }
+        topics = ReservedTopics.new(organization: project.organization, project: project)
+        matches = topics.match(text: text, paths: paths)
+        reserved = matches.select { |entry| changed?(entry) } + declared_deletions(topics) + declared_changes
+        mentions = matches.reject { |entry| changed?(entry) }.map(&:value) - reserved.map(&:value)
         score = RiskScore.resolve(previous: triage.applied, proposed: verdict["risk_score"], reserved: reserved.any?, paths: paths)
         bypass = BypassGuard.match(NextPlan.document(plan))
-        { score:, reserved: matches.map(&:value), bypass:, reasons: reasons(score, reserved, bypass) }
+        { score:, reserved: reserved.map(&:value).uniq, mentions:, bypass:, reasons: reasons(score, reserved, bypass) }
+      end
+
+      # CYRA-1333 — a built-in word in the text ("token", "pagamento") is only a mention: written in the ledger,
+      # never a reason. A file of secrets or money the plan touches, and a topic the organization or the
+      # project added, are a change whatever the supporter says.
+      def changed?(entry) = entry.source != :built_in || entry.path?
+
+      # A deletion the plan's work items declare, read on what they say they do and not on the whole document.
+      def declared_deletions(topics)
+        actions = plan.document.work_items.map { |item| item.to_h.values_at("title", "description").join("\n") }.join("\n")
+        topics.match(text: actions).select { |entry| entry.source == :built_in && entry.topic == "data_deletion" }
+      end
+
+      # The reserved topics the supporter declares the plan really changes. Optional: a supporter that does not
+      # send them is read on the files and the deletions alone.
+      def declared_changes
+        (Array(verdict["reserved_changes"]).map(&:to_s) & ReservedTopics::BUILT_IN.keys)
+          .map { |topic| ReservedTopics::Entry.new(value: topic, source: :supporter, topic: topic) }
       end
 
       # CYRA-1293 — what the triage said about the ticket: the floor under the supporter's own score.
       def triage = @triage ||= TriageRisk.for(workflow)
-
-      # CYRA-1197 — a built-in word found only in the text ("billing", "pagamento") is cleared when the supporter
-      # read the plan against the code and approves it with high confidence: the word alone is not a change to
-      # money or data. A reserved path, a topic the organization or the project added, and the bypass guard
-      # always stay in front.
-      def cleared?(entry)
-        entry.source == :built_in && !entry.path? && (approving? || accept_with_notes?) &&
-          (verdict["confidence"] == "high" || (verdict["confidence"] == "medium" && proposed_risk <= MEDIUM_CLEAR_MAX))
-      end
 
       def approving? = verdict["recommendation"] == "approve"
       def proposed_risk = verdict["risk_score"].to_i
@@ -245,6 +255,7 @@ module Agents
           organization: project.organization, workflow:, target_type: "plan", target_id: plan.id,
           target_digest: digest, outcome:, engine: @host.effective_supporter, risk_score: judged[:score],
           evidence: verdict.merge("plan_version" => plan.version, "reserved_matches" => judged[:reserved],
+                                  "reserved_mentions" => judged[:mentions],
                                   "guidance" => implementation_notes,
                                   "bypass_matches" => judged[:bypass],
                                   "reasons" => judged[:reasons], **triage.evidence)

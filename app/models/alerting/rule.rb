@@ -175,7 +175,12 @@ module Alerting
       vulnerability_ignore_expired: 60,
       # CYRA-1196 (subject = Agents::Workflow): a new production error in the 30 minutes after the
       # release of a ticket. Project-scoped like the errors. Value APPENDED (60 is vulnerability_ignore_expired).
-      release_error_new: 61
+      release_error_new: 61,
+      # CYRA-1257 (subject = Crons::Monitor): il lavoro pianificato che PARTE e finisce male, gemello
+      # di cron_missed che copre quello che non parte. Project-scoped come cron_missed; scatta solo
+      # quando il lavoro ENTRA in errore, non a ogni check-in fallito. Valore APPESO (il 61 è
+      # release_error_new).
+      cron_failed: 62
     }, prefix: :event
 
     # Eventi server con soglia numerica (threshold: percent per cpu/mem/disk, °C per temp,

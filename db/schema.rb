@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_02_143914) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_100002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2283,6 +2283,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_143914) do
     t.jsonb "stacktrace", default: {}, null: false
     t.string "trace_id"
     t.string "user_hash"
+    t.integer "hang_duration_ms", comment: "Durata del blocco in ms, solo se valida (0 < durata <= 1 ora); null per gli errori"
     t.index ["group_id", "occurred_at"], name: "index_errors_events_on_group_id_and_occurred_at"
     t.index ["group_id", "user_hash"], name: "index_errors_events_on_group_id_and_user_hash"
     t.index ["project_id", "created_at"], name: "index_errors_events_on_project_id_and_created_at"
@@ -2340,6 +2341,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_143914) do
     t.datetime "updated_at", null: false
     t.boolean "user_context_seen", default: false, null: false
     t.bigint "users_count", default: 0, null: false
+    t.integer "kind", default: 0, null: false, comment: "Errore (0) o blocco dell'app (1): deciso dal primo evento del gruppo"
     t.index ["assignee_id"], name: "index_errors_groups_on_assignee_id"
     t.index ["embedding"], name: "index_errors_groups_on_embedding", opclass: :vector_cosine_ops, using: :hnsw
     t.index ["embedding_version"], name: "index_errors_groups_on_embedding_version"
@@ -4320,6 +4322,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_143914) do
     t.index ["ticket_id"], name: "index_ticketing_reports_on_ticket_id"
   end
 
+  create_table "ticketing_review_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "ticket_id", null: false
+    t.uuid "author_id", null: false
+    t.string "path", null: false
+    t.integer "start_line", null: false
+    t.integer "end_line", null: false
+    t.text "body", null: false
+    t.string "head_sha"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "sent_event_id"
+    t.index ["author_id"], name: "index_ticketing_review_notes_on_author_id"
+    t.index ["sent_event_id"], name: "index_ticketing_review_notes_on_sent_event_id"
+    t.index ["ticket_id"], name: "index_ticketing_review_notes_on_ticket_id"
+    t.check_constraint "end_line >= start_line", name: "ticketing_review_notes_range_ordered"
+    t.check_constraint "start_line > 0", name: "ticketing_review_notes_start_line_positive"
+  end
+
   create_table "ticketing_subscriptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id", null: false
     t.datetime "created_at", null: false
@@ -5503,6 +5524,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_02_143914) do
   add_foreign_key "ticketing_reports", "accounts", column: "author_id", on_delete: :nullify
   add_foreign_key "ticketing_reports", "ticketing_comments", column: "source_comment_id", on_delete: :nullify
   add_foreign_key "ticketing_reports", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
+  add_foreign_key "ticketing_review_notes", "accounts", column: "author_id", on_delete: :cascade
+  add_foreign_key "ticketing_review_notes", "ticketing_events", column: "sent_event_id", on_delete: :nullify
+  add_foreign_key "ticketing_review_notes", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "ticketing_subscriptions", "accounts", on_delete: :cascade
   add_foreign_key "ticketing_subscriptions", "organizations", on_delete: :cascade
   add_foreign_key "ticketing_subscriptions", "ticketing_tickets", column: "ticket_id", on_delete: :cascade

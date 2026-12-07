@@ -908,6 +908,8 @@ namespace :member do
       namespace :review do
         resource :rejection, only: :create
         resource :approval, only: :create
+        # CYRA-1135 — notes on delivered lines, sent to the machine with the next round.
+        resources :notes, only: %i[create update destroy]
       end
     end
   end

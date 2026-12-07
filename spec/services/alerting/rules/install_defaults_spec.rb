@@ -43,7 +43,7 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
   # CYRA-1196: the new production error after a release. Project-scoped like the errors.
   let(:release_default_events) { %w[release_error_new] }
   let(:all_default_events) do
-    %w[uptime_down uptime_up uptime_slow cron_missed] + org_scoped_default_events +
+    %w[uptime_down uptime_up uptime_slow cron_missed cron_failed] + org_scoped_default_events +
       cyra147_default_events + vulnerability_default_events + seo_default_events + release_default_events
   end
 
@@ -98,6 +98,14 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
     expect(rule).to be_enabled
     expect(rule.project_id).to be_nil
     expect(rule.environment_id).to be_nil
+  end
+
+  # CYRA-1257: il lavoro che parte e finisce male nasce coperto come quello che non parte, con il
+  # throttle di un'ora contro i lavori che oscillano fra riuscito e fallito.
+  it "la regola cron_failed è attiva, org-wide e ripete l'avviso al massimo una volta l'ora" do
+    described_class.call(organization: organization)
+    rule = Alerting::Rule.find_by(organization: organization, event_type: :cron_failed)
+    expect(rule).to have_attributes(enabled: true, project_id: nil, environment_id: nil, throttle_seconds: 3600)
   end
 
   it "la caduta di un server ha una regola pronta: server_down attiva, org-wide, senza soglia" do

@@ -2,6 +2,80 @@
 
 ## [Unreleased]
 
+## [0.277.2] - 2026-12-07
+
+### Fixed
+
+- **La copia pubblica del codice esce di nuovo a ogni rilascio**: le prove non contengono più indirizzi interni del server, e un controllo nuovo segnala ogni indirizzo vietato già durante la revisione delle modifiche, prima del rilascio. (CYRA-1393)
+
+## [0.277.1] - 2026-12-06
+
+### Fixed
+
+- **I ticket in lavorazione non restano senza permesso**: se una modifica toglie il permesso automatico a un ticket già in lavorazione, entro un'ora il parere viene richiesto di nuovo e, se è favorevole, il lavoro riprende da solo.
+
+## [0.277.0] - 2026-12-06
+
+### Added
+
+- **App che non rispondono fra gli errori**: quando un'app resta ferma senza cadere, la segnalazione arriva col segno «Non risponde». Il filtro «Tipo» mostra solo queste. Il dettaglio dice per quanti secondi l'app non ha risposto, solo se il dato è credibile. Per le app Flutter serve un aggiornamento della libreria. (CYRA-1143) ([Errori](/member/monitoring/error))
+
+## [0.276.0] - 2026-12-06
+
+### Added
+
+- **Note sulle righe consegnate**: nella scheda Modifiche del ticket vedi il codice consegnato da un agente e lasci una nota su una riga o su più righe. Quando rimandi la consegna all'agente, le note partono con il motivo e diventano «inviata»; se la metti da parte per una persona restano da inviare. (CYRA-1135) ([Ticket](/member/tickets))
+
+### Fixed
+
+- **Il lavoro messo da parte riparte anche senza lavoro nuovo**: ogni ora ripartono i lavori fermati prima dell'ultimo rilascio del loro progetto, anche quando nessun altro ticket è in corso.
+
+## [0.275.2] - 2026-12-06
+
+### Changed
+
+- **Il lavoro messo da parte riparte col rilascio**: quando un progetto esce con una versione nuova, i lavori fermati dopo il piano ripartono da soli, perché la correzione che aspettavano può essere arrivata. Resta il tetto di due ripartenze automatiche per ticket.
+
+## [0.275.1] - 2026-12-04
+
+### Security
+
+- **Un modulo con allegati non può più rallentare il sito.** Il componente che riceve le richieste web passa alla versione 3.2.9, che chiude un difetto per cui un caricamento costruito apposta poteva tenere occupato il server a lungo. (CYRA-1394)
+
+## [0.275.0] - 2026-12-03
+
+### Added
+
+- **Un ticket consentito che le macchine non prendono dice perché.** Sulla pagina del ticket una riga spiega quale regola della coda lo tiene fuori: per esempio un piano da approvare, una domanda senza risposta, un altro ticket da finire prima, o un progetto senza macchine. [Ticket](/member/tickets) (CYRA-1391)
+
+### Changed
+
+- **Consentire un ticket fa ripartire la lavorazione annullata.** Se la lavorazione era stata annullata a mano, dare il permesso agli agenti la fa ripartire da capo. Non riparte se il ticket è chiuso o se la consegna era già approvata. (CYRA-1390)
+
+## [0.274.0] - 2026-12-03
+
+### Changed
+
+- **La pulizia notturna di registrazioni e tracce lavora a gruppi.** Registrazioni e tracce scadute si tolgono mille alla volta invece che una per una, quindi la pulizia finisce prima. I file delle registrazioni li cancella subito dopo un lavoro a parte; la scheda di un file resta finché il file non è davvero cancellato, e la notte dopo si riprova. (CYRA-1271)
+
+## [0.273.0] - 2026-12-03
+
+### Added
+
+- **Un lavoro pianificato che finisce male avvisa subito.** Il nuovo avviso «Cron fallito» parte quando un lavoro entra in errore e ne dice il motivo. Il backup notturno segnala subito quando si interrompe, controlla che la copia si apra prima di caricarla e non parte senza segnale configurato. Lo script sul server va reinstallato. (CYRA-1257)
+
+## [0.272.6] - 2026-12-03
+
+### Changed
+
+- **Una parola nel testo non porta più un piano al rischio massimo.** Il rischio 10 resta per i piani che toccano i file di segreti e soldi, che dichiarano una cancellazione di dati negli interventi o che il giudice dichiara riservati; gli argomenti aggiunti dal progetto contano sul testo come prima. (CYRA-1333)
+
+## [0.272.5] - 2026-12-02
+
+### Fixed
+
+- **Il controllo di CloseYourIt su sé stesso dice lo stato vero.** I nomi del sito, solo in https, passano dalla porta interna del server con certificato e risposta reali; ogni altro indirizzo interno resta rifiutato. La scheda del controllo letta dalla riga di comando mostra motivo, codice e ora dell'ultimo tentativo. (CYRA-1280)
+
 ## [0.272.4] - 2026-12-02
 
 ### Fixed

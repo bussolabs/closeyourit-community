@@ -17,7 +17,8 @@ module Member
       # resoconto esiste**: gli altri quattro contenuti o ci sono sempre (dettaglio) o hanno qualcosa da
       # dire anche da vuoti ("nessuna analisi tecnica", "nessun commento"). Un resoconto non c'è finché
       # qualcuno non lo scrive, e una scheda che si apre sul nulla è una scheda in più da provare.
-      TABS = %w[detail analysis report automation questions discussion].freeze
+      # "changes" (CYRA-1135) shows the delivered code with its review notes, only once there is one.
+      TABS = %w[detail analysis report changes automation questions discussion].freeze
 
       # Tetto dei candidati nel select "Dipendenze" (CYRA-82): `limit` per non riversare migliaia di
       # <option> nel select.
@@ -118,6 +119,16 @@ module Member
         @workflow ||= @ticket.agent_workflow
         @work_report_attempt = work_report_attempt(@workflow)
         @tab = "detail" if @tab == "report" && @report.nil? && @workflow.nil?
+        # CYRA-1135 — the Changes tab exists on a ticket machines work on (before their first delivery it says
+        # nothing was delivered yet), or where a note outlived its work. It shows source code, so only the
+        # organization's own people see it (Membership.internal_actor?): a customer who follows the ticket
+        # never gets the tab, nor makes the page ask GitHub for the code.
+        @changes_allowed = Connections::Membership.internal_actor?(account: Current.account,
+                                                                   organization: Current.organization)
+        @changes_delivery = @workflow&.latest_delivery if @changes_allowed
+        @has_changes = @changes_allowed && (@workflow.present? || @ticket.review_notes.exists?)
+        @tab = "detail" if @tab == "changes" && !@has_changes
+        @pending_review_notes = @ticket.review_notes.pending.count if @ticket.status.review_gate?
         @advice = @tab == "detail" ? advice_lines_of(@ticket) : []
         # CYRA-1163 — the cards of the description's links, on the tab that shows the description.
         @link_previews = @tab == "detail" ? ::Ticketing::LinkPreviews::ForTicket.call(ticket: @ticket) : []
@@ -137,6 +148,7 @@ module Member
         @security_findings_declared = Member::AutomationSecurityFindings.declared?(ticket: @ticket)
         load_automation_tab if @tab == "automation"
         load_questions_tab if @tab == "questions"
+        load_changes_tab if @tab == "changes"
         @referral_prompt = offer_referral_prompt
       end
 
@@ -275,6 +287,12 @@ module Member
       def load_questions_tab
         @questions = readable_ticket_questions.chronological
                                        .includes(:author, :closed_by, answers: :author).to_a
+      end
+
+      # The notes are read from the database and stay visible when GitHub does not answer.
+      def load_changes_tab
+        @review_notes = @ticket.review_notes.includes(:author).ordered.to_a
+        @changes_result = ::Github::PullRequestChanges.call(delivery: @changes_delivery) if @changes_delivery
       end
 
       # Le domande DI QUESTO TICKET che chi guarda può leggere (CYRA-848): il cliente vede solo le

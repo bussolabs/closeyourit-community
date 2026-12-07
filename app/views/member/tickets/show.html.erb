@@ -46,7 +46,7 @@
 
   <%# A tab changes the whole page: the side column belongs to the Detail tab (the ticket's panels) and
       to Automation (what holds for the whole workflow). Every other tab takes the full width. %>
-  <% overview = %w[analysis report automation questions discussion].exclude?(@tab) %>
+  <% overview = %w[analysis report changes automation questions discussion].exclude?(@tab) %>
   <% side = overview || (@tab == "automation" && @workflow) %>
   <%= render Ui::GridComponent.new(cols: 1, lg: 3, gap: 6) do %>
     <%= render Ui::StackComponent.new(gap: 6, class: side ? "lg:col-span-2" : "lg:col-span-3", test_id: "ticket-main") do %>
@@ -65,6 +65,9 @@
             esatto in cui il lavoro risulta finito, cioè proprio quando vorresti controllare com'è
             andato il rilascio. %>
         <%= render "member/tickets/delivery_evidence", workflow: @workflow %>
+      <% elsif @tab == "changes" %>
+        <%= render "member/tickets/changes_tab", ticket: @ticket, delivery: @changes_delivery,
+              result: @changes_result, notes: @review_notes, can_manage: can_manage %>
       <% elsif @tab == "automation" %>
         <%= render "member/tickets/automation_tab", ticket: @ticket, workflow: @workflow, attempts: @attempts,
               current_plan: @current_plan, blocked_failures: @blocked_failures,

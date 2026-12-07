@@ -49,25 +49,48 @@ module Agents
       # Workflow#ready_execution_phase e farebbe restituire NULL per un ticket bloccato — cioè
       # "nessuna fase pronta", che è falso (la fase è pronta, è il ticket a non essere lavorabile).
       def relation
-        # CYRA-1304 — a project with a staging environment and no test account hands out nothing: nobody
-        # could try the work there. It is a property of the project, so it stays out of the per-row CASE.
-        return @project.tickets.none if Projects::TestAccess::Requirement.missing?(@project)
+        filters.reduce(base) { |scope, (_name, filter)| filter.call(scope) }
+               .order(Arel.sql(started_work_first_sql), Arel.sql("types_ticket_priorities.position DESC"), :number)
+      end
 
+      # CYRA-1391 — the first filter that keeps this ticket out, from the same list the queue applies: nil when
+      # the queue offers it, or when it is not an open allowed ticket of this project to begin with.
+      def hold_reason(ticket_id)
+        scope = base.where(id: ticket_id)
+        return unless scope.exists?
+
+        filters.each do |name, filter|
+          scope = filter.call(scope)
+          return name unless scope.exists?
+        end
+        nil
+      end
+
+      # The open allowed tickets of the project. The run is a LEFT join so a ticket with none can be named.
+      def base
         @project.tickets
-                .joins(:status, :priority, :agent_workflow)
-                .left_joins(:agent_lease)
+                .joins(:status, :priority)
+                .left_joins(:agent_workflow, :agent_lease)
                 .where(agent_eligibility: :allowed)
                 .where.not(types_ticket_statuses: { category: Types::TicketStatus.categories.fetch("done") })
-                .where("agents_leases.id IS NULL OR agents_leases.expires_at <= ?", @now)
-                .where.not(deferrals.arel.exists)
-                .where("(#{ready_phase_sql}) IS NOT NULL")
-                .where(frozen_constraint_sql)
-                .where.not(blocking_questions.arel.exists)
-                .where(prerequisites_met_sql)
-                .where(production_slot_free_sql)
-                .where(production_hold_released_sql)
-                .where(OverlapHold.sql(project: @project, now: @now))
-                .order(Arel.sql(started_work_first_sql), Arel.sql("types_ticket_priorities.position DESC"), :number)
+      end
+
+      # The queue's filters in order, each with the name a held ticket shows (CYRA-1391).
+      def filters
+        [
+          # CYRA-1304 — a project with a staging environment and no test account hands out nothing.
+          [ :test_account, ->(scope) { Projects::TestAccess::Requirement.missing?(@project) ? scope.none : scope } ],
+          [ :no_run, ->(scope) { scope.where.not(agents_workflows: { id: nil }) } ],
+          [ :machine_working, ->(scope) { scope.where("agents_leases.id IS NULL OR agents_leases.expires_at <= ?", @now) } ],
+          [ :deferred, ->(scope) { scope.where.not(deferrals.arel.exists) } ],
+          [ :no_ready_phase, ->(scope) { scope.where("(#{ready_phase_sql}) IS NOT NULL") } ],
+          [ :plan_without_fence, ->(scope) { scope.where(frozen_constraint_sql) } ],
+          [ :blocking_question, ->(scope) { scope.where.not(blocking_questions.arel.exists) } ],
+          [ :prerequisite, ->(scope) { scope.where(prerequisites_met_sql) } ],
+          [ :production_slot, ->(scope) { scope.where(production_slot_free_sql) } ],
+          [ :staging_soak, ->(scope) { scope.where(production_hold_released_sql) } ],
+          [ :file_overlap, ->(scope) { scope.where(OverlapHold.sql(project: @project, now: @now)) } ]
+        ]
       end
 
       # CYRA-1354 — prima il lavoro avviato (0), poi smistamento e pianificazione (1). CYRA-1389 — viene anche
@@ -194,7 +217,7 @@ module Agents
           OR (#{Agents::Workflows::ProductionHold.released_sql(
             now: @now, window:, approval_required: @project.production_approval_required_active?,
             production_watch: @project.production_watch?,
-            browser_proof: Agents::Workflows::BrowserProof.go_ahead_for?(@project, @host)
+            browser_proof: @host.nil? || Agents::Workflows::BrowserProof.go_ahead_for?(@project, @host)
           )})
         SQL
       end
@@ -237,9 +260,10 @@ module Agents
       def ready_phase_sql = Agents::Workflow::READY_EXECUTION_PHASE_SQL
 
       def deferrals
+        # Without a host (the ticket page) any machine's deferral counts.
         Agents::TicketQueueDeferral
           .where("agents_ticket_queue_deferrals.ticket_id = ticketing_tickets.id")
-          .where(host_id: @host.id)
+          .then { |scope| @host ? scope.where(host_id: @host.id) : scope }
           .where("agents_ticket_queue_deferrals.execution_phase = (#{ready_phase_sql})")
           .where("agents_ticket_queue_deferrals.retry_at > ?", @now)
       end

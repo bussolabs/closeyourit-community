@@ -101,6 +101,75 @@ RSpec.describe "Member::Monitoring::ErrorGroups", type: :request do
       expect(response.body).not_to include("CaughtOne")
     end
 
+    # CYRA-1143 Scenario 5: con due blocchi e cinque errori, il filtro mostra due righe e i conteggi
+    # in testa descrivono le stesse due.
+    it "filtra per kind=hang: solo i blocchi dell'app, e i conteggi contano le stesse righe" do
+      sign_in(owner)
+      create(:error_group, :hang, project:, title: "HangOne")
+      create(:error_group, :hang, :resolved, project:, title: "HangTwo")
+      create_list(:error_group, 5, project:, title: "PlainError")
+
+      get member_monitoring_error_groups_path, params: { kind: [ "hang" ], status: Errors::Group.statuses.keys }
+
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.css("[data-test='error-group-row']").size).to eq(2)
+      expect(response.body).to include("HangOne", "HangTwo")
+      expect(response.body).not_to include("PlainError")
+      expect(doc.at_css("[data-test='stat-issues']").text).to include("2")
+      expect(doc.at_css("[data-test='stat-unresolved']").text).to include("1")
+      expect(doc.at_css("[data-test='stat-resolved']").text).to include("1")
+    end
+
+    # CYRA-1143 — il filtro restringe dentro i progetti visibili, mai fuori: un blocco di un progetto
+    # non assegnato o di un'altra organizzazione non compare né in lista né nei conteggi.
+    it "il filtro dei blocchi non mostra i blocchi dei progetti che la persona non vede" do
+      sign_in(member)
+      create(:project_membership, account: member, project: project)
+      create(:error_group, :hang, project:, title: "VisibleHang")
+      create(:error_group, :hang, project: create(:project, organization: org), title: "HiddenHang")
+      create(:error_group, :hang, project: create(:project), title: "ForeignHang")
+
+      get member_monitoring_error_groups_path, params: { kind: [ "hang" ] }
+
+      doc = Nokogiri::HTML(response.body)
+      expect(response.body).to include("VisibleHang")
+      expect(response.body).not_to include("HiddenHang", "ForeignHang")
+      expect(doc.css("[data-test='error-group-row']").size).to eq(1)
+      expect(doc.at_css("[data-test='stat-issues']").text).to include("1")
+    end
+
+    # CYRA-1143 — dall'arrivo alla riga: la forma di Cocoa/Flutter ufficiali e quella di Android.
+    it "un blocco arrivato nella forma dei pacchetti ufficiali porta il segno «Non risponde» in lista" do
+      sign_in(owner)
+      cocoa = { "type" => "App Hanging", "value" => "App hanging for at least 8000 ms.", "mechanism" => { "type" => "AppHang" } }
+      android = { "type" => "ApplicationNotResponding", "value" => "Application Not Responding for at least 5000 ms.",
+                  "mechanism" => { "type" => "ANR" } }
+      Prosopite.pause do
+        [ cocoa, android ].each_with_index do |exception, index|
+          Errors::Ingest::Record.call(project:, payload: { "event_id" => "official-#{index}", "exception" => { "values" => [ exception ] } })
+        end
+      end
+
+      get member_monitoring_error_groups_path
+
+      doc = Nokogiri::HTML(response.body)
+      project.error_groups.each do |group|
+        expect(group).to be_kind_hang
+        expect(doc.at_css("[data-test='error-group-hang-#{group.id}']").text).to eq(I18n.t("member.monitoring.kind.hang"))
+      end
+    end
+
+    it "il segno «Non risponde» compare solo sui gruppi di tipo blocco" do
+      sign_in(owner)
+      hang = create(:error_group, :hang, project:)
+      crash = create(:error_group, :unhandled, project:, title: "CrashOne")
+      get member_monitoring_error_groups_path
+
+      expect(response.body).to include("error-group-hang-#{hang.id}")
+      expect(response.body).not_to include("error-group-hang-#{crash.id}")
+      expect(Nokogiri::HTML(response.body).at_css("[data-test='error-group-hang-#{hang.id}']").text).to eq(I18n.t("member.monitoring.kind.hang"))
+    end
+
     # CYRA-400 Scenario 2: chi ha stretto i filtri fino a non trovare niente deve poterli togliere
     # tutti insieme, non uno alla volta.
     it "quando nessun errore corrisponde ai filtri offre di toglierli tutti" do
@@ -256,6 +325,55 @@ RSpec.describe "Member::Monitoring::ErrorGroups", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("RuntimeError: boom")
       expect(response.body).to include("app/x.rb")
+    end
+
+    # CYRA-1143 — un blocco di 8 secondi arriva dal pacchetto: segno in lista, 8 secondi nel dettaglio.
+    it "un blocco di 8 secondi ricevuto mostra il segno in lista e la durata nel dettaglio" do
+      sign_in(owner)
+      Errors::Ingest::Record.call(project:, payload: {
+        "event_id" => "hang-8s",
+        "exception" => { "values" => [ { "type" => "AppHang", "value" => "UI thread not responding",
+                                         "mechanism" => { "type" => "AppHang", "data" => { "duration_ms" => 8000 } } } ] }
+      })
+      group = project.error_groups.sole
+
+      get member_monitoring_error_groups_path
+      expect(Nokogiri::HTML(response.body).at_css("[data-test='error-group-hang-#{group.id}']").text).to eq(I18n.t("member.monitoring.kind.hang"))
+
+      get member_monitoring_error_group_path(group)
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("[data-test='error-kind']").text).to include(I18n.t("member.monitoring.kind.hang"))
+      expect(doc.at_css("[data-test='error-hang-duration']").text).to include("8 s")
+    end
+
+    # CYRA-1143 — senza durata, o con una durata negativa o oltre l'ora: il segno resta, nessun numero.
+    [ nil, -8000, 7_200_000 ].each do |duration|
+      it "un blocco con durata #{duration.inspect} mostra il segno senza alcuna durata" do
+        sign_in(owner)
+        mechanism = { "type" => "AppHang" }
+        mechanism["data"] = { "duration_ms" => duration } if duration
+        Errors::Ingest::Record.call(project:, payload: {
+          "event_id" => "hang-invalid", "exception" => { "values" => [ { "type" => "AppHang", "value" => "UI thread not responding", "mechanism" => mechanism } ] }
+        })
+
+        get member_monitoring_error_group_path(project.error_groups.sole)
+
+        doc = Nokogiri::HTML(response.body)
+        expect(doc.at_css("[data-test='error-kind']").text).to include(I18n.t("member.monitoring.kind.hang"))
+        expect(doc.at_css("[data-test='error-hang-duration']")).to be_nil
+        expect(doc.at_css("[data-test='error-group-meta']").text).not_to match(/\d+(,\d+)? s\b/)
+      end
+    end
+
+    it "un errore normale non ha né tipo né durata in testa" do
+      sign_in(owner)
+      group = create(:error_group, project:)
+      create(:error_event, group:, project:, occurred_at: 1.minute.ago)
+      get member_monitoring_error_group_path(group)
+
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("[data-test='error-kind']")).to be_nil
+      expect(doc.at_css("[data-test='error-hang-duration']")).to be_nil
     end
 
     # CYRA-566 Scenario 1 — la sequenza si fermava ai primi venti passaggi senza dirlo, e i tagliati

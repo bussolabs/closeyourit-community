@@ -216,6 +216,67 @@ RSpec.describe Errors::Ingest::Normalize, type: :service do
     end
   end
 
+  describe "blocco dell'app (CYRA-1143)" do
+    def hang_event(type: "App Hanging", value: "App hanging for at least 8000 ms.", mechanism: { "type" => "AppHang", "handled" => true })
+      { "exception" => { "values" => [ { "type" => type, "value" => value, "mechanism" => mechanism } ] } }
+    end
+
+    it "riconosce il marchio degli SDK del settore: AppHang (Cocoa, Flutter) e ANR (Android)" do
+      expect(normalize(hang_event).hang).to be(true)
+      expect(normalize(hang_event(type: "ApplicationNotResponding", mechanism: { "type" => "ANR" })).hang).to be(true)
+    end
+
+    it "riconosce il blocco di Android mandato al riavvio (tipo ApplicationNotResponding, mechanism AppExitInfo)" do
+      expect(normalize(hang_event(type: "ApplicationNotResponding", mechanism: { "type" => "AppExitInfo" })).hang).to be(true)
+    end
+
+    it "un errore senza marchio di blocco resta un errore" do
+      expect(normalize(hang_event(type: "StateError", mechanism: { "type" => "generic", "handled" => false })).hang).to be(false)
+      expect(normalize("message" => "disk full").hang).to be(false)
+      expect(normalize(hang_event(mechanism: "AppHang")).hang).to be(false)
+    end
+
+    it "durata: prima il campo mechanism.data.duration_ms, poi la frase degli SDK ufficiali" do
+      explicit = hang_event(value: "UI thread blocked", mechanism: { "type" => "AppHang", "data" => { "duration_ms" => 8000 } })
+      expect(described_class.hang_duration_ms_in(explicit)).to eq(8000)
+      expect(described_class.hang_duration_ms_in(hang_event)).to eq(8000)
+      android = hang_event(type: "ApplicationNotResponding", value: "Application Not Responding for at least 5000 ms.",
+                           mechanism: { "type" => "ANR" })
+      expect(described_class.hang_duration_ms_in(android)).to eq(5000)
+    end
+
+    it "durata nil quando l'SDK non la manda, o l'evento non è un blocco" do
+      expect(described_class.hang_duration_ms_in(hang_event(value: "UI thread blocked"))).to be_nil
+      expect(described_class.hang_duration_ms_in(hang_event(mechanism: { "type" => "AppHang", "data" => { "duration_ms" => "8000" } }, value: "x"))).to be_nil
+      expect(described_class.hang_duration_ms_in(hang_event(type: "E", mechanism: { "type" => "generic" }))).to be_nil
+      expect(described_class.hang_duration_ms_in(nil)).to be_nil
+    end
+
+    it "una durata negativa, zero o sopra l'ora si scarta, anche nella frase degli SDK ufficiali" do
+      [ -8000, 0, 3_600_001, 86_400_000 ].each do |ms|
+        explicit = hang_event(value: "x", mechanism: { "type" => "AppHang", "data" => { "duration_ms" => ms } })
+        expect(described_class.hang_duration_ms_in(explicit)).to be_nil, "#{ms} ms non è una durata valida"
+      end
+      expect(described_class.hang_duration_ms_in(hang_event(value: "App hanging for at least -8000 ms."))).to be_nil
+      expect(described_class.hang_duration_ms_in(hang_event(value: "App hanging for at least 7200000 ms."))).to be_nil
+      expect(described_class.hang_duration_ms_in(hang_event(mechanism: { "type" => "AppHang", "data" => { "duration_ms" => 3_600_000 } }))).to eq(3_600_000)
+    end
+
+    it "il valore normalizzato porta la durata valida, nil per un errore normale" do
+      expect(normalize(hang_event).hang_duration_ms).to eq(8000)
+      expect(normalize(hang_event(value: "UI thread blocked")).hang_duration_ms).to be_nil
+      expect(normalize(hang_event(type: "StateError", value: "for at least 8000 ms", mechanism: { "type" => "generic" })).hang_duration_ms).to be_nil
+    end
+
+    it "un blocco avvenuto ieri e mandato oggi mantiene l'ora di ieri" do
+      travel_to(Time.utc(2026, 6, 2, 9)) do
+        n = normalize(hang_event.merge("timestamp" => Time.utc(2026, 6, 1, 18).to_f))
+        expect(n.hang).to be(true)
+        expect(n.occurred_at).to be_within(1).of(Time.utc(2026, 6, 1, 18))
+      end
+    end
+  end
+
   describe "campi arricchiti (request.data + breadcrumbs)" do
     it "preserva i breadcrumbs ma scruba le chiavi sensibili in data" do
       n = normalize(

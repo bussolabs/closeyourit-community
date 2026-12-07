@@ -1,0 +1,58 @@
+<%# locals: (ticket:, delivery:, result:, notes:, can_manage:) %>
+<%# CYRA-1135 — the code the machine delivered, read from its pull request, with the reviewers' notes
+    next to their lines. A note that cannot sit next to a shown line is listed apart, never hidden. %>
+<% tab = Member::ChangesTab.new(delivery: delivery, result: result, notes: notes) %>
+<div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="ticket-changes">
+  <div class="px-4 py-3 border-b border-stone-200 dark:border-zinc-800 flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h2 class="font-display text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.tickets.changes.title") %></h2>
+      <p class="mt-0.5 text-[12px] text-gray-500 dark:text-zinc-400">
+        <%= t(can_manage ? "member.tickets.changes.subtitle_manage" : "member.tickets.changes.subtitle_read") %>
+      </p>
+    </div>
+    <% if delivery %>
+      <p class="shrink-0 font-mono text-[11.5px] text-zinc-700 dark:text-zinc-300" data-test="ticket-changes-delivery">
+        <%= link_to "#{delivery.repository_full_name}##{delivery.number}", tab.url, target: "_blank", rel: "noopener",
+              class: "text-indigo-700 dark:text-indigo-300 hover:underline" %>
+        <span class="text-gray-400 dark:text-zinc-500">·</span>
+        <span class="select-all" title="<%= delivery.head_sha %>"><%= delivery.head_sha.to_s.first(7) %></span>
+      </p>
+    <% end %>
+  </div>
+
+  <% if tab.unavailable? %>
+    <div class="m-4 rounded-md border border-amber-300 dark:border-amber-500/50 bg-amber-50 dark:bg-amber-500/15 px-3 py-2 text-[12.5px] text-amber-700 dark:text-amber-300"
+         data-test="ticket-changes-unavailable">
+      <%= render Ui::IconComponent.new(name: "triangle-alert", class: "mr-1.5") %>
+      <%= result.error.message %>
+      <%= link_to t("member.tickets.changes.open_on_github"), tab.url, target: "_blank", rel: "noopener", class: "font-medium underline" if tab.url %>
+    </div>
+  <% elsif delivery.nil? %>
+    <p class="px-4 py-3 text-[12.5px] text-gray-500 dark:text-zinc-400" data-test="ticket-changes-none"><%= t("member.tickets.changes.no_delivery") %></p>
+  <% else %>
+    <% if tab.truncated? %>
+      <p class="mx-4 mt-4 rounded-md bg-stone-50 dark:bg-zinc-800 px-3 py-2 text-[12px] text-gray-600 dark:text-zinc-300" data-test="ticket-changes-truncated">
+        <%= t("member.tickets.changes.truncated", files: Github::PullRequestChanges::MAX_FILES, lines: Github::PullRequestChanges::MAX_LINES) %>
+        <%= link_to t("member.tickets.changes.open_on_github"), tab.url, target: "_blank", rel: "noopener", class: "font-medium text-indigo-700 dark:text-indigo-300 hover:underline" %>
+      </p>
+    <% end %>
+    <div class="p-4 space-y-4">
+      <% tab.files.each do |file| %>
+        <%= render "member/tickets/changes_file", ticket: ticket, file: file, tab: tab, can_manage: can_manage %>
+      <% end %>
+      <% if tab.files.empty? %>
+        <p class="text-[12.5px] text-gray-500 dark:text-zinc-400" data-test="ticket-changes-empty"><%= t("member.tickets.changes.empty") %></p>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if tab.loose_notes.any? %>
+    <div class="border-t border-stone-200 dark:border-zinc-800 px-4 py-3 space-y-2" data-test="ticket-changes-loose-notes">
+      <p class="font-mono uppercase text-[9.5px] tracking-[1.2px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.changes.loose_notes") %></p>
+      <% tab.loose_notes.each do |note| %>
+        <%= render "member/tickets/review_note", ticket: ticket, note: note, outdated: tab.outdated?(note),
+              show_path: true, can_manage: can_manage %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

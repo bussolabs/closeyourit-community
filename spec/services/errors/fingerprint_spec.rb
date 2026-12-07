@@ -37,6 +37,17 @@ RSpec.describe Errors::Fingerprint, type: :service do
       expect(fp(a)).not_to eq(fp(b))
     end
 
+    # CYRA-1143 — i blocchi dell'app non chiedono un calcolo loro: durate diverse nel value non
+    # spezzano il gruppo, e il tipo di exception li separa da un crash nello stesso punto.
+    it "blocchi nello stesso punto con durate diverse → STESSO fingerprint; un crash lì → diverso" do
+      frames = [ { "function" => "build", "module" => "package:app/home.dart", "in_app" => true } ]
+      long = exception_event(type: "App Hanging", value: "App hanging for at least 8000 ms.", frames: frames)
+      short = exception_event(type: "App Hanging", value: "App hanging for at least 2000 ms.", frames: frames)
+      crash = exception_event(type: "StateError", value: "Bad state", frames: frames)
+      expect(fp(long)).to eq(fp(short))
+      expect(fp(long)).not_to eq(fp(crash))
+    end
+
     it "culprit (funzione) diverso → fingerprint diverso" do
       a = exception_event(type: "E", value: "x",
         frames: [ { "function" => "foo", "module" => "App", "in_app" => true } ])

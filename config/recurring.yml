@@ -35,6 +35,11 @@ production: &schedule
     class: Coworkers::TickJob
     queue: maintenance
     schedule: every minute
+  # CYRA-1395 — a set-aside delivery of a project that released since starts over (per-ticket cap of two).
+  resume_set_aside_after_release:
+    class: Agents::ResumeSetAsideAfterReleaseJob
+    queue: maintenance
+    schedule: every hour
   # CYRA-1150 — the undo of a bulk action lives seconds: the expired entries go.
   # Lane `batch` (CYRA-714) like every prune; an expired entry is already refused, so once an hour is enough.
   prune_undo_entries:

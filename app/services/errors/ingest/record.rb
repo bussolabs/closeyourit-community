@@ -120,6 +120,9 @@ module Errors
         group.title = normalized.title
         group.culprit = normalized.culprit
         group.level = normalized.level
+        # CYRA-1143 — il tipo nasce col gruppo: blocchi e crash hanno tipi di exception diversi, quindi
+        # fingerprint diversi, e un gruppo non cambia tipo strada facendo.
+        group.kind = normalized.hang ? :hang : :error
         group.release = normalized.release
         group.first_seen_release = normalized.release
         group.first_seen_at = normalized.occurred_at
@@ -207,6 +210,8 @@ module Errors
           span_id: normalized.span_id,
           replay_session_id: normalized.replay_session_id,
           handled: normalized.handled,
+          # CYRA-1143 — resta anche oltre il tetto, quando il payload da cui si leggerebbe non c'è più.
+          hang_duration_ms: normalized.hang_duration_ms,
           payload: drop_body ? {} : normalized.payload,
           stacktrace: drop_body ? {} : normalized.stacktrace,
           context: drop_body ? {} : normalized.context

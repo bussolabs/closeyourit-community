@@ -17,7 +17,7 @@ module Cli
       end
 
       def show
-        render_ok(MonitorSerializer.new(@monitor))
+        render_ok(MonitorDetailSerializer.new(@monitor))
       end
 
       def create

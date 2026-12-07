@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# CYRA-1391 — an open allowed ticket the queue does not offer says which of the queue's own filters holds it.
+RSpec.describe Agents::TicketQueues::HoldReason, type: :service do
+  let(:organization) { create(:organization) }
+  let(:project) { create(:project, organization:, key: "CYAU") }
+  let!(:repository) { create(:github_repository, project:) }
+  let!(:host) do
+    service_account = Accounts::Service::Create.call(organization:, name: "Host SA", project_ids: [ project.id ]).value
+    create(:agent_host, organization:, service_account:, last_heartbeat_at: Time.current,
+                        repositories: [ project.key ], runtimes: [ { "name" => "claude", "present" => true } ])
+  end
+  let(:author) { create(:account).tap { |a| create(:membership, account: a, organization:, role: :member) } }
+
+  def ready_ticket(phase = "triage")
+    ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    pronta_per!(ticket.agent_workflow, phase)
+    ticket
+  end
+
+  def reason(ticket) = described_class.call(ticket: ticket.reload)
+
+  def offered_ids = Agents::TicketQueues::Candidates.new(project:, host:).relation.pluck(:id)
+
+  it "gives no reason for a ticket the queue offers" do
+    ticket = ready_ticket
+
+    expect(reason(ticket)).to be_nil
+    expect(offered_ids).to include(ticket.id)
+  end
+
+  it "names an open blocking question" do
+    ticket = ready_ticket
+    Ticketing::Question.create!(ticket:, author:, body: "Which way?", blocking: true)
+
+    expect(reason(ticket)).to eq(:blocking_question)
+    expect(offered_ids).not_to include(ticket.id)
+  end
+
+  it "names an open prerequisite" do
+    ticket = ready_ticket
+    blocker = create(:ticket, organization:, project:, with_agent_workflow: true)
+    create(:ticket_dependency, ticket:, blocker:, created_by: author)
+
+    expect(reason(ticket)).to eq(:prerequisite)
+    expect(offered_ids).not_to include(ticket.id)
+  end
+
+  it "names a plan that waits for its approval" do
+    ticket = ready_ticket("planner")
+    ticket.agent_workflow.update!(planned_at: Time.current)
+
+    expect(reason(ticket)).to eq(:plan_awaiting_approval)
+    expect(offered_ids).not_to include(ticket.id)
+  end
+
+  it "names a run that is stopped" do
+    ticket = ready_ticket
+    ticket.agent_workflow.update_columns(blocked_at: Time.current, blocked_phase: "triage", blocked_kind: "agent_blocked", blocked_reason: "Stuck")
+
+    expect(reason(ticket)).to eq(:stopped)
+  end
+
+  it "names a project no machine serves" do
+    other = create(:project, organization:, key: "CYRB")
+    create(:github_repository, project: other)
+    ticket = create(:ticket, :agent_workable, organization:, project: other, with_agent_workflow: true)
+    pronta_per!(ticket.agent_workflow, "triage")
+
+    expect(reason(ticket)).to eq(:no_machine)
+  end
+
+  it "gives no reason for a ticket that is not allowed or is done" do
+    ticket = ready_ticket
+    ticket.update_columns(agent_eligibility: Ticketing::Ticket.agent_eligibilities[:pending])
+
+    expect(reason(ticket)).to be_nil
+  end
+end

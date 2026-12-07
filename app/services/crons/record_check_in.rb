@@ -6,7 +6,8 @@ module Crons
   # missed precedente. Result pattern. Idempotenza non necessaria (ogni ping È un evento distinto).
   class RecordCheckIn < ApplicationService
     def initialize(project:, slug:, status: "ok", duration_ms: nil, reason: nil, name: nil,
-                   expected_interval_minutes: nil, grace_minutes: nil, environment: nil, at: Time.current)
+                   expected_interval_minutes: nil, grace_minutes: nil, environment: nil, at: Time.current,
+                   alert_on_fail: true)
       @project = project
       @slug = slug.to_s.strip.downcase
       @status = status.to_s == "fail" ? "fail" : "ok"
@@ -19,6 +20,9 @@ module Crons
       @grace_minutes = grace_minutes
       @environment = environment
       @at = at
+      # CYRA-1257 — il battito ridotto di un automator bloccato (CYRA-1178) arriva come «fail» ma non è
+      # un lavoro finito male: lo stato «bloccato» della macchina lo mostra già, senza avvisi.
+      @alert_on_fail = alert_on_fail
     end
 
     def call
@@ -42,22 +46,41 @@ module Crons
         # sempre, e l'unico evento cron esistente (`cron_missed`) copre il caso opposto — il lavoro
         # che non parte. `missed_alerted_at` si azzera comunque: il check-in è arrivato, quindi il
         # ciclo del «mancato» è chiuso anche quando il lavoro è finito male.
+        entered_failing = false
         if current
+          # CYRA-1257 — lo stato PRIMA di questo check-in, letto sotto lock: decide se il lavoro sta
+          # ENTRANDO in errore o ci era già.
+          entered_failing = monitor_status == :failing && !monitor.status_failing?
           monitor.update!(last_check_in_at: @at, status: monitor_status, missed_alerted_at: nil)
         end
-        { monitor:, check_in:, current: }
+        { monitor:, check_in:, current:, entered_failing: }
       end
       return outcome if outcome.is_a?(Result)
 
       monitor = outcome.fetch(:monitor)
       check_in = outcome.fetch(:check_in)
       broadcast_realtime(monitor, check_in) if outcome.fetch(:current)
+      alert_failed(monitor) if @alert_on_fail && outcome.fetch(:entered_failing)
       Result.ok(monitor)
     end
 
     private
 
     def monitor_status = @status == "fail" ? :failing : :ok
+
+    # CYRA-1257 — prima un check-in fallito colorava solo il pannello: nessuno riceveva niente, e di
+    # notte nessuno guarda il pannello. L'avviso parte solo quando il lavoro ENTRA in errore (da
+    # riuscito, mancato, in ritardo o mai visto): un lavoro che fallisce a ogni giro non ripete
+    # l'avviso a ogni check-in, e il throttle della regola limita chi oscilla fra riuscito e fallito.
+    # Stesso schema di cron_missed (Crons::AlertActiveMissed): project-scoped, subject = il monitor.
+    def alert_failed(monitor)
+      return unless monitor.enabled?
+
+      Alerting::EvaluateJob.perform_later(
+        event_type: "cron_failed", subject_type: "Crons::Monitor", subject_id: monitor.id,
+        project_id: monitor.project_id, environment_id: monitor.environment_id
+      )
+    end
 
     # Broadcast Turbo: replace riga lista + pill org-wide, prepend check-in + replace header nella show.
     def broadcast_realtime(monitor, check_in)

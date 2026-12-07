@@ -85,7 +85,7 @@ module Alerting
 
     # CYRA-476 — verso "regola → cose coperte": le entità che questa regola sorveglia oggi. Gli eventi
     # org-scoped (server_*/agents_*/workload_*) coprono l'intera org senza una lista puntuale (una regola
-    # qualsiasi li copre già). Gli altri sono project-scoped: uptime_* → i monitor, cron_missed → i cron,
+    # qualsiasi li copre già). Gli altri sono project-scoped: uptime_* → i monitor, cron_* → i cron,
     # ogni altro (errori/log/metriche/idee/dataset/analytics) → i progetti. `total` è aggregato, la lista
     # è limitata (LISTED_LIMIT) contro gli scope larghi.
     def self.entities_for(rule)
@@ -102,7 +102,7 @@ module Alerting
       if rule.event_type.to_s.start_with?("uptime_")
         [ :monitors, scoped(Uptime::Monitor.where(project_id: org.projects.select(:id))
                                             .includes(:project, :environment).order(:name), rule, environment: true) ]
-      elsif rule.event_cron_missed?
+      elsif rule.event_cron_missed? || rule.event_cron_failed?
         [ :cron_monitors, scoped(Crons::Monitor.where(project_id: org.projects.select(:id))
                                                 .includes(:project).order(:name), rule, environment: true) ]
       else

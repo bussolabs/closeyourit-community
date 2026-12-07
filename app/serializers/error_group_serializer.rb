@@ -10,6 +10,8 @@ class ErrorGroupSerializer < ApplicationSerializer
 
   attribute(:level) { |g| g.level }
   attribute(:status) { |g| g.status }
+  # CYRA-1143: "error" o "hang" (blocco dell'app) — da `cyi errors list` i blocchi si distinguono.
+  attribute(:kind) { |g| g.kind }
   attribute(:promoted) { |g| g.promoted? }
   # CYRA-153: assegnatario (id + nome) o null. Chi lista/ispeziona da `cyi` vede subito di chi è in
   # carico l'errore. Preloadare :assignee a monte evita l'N+1 in lista.

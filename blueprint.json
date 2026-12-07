@@ -508,9 +508,10 @@
       "level": 3,
       "parent": "err_flow_ingest",
       "kind": "step",
-      "summary": "Lo stesso evento non si salva due volte. Si trova o crea il gruppo (anche se fuso in un altro), si scrive l'occorrenza e si aggiornano i contatori. Un utente conta solo quando entra per la prima volta nell'elenco delle persone viste dal gruppo.",
+      "summary": "Lo stesso evento non si salva due volte. Si trova o crea il gruppo (anche se fuso in un altro), si scrive l'occorrenza e si aggiornano i contatori. Un gruppo nuovo è un errore o un'app che non risponde, secondo come l'SDK ha marcato il primo evento; l'occorrenza tiene per quanto non ha risposto, solo se il dato è fra zero e un'ora. Un utente conta solo quando entra per la prima volta nell'elenco delle persone viste dal gruppo.",
       "files": [
         "app/services/errors/ingest/record.rb",
+        "app/services/errors/ingest/normalize.rb",
         "app/services/ingest/grouped_record.rb"
       ]
     },
@@ -908,7 +909,7 @@
       "level": 2,
       "parent": "area_errors",
       "kind": "page",
-      "summary": "L'elenco con filtri per periodo, ambiente e stato, e il dettaglio con grafico, occorrenze, log collegati, replay e azioni. Lo vede chi vede il progetto.",
+      "summary": "L'elenco con filtri per periodo, ambiente, stato e tipo, e il dettaglio con grafico, occorrenze, log collegati, replay e azioni. Lo vede chi vede il progetto.",
       "files": [
         "app/controllers/member/monitoring/error_groups_controller.rb",
         "app/views/member/monitoring/error_groups/**"
@@ -920,7 +921,7 @@
       "level": 3,
       "parent": "err_page_list",
       "kind": "step",
-      "summary": "Gruppi ordinabili per gravità, stato, occorrenze, utenti e ultima volta. Conta quanti gruppi hanno lo stesso messaggio e in che ambiente è stata l'ultima occorrenza.",
+      "summary": "Gruppi ordinabili per gravità, stato, occorrenze, utenti e ultima volta. Conta quanti gruppi hanno lo stesso messaggio e in che ambiente è stata l'ultima occorrenza. Le app che non rispondono hanno il segno «Non risponde» e un filtro loro, anche nei conteggi.",
       "files": [
         "app/controllers/member/monitoring/error_groups_controller.rb",
         "app/views/member/monitoring/error_groups/index.html.erb"
@@ -932,7 +933,7 @@
       "level": 3,
       "parent": "err_page_list",
       "kind": "step",
-      "summary": "Grafico delle occorrenze cliccabile, ultime cinque occorrenze, dispositivi, log con lo stesso trace e la registrazione della sessione se c'è.",
+      "summary": "Grafico delle occorrenze cliccabile, ultime cinque occorrenze, dispositivi, log con lo stesso trace e la registrazione della sessione se c'è. Un'app che non risponde dice per quanti secondi, se il dato è valido.",
       "files": [
         "app/controllers/member/monitoring/error_groups_controller.rb",
         "app/views/member/monitoring/error_groups/show.html.erb"
@@ -1018,7 +1019,7 @@
       "level": 3,
       "parent": "err_data",
       "kind": "data",
-      "summary": "Tutte le occorrenze con la stessa impronta in un progetto. Stato: aperto, risolto o ignorato. Livello da debug a fatale. Contatori, prima e ultima volta, assegnatario e ticket.",
+      "summary": "Tutte le occorrenze con la stessa impronta in un progetto. Tipo: errore o app che non risponde. Stato: aperto, risolto o ignorato. Livello da debug a fatale. Contatori, prima e ultima volta, assegnatario e ticket.",
       "files": [
         "app/models/errors/group.rb"
       ]
@@ -1527,9 +1528,10 @@
       "level": 2,
       "parent": "area_replays",
       "kind": "job",
-      "summary": "Ogni notte alle 3: via le registrazioni oltre la conservazione del progetto, file compresi, e i dati di salute sessioni scaduti.",
+      "summary": "Ogni notte alle 3: via a gruppi le registrazioni oltre la conservazione del progetto e i dati di salute sessioni scaduti; i loro file li cancella subito dopo un lavoro a parte, che riprova quelli rimasti.",
       "files": [
         "app/jobs/replays/prune_job.rb",
+        "app/jobs/replays/purge_chunks_job.rb",
         "app/jobs/session_health/prune_job.rb",
         "app/services/session_health/retention.rb",
         "config/recurring.yml"
@@ -2258,7 +2260,7 @@
       "level": 2,
       "parent": "area_logs",
       "kind": "job",
-      "summary": "Ogni notte alle 3 toglie log e pezzi di traccia oltre la conservazione del progetto, e i collegamenti rimasti orfani.",
+      "summary": "Ogni notte alle 3 toglie log e pezzi di traccia oltre la conservazione del progetto, le tracce a gruppi, e i collegamenti rimasti orfani.",
       "files": [
         "app/jobs/logs/prune_job.rb",
         "app/jobs/traces/prune_job.rb",
@@ -2394,9 +2396,10 @@
       "level": 3,
       "parent": "upt_flow_check",
       "kind": "step",
-      "summary": "Prova il servizio: pagina web, porta aperta, nome che risolve o ping. Rifiuta gli indirizzi interni per sicurezza.",
+      "summary": "Prova il servizio: pagina web, porta aperta, nome che risolve o ping. Rifiuta gli indirizzi interni per sicurezza; solo i nomi del sito stesso, in https, passano dalla porta interna scritta nella configurazione.",
       "files": [
-        "app/services/uptime/ping.rb"
+        "app/services/uptime/ping.rb",
+        "app/lib/self_check.rb"
       ]
     },
     {
@@ -4047,11 +4050,33 @@
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "Serve un motivo. Il ticket torna in lavorazione: o rimandato alla macchina per rifarlo, o messo da parte per una persona. Se il lavoro era già stato approvato, rifarlo toglie l'approvazione e tutto il rilascio avviato: il lavoro riparte dalla scrittura del codice e torna davanti a una persona prima di qualunque rilascio. Una lavorazione ferma per sicurezza va prima sbloccata da una persona.",
+      "summary": "Serve un motivo, anche quando ci sono note sulle righe. Il ticket torna in lavorazione: o rimandato alla macchina per rifarlo, o messo da parte per una persona. La finestra dice quante note sulle righe partono insieme al motivo: rimandando alla macchina risultano inviate nello stesso salvataggio del rifiuto, anche quando si rifà un lavoro già approvato; mettendolo da parte restano da inviare. Se il lavoro era già stato approvato, rifarlo toglie l'approvazione e tutto il rilascio avviato: il lavoro riparte dalla scrittura del codice e torna davanti a una persona prima di qualunque rilascio. Una lavorazione ferma per sicurezza va prima sbloccata da una persona.",
       "files": [
         "app/services/ticketing/reject_review.rb",
         "app/services/agents/releases/rewind.rb",
-        "app/controllers/member/tickets/review/rejections_controller.rb"
+        "app/controllers/member/tickets/review/rejections_controller.rb",
+        "app/views/member/tickets/_review_reject_modal.html.erb"
+      ]
+    },
+    {
+      "id": "tkt_review_notes",
+      "name": "Note sulle righe consegnate",
+      "level": 3,
+      "parent": "tkt_flow_review",
+      "kind": "step",
+      "summary": "La scheda Modifiche mostra il codice consegnato, letto da GitHub, solo alle persone dell'organizzazione e non ai clienti; prima della prima consegna dice che non è stato consegnato niente. Si vedono al massimo 100 file, e un file senza righe ha il suo avviso. Chi può respingere lascia note su una riga o su un gruppo di righe, di al massimo 1.000 caratteri. Il rifiuto per rifare le segna inviate e le porta alla macchina come un solo rilievo accanto al motivo, con file, righe e testo, entro un tetto totale che dice quante ne restano fuori. Modificarne il testo la rimette da inviare.",
+      "files": [
+        "app/models/ticketing/review_note.rb",
+        "app/services/ticketing/save_review_note.rb",
+        "app/services/github/pull_request_changes.rb",
+        "app/controllers/member/tickets/review/notes_controller.rb",
+        "app/presenters/member/changes_tab.rb",
+        "app/views/member/tickets/_changes_tab.html.erb",
+        "app/views/member/tickets/_changes_file.html.erb",
+        "app/views/member/tickets/_review_note.html.erb",
+        "app/javascript/controllers/review_lines_controller.js",
+        "app/serializers/agent_ticket_candidate_serializer.rb",
+        "app/services/ticketing/reject_review.rb"
       ]
     },
     {
@@ -4264,7 +4289,7 @@
       "level": 3,
       "parent": "tkt_flow_eligibility",
       "kind": "step",
-      "summary": "Ogni ora, al minuto 50, si rivalutano i ticket rimasti senza parere per un guasto del server AI, con un tetto per giro. Nei progetti con il via libera automatico acceso, i ticket del team con un parere favorevole ma ancora senza decisione ricevono il via libera, con le stesse regole del parere appena arrivato.",
+      "summary": "Ogni ora, al minuto 50, si rivalutano i ticket rimasti senza parere per un guasto del server AI, e quelli già in lavorazione a cui una modifica ha tolto il via libera, con un tetto per giro. Nei progetti con il via libera automatico acceso, i ticket del team con un parere favorevole ma ancora senza decisione ricevono il via libera, con le stesse regole del parere appena arrivato.",
       "files": [
         "app/jobs/ticketing/recover_agent_eligibility_job.rb",
         "config/recurring.yml"
@@ -6031,12 +6056,13 @@
       "level": 3,
       "parent": "agt_flow_claim",
       "kind": "step",
-      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano.",
+      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori.",
       "files": [
         "app/controllers/api/v1/agents/ticket_queue_next_claims_controller.rb",
         "app/controllers/api/v1/agents/ticket_queues_controller.rb",
         "app/services/agents/ticket_queues/claim_next.rb",
         "app/services/agents/ticket_queues/candidates.rb",
+        "app/services/agents/ticket_queues/hold_reason.rb",
         "app/services/agents/ticket_queues/next.rb",
         "app/services/agents/ticket_queues/selection.rb"
       ]
@@ -6206,11 +6232,13 @@
       "level": 3,
       "parent": "agt_flow_deliver",
       "kind": "step",
-      "summary": "Un rapporto bocciato dalla revisione conta come tentativo andato male: dopo due la fase si ferma. Una sessione persa, un risultato mai consegnato o un guasto della macchina non consumano quei tentativi: hanno un tetto loro, di quattro, così una fase che non consegna mai si ferma comunque. Una revisione che non si è potuta fare per un guasto tecnico non consuma tentativi, e solo se si ripete troppe volte di fila la lavorazione si ferma dicendo che è stato un guasto. Finiti i tentativi la lavorazione riparte da zero con un altro motore, una volta sola; se finiscono di nuovo si mette da parte: resta aperta e ferma con il motivo dell'ultimo tentativo, compare tra le richieste, e il ticket resta consentito agli agenti. Una modifica al ticket la fa ripartire da capo dallo smistamento, con tentativi nuovi, al massimo due volte per ticket. Le lavorazioni messe da parte prima di questa regola erano chiuse: ripartono come prima quando il ticket viene consentito di nuovo. Una lavorazione annullata da una persona non riparte mai così, e la scheda del ticket dice sempre perché un lavoro consentito è fermo. Se nel frattempo una persona ha ripreso quel lavoro, o ha approvato il piano, non si tocca niente. Sulle fasi di rilascio no: lì il lavoro è già approvato e il codice è fuori, quindi i tentativi finiti restano a una persona.",
+      "summary": "Un rapporto bocciato dalla revisione conta come tentativo andato male: dopo due la fase si ferma. Una sessione persa, un risultato mai consegnato o un guasto della macchina non consumano quei tentativi: hanno un tetto loro, di quattro, così una fase che non consegna mai si ferma comunque. Una revisione che non si è potuta fare per un guasto tecnico non consuma tentativi, e solo se si ripete troppe volte di fila la lavorazione si ferma dicendo che è stato un guasto. Finiti i tentativi la lavorazione riparte da zero con un altro motore, una volta sola; se finiscono di nuovo si mette da parte: resta aperta e ferma con il motivo dell'ultimo tentativo, compare tra le richieste, e il ticket resta consentito agli agenti. Una modifica al ticket, o un rilascio nuovo del progetto se si era fermata dopo il piano, la fa ripartire da capo dallo smistamento, con tentativi nuovi, al massimo due volte per ticket. Le lavorazioni messe da parte prima di questa regola erano chiuse: ripartono come prima quando il ticket viene consentito di nuovo. Una lavorazione annullata da una persona non riparte mai così, e la scheda del ticket dice sempre perché un lavoro consentito è fermo. Se nel frattempo una persona ha ripreso quel lavoro, o ha approvato il piano, non si tocca niente. Sulle fasi di rilascio no: lì il lavoro è già approvato e il codice è fuori, quindi i tentativi finiti restano a una persona.",
       "files": [
         "app/services/agents/workflows/block_exhausted_phase.rb",
         "app/services/agents/workflows/exhausted_budget.rb",
         "app/services/agents/workflows/resume_set_aside.rb",
+        "app/services/agents/workflows/resume_set_aside_after_release.rb",
+        "app/jobs/agents/resume_set_aside_after_release_job.rb",
         "app/jobs/agents/exhausted_budget_job.rb",
         "app/controllers/api/v1/agents/attempt_failures_controller.rb",
         "app/services/agents/attempts/report_failure.rb"

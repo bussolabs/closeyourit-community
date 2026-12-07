@@ -120,6 +120,7 @@ module Errors
         title: @group.title,
         culprit: @group.culprit,
         level: @group.level,
+        kind: @group.kind,
         release: @group.release,
         first_seen_release: @group.first_seen_release,
         has_unhandled: @group.has_unhandled,

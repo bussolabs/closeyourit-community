@@ -27,6 +27,10 @@ module Alerting
         # backfill di massa nasconderebbe quel banner. Attivandola, i cron già fermi ricevono subito
         # l'avviso (Crons::AlertActiveMissed).
         { event_type: :cron_missed,           name: "Cron missed" },
+        # CYRA-1257: il gemello per il lavoro che parte e finisce male. Come cron_missed copre solo le
+        # org NUOVE, senza backfill. throttle a 1h: un lavoro orario che oscilla fra riuscito e fallito
+        # entrerebbe in errore a ogni giro, e l'avviso si ripete al massimo una volta l'ora.
+        { event_type: :cron_failed,           name: "Cron failed", throttle_seconds: 3600 },
         { event_type: :server_down,           name: "Macchina non raggiungibile" },
         { event_type: :server_up,             name: "Macchina ripristinata" },
         { event_type: :server_service_failed, name: "Servizio in errore" },

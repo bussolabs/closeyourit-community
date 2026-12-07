@@ -132,6 +132,61 @@ RSpec.describe Ticketing::RejectReview do
       expect(reject(mode: :rework)).to be_ok
       expect(workflow.reload.autopilot_completed_at).to be_present
     end
+
+    # CYRA-1135 — the notes on delivered lines leave with the rejection for rework, in its own transaction.
+    describe "note sulle righe" do
+      let!(:notes) { [ create(:ticket_review_note, ticket:), create(:ticket_review_note, ticket:, start_line: 4, end_line: 6) ] }
+
+      it "rework: le note da inviare diventano inviate, legate all'evento del rifiuto" do
+        expect(reject(mode: :rework)).to be_ok
+
+        event = Ticketing::Event.where(ticket:, action: "review_rejected").last
+        expect(notes.map(&:reload)).to all(be_sent)
+        expect(notes.map(&:sent_event_id)).to all(eq(event.id))
+      end
+
+      it "rework: una nota già inviata resta legata al rifiuto che l'ha portata" do
+        old_event = create(:ticket_event, ticket:)
+        notes.first.update_columns(sent_at: 1.day.ago, sent_event_id: old_event.id)
+
+        reject(mode: :rework)
+
+        expect(notes.first.reload.sent_event_id).to eq(old_event.id)
+        expect(notes.last.reload.sent_event_id).not_to eq(old_event.id)
+      end
+
+      # AC-10
+      it "hold: nessuna macchina riparte e le note restano da inviare" do
+        expect { expect(reject(mode: :hold)).to be_ok }.not_to change(Agents::Attempt, :count)
+
+        expect(workflow.reload.ready_execution_phase).to be_nil
+        expect(notes.map(&:reload)).to all(have_attributes(sent_at: nil, sent_event_id: nil))
+      end
+
+      it "rework su un workflow annullato: nessuno le riceverebbe, restano da inviare" do
+        workflow.update!(cancelled_at: Time.current)
+
+        reject(mode: :rework)
+
+        expect(notes.map(&:reload)).not_to include(be_sent)
+      end
+
+      it "stessa transazione: se l'evento fallisce, le note restano da inviare" do
+        allow(Ticketing::RecordActivity).to receive(:call).and_raise(ActiveRecord::RecordInvalid)
+
+        expect { reject(mode: :rework) }.to raise_error(ActiveRecord::RecordInvalid)
+
+        expect(notes.map(&:reload)).not_to include(be_sent)
+        expect(workflow.reload.ready_execution_phase).to be_nil
+      end
+
+      it "il motivo scritto resta obbligatorio anche con le note" do
+        result = reject(mode: :rework, reason: " ")
+
+        expect(result.error.code).to eq("R422-TICKET-007")
+        expect(notes.map(&:reload)).not_to include(be_sent)
+      end
+    end
   end
 
   # CYRA-1377 — dopo il sì, rimandare indietro solo l'ultima fase lasciava il sì scritto: rifatto, il lavoro
@@ -356,6 +411,44 @@ RSpec.describe Ticketing::RejectReview do
       expect(Agents::ReleaseAssignment.find_by(workflow:, execution_phase: "closer_staging").version)
         .to eq("v0.89.0-beta.1")
       expect(Ticketing::Event.last.data).not_to have_key("approval_withdrawn")
+    end
+
+    # CYRA-1135 — the same treatment of the notes on the path that redoes approved work.
+    describe "note sulle righe" do
+      let!(:note) { create(:ticket_review_note, ticket:) }
+
+      it "rifatto dopo il sì: le note partono con il rifiuto, nella stessa transazione" do
+        approvato!
+
+        expect(reject(mode: :rework)).to be_ok
+
+        expect(note.reload).to be_sent
+        expect(note.sent_event_id).to eq(Ticketing::Event.where(ticket:, action: "review_rejected").last.id)
+      end
+
+      it "se il rifiuto torna indietro, le note restano da inviare" do
+        in_attesa_del_via_libera!
+        allow(Ticketing::RecordActivity).to receive(:call).and_raise(ActiveRecord::RecordInvalid)
+
+        expect { reject(mode: :rework) }.to raise_error(ActiveRecord::RecordInvalid)
+
+        expect(note.reload).not_to be_sent
+      end
+
+      it "se la lavorazione è cambiata nel frattempo, le note restano da inviare" do
+        approvato!
+        create(:agent_attempt, workflow:, phase: "closer_staging", status: :running)
+
+        expect(reject(mode: :rework)).to be_err
+        expect(note.reload).not_to be_sent
+      end
+
+      it "messo da parte dopo il sì: le note restano da inviare" do
+        in_attesa_del_via_libera!
+
+        expect(reject(mode: :hold)).to be_ok
+        expect(note.reload).not_to be_sent
+      end
     end
   end
 

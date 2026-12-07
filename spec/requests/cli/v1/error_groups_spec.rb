@@ -31,6 +31,16 @@ RSpec.describe "Cli::V1::ErrorGroups", type: :request do
       expect(response.parsed_body["meta"]).to include("total")
     end
 
+    # CYRA-1143 — `cyi errors list` distingue le app che non rispondono dagli errori.
+    it "index → ogni gruppo dice il suo tipo: error o hang" do
+      error = create(:error_group, project:)
+      hang = create(:error_group, :hang, project:)
+      get "/cli/v1/projects/#{project.id}/error_groups", headers: headers
+
+      kinds = response.parsed_body["data"].to_h { |g| [ g["id"], g["kind"] ] }
+      expect(kinds).to include(hang.id => "hang", error.id => "error")
+    end
+
     it "show → 200" do
       group = create(:error_group, project:)
       get "/cli/v1/projects/#{project.id}/error_groups/#{group.id}", headers: headers

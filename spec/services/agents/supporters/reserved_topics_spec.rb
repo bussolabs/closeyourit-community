@@ -48,6 +48,43 @@ RSpec.describe Agents::Supporters::ReservedTopics do
     expect(topics.match(text: "Tidy up", paths: [ "app/services/reports/total.rb" ])).to be_empty
   end
 
+  # CYRA-1333 — the files of secrets and money are reserved on every project, whatever the text says.
+  describe "the built-in files" do
+    def touched(*paths) = topics.match(text: "Tidy up", paths: paths)
+
+    it "reserves the files of secrets and credentials" do
+      [ "app/models/secrets/variable.rb", "app/services/secrets/variables/set.rb", "config/credentials/production.yml.enc",
+        "config/master.key", ".env.production", "app/models/agents/claude_credential.rb",
+        "app/models/integrations/credential.rb" ].each do |path|
+        expect(touched(path).map { |entry| [ entry.value, entry.topic, entry.source ] })
+          .to eq([ [ path, "security", :built_in ] ]), path
+      end
+    end
+
+    it "reserves the files of payments, prices, invoices and subscriptions" do
+      [ "app/services/payments/charge.rb", "app/models/billing/plan.rb", "app/services/pricing/quote.rb",
+        "app/models/invoice.rb", "app/views/pages/prices.html.erb", "app/models/subscriptions/renewal.rb" ].each do |path|
+        expect(touched(path).map(&:topic)).to eq([ "money" ]), path
+      end
+    end
+
+    it "does not reserve a file outside the list, even when its name sounds alike" do
+      [ "app/models/ticketing/subscription.rb", "app/views/items/index.html.erb", "app/javascript/controllers/token_field_controller.js",
+        "app/services/agents/supporters/reserved_topics.rb", ".kamal/secrets-common", "app/models/pricelist_note.rb" ].each do |path|
+        expect(touched(path)).to be_empty, path
+      end
+    end
+
+    it "names each touched file once" do
+      expect(touched("app/models/secrets/variable.rb", "./app/models/secrets/variable.rb").map(&:value))
+        .to eq([ "app/models/secrets/variable.rb" ])
+    end
+
+    it "stays out of the entries, so the delivery check still reads only the paths a person listed" do
+      expect(topics.entries.select(&:path?)).to be_empty
+    end
+  end
+
   it "says which entry matched and where it comes from" do
     project.update!(supporter_reserved_topics: "paypal")
     entry = topics.match(text: "PayPal refund flow").find { |match| match.value == "paypal" }

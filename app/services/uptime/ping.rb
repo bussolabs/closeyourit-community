@@ -64,7 +64,7 @@ module Uptime
       return blocked unless %w[http https].include?(uri.scheme)
       # Risolve UNA volta l'IP pubblico e lo pinna sulla connessione (anti DNS-rebinding: ri-risolvere
       # l'host al connect riaprirebbe il TOCTOU tra validazione e ping).
-      address = DevelopmentLab.address(uri, organization: @monitor.project.organization) || NetworkGuard.resolved_public_address(uri.host)
+      address = http_address(uri)
       return blocked if address.nil?
 
       started = clock
@@ -82,6 +82,14 @@ module Uptime
       down("timeout")
     rescue StandardError => e
       down(e.class.name.demodulize.underscore)
+    end
+
+    # Due eccezioni strette prima del guard: il laboratorio di sviluppo e i nomi del sito stesso, che vanno
+    # alla porta interna scritta in config (SelfCheck, CYRA-1280). Ogni altra URL: IP pubblico o nil.
+    def http_address(uri)
+      DevelopmentLab.address(uri, organization: @monitor.project.organization) ||
+        SelfCheck.address(uri) ||
+        NetworkGuard.resolved_public_address(uri.host)
     end
 
     def keyword_expected?

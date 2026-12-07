@@ -26,6 +26,10 @@ it:
         title: "Cron mancato · %{name} · %{project}"
         body: "Fermo da %{since} (atteso ogni %{interval} min): il job potrebbe non girare più."
         body_never: "Nessun check-in ancora ricevuto (atteso ogni %{interval} min): il job potrebbe non essere mai partito."
+      cron_failed:
+        title: "Cron fallito · %{name} · %{project}"
+        body: "Il job è partito ma è finito con un errore: %{reason}"
+        body_no_reason: "Il job è partito ma è finito con un errore, senza dire il motivo."
       agents_stalled:
         title: "Automazione bloccata · %{organization}"
         body: "Le macchine sono attive ma da un'ora nessuna lavorazione si conclude."

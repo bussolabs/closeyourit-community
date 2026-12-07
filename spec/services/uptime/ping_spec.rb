@@ -155,6 +155,73 @@ RSpec.describe Uptime::Ping, type: :service do
     end
   end
 
+  # CYRA-1280: il server non raggiunge il proprio IP pubblico; i nomi del sito vanno alla porta interna.
+  describe "controllo del sito stesso" do
+    let(:site) { build(:uptime_monitor, url: "https://app.closeyour.it/up", expected_status: 200) }
+
+    around do |example|
+      config = Rails.configuration.x
+      config.self_check_hosts = %w[app.closeyour.it www.closeyour.it]
+      config.self_check_address = "192.168.100.9"
+      example.run
+    ensure
+      config.self_check_hosts = nil
+      config.self_check_address = nil
+    end
+
+    it "un nome del sito che risponde bene → up, sull'indirizzo interno senza risolvere il nome" do
+      expect(NetworkGuard).not_to receive(:resolve)
+      stub_request(:get, "https://app.closeyour.it/up").to_return(status: 200)
+      expect_any_instance_of(Net::HTTP).to receive(:ipaddr=).with("192.168.100.9").and_call_original
+
+      r = described_class.call(monitor: site)
+      expect(r.up).to be(true)
+      expect(r.status_code).to eq(200)
+    end
+
+    it "un sito estraneo che porta alla rete interna resta rifiutato, anche verso lo stesso indirizzo" do
+      allow(NetworkGuard).to receive(:resolve).and_return([ "192.168.100.9" ])
+      %w[https://evil.test/up https://app.closeyour.it.evil.test/up https://192.168.100.9/up].each do |url|
+        r = described_class.call(monitor: build(:uptime_monitor, url:))
+        expect(r.error).to eq("blocked_address")
+      end
+      expect(a_request(:any, /.*/)).not_to have_been_made
+    end
+
+    it "un nome del sito in http o su un'altra porta non usa l'eccezione" do
+      allow(NetworkGuard).to receive(:resolve).and_return([ "192.168.100.9" ])
+      %w[http://app.closeyour.it/up https://app.closeyour.it:8443/up].each do |url|
+        expect(described_class.call(monitor: build(:uptime_monitor, url:)).error).to eq("blocked_address")
+      end
+    end
+
+    it "un reindirizzamento non si segue: resta la risposta del sito" do
+      stub_request(:get, "https://app.closeyour.it/up").to_return(status: 301, headers: { "Location" => "http://10.0.0.1/" })
+
+      r = described_class.call(monitor: site)
+      expect(r.up).to be(false)
+      expect(r.error).to eq("unexpected_status_301")
+      expect(a_request(:get, "http://10.0.0.1/")).not_to have_been_made
+    end
+
+    it "porta e ping sui nomi del sito non usano l'eccezione: restano rifiutati verso la rete interna" do
+      allow(NetworkGuard).to receive(:resolve).and_return([ "192.168.100.9" ])
+      expect(Socket).not_to receive(:tcp)
+      expect_any_instance_of(described_class).not_to receive(:icmp_reachable?)
+
+      tcp = build(:uptime_monitor, :tcp, host: "app.closeyour.it", port: 443)
+      ping = build(:uptime_monitor, :ping, host: "app.closeyour.it")
+      expect(described_class.call(monitor: tcp).error).to eq("blocked_address")
+      expect(described_class.call(monitor: ping).error).to eq("blocked_address")
+    end
+
+    it "senza indirizzo in config il nome del sito passa dal guard come sempre" do
+      Rails.configuration.x.self_check_address = nil
+      allow(NetworkGuard).to receive(:resolve).and_return([ "192.168.100.9" ])
+      expect(described_class.call(monitor: site).error).to eq("blocked_address")
+    end
+  end
+
   # CYRA-151: check non-web. Il bersaglio è host(+port); status_code/ssl restano nil.
   describe "check TCP (porta)" do
     let(:tcp) { build(:uptime_monitor, :tcp, host: "db.test", port: 5432, timeout_seconds: 5) }

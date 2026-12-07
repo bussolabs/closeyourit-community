@@ -66,6 +66,14 @@ module Agents
 
     def organization = ticket.project.organization
 
+    # CYRA-1135 — the delivery whose code the Changes tab shows: the one under review, otherwise the
+    # latest one that recorded its code, so the code stays readable when no delivery is under review.
+    def latest_delivery
+      return review_candidate if review_candidate&.head_sha.present?
+
+      delivery_candidates.where.not(head_sha: nil).order(created_at: :desc).first
+    end
+
     # CYRA-1197 — a safety stop (an agent tried to skip the gates or to harm production) is never cleared by a
     # machine path: retries, fix rounds and automatic closings all clear blocks, and any of them would let the
     # same agent go on. Only a person's Unblock sets #safety_release; cancelling keeps the block and is allowed.

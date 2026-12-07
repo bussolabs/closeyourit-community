@@ -21,7 +21,7 @@ module Notifications
       { key: :logs, events: %w[log_alert] },
       { key: :performance, events: %w[metric_threshold measurement_threshold] },
       { key: :uptime, events: %w[uptime_down uptime_up uptime_slow uptime_ssl_expiring] },
-      { key: :crons, events: %w[cron_missed] },
+      { key: :crons, events: %w[cron_missed cron_failed] },
       # Il database rilevato sull'host (CYRA-181) resta nel gruppo :servers: è una proprietà
       # dell'host monitorato, non un dominio a sé.
       { key: :servers, events: %w[

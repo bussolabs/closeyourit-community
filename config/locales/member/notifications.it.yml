@@ -196,6 +196,9 @@ it:
         cron_missed:
           title: Job schedulato mancato
           description: Un job schedulato (cron) non è partito in tempo.
+        cron_failed:
+          title: Job schedulato fallito
+          description: Un job schedulato (cron) è partito ma è finito con un errore.
         server_down:
           title: Macchina non raggiungibile
           description: Un server monitorato smette di riportare.

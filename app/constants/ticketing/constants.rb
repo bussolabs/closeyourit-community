@@ -63,6 +63,10 @@ module Ticketing
     # a fianco dove mettere il testo lungo. Vedi Ideas::Constants::COMMENT_MAX_CHARS.
     COMMENT_MAX_CHARS = 240
 
+    # Cap of a review note on delivered lines (CYRA-1135): it travels to the machine as untrusted
+    # material, so it stays short enough to read as a remark and not as a set of instructions.
+    REVIEW_NOTE_MAX_CHARS = 1_000
+
     # Tetto di una DOMANDA e di una RISPOSTA (CYRA-779). Lo stesso del commento, e per la stessa
     # ragione: una domanda che non sta in due righe non è una domanda, è un capitolo del resoconto.
     # Sono due costanti e non un alias perché il giorno che una risposta avrà bisogno di più spazio —

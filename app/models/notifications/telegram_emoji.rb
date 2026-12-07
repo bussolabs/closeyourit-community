@@ -40,6 +40,7 @@ module Notifications
       "log_alert" => "📋",
       # cron
       "cron_missed" => "⏰",
+      "cron_failed" => "❌",
       # server
       "server_down" => "🔴",
       "server_up" => "🟢",

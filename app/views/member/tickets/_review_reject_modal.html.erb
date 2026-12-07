@@ -1,3 +1,4 @@
+<%# locals: (ticket:, pending_notes: 0) %>
 <%# Rifiuto della review: bottone rosso nella riga del titolo + <dialog> col motivo obbligatorio.
     Wrapper display:contents → il bottone resta un item diretto della flex row dell'header.
     Il submit POSTa a review/rejection (Ticketing::RejectReview: status → in progress,
@@ -47,5 +48,13 @@
            data-test="ticket-review-reject-counter"></p>
       </div>
     </div>
+    <%# CYRA-1135 — the line notes travel with the reason when the work goes back to the machine. %>
+    <% if ticket.agent_workflow.present? && pending_notes.positive? %>
+      <p class="mt-3 text-[12px] text-indigo-700 dark:text-indigo-300" data-test="ticket-review-reject-notes">
+        <%= render Ui::IconComponent.new(name: "git-compare", class: "mr-1") %>
+        <%= t("member.tickets.review.reject_notes", count: pending_notes) %>
+        <%= link_to t("member.tickets.review.reject_notes_link"), member_ticket_path(ticket, tab: "changes"), class: "font-medium hover:underline" %>
+      </p>
+    <% end %>
   <% end %>
 </div>

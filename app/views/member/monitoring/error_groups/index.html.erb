@@ -54,7 +54,7 @@
       ultime 24 ore), quindi «non è ancora arrivato niente» non si deduce più da un elenco vuoto —
       lo dice @has_records, che guarda oltre il periodo. %>
   <% filtering = params[:q].present? || params[:status].present? || params[:level].present? ||
-                 params[:handled].present? || params[:project_id].present? || params[:environment].present? %>
+                 params[:handled].present? || params[:kind].present? || params[:project_id].present? || params[:environment].present? %>
   <% if @error_groups.empty? && !filtering && !@has_records %>
     <%= render Ui::EmptyStateComponent.new(title: t("member.monitoring.empty"), body: t("member.monitoring.empty_body"), icon: "bug", framed: true, test_id: "errors-empty") %>
   <% else %>
@@ -87,6 +87,12 @@
           <div class="w-36"><%= render Ui::SelectComponent.new(name: "handled", multiple: true, summary: true,
             options: [ [ t("member.monitoring.handled_option.unhandled"), "unhandled" ] ],
             selected: params[:handled], placeholder: t("member.monitoring.filter_handled"), test_id: "filter-handled") %></div>
+        <% end %>
+        <%# CYRA-1143 — errori o blocchi dell'app: chi cerca dove l'app si ferma li vede da soli. %>
+        <% toolbar.with_filter(key: "kind", label: t("member.monitoring.filter_kind")) do %>
+          <div class="w-36"><%= render Ui::SelectComponent.new(name: "kind", multiple: true, summary: true,
+            options: Errors::Group.kinds.keys.map { |k| [ t("member.monitoring.kind.#{k}"), k ] },
+            selected: params[:kind], placeholder: t("member.monitoring.filter_kind"), test_id: "filter-kind") %></div>
         <% end %>
         <%# CYRA-375: l'ambiente sta in cima ai filtri — è il taglio che si fa per primo in emergenza. %>
         <% toolbar.with_filter(key: "environment", label: t("member.monitoring.filter_environment")) do %>

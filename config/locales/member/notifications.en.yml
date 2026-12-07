@@ -196,6 +196,9 @@ en:
         cron_missed:
           title: Scheduled job missed
           description: A scheduled job (cron) did not run on time.
+        cron_failed:
+          title: Scheduled job failed
+          description: A scheduled job (cron) ran but ended with an error.
         server_down:
           title: Server down
           description: A monitored server stops reporting.

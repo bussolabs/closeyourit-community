@@ -56,6 +56,17 @@ RSpec.describe "Api::V1::ErrorGroups", type: :request do
       expect(response.parsed_body["data"].first).to include("title", "level", "status", "events_count", "promoted")
     end
 
+    # CYRA-1143 — chi legge da programma o da terminale distingue i blocchi dell'app dagli errori.
+    it "riporta il tipo di ogni gruppo: error o hang" do
+      error = create(:error_group, project:, last_seen_at: 2.hours.ago)
+      hang = create(:error_group, :hang, project:, last_seen_at: 1.minute.ago)
+
+      get "/api/v1/error_groups", headers: headers
+
+      kinds = response.parsed_body["data"].to_h { |g| [ g["id"], g["kind"] ] }
+      expect(kinds).to eq(hang.id => "hang", error.id => "error")
+    end
+
     it "filtra per status" do
       create(:error_group, project:, status: :unresolved)
       resolved = create(:error_group, project:, status: :resolved)

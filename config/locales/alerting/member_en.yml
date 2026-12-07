@@ -27,6 +27,7 @@ en:
         metric_threshold: Performance issue
         uptime_down: Uptime down
         cron_missed: Cron missed
+        cron_failed: Cron failed
         uptime_ssl_expiring: SSL certificate expiring
         uptime_up: Uptime up
         uptime_slow: Slow response

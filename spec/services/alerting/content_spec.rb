@@ -85,6 +85,23 @@ RSpec.describe Alerting::Content do
     end
   end
 
+  # CYRA-1257: il gemello di cron_missed dice PERCHÉ il lavoro è finito male, con il motivo dell'ultimo
+  # check-in fallito, non di uno vecchio.
+  describe "cron_failed" do
+    it "il body porta il motivo dell'ultimo check-in fallito" do
+      monitor = create(:cron_monitor, project:, name: "Backup DB produzione", status: :failing)
+      monitor.check_ins.create!(status: :fail, reason: "vecchio motivo", checked_in_at: 2.days.ago)
+      monitor.check_ins.create!(status: :fail, reason: "copia illeggibile", checked_in_at: 1.minute.ago)
+
+      content = described_class.for(event_type: "cron_failed", subject: monitor)
+
+      expect(content.title).to include("Backup DB produzione").and include(project.name)
+      expect(content.body).to include("copia illeggibile")
+      expect(content.body).not_to include("vecchio motivo")
+      expect(content.project).to eq(project)
+    end
+  end
+
   it "costruisce title/body/url per un performance_issue (metric_threshold)" do
     group = create(:metric_group, :performance_issue, project: project, title: "N+1 SELECT users")
     content = described_class.for(event_type: "metric_threshold", subject: group)

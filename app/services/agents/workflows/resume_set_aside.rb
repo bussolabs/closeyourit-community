@@ -3,7 +3,7 @@
 module Agents
   module Workflows
     # CYRA-1364 — a ticket allowed again after its work was set aside (ExhaustedBudget) starts over from triage,
-    # with a fresh budget. Only a run the server closed: a person's cancel stays where it is. A person needs the
+    # with a fresh budget. CYRA-1390 — a run a person cancelled starts over the same way. A person needs the
     # same role as the restart button; the server's own restart is capped per ticket so it cannot loop.
     # CYRA-1382 — a run set aside now stays open and stopped, and the ticket stays allowed: what brings it here
     # is a change to the ticket, which takes back the automatic go-ahead until the advice gives it again
@@ -45,8 +45,9 @@ module Agents
       private
 
       # R-3: an approved delivery owns its release number and is never set aside; checked again all the same.
+      # CYRA-1390 — a run a person cancelled starts over too: allowing the ticket is the decision that it is worked.
       def resumable?(workflow)
-        ExhaustedBudget.set_aside?(workflow) && !workflow.autopilot_approved_at? &&
+        (ExhaustedBudget.set_aside?(workflow) || workflow&.cancelled_at?) && !workflow.autopilot_approved_at? &&
           @ticket.agent_eligibility_allowed? && !@ticket.status&.category_done?
       end
 

@@ -71,11 +71,13 @@ module Ticketing
       event = nil
       ApplicationRecord.transaction do
         @ticket.update!(status: target)
-        requeue_agent_phase! if @mode == :rework
+        requeued = requeue_agent_phase! if @mode == :rework
         event = RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
                                     action: "review_rejected",
                                     data: { status: { from: from_status.label, to: target.label },
                                             reason: @reason, mode: @mode.to_s })
+        # CYRA-1135 — the notes leave with this rejection. A hold sends nothing to a machine: its notes wait.
+        ReviewNote.mark_sent!(ticket: @ticket, event:) if requeued
       end
       after_rejection(event)
     end
@@ -136,6 +138,7 @@ module Ticketing
                                     action: "review_rejected",
                                     data: { status: { from: from_status.label, to: target.label },
                                             reason: @reason, mode: @mode.to_s, approval_withdrawn: true })
+        ReviewNote.mark_sent!(ticket: @ticket, event:)
       end
       return error if error
 
@@ -197,19 +200,20 @@ module Ticketing
     # Il budget riparte (`cleared_block`) perché il rifiuto è una persona che dice "rifallo": ripartire
     # con il conteggio già a uno concederebbe un solo tentativo invece dei due dichiarati. È la stessa
     # scrittura che fa Agents::Workflows::Unblock, e sta nella stessa transazione del cambio di stato:
-    # o vale tutto, o niente.
+    # o vale tutto, o niente. Vero quando la fase è davvero tornata in coda (CYRA-1135: le note partono solo allora).
     def requeue_agent_phase!
       workflow = @ticket.agent_workflow
-      return if workflow.nil? || workflow.terminal?
+      return false if workflow.nil? || workflow.terminal?
 
       phase = Agents::Workflow::PHASE_START_COLUMNS.keys.reverse.find do |candidate|
         columns = Agents::Workflow::PHASE_START_COLUMNS.fetch(candidate)
         workflow[columns[:started]].present?
       end
-      return if phase.nil?
+      return false if phase.nil?
 
       workflow.update!(**Agents::Workflow.cleared_block)
       workflow.send_phase_back_to_work!(phase)
+      true
     end
 
     # Destinazione risolta per semantica (category), MAI per code hardcoded: gli status sono

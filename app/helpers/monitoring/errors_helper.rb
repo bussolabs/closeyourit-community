@@ -22,6 +22,16 @@ module Monitoring
     def error_level_label(level) = t("member.monitoring.levels.#{level}", default: level.to_s)
     def error_status_color(status) = STATUS_COLORS.fetch(status.to_s, :gray)
 
+    # CYRA-1143 — per quanto un'occorrenza non ha risposto, in secondi: «8 s», «2,5 s». nil quando la
+    # durata non era valida (assente, negativa, oltre l'ora): nessun numero inventato.
+    def error_hang_duration(event)
+      ms = event&.hang_duration_ms
+      return nil if ms.nil?
+
+      t("member.monitoring.hang.duration_s",
+        seconds: number_with_precision(ms / 1_000.0, precision: 1, strip_insignificant_zeros: true))
+    end
+
     def error_time_ago(time)
       return "—" if time.blank?
 

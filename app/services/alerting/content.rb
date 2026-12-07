@@ -18,6 +18,7 @@ module Alerting
       "uptime_ssl_expiring" => :uptime_ssl_expiring,
       "uptime_slow" => :uptime_slow,
       "cron_missed" => :cron_missed,
+      "cron_failed" => :cron_failed,
       "metric_threshold" => :metric_threshold,
       "measurement_threshold" => :measurement_threshold,
       "log_alert" => :log_alert,
@@ -177,6 +178,19 @@ module Alerting
                                                                 project: monitor.project.name),
             body: I18n.t("alerting.content.cron_missed.#{since ? 'body' : 'body_never'}",
                          interval: monitor.expected_interval_minutes, since: since),
+            url: routes.member_monitoring_cron_monitors_path,
+            project: monitor.project)
+      end
+
+      # CYRA-1257 — il gemello di cron_missed: il lavoro è partito ed è finito male. Il motivo è quello
+      # dell'ultimo check-in fallito, scritto dal lavoro stesso; senza motivo il testo lo dice invece
+      # di lasciare un buco.
+      def cron_failed(_event_type, monitor)
+        reason = monitor.check_ins.status_fail.recent.first&.reason
+        new(title: I18n.t("alerting.content.cron_failed.title", name: monitor.name,
+                                                                project: monitor.project.name),
+            body: I18n.t("alerting.content.cron_failed.#{reason ? 'body' : 'body_no_reason'}",
+                         reason: reason),
             url: routes.member_monitoring_cron_monitors_path,
             project: monitor.project)
       end

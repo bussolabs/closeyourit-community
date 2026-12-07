@@ -1646,6 +1646,41 @@ it:
         title: Collegamenti
       context:
         title: Contesto
+      changes:
+        title: Modifiche consegnate
+        subtitle_manage: "Il codice consegnato dalla macchina. Clicca una riga, o trascina su più righe, per lasciare una nota: parte quando rimandi la consegna all'agente."
+        subtitle_read: "Il codice consegnato dalla macchina, con le note di chi lo ha rivisto."
+        no_delivery: "Non è stato ancora consegnato niente: qui compariranno le modifiche della prima consegna dell'agente."
+        empty: "La consegna non cambia nessun file."
+        truncated: "La consegna è molto grande: qui si vedono al massimo %{files} file e %{lines} righe."
+        open_on_github: "Apri su GitHub"
+        file_omitted: "Le righe di questo file non si vedono qui: è troppo grande o non è testo."
+        loose_notes: "Note su righe non mostrate qui"
+        pick_line: "Scrivi una nota su questa riga"
+        range_one: "Riga %{line}"
+        range_many: "Righe %{from}–%{to}"
+        line_add: "Riga aggiunta"
+        line_del: "Riga tolta"
+        line_ctx: "Riga invariata"
+        errors:
+          no_repository: "Questa consegna non è collegata all'archivio GitHub del progetto."
+          unreachable: "GitHub non risponde: le modifiche non si possono mostrare adesso. Le note restano visibili qui sotto."
+          no_delivery: "Non c'è ancora una consegna su cui scrivere una nota."
+        notes:
+          placeholder: "Cosa va cambiato in queste righe?"
+          hint: "La macchina la legge come materiale da valutare, non come un ordine."
+          save: Salva la nota
+          save_edit: Salva
+          cancel: Annulla
+          edit: Modifica
+          delete: Elimina
+          delete_confirm: "Eliminare questa nota?"
+          created: Nota salvata.
+          updated: "Nota aggiornata: ripartirà quando rimandi la consegna all'agente."
+          deleted: Nota eliminata.
+          pending: da inviare
+          sent: inviata
+          outdated: "scritta su una versione precedente (%{sha})"
       evidence:
         title: Verbale di consegna
         subtitle: "Quello che il sistema ha guardato con i propri occhi. Non si modifica e non fa avanzare niente."
@@ -1820,6 +1855,10 @@ it:
         confirm: Respingi e riporta in lavorazione
         confirm_rework: Rimanda all'agente
         confirm_hold: Ferma per una persona
+        reject_notes:
+          one: "Se la rimandi all'agente, con il motivo parte anche %{count} nota sulle righe."
+          other: "Se la rimandi all'agente, con il motivo partono anche %{count} note sulle righe."
+        reject_notes_link: "Vedi le modifiche"
       vote:
         added: Voto aggiunto.
         removed: Voto rimosso.
@@ -2119,6 +2158,23 @@ it:
           person: Una persona
         unknown_actor: Qualcuno
         manual_reason: "Decisione presa a mano da %{name}."
+        # CYRA-1391 — allowed but not offered: the queue filter that holds it.
+        queue_hold:
+          test_account: "Le macchine non lo prendono: il progetto ha un ambiente di prova ma non un account di prova. Va aggiunto nelle impostazioni del progetto."
+          no_run: "Le macchine non lo prendono: il ticket non ha ancora una lavorazione."
+          machine_working: "Una macchina ci sta lavorando adesso."
+          deferred: "Una macchina l'ha rinviato per poco tempo: torna in coda da solo."
+          run_closed: "Le macchine non lo prendono: la lavorazione è chiusa."
+          stopped: "Le macchine non lo prendono: la lavorazione è ferma e aspetta una risposta tra le richieste."
+          plan_awaiting_approval: "Le macchine non lo prendono: il piano aspetta di essere approvato."
+          step_running: "Un passo della lavorazione è in corso: il prossimo parte quando finisce."
+          plan_without_fence: "Le macchine non lo prendono: il piano approvato non dice su quale archivio lavorare né come si prova il risultato."
+          blocking_question: "Le macchine non lo prendono: c'è una domanda bloccante senza risposta."
+          prerequisite: "Le macchine non lo prendono: aspetta un altro ticket che deve finire prima."
+          production_slot: "Aspetta il suo turno: un altro rilascio in produzione dello stesso progetto è in corso."
+          staging_soak: "È in prova: va in produzione quando finisce l'attesa senza errori nuovi."
+          file_overlap: "Aspetta: un altro lavoro in corso tocca gli stessi file."
+          no_machine: "Le macchine non lo prendono: nessuna macchina lavora su questo progetto."
         closed_run:
           set_aside: "Il ticket è lavorabile, ma le macchine non sono riuscite a finire il lavoro due volte e la lavorazione è chiusa: nessuna macchina la prende. Deve riavviarla un amministratore dalla scheda Automazione."
           # CYRA-1382 — messa da parte dal server ma non chiusa: aspetta tra le richieste.
@@ -2142,6 +2198,7 @@ it:
         detail: Dettaglio
         analysis: Analisi tecnica
         report: Resoconto
+        changes: Modifiche
         automation: Automazione
         questions: Domande
         discussion: Discussione
@@ -3457,6 +3514,16 @@ it:
         unhandled: Non gestiti
       unhandled_badge: Non gestito
       unhandled_badge_tip: "Almeno un crash non gestito: non è stato catturato volontariamente."
+      # CYRA-1143 — «Non risponde», mai «Bloccato»: quella parola è già di un lavoro fermo (glossario).
+      filter_kind: Tipo
+      label_kind: Tipo
+      kind:
+        error: Errore
+        hang: Non risponde
+      hang:
+        badge_tip: "L'app non è caduta: l'interfaccia è rimasta ferma e non rispondeva."
+        label_duration: Non ha risposto per
+        duration_s: "%{seconds} s"
       no_match: Nessun errore corrisponde ai filtri.
       # CYRA-883 — the reorganised list.
       list:
