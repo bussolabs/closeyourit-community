@@ -37,26 +37,30 @@
 
       <%# CAMPO — quello che è successo davvero a chi ha aperto il sito. Sta PRIMA del laboratorio
           perché è la domanda che conta: quanto è lento per le persone. %>
-      <section data-test="seo-performance-field">
-        <h2 class="font-display text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("seo.vitals.field") %></h2>
-        <p class="mt-1 text-[12.5px] text-gray-500 dark:text-zinc-400 max-w-3xl"><%= t("seo.vitals.field_explainer") %></p>
-        <div class="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <%= render Ui::SectionComponent.new(title: t("seo.vitals.field"), tag: :section, heading_size: :md,
+            header_padding: :wide, body_class: nil, test_id: "seo-performance-field") do |section| %>
+        <% section.with_subtitle do %>
+          <p class="mt-1 text-[12.5px] text-gray-500 dark:text-zinc-400 max-w-3xl"><%= t("seo.vitals.field_explainer") %></p>
+        <% end %>
+        <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-stone-200 dark:divide-zinc-800">
           <% @runs.each do |strategy, run| %>
             <%= render "member/monitoring/seo_sites/field_panel", strategy: strategy, run: run %>
           <% end %>
         </div>
-      </section>
+      <% end %>
 
       <%# LABORATORIO — un giro di prova, ripetibile: dice perché. %>
-      <section data-test="seo-performance-lab">
-        <h2 class="font-display text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("seo.vitals.lab") %></h2>
-        <p class="mt-1 text-[12.5px] text-gray-500 dark:text-zinc-400 max-w-3xl"><%= t("seo.vitals.lab_explainer") %></p>
-        <div class="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <%= render Ui::SectionComponent.new(title: t("seo.vitals.lab"), tag: :section, heading_size: :md,
+            header_padding: :wide, body_class: nil, test_id: "seo-performance-lab") do |section| %>
+        <% section.with_subtitle do %>
+          <p class="mt-1 text-[12.5px] text-gray-500 dark:text-zinc-400 max-w-3xl"><%= t("seo.vitals.lab_explainer") %></p>
+        <% end %>
+        <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-stone-200 dark:divide-zinc-800">
           <% @runs.each do |strategy, run| %>
             <%= render "member/monitoring/seo_sites/lab_panel", strategy: strategy, run: run %>
           <% end %>
         </div>
-      </section>
+      <% end %>
     <% end %>
   <% end %>
 </div>

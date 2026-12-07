@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.277.4] - 2026-12-07
+
+### Fixed
+
+- **Scheda Prestazioni di un sito in ordine**: le sezioni Campo e Laboratorio stanno ognuna nel proprio pannello, con titolo e spiegazione dentro. Prima titoli e riquadri uscivano dai bordi.
+
 ## [0.277.3] - 2026-12-07
 
 ### Fixed
