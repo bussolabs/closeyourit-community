@@ -309,9 +309,23 @@ module Cli
             return render_environment_forbidden(variable.environment, name: variable.name)
           end
 
-          env = resolve_environment! or return nil
+          env = resolve_environment(environment_ref) || orphaned_environment(environment_ref)
+          env = resolve_environment! if env.nil? # renders R422 and returns nil
+          return nil if env.nil?
+          return render_environment_forbidden(env, name: ref.upcase) unless environment_allowed?(env)
 
           @project.secret_variables.find_by!(environment: env, name: ref.upcase)
+        end
+
+        # CYRA-1400 — an environment the project no longer declares but that still holds secrets of
+        # THIS project. Removal only: such a secret shows in the list, so it must be deletable, while
+        # reads and writes keep requiring a declared environment.
+        def orphaned_environment(ref)
+          ref = ref.to_s.strip
+          return if ref.blank?
+
+          held = ::Types::Environment.where(id: @project.secret_variables.select(:environment_id))
+          (ref.match?(UUID_FORMAT) && held.find_by(id: ref)) || held.find_by(code: ref.downcase)
         end
       end
     end

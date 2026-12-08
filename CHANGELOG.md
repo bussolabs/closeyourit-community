@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.277.7] - 2026-12-08
+
+### Fixed
+
+- **Una chiave rimasta in un ambiente tolto dal progetto si può cancellare**: prima compariva in elenco ma la cancellazione da riga di comando veniva rifiutata, e non c'era modo di toglierla.
+
 ## [0.277.6] - 2026-12-08
 
 ### Fixed

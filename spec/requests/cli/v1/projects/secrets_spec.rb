@@ -171,6 +171,27 @@ RSpec.describe "Cli::V1::Projects::Secrets", type: :request do
       expect(Secrets::Variable.exists?(variable.id)).to be(false)
     end
 
+    # CYRA-1400 — a secret can outlive the declaration of its environment: it stays in the list, so it
+    # must stay deletable by name, or nobody can ever clean it up.
+    it "destroy by name in an environment the project no longer declares → 204" do
+      seed_secret(name: "API_KEY")
+      project.project_environments.find_by!(environment:).destroy!
+
+      delete "/cli/v1/projects/#{project.id}/secrets/API_KEY", params: { confirm: "1", environment: "production" }, headers: headers
+
+      expect(response).to have_http_status(:no_content)
+      expect(project.secret_variables.find_by(name: "API_KEY")).to be_nil
+    end
+
+    it "destroy by name in an undeclared environment that holds no secret of the project → 422" do
+      create(:environment, organization:, code: "staging")
+
+      delete "/cli/v1/projects/#{project.id}/secrets/API_KEY", params: { confirm: "1", environment: "staging" }, headers: headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]["code"]).to eq("R422-SECRET-001")
+    end
+
     it "destroy per NOME senza environment → 422 (input invalido, non 404 secret inesistente)" do
       seed_secret(name: "API_KEY")
       delete "/cli/v1/projects/#{project.id}/secrets/API_KEY", params: { confirm: "1" }, headers: headers
