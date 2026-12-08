@@ -104,4 +104,13 @@ RSpec.describe Seo::Site, type: :model do
 
     expect(site.open_issues_count).to eq(1)
   end
+
+  # CYRA-1401 — pages nullify their issues' page on the way out: with the same check on two pages the
+  # two orphaned rows collide on (site, check, no page) before the site gets to delete them.
+  it "is destroyed with its pages and issues when two pages share the same check" do
+    site = create(:seo_site)
+    2.times { create(:seo_issue, site:, page: create(:seo_page, site:), check_key: "missing_h1") }
+
+    expect { site.destroy! }.to change(Seo::Issue, :count).by(-2).and change(Seo::Page, :count).by(-2)
+  end
 end

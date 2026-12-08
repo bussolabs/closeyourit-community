@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.277.6] - 2026-12-08
+
+### Fixed
+
+- **Cancellare un progetto con un sito SEO funziona anche quando due pagine hanno la stessa segnalazione**: prima la cancellazione si fermava con un errore e il progetto restava al suo posto.
+
 ## [0.277.5] - 2026-12-08
 
 ### Fixed

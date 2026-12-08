@@ -17,9 +17,11 @@ module Seo
 
     has_many :audits, class_name: "Seo::Audit", foreign_key: :site_id, inverse_of: :site,
              dependent: :destroy
-    has_many :pages, class_name: "Seo::Page", foreign_key: :site_id, inverse_of: :site,
-             dependent: :destroy
+    # Issues go before pages (CYRA-1401): a page leaving nullifies the page of its issues, and two
+    # issues of the same check would collide on (site, check, no page) before being deleted.
     has_many :issues, class_name: "Seo::Issue", foreign_key: :site_id, inverse_of: :site,
+             dependent: :destroy
+    has_many :pages, class_name: "Seo::Page", foreign_key: :site_id, inverse_of: :site,
              dependent: :destroy
     has_many :lab_runs, class_name: "Seo::LabRun", foreign_key: :site_id, inverse_of: :site,
              dependent: :destroy
