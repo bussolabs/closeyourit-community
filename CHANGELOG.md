@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.277.5] - 2026-12-08
+
+### Fixed
+
+- **Cancellare un progetto collegato a GitHub funziona anche dopo i rilasci degli agenti**: i numeri di versione del suo repository se ne vanno insieme al progetto. Prima la cancellazione falliva con un errore e il progetto restava. (CYRA-1399)
+
+### Security
+
+- **Libreria websocket-driver aggiornata alla 0.9.2**: chiude due vulnerabilità segnalate (CVE-2026-144293, CVE-2026-144294) che bloccavano il controllo di sicurezza. (CYRA-1399)
+
 ## [0.277.4] - 2026-12-07
 
 ### Fixed

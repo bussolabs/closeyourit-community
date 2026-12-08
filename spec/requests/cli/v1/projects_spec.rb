@@ -373,6 +373,27 @@ RSpec.describe "Cli::V1::Projects", type: :request do
       expect(Projects::Project.exists?(project.id)).to be(false)
     end
 
+    # CYRA-1399 — la catena intera: repository, ticket lavorato da un agente, consegna e numeri di
+    # versione. Il vincolo sui numeri bloccava la cancellazione del repository: 500 e progetto rimasto.
+    it "progetto con repository e rilasci assegnati agli agenti → 204 e non resta nulla" do
+      repository = create(:github_repository, project:)
+      workflow = create(:agent_workflow, ticket: create(:ticket, project:))
+      attempt = create(:agent_attempt, workflow:, phase: "autopilot")
+      candidate = create(:agent_delivery_candidate, workflow:, attempt:, repository:)
+      assigned_version(workflow, "closer_staging", version: "1.2.0-rc.1")
+      assigned_version(workflow, "closer_production", version: "1.2.0", sha: "a" * 40)
+      Agents::ReleaseAssignment.create!(github_repository: repository, execution_phase: "closer_staging",
+                                        version: "1.1.0")
+
+      delete "/cli/v1/projects/#{project.id}", params: { confirm: "1" }, headers: headers
+
+      expect(response).to have_http_status(:no_content)
+      expect(Projects::Project.exists?(project.id)).to be(false)
+      expect(Github::Repository.exists?(repository.id)).to be(false)
+      expect(Agents::ReleaseAssignment.where(github_repository_id: repository.id)).to be_empty
+      expect(Agents::DeliveryCandidate.where(id: candidate.id, repository_id: repository.id)).to be_empty
+    end
+
     it "progetto di un'altra organizzazione → 404 (anti-BOLA)" do
       other = create(:project)
 
