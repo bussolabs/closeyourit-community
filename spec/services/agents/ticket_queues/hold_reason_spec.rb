@@ -56,6 +56,58 @@ RSpec.describe Agents::TicketQueues::HoldReason, type: :service do
     expect(offered_ids).not_to include(ticket.id)
   end
 
+  # CYRA-1402 — triage asked and the round is open: the run waits for an answer, not for a step.
+  def asking_ticket
+    ticket = ready_ticket
+    workflow = ticket.agent_workflow
+    workflow.update!(triage_started_at: Time.current)
+    round = Agents::Clarifications::Ask.call(workflow:, attempt: create(:agent_attempt, workflow:),
+                                             questions: [ "Which way?" ], author: host.service_account).value
+    [ ticket, round ]
+  end
+
+  it "names a triage that waits for the answer to its question" do
+    ticket, round = asking_ticket
+
+    expect(reason(ticket)).to eq(:awaiting_answer)
+    expect(described_class.open_round(ticket.agent_workflow)).to eq(round)
+    expect(round.question_comment).to be_present
+    expect(offered_ids).not_to include(ticket.id)
+  end
+
+  it "stops naming the question once it is answered" do
+    ticket, round = asking_ticket
+    result = Agents::Clarifications::Settle.call(clarification: round, author:, answers: [ "This way." ])
+
+    expect(result).to be_ok
+    expect(described_class.open_round(ticket.reload.agent_workflow)).to be_nil
+    expect(reason(ticket)).to be_nil
+    expect(offered_ids).to include(ticket.id)
+  end
+
+  it "names a step under way when triage started without asking" do
+    ticket = ready_ticket
+    ticket.agent_workflow.update!(triage_started_at: Time.current)
+
+    expect(reason(ticket)).to eq(:step_running)
+  end
+
+  it "lets a stop win over an open question" do
+    ticket, = asking_ticket
+    ticket.agent_workflow.update_columns(blocked_at: Time.current, blocked_phase: "triage", blocked_kind: "agent_blocked", blocked_reason: "Stuck")
+
+    expect(reason(ticket)).to eq(:stopped)
+  end
+
+  it "ignores an old open round once triage is over" do
+    ticket, round = asking_ticket
+    ticket.agent_workflow.update!(triaged_at: Time.current, planned_at: Time.current)
+
+    expect(round.reload.answered_at).to be_nil
+    expect(described_class.open_round(ticket.agent_workflow)).to be_nil
+    expect(reason(ticket)).to eq(:plan_awaiting_approval)
+  end
+
   it "names a run that is stopped" do
     ticket = ready_ticket
     ticket.agent_workflow.update_columns(blocked_at: Time.current, blocked_phase: "triage", blocked_kind: "agent_blocked", blocked_reason: "Stuck")

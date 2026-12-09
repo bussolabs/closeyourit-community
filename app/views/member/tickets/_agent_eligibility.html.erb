@@ -38,6 +38,14 @@
     <% if hold %>
       <p class="rounded-md border border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-800 px-3 py-2 text-[12px] text-gray-700 dark:text-zinc-300" data-test="agent-eligibility-queue-hold">
         <%= t("member.tickets.agent_eligibility.queue_hold.#{hold}") %>
+        <%# CYRA-1402 — the question's comment lives on the Discussion tab; same link for every viewer. %>
+        <% question_comment = hold == :awaiting_answer && Agents::TicketQueues::HoldReason.open_round(workflow)&.question_comment %>
+        <% if question_comment %>
+          <%= link_to t("member.tickets.agent_eligibility.queue_hold.question_link"),
+                      member_ticket_path(ticket, tab: "discussion", anchor: dom_id(question_comment)),
+                      class: "font-medium text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-2",
+                      data: { test: "agent-eligibility-queue-hold-question" } %>
+        <% end %>
       </p>
     <% end %>
   <% end %>

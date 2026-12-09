@@ -2108,6 +2108,8 @@ en:
           stopped: "Machines do not take it: the run is stopped and waits for an answer among the requests."
           plan_awaiting_approval: "Machines do not take it: the plan waits to be approved."
           step_running: "A step of the run is under way: the next one starts when it ends."
+          awaiting_answer: "Machines do not take it: triage waits for the answer to a question."
+          question_link: "Go to the question"
           plan_without_fence: "Machines do not take it: the approved plan does not say which repository to work on or how the result is proven."
           blocking_question: "Machines do not take it: a blocking question has no answer."
           prerequisite: "Machines do not take it: it waits for another ticket to finish first."

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.277.8] - 2026-12-09
+
+### Fixed
+
+- **La scheda del ticket dice quando la lavorazione aspetta la tua risposta**: se lo smistamento ha fatto una domanda e nessuno ha ancora risposto, la scheda lo scrive e porta alla domanda. Prima diceva che un passo era in corso. ([Ticket](/member/tickets))
+
 ## [0.277.7] - 2026-12-08
 
 ### Fixed

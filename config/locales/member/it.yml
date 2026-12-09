@@ -2168,6 +2168,8 @@ it:
           stopped: "Le macchine non lo prendono: la lavorazione è ferma e aspetta una risposta tra le richieste."
           plan_awaiting_approval: "Le macchine non lo prendono: il piano aspetta di essere approvato."
           step_running: "Un passo della lavorazione è in corso: il prossimo parte quando finisce."
+          awaiting_answer: "Le macchine non lo prendono: lo smistamento aspetta la risposta a una domanda."
+          question_link: "Vai alla domanda"
           plan_without_fence: "Le macchine non lo prendono: il piano approvato non dice su quale archivio lavorare né come si prova il risultato."
           blocking_question: "Le macchine non lo prendono: c'è una domanda bloccante senza risposta."
           prerequisite: "Le macchine non lo prendono: aspetta un altro ticket che deve finire prima."
