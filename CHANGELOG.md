@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.277.11] - 2026-12-10
+
+### Fixed
+
+- **Gli aggiornamenti automatici delle librerie tornano verdi**: il controllo dei contratti non gira più sulle proposte di aggiornamento automatico, che non toccano mai i contratti. Sulle altre proposte, dopo ogni unione e nel giro giornaliero continua a girare come prima.
+
 ## [0.277.9] - 2026-12-10
 
 ### Security
