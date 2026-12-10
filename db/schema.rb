@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_100002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -854,6 +854,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_100002) do
     t.datetime "release_watch_alerted_at"
     t.datetime "release_watch_closed_at"
     t.datetime "set_aside_at"
+    t.string "set_aside_automator_version"
     t.index ["approved_by_id"], name: "index_agents_workflows_on_approved_by_id"
     t.index ["autopilot_approved_by_id"], name: "index_agents_workflows_on_autopilot_approved_by_id"
     t.index ["autopilot_by_agent_id"], name: "index_agents_workflows_on_autopilot_by_agent_id"

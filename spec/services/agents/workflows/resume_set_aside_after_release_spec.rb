@@ -75,4 +75,51 @@ RSpec.describe Agents::Workflows::ResumeSetAsideAfterRelease do
 
     expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
   end
+
+  # CYRA-1403 — the fix a run waits for often ships in the machines, not in its project.
+  describe "after the machines were updated" do
+    def machine_on(version, organization: self.organization)
+      create(:agent_host, organization:, automator_version: version)
+    end
+
+    it "starts over a delivery set aside on an older automator" do
+      ticket = held_ticket
+      ticket.agent_workflow.update!(set_aside_automator_version: "0.71.2")
+      machine_on("0.71.3")
+
+      described_class.call
+
+      expect(ticket.events.where(action: "workflow_resumed_automatically").count).to eq(1)
+    end
+
+    it "waits while no machine runs a newer automator" do
+      ticket = held_ticket
+      ticket.agent_workflow.update!(set_aside_automator_version: "0.71.3")
+      machine_on("0.71.3")
+
+      expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
+    end
+
+    it "starts over a run set aside before the version was recorded" do
+      ticket = held_ticket
+      machine_on("0.71.3")
+
+      expect { described_class.call }.to(change { ticket.reload.agent_workflow.id })
+    end
+
+    it "does not count the machines of another organization" do
+      ticket = held_ticket
+      ticket.agent_workflow.update!(set_aside_automator_version: "0.71.2")
+      machine_on("0.71.3", organization: create(:organization))
+
+      expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
+    end
+
+    it "leaves a run set aside on its plan" do
+      ticket = held_ticket(phase: "planner")
+      machine_on("0.71.3")
+
+      expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
+    end
+  end
 end

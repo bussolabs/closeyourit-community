@@ -314,7 +314,7 @@ module Agents
       # sblocco — un giro concesso che non è un giro.
       { blocked_at: nil, blocked_phase: nil, blocked_reason: nil, blocked_kind: nil,
         unreachable_count: 0, review_budget_from: now,
-        set_aside_at: nil } # CYRA-1382: a run back at work is no longer set aside.
+        set_aside_at: nil, set_aside_automator_version: nil } # CYRA-1382: a run back at work is no longer set aside.
     end
 
     # CYRA-1069, CYRA-1154 — main moved and the delivered branch no longer merges: the autopilot delivers

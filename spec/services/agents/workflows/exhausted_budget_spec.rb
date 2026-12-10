@@ -113,6 +113,20 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
       expect(described_class.held?(workflow)).to be(true)
     end
 
+    # CYRA-1403 — the machines' version at the set-aside: a newer one may carry the fix the run waited for.
+    it "records the newest automator version the organization's machines run" do
+      create(:agent_host, organization:, automator_version: "1.2.0")
+      create(:agent_host, organization:, automator_version: "1.10.0")
+      create(:agent_host, :revoked, organization:, automator_version: "9.0.0")
+      create(:agent_host, automator_version: "5.0.0")
+      attempt_on("codex")
+      stop!
+
+      described_class.call(workflow:)
+
+      expect(workflow.reload.set_aside_automator_version).to eq("1.10.0")
+    end
+
     # AC-1 — the true reason of the last try is the one the stop already had.
     it "keeps the stop it had, with its reason" do
       attempt_on("codex")

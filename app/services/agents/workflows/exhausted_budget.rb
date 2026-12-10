@@ -185,7 +185,8 @@ module Agents
       # behind would keep the ticket body locked (Agents::Workflow#work_in_progress?). Never a person's.
       def hold_the_run!
         Block.call(workflow: @workflow, phase: "planner", kind: "revisions_exhausted", reason: REVISIONS_REASON)
-        @workflow.update!(set_aside_at: Time.current)
+        @workflow.update!(set_aside_at: Time.current,
+                          set_aside_automator_version: Agents::Host.newest_automator_version(@ticket.project.organization_id))
         lease = @ticket.agent_lease
         lease.destroy! if lease && !lease.human?
       end

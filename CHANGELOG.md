@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.277.9] - 2026-12-10
+
+### Security
+
+- **Comunicazioni in tempo reale più protette**: aggiornato il componente di chat, presenze e aggiornamenti in pagina per correggere due difetti che potevano esaurire la memoria del server.
+
+## [0.277.9-beta.1] - 2026-12-09
+
+### Fixed
+
+- **Un lavoro messo da parte riparte quando le macchine si aggiornano**: prima ripartiva solo con un nuovo rilascio del suo progetto. Ora riparte anche quando le macchine passano a una versione più recente, perché spesso la correzione che aspettava arriva lì.
+
 ## [0.277.8] - 2026-12-09
 
 ### Fixed

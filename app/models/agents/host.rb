@@ -96,6 +96,12 @@ module Agents
 
     scope :active, -> { where(revoked_at: nil) }
 
+    # CYRA-1403 — the newest automator among the organization's machines, or nil when none declares one.
+    def self.newest_automator_version(organization_id)
+      active.where(organization_id:).pluck(:automator_version)
+            .filter_map { |raw| Gem::Version.new(raw) if Gem::Version.correct?(raw) }.max&.to_s
+    end
+
     def revoked? = revoked_at.present?
 
     def follows_organization? = work_engine.nil? && supporter.nil?
