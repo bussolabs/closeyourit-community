@@ -7784,6 +7784,81 @@
       ]
     },
     {
+      "id": "cow_flow_slack_ticket",
+      "name": "Creare un ticket da una conversazione Slack",
+      "level": 2,
+      "parent": "area_coworkers",
+      "kind": "flow",
+      "summary": "Dal menu di un messaggio Slack si crea un ticket con la conversazione, entro un confine preciso: i messaggi altrui solo da un canale pubblico dell'azienda, o da un suo canale privato se il progetto lo legge solo chi crea il ticket. Il progetto si riconosce o si sceglie con dei pulsanti, e il link al ticket torna nel filo.",
+      "files": [
+        "app/controllers/slack/interactions_controller.rb",
+        "app/jobs/coworkers/slack_interaction_job.rb",
+        "app/services/coworkers/slack_conversation.rb",
+        "app/services/coworkers/slack_project_match.rb",
+        "app/services/coworkers/slack_ticket.rb"
+      ]
+    },
+    {
+      "id": "cow_st_receive",
+      "name": "Arriva l'azione",
+      "level": 3,
+      "parent": "cow_flow_slack_ticket",
+      "kind": "step",
+      "summary": "Si controlla la firma di Slack e l'azione o il clic si lavora in background.",
+      "files": [
+        "app/controllers/slack/interactions_controller.rb",
+        "app/services/coworkers/slack.rb"
+      ]
+    },
+    {
+      "id": "cow_st_person",
+      "name": "Si riconosce chi crea il ticket",
+      "level": 3,
+      "parent": "cow_flow_slack_ticket",
+      "kind": "step",
+      "summary": "Chi non è collegato riceve, solo lui, il modo per collegarsi. Chi non è più membro, o ha l'organizzazione sospesa, riceve un avviso e nessun ticket.",
+      "files": [
+        "app/jobs/coworkers/slack_interaction_job.rb",
+        "app/models/coworkers/slack_link.rb"
+      ]
+    },
+    {
+      "id": "cow_st_project",
+      "name": "Si riconosce il progetto",
+      "level": 3,
+      "parent": "cow_flow_slack_ticket",
+      "kind": "step",
+      "summary": "Si cercano link ai repository, poi chiavi e nomi nel testo copiato, solo tra i progetti che la persona vede. Se il progetto è incerto si sceglie con pulsanti visibili solo a lei: portano un riferimento firmato, mai il testo, e al clic si ricontrolla l'accesso e si rilegge la conversazione.",
+      "files": [
+        "app/services/coworkers/slack_project_match.rb",
+        "app/jobs/coworkers/slack_interaction_job.rb"
+      ]
+    },
+    {
+      "id": "cow_st_conversation",
+      "name": "Si legge la conversazione entro il confine",
+      "level": 3,
+      "parent": "cow_flow_slack_ticket",
+      "kind": "step",
+      "summary": "Si chiede a Slack il tipo di conversazione e si legge tutto il filo, pagina per pagina. I messaggi altrui si copiano da un canale pubblico non condiviso con altre aziende, e da un canale privato dell'azienda solo se il progetto scelto lo legge soltanto chi crea il ticket; altrove, o se Slack non risponde, solo quelli di chi crea il ticket. Al massimo 20: il primo, quello scelto e i più recenti, senza i messaggi delle app. Una riga dice quanti mancano e perché.",
+      "files": [
+        "app/services/coworkers/slack_conversation.rb",
+        "app/services/coworkers/slack.rb"
+      ]
+    },
+    {
+      "id": "cow_st_create",
+      "name": "Nasce il ticket e il link torna nel filo",
+      "level": 3,
+      "parent": "cow_flow_slack_ticket",
+      "kind": "step",
+      "summary": "Il ticket nasce come un bug con provenienza Slack, che non vale come testo della squadra e aspetta sempre una persona. Il bot scrive il link nel filo, o solo alla persona se non è nella conversazione, e le manda un riepilogo privato.",
+      "files": [
+        "app/services/coworkers/slack_ticket.rb",
+        "app/services/ticketing/create_ticket.rb"
+      ]
+    },
+    {
       "id": "cow_job_tick",
       "name": "Compiti programmati e controlli",
       "level": 2,
@@ -9126,9 +9201,10 @@
       "level": 2,
       "parent": "area_notifications",
       "kind": "flow",
-      "summary": "Slack avvisa quando qualcuno scrive ai Puck. Si controlla la firma e il lavoro passa in coda, perché Slack vuole risposta in tre secondi.",
+      "summary": "Slack avvisa quando qualcuno scrive ai Puck o usa un'azione su un messaggio. Si controlla la firma e il lavoro passa in coda, perché Slack vuole risposta in tre secondi.",
       "files": [
-        "app/controllers/slack/events_controller.rb"
+        "app/controllers/slack/events_controller.rb",
+        "app/controllers/slack/interactions_controller.rb"
       ]
     },
     {
@@ -15308,6 +15384,28 @@
       "from": "channels",
       "to": "cow_sl_receive",
       "label": "messaggio Slack"
+    },
+    {
+      "from": "channels",
+      "to": "cow_st_receive",
+      "label": "azione su un messaggio Slack"
+    },
+    {
+      "from": "cow_st_receive",
+      "to": "cow_st_person"
+    },
+    {
+      "from": "cow_st_person",
+      "to": "cow_st_project"
+    },
+    {
+      "from": "cow_st_project",
+      "to": "cow_st_create"
+    },
+    {
+      "from": "cow_st_create",
+      "to": "area_tickets",
+      "label": "nuovo ticket"
     },
     {
       "from": "cow_ap_proposal",

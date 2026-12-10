@@ -17,11 +17,13 @@ RSpec.describe "Member::Guides Slack alerts", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('data-test="member-guide-slack-alerts"')
-    %w[what app channel people buttons].each do |section|
+    %w[what app channel people buttons tickets].each do |section|
       expect(response.body).to include(ERB::Util.html_escape(I18n.t("member.guides.slack_alerts.#{section}_title")))
     end
     text = Nokogiri::HTML(response.body).text
     expect(text).to include("chat:write", "/slack/interactions")
+    # CYRA-1157 — the message shortcut and the read permissions it needs.
+    expect(text).to include("create_ticket", "channels:history", "groups:read", "SLACK_USER_TOKEN")
   end
 
   it "is reached from the delivery channels page" do

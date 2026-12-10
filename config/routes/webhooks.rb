@@ -14,5 +14,5 @@ post "github/webhook" => "github/webhooks#create", as: :github_webhook
 # Events of the Puckies' Slack app (CYRA-1019): the gate is the X-Slack-Signature over the raw body.
 post "slack/events" => "slack/events#create", as: :slack_events
 
-# Button clicks on the alerts posted by the same Slack app (CYRA-1156): same signature gate.
+# Message shortcuts, project choices and alert buttons share the signature gate (CYRA-1157, CYRA-1156).
 post "slack/interactions" => "slack/interactions#create", as: :slack_interactions

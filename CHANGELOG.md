@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.278.0] - 2026-12-10
+
+### Added
+
+- **Ticket da una conversazione Slack**: dal menu di un messaggio scegli «Crea ticket CloseYourIt» e il ticket nasce con la conversazione, fino a 20 messaggi. Da un canale privato letto da altre persone si copiano solo i tuoi messaggi. Il progetto si riconosce dal link al repository o dal nome; se è incerto lo scegli con dei pulsanti. ([Guida](/member/guides/slack-alerts))
+
 ## [0.277.11] - 2026-12-10
 
 ### Fixed

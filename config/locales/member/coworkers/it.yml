@@ -347,7 +347,30 @@
           "busy": "Il Puck è occupato o il tetto del mese è raggiunto. Riprova tra poco.",
           "title": "Slack",
           "intro": "Per scrivere ai tuoi Puckies da Slack, manda al bot questo messaggio entro 15 minuti:",
-          "code": "link %{code}"
+          "code": "link %{code}",
+          "ticket": {
+            "link_first": "Per creare ticket da Slack collega prima il tuo account: su CloseYourIt, in Coworkers › Regole, copia il codice e scrivi al bot «link <codice>».",
+            "not_member": "Non fai più parte dell'organizzazione collegata a Slack: nessun ticket creato.",
+            "no_projects": "Non vedi nessun progetto in cui aprire il ticket.",
+            "pick": "In quale progetto apro il ticket?",
+            "project_gone": "Non vedi più quel progetto: nessun ticket creato.",
+            "failed": "Il ticket non è stato creato: %{error}",
+            "created": "Ticket creato: <%{url}|%{code} · %{title}>",
+            "untitled": "Conversazione da Slack",
+            "source": "Dalla conversazione Slack: %{url}",
+            "missing": "Messaggi non copiati: %{reasons}.",
+            "missing_limit": "%{count} oltre il limite di 20 messaggi",
+            "missing_others": "%{count} scritti da altre persone, perché la conversazione non è un canale pubblico",
+            "missing_readers": "%{count} scritti da altre persone, perché il canale è privato e il progetto lo leggono anche altri",
+            "missing_unverified": "%{count} scritti da altre persone, perché Slack non ha detto se la conversazione è pubblica",
+            "missing_length": "%{count} risposte più vecchie, per stare nella lunghezza del ticket",
+            "missing_cut": "la fine di %{count} messaggi troppo lunghi, per stare nella lunghezza del ticket",
+            "missing_unread": "il resto del filo non si è potuto leggere",
+            "nothing": "Nessun ticket creato: non c'è niente da copiare. Fuori dai canali pubblici nel ticket vanno solo i tuoi messaggi, salvo un canale privato con un progetto che leggi solo tu.",
+            "unreadable": "Non ho potuto leggere la conversazione (%{error}): aggiungi l'app alla conversazione e controlla i suoi permessi di lettura, come spiega la guida Slack.",
+            "unverified": "Slack non ha detto che conversazione è (%{error}): ho copiato solo i tuoi messaggi. Dai all'app i permessi di lettura dei canali elencati nella guida Slack.",
+            "not_in_thread": "Non ho potuto scrivere il link nella conversazione: l'app non ne fa parte."
+          }
         },
         "call": {
           "toggle": "Chiama il Puck",

@@ -70,3 +70,54 @@ RSpec.describe "Slack interactions", type: :request do
     expect(Coworkers::Slack).to have_received(:update).once
   end
 end
+
+RSpec.describe "Slack message shortcuts and buttons (CYRA-1157)", type: :request do
+  let(:signing_secret) { "slack-test-secret" }
+  let(:payload) { { type: "message_action", callback_id: "create_ticket", trigger_id: "13.1", team: { id: "T1" }, user: { id: "U1" }, token: "legacy" } }
+
+  before do
+    allow(ENV).to receive(:[]).and_call_original
+    allow(ENV).to receive(:[]).with("SLACK_SIGNING_SECRET").and_return(signing_secret)
+    allow(Coworkers::SlackInteractionJob).to receive(:perform_later)
+  end
+
+  def deliver(body, timestamp: Time.current.to_i, secret: signing_secret)
+    signature = "v0=" + OpenSSL::HMAC.hexdigest("SHA256", secret, "v0:#{timestamp}:#{body}")
+    post "/slack/interactions", params: body, headers: { "Content-Type" => "application/x-www-form-urlencoded",
+                                                         "X-Slack-Request-Timestamp" => timestamp.to_s, "X-Slack-Signature" => signature }
+  end
+
+  it "queues a signed action with only the fields it needs" do
+    deliver(URI.encode_www_form(payload: payload.to_json))
+    expect(response).to have_http_status(:ok)
+    expect(Coworkers::SlackInteractionJob).to have_received(:perform_later)
+      .with("type" => "message_action", "callback_id" => "create_ticket", "trigger_id" => "13.1", "team" => { "id" => "T1" },
+            "user" => { "id" => "U1" })
+  end
+
+  it "routes project buttons to ticket creation without queueing an alert action" do
+    allow(Alerting::SlackActionJob).to receive(:perform_later)
+    choice = { type: "block_actions", actions: [ { action_id: "ticket_project:p1", value: "signed-choice" } ] }
+    deliver(URI.encode_www_form(payload: choice.to_json))
+
+    expect(response).to have_http_status(:ok)
+    expect(Coworkers::SlackInteractionJob).to have_received(:perform_later).with(choice.deep_stringify_keys)
+    expect(Alerting::SlackActionJob).not_to have_received(:perform_later)
+  end
+
+  it "refuses a bad signature or an old timestamp and queues nothing" do
+    deliver(URI.encode_www_form(payload: payload.to_json), secret: "wrong")
+    expect(response).to have_http_status(:not_found)
+    deliver(URI.encode_www_form(payload: payload.to_json), timestamp: 1.hour.ago.to_i)
+    expect(response).to have_http_status(:not_found)
+    expect(Coworkers::SlackInteractionJob).not_to have_received(:perform_later)
+  end
+
+  it "answers a signed body that is not an action without queueing it" do
+    deliver(URI.encode_www_form(payload: "not json"))
+    expect(response).to have_http_status(:ok)
+    deliver("other=1")
+    expect(response).to have_http_status(:ok)
+    expect(Coworkers::SlackInteractionJob).not_to have_received(:perform_later)
+  end
+end

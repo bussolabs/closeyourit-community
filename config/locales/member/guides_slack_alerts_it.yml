@@ -35,3 +35,11 @@ it:
         buttons_b2: "Silenzia 1 ora: zittisce tutta la regola, non solo quell'avviso, come dalla pagina delle regole. Serve il permesso di gestire gli avvisi."
         buttons_b3: "Apri ticket: per errori, rallentamenti, log, vulnerabilità e controlli SEO crea il ticket, una volta sola. Per gli altri avvisi il pulsante apre la pagina."
         buttons_b4: Il messaggio si aggiorna sempre con l'ultimo stato, anche se due persone cliccano quasi insieme.
+        tickets_title: Ticket da un messaggio Slack
+        tickets_intro: "Dal menu di un messaggio Slack, «Crea ticket CloseYourIt» apre un ticket con la conversazione. Chi amministra Slack attiva l'azione una volta."
+        tickets_b1: "In «Interactivity & Shortcuts» aggiungi una scorciatoia «On messages» chiamata «Crea ticket CloseYourIt», con callback ID create_ticket. L'indirizzo è lo stesso dei pulsanti."
+        tickets_b2: "In «OAuth & Permissions» aggiungi commands, channels:read, groups:read, im:read, mpim:read per sapere il tipo di conversazione, e channels:history, groups:history, im:history, mpim:history per leggere il filo. Poi reinstalla l'app."
+        tickets_b3: "Da un canale pubblico dell'azienda il ticket copia i messaggi di tutti. Da un canale privato copia solo i tuoi se il progetto lo leggono anche altri, quelli di tutti se lo leggi solo tu. Da un messaggio diretto o da un canale condiviso con altre aziende, solo i tuoi. Se Slack non dice il tipo, solo i tuoi."
+        tickets_b4: "Si copiano al massimo 20 messaggi del filo: il primo, quello scelto e i più recenti. I messaggi delle app restano fuori, e una riga in fondo al ticket dice quanti mancano e perché."
+        tickets_b5: "Il progetto si riconosce da link ai repository, sigle e nomi tra i progetti che vedi. Se è incerto lo scegli con pulsanti che vedi solo tu: ogni clic ricontrolla il tuo accesso."
+        tickets_b6: "Invita l'app nella conversazione con /invite: legge il filo con i permessi del proprio bot, solo dove ne fa parte. Se Slack rifiuta al bot la lettura del filo, la legge il token utente facoltativo SLACK_USER_TOKEN (scope channels:history, groups:history), sempre solo dove l'app è invitata. Il link al ticket torna nel filo. Senza l'app si copia solo il messaggio scelto, il link arriva solo a te e la risposta privata dice cosa manca."

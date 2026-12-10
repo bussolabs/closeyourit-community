@@ -15,7 +15,8 @@
        [ "app", %w[app_b1 app_b2 app_b3 app_b4] ],
        [ "channel", %w[channel_b1 channel_b2 channel_b3] ],
        [ "people", %w[people_b1 people_b2 people_b3] ],
-       [ "buttons", %w[buttons_b1 buttons_b2 buttons_b3 buttons_b4] ] ].each do |section, bullets| %>
+       [ "buttons", %w[buttons_b1 buttons_b2 buttons_b3 buttons_b4] ],
+       [ "tickets", %w[tickets_b1 tickets_b2 tickets_b3 tickets_b4 tickets_b5 tickets_b6] ] ].each do |section, bullets| %>
     <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" id="<%= section %>">
       <div class="px-4 py-3 border-b border-stone-200 dark:border-zinc-800">
         <h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.guides.slack_alerts.#{section}_title") %></h2>

@@ -213,7 +213,7 @@ class Rack::Attack
   # sondano /telegram/webhook con secret errato).
   # CYRA-1019 — the Puckies' Slack app: signed by Slack, but nobody may hammer the endpoint.
   throttle("slack_events/ip", limit: 120, period: 1.minute) do |req|
-    req.ip if req.post? && req.path == "/slack/events"
+    req.ip if req.post? && %w[/slack/events /slack/interactions].include?(req.path)
   end
 
   # CYRA-1156 — the button clicks of the Slack alerts: same app, same limit.

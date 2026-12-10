@@ -35,3 +35,11 @@ en:
         buttons_b2: "Mute 1 hour: silences the whole rule, not only that alert, as from the rules page. It needs the permission to manage alerts."
         buttons_b3: "Open ticket: for errors, slowdowns, logs, vulnerabilities and SEO checks it creates the ticket, only once. For other alerts the button opens the page."
         buttons_b4: The message always shows the latest state, even when two people click almost together.
+        tickets_title: Tickets from a Slack message
+        tickets_intro: "From the menu of a Slack message, «Create CloseYourIt ticket» opens a ticket with the conversation. Whoever manages Slack turns the action on once."
+        tickets_b1: "In «Interactivity & Shortcuts» add a shortcut «On messages» named «Create CloseYourIt ticket», with the callback ID create_ticket. The address is the same as the buttons."
+        tickets_b2: "In «OAuth & Permissions» add commands, channels:read, groups:read, im:read, mpim:read to know the kind of conversation, and channels:history, groups:history, im:history, mpim:history to read the thread. Then reinstall the app."
+        tickets_b3: "From a public channel of the company the ticket copies everyone's messages. From a private channel it copies only yours when other people read the project, everyone's when only you read it. From a direct message or a channel shared with other companies, only yours. When Slack does not say the kind, only yours."
+        tickets_b4: "At most 20 messages of the thread are copied: the first, the chosen one and the most recent. App messages stay out, and a line at the end of the ticket says how many are missing and why."
+        tickets_b5: "The project comes from repository links, keys and names among the projects you see. If it is uncertain, buttons only you see let you choose: each click checks your access again."
+        tickets_b6: "Invite the app to the conversation with /invite: it reads the thread with its own bot permissions, only where it is a member. Should Slack refuse the bot the thread, the optional user token SLACK_USER_TOKEN (scopes channels:history, groups:history) reads it, still only where the app is invited. The link to the ticket goes back in the thread. Without the app, only the chosen message is copied, the link reaches only you and the private reply says what is missing."

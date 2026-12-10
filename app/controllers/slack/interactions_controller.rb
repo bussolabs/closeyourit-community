@@ -1,5 +1,5 @@
 module Slack
-  # Button clicks on the alerts posted by the Slack app (CYRA-1156). Same gate as the events: Slack's
+  # Ticket shortcuts and alert buttons share the events gate (CYRA-1157, CYRA-1156): Slack's
   # signature over the raw body; the work runs in a job because Slack wants an answer within three seconds.
   class InteractionsController < ActionController::API
     def create
@@ -8,14 +8,27 @@ module Slack
                                             signature: request.headers["X-Slack-Signature"], body: body)
       return head :not_found unless verified
 
-      click = click_from(JSON.parse(Rack::Utils.parse_query(body)["payload"].to_s))
-      Alerting::SlackActionJob.perform_later(click) if click
+      payload = JSON.parse(Rack::Utils.parse_query(body)["payload"].to_s)
+      return head :ok unless payload.is_a?(Hash)
+
+      if (click = click_from(payload))
+        Alerting::SlackActionJob.perform_later(click)
+      elsif ticket_action?(payload)
+        Coworkers::SlackInteractionJob.perform_later(payload.slice(*Coworkers::SlackInteractionJob::KEYS))
+      end
       head :ok
     rescue JSON::ParserError
       head :ok
     end
 
     private
+
+    def ticket_action?(payload)
+      return payload["callback_id"] == Coworkers::SlackInteractionJob::CALLBACK if payload["type"] == "message_action"
+      return false unless payload["type"] == "block_actions"
+
+      Array(payload["actions"]).any? { |action| action["action_id"].to_s.start_with?("#{Coworkers::SlackInteractionJob::PICK}:") }
+    end
 
     # Only our three buttons: the link buttons open a page in the browser and need nothing from us.
     def click_from(payload)

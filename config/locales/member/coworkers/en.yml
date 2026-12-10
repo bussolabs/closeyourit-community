@@ -347,7 +347,30 @@
           "busy": "The Puck is busy or the monthly ceiling is reached. Try again soon.",
           "title": "Slack",
           "intro": "To write to your Puckies from Slack, send the bot this message within 15 minutes:",
-          "code": "link %{code}"
+          "code": "link %{code}",
+          "ticket": {
+            "link_first": "To create tickets from Slack, link your account first: on CloseYourIt, in Coworkers › Rules, copy the code and send the bot «link <code>».",
+            "not_member": "You are no longer part of the organization linked to Slack: no ticket was created.",
+            "no_projects": "You see no project to open the ticket in.",
+            "pick": "Which project should the ticket go to?",
+            "project_gone": "You no longer see that project: no ticket was created.",
+            "failed": "The ticket was not created: %{error}",
+            "created": "Ticket created: <%{url}|%{code} · %{title}>",
+            "untitled": "Conversation from Slack",
+            "source": "From the Slack conversation: %{url}",
+            "missing": "Messages not copied: %{reasons}.",
+            "missing_limit": "%{count} beyond the limit of 20 messages",
+            "missing_others": "%{count} written by other people, because the conversation is not a public channel",
+            "missing_readers": "%{count} written by other people, because the channel is private and other people read the project",
+            "missing_unverified": "%{count} written by other people, because Slack did not say whether the conversation is public",
+            "missing_length": "%{count} older replies, to fit the length of a ticket",
+            "missing_cut": "the end of %{count} messages too long, to fit the length of a ticket",
+            "missing_unread": "the rest of the thread could not be read",
+            "nothing": "No ticket was created: there is nothing to copy. Outside public channels only your own messages go into the ticket, unless the channel is private and only you read the project.",
+            "unreadable": "I could not read the conversation (%{error}): add the app to the conversation and check its read permissions, as the Slack guide explains.",
+            "unverified": "Slack did not say which conversation this is (%{error}): only your own messages were copied. Give the app the channel read permissions listed in the Slack guide.",
+            "not_in_thread": "I could not write the link in the conversation: the app is not in it."
+          }
         },
         "call": {
           "toggle": "Call the Puck",
