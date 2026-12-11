@@ -4,12 +4,12 @@ module Agents
   module Workflows
     # CYRA-1395 — a release of the project newer than the set-aside may carry the fix the run was waiting for (a gem,
     # a scanner, the CI): its delivery starts over. A plan does not change with a release, so planner stops stay.
-    # CYRA-1403 — so may a newer automator on the organization's machines: the fix often ships there.
+    # CYRA-1403 — so may a newer automator on the organization's machines: the fix often ships there, planner included.
     # The per-ticket cap of ResumeSetAside keeps a run that always fails from looping.
     class ResumeSetAsideAfterRelease < ApplicationService
       def call
         set_aside.find_each do |ticket|
-          next unless released_since?(ticket) || machines_updated_since?(ticket)
+          next unless (released_since?(ticket) && !on_plan?(ticket)) || machines_updated_since?(ticket)
 
           ResumeSetAside.call(ticket:, by_server: true)
         end
@@ -21,7 +21,11 @@ module Agents
       def set_aside
         Ticketing::Ticket.joins(:agent_workflow).includes(:agent_workflow, :project)
           .merge(Agents::Workflow.where(cancelled_at: nil, completed_at: nil)
-                                 .where.not(set_aside_at: nil).where.not(blocked_phase: "planner"))
+                                 .where.not(set_aside_at: nil))
+      end
+
+      def on_plan?(ticket)
+        ticket.agent_workflow.blocked_phase == "planner"
       end
 
       def released_since?(ticket)

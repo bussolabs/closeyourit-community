@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.278.2] - 2026-12-11
+
+### Security
+
+- **Libreria degli indirizzi aggiornata**: `addressable` passa alla 2.10.0, che chiude le falle pubblicate il 10 dicembre.
+
+## [0.278.1] - 2026-12-10
+
+### Fixed
+
+- **Ripartono anche i piani messi da parte**: quando le macchine passano a una versione più recente, riparte da solo anche un lavoro fermo sul piano. Resta il limite di due ripartenze automatiche per ticket.
+
 ## [0.278.0] - 2026-12-10
 
 ### Added

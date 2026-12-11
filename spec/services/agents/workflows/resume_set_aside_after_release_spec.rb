@@ -115,9 +115,19 @@ RSpec.describe Agents::Workflows::ResumeSetAsideAfterRelease do
       expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
     end
 
-    it "leaves a run set aside on its plan" do
+    it "starts over a run set aside on its plan: the planner runs in the machines" do
       ticket = held_ticket(phase: "planner")
+      ticket.agent_workflow.update!(set_aside_automator_version: "0.71.2")
       machine_on("0.71.3")
+
+      expect { described_class.call }.to(change { ticket.reload.agent_workflow.id })
+    end
+
+    it "leaves a run set aside on its plan when only the project released" do
+      ticket = held_ticket(phase: "planner")
+      ticket.agent_workflow.update!(set_aside_automator_version: "0.71.3")
+      machine_on("0.71.3")
+      release!
 
       expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
     end
