@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -516,11 +516,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.string "run_id", null: false
     t.uuid "ticket_id", null: false
     t.datetime "updated_at", null: false
+    t.datetime "pause_requested_at"
+    t.uuid "pause_requested_by_id"
+    t.datetime "stop_requested_at"
+    t.uuid "stop_requested_by_id"
     t.index ["account_id"], name: "index_agents_leases_on_account_id"
     t.index ["host_id", "expires_at"], name: "index_agents_leases_on_host_id_and_expires_at"
     t.index ["host_id"], name: "index_agents_leases_on_host_id"
     t.index ["organization_id", "expires_at"], name: "index_agents_leases_on_organization_id_and_expires_at"
     t.index ["organization_id"], name: "index_agents_leases_on_organization_id"
+    t.index ["pause_requested_by_id"], name: "index_agents_leases_on_pause_requested_by_id"
+    t.index ["stop_requested_by_id"], name: "index_agents_leases_on_stop_requested_by_id"
     t.index ["ticket_id"], name: "index_agents_leases_unique_ticket", unique: true
     t.check_constraint "(host_id IS NOT NULL) <> (account_id IS NOT NULL)", name: "agents_leases_holder"
     t.check_constraint "account_id IS NOT NULL AND execution_phase IS NULL AND profile_digest IS NULL AND agent IS NULL OR account_id IS NULL AND (execution_phase IS NOT NULL AND profile_digest IS NOT NULL OR execution_phase IS NULL AND profile_digest IS NULL AND agent IS NOT NULL)", name: "agents_leases_work_identity"
@@ -881,7 +887,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
     t.index ["triage_by_service_account_id"], name: "idx_agents_workflows_triage_by_sa"
     t.check_constraint "blocked_at IS NULL OR blocked_kind IS NOT NULL", name: "agents_workflows_blocco_ha_un_autore"
     t.check_constraint "blocked_at IS NULL OR blocked_reason IS NOT NULL AND btrim(blocked_reason) <> ''::text", name: "agents_workflows_blocco_ha_un_motivo"
-    t.check_constraint "blocked_kind IS NULL OR (blocked_kind::text = ANY (ARRAY['attempt_limit'::character varying::text, 'agent_blocked'::character varying::text, 'candidate_check'::character varying::text, 'release_probe'::character varying::text, 'held_by_person'::character varying::text, 'safety_stop'::character varying::text, 'production_approval'::character varying::text, 'review_fault'::character varying::text, 'staging_deploy'::character varying::text, 'revisions_exhausted'::character varying::text]))", name: "agents_workflows_blocked_kind_valido"
+    t.check_constraint "blocked_kind IS NULL OR (blocked_kind::text = ANY (ARRAY['attempt_limit'::character varying, 'agent_blocked'::character varying, 'candidate_check'::character varying, 'release_probe'::character varying, 'held_by_person'::character varying, 'stopped_by_person'::character varying, 'safety_stop'::character varying, 'production_approval'::character varying, 'review_fault'::character varying, 'staging_deploy'::character varying, 'revisions_exhausted'::character varying]::text[]))", name: "agents_workflows_blocked_kind_valido"
     t.check_constraint "candidate_rejections_count >= 0", name: "agents_workflows_candidate_rejections_count_non_negative"
     t.check_constraint "closer_staging_checks_count >= 0", name: "agents_workflows_staging_checks_count_non_negative"
   end
@@ -5031,6 +5037,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100000) do
   add_foreign_key "agents_hosts", "accounts", column: "service_account_id", on_delete: :nullify
   add_foreign_key "agents_hosts", "organizations", on_delete: :cascade
   add_foreign_key "agents_hosts", "projects", column: "heartbeat_project_id", on_delete: :nullify
+  add_foreign_key "agents_leases", "accounts", column: "pause_requested_by_id", on_delete: :nullify
+  add_foreign_key "agents_leases", "accounts", column: "stop_requested_by_id", on_delete: :nullify
   add_foreign_key "agents_leases", "accounts", on_delete: :cascade
   add_foreign_key "agents_leases", "agents_hosts", column: "host_id", on_delete: :cascade
   add_foreign_key "agents_leases", "organizations", on_delete: :cascade

@@ -2215,6 +2215,8 @@ en:
               failed: "The trial release failed or was cancelled: production does not start. A person decides how to go on."
               missing: "The trial release never came: production does not start. A person decides how to go on."
             held_by_person: "Held before production: %{name} stopped it. No release of this repository goes to production until it resumes."
+            work_stopped_person: "%{name} stopped it while a machine was working on it. It does not restart on its own."
+            work_stopped_pause_limit: "It stayed paused for over an hour and the system stopped it (pause asked by %{name}). It does not restart on its own."
             production_approval: "Waiting for the go-ahead to production: this project asks for it. Retry gives the go-ahead. No release of this repository goes to production until it resumes."
             safety_stop: "Stopped for safety: «%{reason}» An agent tried to skip the checks or to touch production. It resumes only when a person releases it."
             retrying: "The last step was rejected and is already retrying."
@@ -2283,6 +2285,20 @@ en:
         restarted_notice: Work restarted.
         production_hold:
           held: Release stopped before production.
+        # CYRA-1134 — pause, resume or stop the machine holding the ticket.
+        steering:
+          pause: Pause
+          resume: Resume
+          stop: Stop
+          pause_effect: "Pause: the machine suspends the work at its next signal and keeps the ticket. After an hour paused the work stops by itself."
+          paused_since: "The work of %{host} is paused since %{at}, asked by %{name}. After an hour paused it stops by itself."
+          stop_effect: "Stop: interrupts only the step in progress. The ticket is free again within a few minutes and the work waits for someone to press «Unblock and retry»."
+          stop_confirm: "Stop the work of %{host}? At its next signal the machine stops and the work of the current step is lost. The ticket is free again within a few minutes and the work does not restart on its own."
+          stop_requested: "%{name} stopped the work: the machine receives it at its next signal and the ticket is free again within a few minutes."
+          someone: a person
+          paused_notice: Work paused.
+          resumed_notice: Work resumed.
+          stopped_notice: "Work stopped: the ticket is free again at the machine's next signal."
         reassess:
           requested: "Re-assessment requested: planning starts again from today's code."
         blocked:
@@ -2295,6 +2311,8 @@ en:
             failed: "The trial release failed or was cancelled, and no other run on the same code went through. Production does not start and the work will not retry on its own."
             missing: "The trial release never came. Production does not start and the work will not retry on its own."
           body_held: "%{name} stopped the release before production. The code is already on main: while it stays stopped, no release of this repository goes to production."
+          body_work_stopped_person: "%{name} stopped the machine's work. The work does not restart on its own: restart it from here when you want."
+          body_work_stopped_pause_limit: "The machine's work stayed paused for over an hour and the system stopped it (pause asked by %{name}). The work does not restart on its own: restart it from here when you want."
           retry: Unblock and retry
           retried: Work put back in the queue.
           send_back: Send back to staging
@@ -2629,6 +2647,7 @@ en:
           analysis: Automation (technical analysis)
           github: GitHub
           autopilot: System
+          work_steering: System
         automated:
           status_changed: "The automation moved the ticket to %{to}"
           review_approved: "The automation approved the review and moved the ticket to %{to}"
@@ -2677,6 +2696,11 @@ en:
         already_done: "The work was already written in the code: the ticket closes without planning (%{files})"
         autopilot_auto_approved: "The delivered work moved on by itself: %{count} checks passed (%{checks}) and the code re-read is positive"
         plan_council_approved: "The council approved this plan: no one had to sign it"
+        agent_work_paused: "%{actor} paused the work of %{host}"
+        agent_work_resumed: "%{actor} resumed the work of %{host}"
+        agent_work_stopped: "%{actor} stopped the work of %{host}: the ticket is free again"
+        agent_work_stopped_pause_limit: "The work of %{host} stayed paused for over an hour: the system stopped it and the ticket is free again"
+        a_machine: a machine
         plan_supporter_approved: "The supporter approved this low-risk plan: no one had to sign it"
         github_issue_imported: "Ticket born from issue #%{number} by %{login} on GitHub"
         github_issue_published: "%{actor} published the ticket on GitHub as issue #%{number}"

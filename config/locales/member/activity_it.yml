@@ -52,6 +52,9 @@ it:
           review_approved: Revisione approvata
           autopilot_auto_approved: Consegna andata avanti da sola
           plan_council_approved: Piano approvato dal consiglio
+          agent_work_paused: Lavoro della macchina in pausa
+          agent_work_resumed: Lavoro della macchina ripreso
+          agent_work_stopped: Lavoro della macchina fermato
           plan_supporter_approved: Piano approvato dal supporter
           github_issue_imported: Nato da una segnalazione GitHub
           github_issue_published: Pubblicato su GitHub

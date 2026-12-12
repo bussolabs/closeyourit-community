@@ -78,12 +78,14 @@ RSpec.describe "Api::V1::AgentTicketQueueNextClaims (automator)", type: :request
     expect(Agents::Attempt.sole.reload.reviewer_model).to eq("anthropic/claude-sonnet-4.5")
   end
 
-  it "names no reviewer model for Claude or Codex" do
+  # CYRA-1409 — the third engine that settles a disagreement is OpenCode, whoever reviews.
+  it "names the OpenCode model even when Claude or Codex reviews" do
+    create(:agent_automator_setting, organization:, reviewer: "codex", opencode_model: "anthropic/claude-sonnet-4.5")
     create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
 
     post path, params:, headers:, as: :json
 
-    expect(response.parsed_body.fetch("data")).to include("reviewer_model" => nil)
+    expect(response.parsed_body.fetch("data")).to include("reviewer" => "codex", "reviewer_model" => "anthropic/claude-sonnet-4.5")
   end
 
   # CYAU-329

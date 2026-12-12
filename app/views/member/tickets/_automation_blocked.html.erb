@@ -16,6 +16,8 @@
                 per primo. %>
             <% if workflow.held_by_name %>
               <%= t("member.tickets.automation.blocked.body_held", name: workflow.held_by_name) %>
+            <% elsif (work_stop = automation_work_stop_text(workflow)) %>
+              <%= work_stop %>
             <% elsif workflow.blocked_kind == "agent_blocked" %>
               <%= t("member.tickets.automation.blocked.body_agent",
                     phase: automation_execution_phase_label(workflow.blocked_phase),

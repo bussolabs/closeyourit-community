@@ -15,4 +15,10 @@
   <% end %>
 <% end %>
 
+<%# CYRA-1134 — only while a machine holds the ticket, and only for whoever manages the agents. %>
+<% lease = ticket.agent_lease %>
+<% if lease&.steerable_at?(Time.current) && can?("agents.manage") %>
+  <%= render "member/tickets/automation_steering", ticket:, lease: %>
+<% end %>
+
 <%= render "member/tickets/automation_actions", ticket:, workflow:, decides:, can_manage: %>

@@ -82,5 +82,10 @@ module Agents
     PAUSE_WITHOUT_END = "none"
     PAUSE_DURATIONS = { "1h" => 1.hour, "4h" => 4.hours, "1d" => 1.day, PAUSE_WITHOUT_END => nil }.freeze
     PAUSE_REASON_MAX = 240
+
+    # CYRA-1134 — a person pauses or stops one machine's work on a ticket. A pause older than the limit
+    # becomes a stop at the next renewal; a stop leaves the machine a few minutes before the lease expires.
+    LEASE_PAUSE_LIMIT = 1.hour
+    LEASE_STOP_GRACE = 5.minutes
   end
 end

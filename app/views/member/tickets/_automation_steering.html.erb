@@ -1,0 +1,36 @@
+<%# locals: (ticket:, lease:) %>
+<%# CYRA-1134 — pause, resume or stop the machine holding the ticket. The machine reads the request at its
+    next renewal; Stop asks for confirmation and both effects stay written below. %>
+<% host = lease.host&.hostname || t("member.tickets.activity.a_machine") %>
+<div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3.5 space-y-1.5" data-test="automation-steering">
+  <% if lease.stop_requested? %>
+    <p class="text-[12px] text-amber-700 dark:text-amber-300" data-test="automation-stop-requested">
+      <%= t("member.tickets.automation.steering.stop_requested", name: lease.stop_requested_by&.name || t("member.tickets.automation.steering.someone")) %>
+    </p>
+  <% else %>
+    <div class="flex items-center gap-2 flex-wrap">
+      <% if lease.paused? %>
+        <%= render Ui::ButtonComponent.new(label: t("member.tickets.automation.steering.resume"),
+              href: member_ticket_automation_work_pause_path(ticket, confirm: 1), method: :delete,
+              variant: :secondary, size: :sm, icon: "play", test_id: "automation-resume") %>
+      <% else %>
+        <%= render Ui::ButtonComponent.new(label: t("member.tickets.automation.steering.pause"),
+              href: member_ticket_automation_work_pause_path(ticket, confirm: 1), method: :post,
+              variant: :secondary, size: :sm, icon: "pause", test_id: "automation-pause") %>
+      <% end %>
+      <%= render Ui::ButtonComponent.new(label: t("member.tickets.automation.steering.stop"),
+            href: member_ticket_automation_work_stop_path(ticket, confirm: 1), method: :post,
+            confirm: t("member.tickets.automation.steering.stop_confirm", host:),
+            variant: :danger_outline, size: :sm, icon: "square", test_id: "automation-stop") %>
+    </div>
+    <% if lease.paused? %>
+      <p class="text-[11.5px] text-amber-700 dark:text-amber-300" data-test="automation-paused">
+        <%= t("member.tickets.automation.steering.paused_since", host:, at: l(lease.pause_requested_at, format: :short),
+              name: lease.pause_requested_by&.name || t("member.tickets.automation.steering.someone")) %>
+      </p>
+    <% else %>
+      <p class="text-[11.5px] text-gray-500 dark:text-zinc-400" data-test="automation-pause-effect"><%= t("member.tickets.automation.steering.pause_effect") %></p>
+    <% end %>
+    <p class="text-[11.5px] text-gray-500 dark:text-zinc-400" data-test="automation-stop-effect"><%= t("member.tickets.automation.steering.stop_effect") %></p>
+  <% end %>
+</div>

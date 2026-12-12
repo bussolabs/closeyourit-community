@@ -277,6 +277,7 @@ module Member
         return t("stopped.staging_deploy.#{::Agents::Staging::VerifyMerge.deploy_stop_key(@workflow)}")
       end
       return t("stopped.held_by_person", name: @workflow.held_by_name) if @workflow.held_by_name
+      return work_stop_line if @workflow.work_stop
       # CYRA-1278 — the project or its group wants a person's go-ahead before production.
       if @workflow.blocked_kind == ::Agents::Workflows::RequestProductionApproval::KIND
         return t("stopped.production_approval")
@@ -287,6 +288,12 @@ module Member
       end
 
       t("stopped.blocked", phase: execution_phase_label(@workflow.blocked_phase), count: blocked_failures)
+    end
+
+    # CYRA-1134 — a person stopped the machine's work, or the system did once a pause ran past its limit.
+    def work_stop_line
+      origin, name = @workflow.work_stop
+      t("stopped.work_stopped_#{origin}", name: name || I18n.t("member.tickets.automation.steering.someone"))
     end
 
     # Il motivo arriva dall'agente e si mostra com'è: riscriverlo vorrebbe dire interpretarlo, e chi

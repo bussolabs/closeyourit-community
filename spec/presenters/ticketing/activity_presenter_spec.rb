@@ -452,4 +452,40 @@ RSpec.describe Ticketing::ActivityPresenter do
       expect(name).not_to eq("Qualcuno")
     end
   end
+
+  it "keeps GitHub history details alongside machine steering events" do
+    event = build(:ticket_event, action: "github_change_superseded", actor_name: "GitHub",
+                                 data: { "number" => 42, "login" => "ada", "fields" => [ "title" ], "to" => "GitHub" })
+
+    expect(described_class.new(event).sentence).to eq(
+      I18n.t("member.tickets.activity.github_change_superseded", actor: "GitHub", number: 42,
+             login: "ada", fields: I18n.t("member.tickets.activity.field.title"), to: "GitHub")
+    )
+  end
+
+  # CYRA-1134 — the history names the machine, and a stop without a person says the system ended the pause.
+  describe "#sentence — a machine's work paused or stopped" do
+    around { |example| I18n.with_locale(:it) { example.run } }
+
+    it "says who stopped which machine" do
+      event = build(:ticket_event, action: "agent_work_stopped", actor_name: "Ada",
+                                   data: { "host" => "minion-1", "reason" => "person" })
+
+      expect(described_class.new(event).sentence).to eq("Ada ha fermato il lavoro di minion-1: il ticket torna libero")
+    end
+
+    it "says the system stopped a pause past its limit" do
+      event = build(:ticket_event, action: "agent_work_stopped", actor_name: "Sistema",
+                                   data: { "host" => "minion-1", "reason" => "pause_limit" })
+
+      expect(described_class.new(event).sentence)
+        .to eq(I18n.t("member.tickets.activity.agent_work_stopped_pause_limit", host: "minion-1"))
+    end
+
+    it "names a machine even when its name was not recorded" do
+      event = build(:ticket_event, action: "agent_work_paused", actor_name: "Ada", data: {})
+
+      expect(described_class.new(event).sentence).to eq("Ada ha messo in pausa il lavoro di una macchina")
+    end
+  end
 end

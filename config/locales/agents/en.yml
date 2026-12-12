@@ -79,6 +79,7 @@ en:
       # CYRA-1382 — a plan the server set aside: its revisions ran out twice.
       revisions_exhausted: "The plan revisions ran out twice and the plan is still not right: it will not retry on its own."
       held_by_person: "%{name} held it before the live site release."
+      stopped_by_person: "The work was stopped. It resumes only when a person presses Retry."
       production_approval: "It is waiting for a person's go-ahead before the live site release."
       safety_stop: "Stopped for safety: %{reason} Only a person can release it."
       stalled_review: "The «%{phase}» step was rejected and nobody is retrying it."

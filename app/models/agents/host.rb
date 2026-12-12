@@ -115,8 +115,9 @@ module Agents
     def effective_work_engine = work_engine || organization_choice.work_engine
     def effective_reviewer = reviewer || organization_choice.reviewer
     def effective_supporter = supporter || organization_choice.supporter
-    # CYAU-228 — the OpenRouter model OpenCode reviews with; Claude and Codex use the model the automator pins.
-    def effective_reviewer_model = effective_reviewer == "opencode" ? organization_choice.opencode_model : nil
+    # CYAU-228 — the OpenRouter model OpenCode runs with. Sent whatever the reviewer is: OpenCode is also the third
+    # engine that settles a disagreement, and only OpenCode reads it (CYRA-1409).
+    def effective_reviewer_model = organization_choice.opencode_model
     # CYRA-1175 — the heartbeat reports one slot; the chosen parallel jobs widen it.
     def capacity = [ slots, max_parallel || 0 ].max
     def supported_platform? = platform == SUPPORTED_PLATFORM

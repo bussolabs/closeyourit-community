@@ -23,6 +23,18 @@ module Agents
     belongs_to :account,
                class_name: "Accounts::Account",
                optional: true
+    # CYRA-1134 — who asked the machine to pause or stop this work. The request lives as long as the lease.
+    belongs_to :pause_requested_by,
+               class_name: "Accounts::Account",
+               optional: true
+    belongs_to :stop_requested_by,
+               class_name: "Accounts::Account",
+               optional: true
+
+    COMMANDS = %w[continue pause stop].freeze
+    # A row reused by another run starts without the previous run's requests.
+    CLEARED_STEERING = { pause_requested_at: nil, pause_requested_by_id: nil,
+                         stop_requested_at: nil, stop_requested_by_id: nil }.freeze
 
     validates :run_id, :expires_at, presence: true
     validates :run_id, :agent, length: { maximum: 255 }
@@ -49,6 +61,23 @@ module Agents
     def holder_kind = human? ? :account : :host
 
     def holder_id = human? ? account_id : host_id
+
+    def paused? = pause_requested_at.present?
+
+    def stop_requested? = stop_requested_at.present?
+
+    # CYRA-1134 — what the machine must do with the work, answered on every renewal. Stop wins over pause.
+    def command
+      return "stop" if stop_requested?
+      return "pause" if paused?
+
+      "continue"
+    end
+
+    # A person can pause or stop only a machine's work: a person's own lease is theirs to release.
+    def steerable_at?(time) = !human? && active_at?(time)
+
+    def pause_expired_at?(time) = paused? && pause_requested_at <= time - Agents::Constants::LEASE_PAUSE_LIMIT
 
     private
 

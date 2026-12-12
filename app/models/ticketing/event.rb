@@ -26,6 +26,8 @@ module Ticketing
     # `data` restano i controlli su cui è passata e l'esito della rilettura, perché una decisione che
     # nessuno ha preso va poter rimessa in discussione da chi la legge. Nasce SENZA actor, col solo
     # `actor_name` di sistema: dietro non c'era una persona.
+    # `agent_work_paused`/`agent_work_resumed`/`agent_work_stopped` (CYRA-1134): a person steered a machine's
+    # work on the ticket. A stop without actor is the system ending a pause past its limit.
     ACTIONS = %w[
       created updated status_changed assigned unassigned reviewer_changed reporter_changed milestone_changed
       comment_deleted attached attachment_removed review_rejected review_approved linked
@@ -37,6 +39,7 @@ module Ticketing
       github_issue_imported github_issue_published github_issue_unlinked github_change_superseded
       github_change_declined github_assignee_unknown github_text_kept github_reconciled
       autopilot_auto_approved plan_council_approved plan_supporter_approved plan_supporter_added_items plan_reopened_items_changed
+      agent_work_paused agent_work_resumed agent_work_stopped
       workflow_supporter_retried agent_safety_stopped release_resumed
       workflow_restarted_other_engine workflow_set_aside workflow_resumed workflow_resumed_automatically
       workflow_unblocked

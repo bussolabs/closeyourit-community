@@ -28,6 +28,11 @@ class AgentLeaseSerializer < ApplicationSerializer
     { version: assignment.version, sha: assignment.sha } if assignment
   end
 
+  # CYRA-1134 — what the machine must do with this work: `continue`, `pause` or `stop` (Agents::Lease::COMMANDS).
+  # On `stop` the ticket is already free and the next renewal is refused. Additive like the two above:
+  # machines that do not read it keep renewing.
+  attributes :command
+
   attribute(:ticket) { |lease| lease.ticket.code }
   attribute(:host_id) { |lease| lease.host_id }
   attribute(:account_id) { |lease| lease.account_id }

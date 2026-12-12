@@ -54,7 +54,8 @@ module Agents
               execution_phase:,
               profile_digest:,
               expires_at: lease_expiry(now),
-              authoritative_ttl_seconds: authoritative_ttl_seconds
+              authoritative_ttl_seconds: authoritative_ttl_seconds,
+              **Agents::Lease::CLEARED_STEERING
             )
             Result.ok(Outcome.new(lease:, fresh_acquisition: true))
           end

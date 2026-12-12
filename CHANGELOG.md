@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.279.0] - 2026-12-12
+
+### Added
+
+- **Pausa e Ferma sul lavoro di una macchina**: nella scheda Automazione del ticket chi gestisce gli agenti può mettere in pausa, riprendere o fermare la macchina che ci sta lavorando. Ferma libera il ticket e la lavorazione riparte solo con «Sblocca e riprova». Una pausa di oltre un'ora diventa uno stop. La cronologia dice chi l'ha fatto. ([Ticket](/member/tickets))
+
+### Fixed
+
+- **Disaccordi decisi senza fermarsi**: quando i due motori non sono d'accordo sul lavoro, il terzo motore che decide riceve sempre il modello da usare. Prima, se a rileggere era Claude o Codex, la lavorazione si fermava e aspettava una persona.
+
 ## [0.278.4] - 2026-12-12
 
 ### Fixed

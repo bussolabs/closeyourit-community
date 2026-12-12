@@ -28,6 +28,7 @@ module Agents
       # CYRA-624 — `release_probe`: il rilascio non si è visto in piedi. È un momento diverso dal
       # controllo della proposta, e chiamarlo con le sue parole manderebbe a cercare nel posto sbagliato.
       # CYRA-871 — `held_by_person`: il CTO ha fermato un rilascio prima della produzione.
+      # CYRA-1134 — `stopped_by_person`: a person stopped the machine's work on the ticket (Leases::StopWork).
       # CYRA-1197 — `safety_stop`: an agent tried to skip the system's gates or to harm production. Only a person
       # releases it (see Agents::Workflow#safety_release and Agents::Workflows::SafetyStop).
       # CYRA-1278 — `production_approval`: the project or its group wants a person's go-ahead before production.
@@ -36,7 +37,7 @@ module Agents
       # CYRA-1366 — `staging_deploy`: the trial release failed, was cancelled or never came.
       # CYRA-1382 — `revisions_exhausted`: the plan revisions ran out twice and the server set the work aside
       # (ExhaustedBudget). Not a machine stop the supporter reads again: it is already the end of its budget.
-      KINDS = %w[attempt_limit agent_blocked candidate_check release_probe held_by_person safety_stop
+      KINDS = %w[attempt_limit agent_blocked candidate_check release_probe held_by_person stopped_by_person safety_stop
                  production_approval review_fault staging_deploy revisions_exhausted].freeze
 
       def initialize(workflow:, phase:, reason:, kind:)

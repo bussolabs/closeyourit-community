@@ -249,7 +249,8 @@ module Agents
     # dichiarato dall'agente non produce attempt bocciati), sui blocchi da tetto dei tentativi vale
     # quella dedotta dagli attempt. Scritta una volta sola: la leggono Unblock e #reassessable?.
     def stopped_execution_phase
-      return blocked_phase.presence if blocked_kind == "agent_blocked"
+      # CYRA-1134 — a person's stop also names the phase it interrupted.
+      return blocked_phase.presence if blocked_kind.in?(%w[agent_blocked stopped_by_person])
 
       stalled_review_phase
     end
@@ -376,6 +377,15 @@ module Agents
     def held_by_name
       blocked_reason.to_s.delete_prefix("#{Agents::Workflows::HoldProduction::KIND}: ").presence if
         blocked_kind == Agents::Workflows::HoldProduction::KIND
+    end
+
+    # CYRA-1134 — a machine's work stopped by a person, or by the system once a pause ran past its limit:
+    # `[:person | :pause_limit, name]` from the block reason, or nil.
+    def work_stop
+      return unless blocked_kind == Agents::Leases::StopWork::KIND
+
+      origin, name = blocked_reason.to_s.split(": ", 2)
+      [ origin == Agents::Leases::StopWork::PAUSE_LIMIT ? :pause_limit : :person, name.presence ]
     end
 
     # Il motivo dell'agente ripulito dal prefisso tecnico, pronto da mostrare. Sta QUI e non nel

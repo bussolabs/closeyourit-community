@@ -520,6 +520,7 @@ ogni aggiornamento successivo, e un claim che vi ricadesse riceve `R409-QUEUE-00
 - `R409-LEASE-004` — scadenza autoritativa del claim trascorsa prima dell'acquisizione del lease
 - `R409-LEASE-005` — renew host-first su un lease il cui profilo di fase pinnato è cambiato (drift del PhaseProfile)
 - `R409-LEASE-006` — acquire dello stesso run su un lease attivo già pinnato per un'altra execution_phase
+- `R409-LEASE-007` — Pausa, Riprendi o Ferma su un ticket che nessuna macchina sta lavorando: libero, scaduto o tenuto da una persona (`Agents::Leases::Steering`, CYRA-1134)
 - `R422-LEASE-001` — payload lease non valido (ticket/path, run/agent fino a 255 caratteri, TTL da 1 secondo a 30 giorni, o `host_id` dichiarato sul canale account — lì il titolare viene dal token)
 - `R503-LEASE-001` — stato lease modificato ripetutamente durante acquire; il client può riprovare
 

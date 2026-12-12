@@ -55,6 +55,10 @@ module Ticketing
       "autopilot_auto_approved" => "fast-forward",
       # The council's plan approved itself (CYRA-1133).
       "plan_council_approved" => "users",
+      # A machine's work paused, resumed or stopped by a person (CYRA-1134).
+      "agent_work_paused" => "pause",
+      "agent_work_resumed" => "play",
+      "agent_work_stopped" => "square",
       # The supporter approved a low-risk plan (CYRA-1193).
       "plan_supporter_approved" => "life-buoy",
       # Issue sync with GitHub: born there, published there, link broken, and the changes that did
@@ -157,6 +161,7 @@ module Ticketing
       return release_watch_sentence if @event.action == "release_watch_error_found"
       return created_on_behalf_sentence if @event.action == "created" && @event.data["on_behalf_of"].present?
       return agent_eligibility_sentence if @event.action.start_with?("agent_eligibility_")
+      return work_steering_sentence if @event.action.start_with?("agent_work_")
       return github_sentence if @event.action.start_with?("github_")
       return delivery_gate_sentence if @event.action.start_with?("delivery_scope_", "delivery_evidence_", "delivery_checks_", "delivery_review_", "delivery_tester_",
                                                              "delivery_fast_lane_", "plan_fast_lane_")
@@ -346,6 +351,14 @@ module Ticketing
       return shown.join(" · ") if paths.size <= limit
 
       "#{shown.join(" · ")} #{I18n.t("member.tickets.activity.more_files", count: paths.size - limit)}"
+    end
+
+    # CYRA-1134 — names the machine; a stop with reason `pause_limit` is the system ending a pause past its limit.
+    def work_steering_sentence
+      key = @event.action
+      key = "agent_work_stopped_pause_limit" if key == "agent_work_stopped" && @event.data["reason"] == "pause_limit"
+      host = @event.data["host"].presence || I18n.t("member.tickets.activity.a_machine")
+      I18n.t("member.tickets.activity.#{key}", actor: actor_name, host:)
     end
 
     # CYRA-1291, CYRA-1292 — what a delivery gate saw: which files, which proofs, which tests.

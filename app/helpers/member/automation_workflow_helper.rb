@@ -41,6 +41,15 @@ module Member
         reason: automation_agent_block_reason(workflow))
     end
 
+    # CYRA-1134 — a machine's work stopped by a person, or by the system once a pause ran past its limit.
+    def automation_work_stop_text(workflow)
+      origin, name = workflow&.work_stop
+      return unless origin
+
+      t("member.tickets.automation.blocked.body_work_stopped_#{origin}",
+        name: name || t("member.tickets.automation.steering.someone"))
+    end
+
     # Da quando la lavorazione aspetta, o nil se non è in coda. Il nil è il gate dello stato vuoto:
     # dove c'è un'ora, l'attesa è normale e si dice; dove non c'è, la lavorazione non è partita davvero
     # e il testo neutro resta quello giusto (mai promettere un avvio che non arriverà).

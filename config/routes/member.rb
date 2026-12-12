@@ -816,6 +816,9 @@ namespace :member do
       resource :production_hold, path: "hold", only: :create, module: :automation
       # CYRA-1030 — «Rimanda allo staging» un rilascio fermo in produzione: la prova rifà il codice.
       resource :staging_send_back, path: "staging", only: :create, module: :automation
+      # CYRA-1134 — pause (POST) / resume (DELETE) and stop the work a machine holds on the ticket.
+      resource :work_pause, path: "pause", only: %i[create destroy], module: :automation
+      resource :work_stop, path: "stop", only: :create, module: :automation
     end
     # Resoconto di lavorazione (CYRA-265), sola LETTURA: il corrente vive nella scheda `?tab=report`
     # della show, qui c'è solo la cronologia delle stesure. Specchio delle rotte CLI, meno il POST —

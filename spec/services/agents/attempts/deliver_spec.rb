@@ -212,6 +212,14 @@ RSpec.describe Agents::Attempts::Deliver do
       expect(described_class.call(organization:, host:, attempt:, payload:).error.code).to eq("R409-ATTEMPT-001")
     end
 
+    # CYRA-1134 — a person stopped the work: what the machine delivers before its next renewal is discarded.
+    it "discards a delivery sent after a person stopped the work" do
+      lease.update!(stop_requested_at: Time.current)
+
+      expect(described_class.call(organization:, host:, attempt:, payload:).error.code).to eq("R409-ATTEMPT-001")
+      expect(attempt.reload).to be_status_running
+    end
+
     it "resta idempotente sul replay di una delivery approvata anche se il PhaseProfile è poi cambiato" do
       expect(described_class.call(organization:, host:, attempt:, payload:)).to be_ok
       expect(attempt.reload).to be_status_approved

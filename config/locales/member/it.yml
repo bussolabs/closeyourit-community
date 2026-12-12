@@ -2278,6 +2278,8 @@ it:
               failed: "Il rilascio di prova è fallito o è stato annullato: la produzione non parte. Decide una persona come proseguire."
               missing: "Il rilascio di prova non è mai arrivato: la produzione non parte. Decide una persona come proseguire."
             held_by_person: "Ferma prima della produzione: l'ha fermata %{name}. Nessun rilascio di questo repository va in produzione finché non riparte."
+            work_stopped_person: "L'ha fermata %{name} mentre una macchina ci lavorava. Non riparte da sola."
+            work_stopped_pause_limit: "È rimasta in pausa oltre un'ora e il sistema l'ha fermata (pausa chiesta da %{name}). Non riparte da sola."
             production_approval: "Aspetta il via libera per la produzione: questo progetto lo richiede. Riprova dà il via libera. Nessun rilascio di questo repository va in produzione finché non riparte."
             safety_stop: "Fermata per sicurezza: «%{reason}» Un agente ha provato ad aggirare i controlli o a toccare la produzione. Riparte solo se una persona la sblocca."
             retrying: "L'ultimo passo è stato respinto ed è già in un nuovo tentativo."
@@ -2349,6 +2351,21 @@ it:
         restarted_notice: Lavorazione riavviata.
         production_hold:
           held: Rilascio fermato prima della produzione.
+        # CYRA-1134 — pause, resume or stop the machine holding the ticket. Stop interrupts only the step
+        # in progress; «Chiudi la lavorazione» throws away the whole work.
+        steering:
+          pause: Pausa
+          resume: Riprendi
+          stop: Ferma
+          pause_effect: "Pausa: la macchina sospende il lavoro al prossimo segnale e tiene il ticket. Dopo un'ora in pausa il lavoro si ferma da solo."
+          paused_since: "Il lavoro di %{host} è in pausa dalle %{at}, l'ha chiesta %{name}. Dopo un'ora in pausa si ferma da solo."
+          stop_effect: "Ferma: interrompe solo il passo in corso. Il ticket torna libero entro pochi minuti e la lavorazione aspetta che qualcuno prema «Sblocca e riprova»."
+          stop_confirm: "Fermare il lavoro di %{host}? Al prossimo segnale la macchina si ferma e il lavoro del passo in corso va perso. Il ticket torna libero entro pochi minuti e la lavorazione non riparte da sola."
+          stop_requested: "%{name} ha fermato il lavoro: la macchina lo riceve al prossimo segnale e il ticket torna libero entro pochi minuti."
+          someone: una persona
+          paused_notice: Lavoro messo in pausa.
+          resumed_notice: Lavoro ripreso.
+          stopped_notice: "Lavoro fermato: il ticket torna libero al prossimo segnale della macchina."
         reassess:
           requested: "Rivalutazione chiesta: la pianificazione riparte dal codice di oggi."
         blocked:
@@ -2361,6 +2378,8 @@ it:
             failed: "Il rilascio di prova è fallito o è stato annullato, e nessun altro giro sullo stesso codice è riuscito. La produzione non parte e la lavorazione non riprova da sola."
             missing: "Il rilascio di prova non è mai arrivato. La produzione non parte e la lavorazione non riprova da sola."
           body_held: "%{name} ha fermato il rilascio prima della produzione. Il codice è già su main: finché resta ferma, nessun rilascio di questo repository va in produzione."
+          body_work_stopped_person: "%{name} ha fermato il lavoro della macchina. La lavorazione non riparte da sola: quando vuoi, falla ripartire da qui."
+          body_work_stopped_pause_limit: "Il lavoro della macchina è rimasto in pausa oltre un'ora e il sistema l'ha fermato (pausa chiesta da %{name}). La lavorazione non riparte da sola: quando vuoi, falla ripartire da qui."
           retry: Sblocca e riprova
           retried: Lavorazione rimessa in coda.
           send_back: Rimanda allo staging
@@ -2709,6 +2728,7 @@ it:
           analysis: Automazione (analisi tecnica)
           github: GitHub
           autopilot: Sistema
+          work_steering: Sistema
         automated:
           status_changed: "L'automazione ha portato il ticket in %{to}"
           review_approved: "L'automazione ha approvato la revisione e portato il ticket in %{to}"
@@ -2757,6 +2777,11 @@ it:
         already_done: "Il lavoro era già scritto nel codice: il ticket si chiude senza pianificare (%{files})"
         autopilot_auto_approved: "Il lavoro consegnato è andato avanti da solo: %{count} controlli superati (%{checks}) e la rilettura del codice è positiva"
         plan_council_approved: "Il consiglio ha approvato questo piano: nessuno ha dovuto firmarlo"
+        agent_work_paused: "%{actor} ha messo in pausa il lavoro di %{host}"
+        agent_work_resumed: "%{actor} ha ripreso il lavoro di %{host}"
+        agent_work_stopped: "%{actor} ha fermato il lavoro di %{host}: il ticket torna libero"
+        agent_work_stopped_pause_limit: "Il lavoro di %{host} è rimasto in pausa oltre un'ora: il sistema l'ha fermato e il ticket torna libero"
+        a_machine: una macchina
         plan_supporter_approved: "Il supporter ha approvato questo piano a rischio basso: nessuno ha dovuto firmarlo"
         github_issue_imported: "Ticket nato dalla segnalazione GitHub #%{number} di %{login}"
         github_issue_published: "%{actor} ha pubblicato il ticket su GitHub come segnalazione #%{number}"

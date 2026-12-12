@@ -51,6 +51,9 @@ en:
           review_approved: Review approved
           autopilot_auto_approved: Delivery moved on by itself
           plan_council_approved: Plan approved by the council
+          agent_work_paused: Machine work paused
+          agent_work_resumed: Machine work resumed
+          agent_work_stopped: Machine work stopped
           plan_supporter_approved: Plan approved by the supporter
           github_issue_imported: Born from a GitHub issue
           github_issue_published: Published on GitHub

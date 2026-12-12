@@ -89,6 +89,8 @@ module Agents
         raise ActiveRecord::RecordNotFound unless @host == @attempt.host && @host.organization_id == @organization.id
         raise ActiveRecord::RecordNotFound unless @lease.host_id == @host.id && @lease.run_id == @attempt.external_run_id
         raise ActiveRecord::RecordNotFound unless lease_matches_attempt?(@lease) && @lease.active_at?(now)
+        # CYRA-1134 — a person stopped this work: what it delivers before its next renewal is discarded.
+        raise ActiveRecord::RecordNotFound if @lease.stop_requested? && !@attempt.status_approved?
         raise ActiveRecord::RecordNotFound if Agents::Hosts::Eligibility.call(
           host: @host, project:, phase: @attempt.phase
         ).err?

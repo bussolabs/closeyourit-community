@@ -83,6 +83,7 @@ it:
       # CYRA-1382 — il piano messo da parte dal server: le correzioni sono finite due volte.
       revisions_exhausted: "Le correzioni del piano sono finite due volte e il piano non va ancora bene: non riprova più da sola."
       held_by_person: "L'ha fermata %{name} prima del rilascio sul sito vero."
+      stopped_by_person: "Il lavoro è stato fermato. Riparte solo quando una persona preme Riprova."
       production_approval: "Aspetta il via libera di una persona prima del rilascio sul sito vero."
       safety_stop: "Fermata per sicurezza: %{reason} Riparte solo se una persona la sblocca."
       stalled_review: "Il passo «%{phase}» è stato respinto e nessuno lo sta riprovando."
