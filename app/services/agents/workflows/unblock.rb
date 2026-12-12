@@ -54,6 +54,7 @@ module Agents
           # decisione presa una volta, non un conflitto da mostrare a chi l'ha presa.
           # CYRA-1197 — a person releasing a safety stop is the one way out of it.
           @workflow.safety_release = !@by_supporter
+          record_person_retry!
           @workflow.update!(**Agents::Workflow.cleared_block) if @workflow.blocked_at?
           # Togliere il blocco NON rimette in coda niente (CYRA-267): la fase bocciata era stata claimata e
           # il suo <fase>_started_at è ancora scritto, quindi la coda continua a saltarla. Va riaperta come
@@ -70,6 +71,14 @@ module Agents
       end
 
       private
+
+      # A person's retry leaves a line in the ticket history, like every other decision on it.
+      def record_person_retry!
+        return if @by_supporter || !@workflow.blocked_at?
+
+        Ticketing::RecordActivity.call(ticket: @workflow.ticket, action: "workflow_unblocked", actor: @actor,
+                                       data: { phase: @workflow.blocked_phase, kind: @workflow.blocked_kind })
+      end
 
       # CYRA-1366 — a trial release stopped before the staging check is looked at again (a tag sent again).
       # CYRA-1388 — the staging check stops with `candidate_check` too: on closer_staging it is the staging

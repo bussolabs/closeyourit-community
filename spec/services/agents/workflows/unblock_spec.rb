@@ -35,6 +35,28 @@ RSpec.describe Agents::Workflows::Unblock do
     expect(workflow.ready_execution_phase).to eq("planner")
   end
 
+  # A person's retry is a decision on the ticket: its history says who took it and where the work stopped.
+  it "records who restarted the work in the ticket history" do
+    described_class.call(workflow:, actor: cto)
+
+    event = ticket.events.find_by!(action: "workflow_unblocked")
+    expect(event).to have_attributes(actor: cto, data: { "phase" => "planner", "kind" => "attempt_limit" })
+  end
+
+  it "records nothing when the supporter retries: it has its own event" do
+    described_class.call(workflow:, actor: nil, by_supporter: true)
+
+    expect(ticket.events.where(action: "workflow_unblocked")).to be_empty
+  end
+
+  it "records nothing when the work was not stopped" do
+    workflow.update!(**Agents::Workflow.cleared_block)
+
+    described_class.call(workflow:, actor: cto)
+
+    expect(ticket.events.where(action: "workflow_unblocked")).to be_empty
+  end
+
   # Senza far ripartire il budget, il tentativo concesso dallo sblocco sarebbe l'unico: le bocciature
   # già in archivio sono al tetto, quindi la prima nuova ribloccherebbe subito.
   it "fa ripartire il budget delle bocciature" do

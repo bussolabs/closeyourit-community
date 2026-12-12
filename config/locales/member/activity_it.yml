@@ -68,6 +68,7 @@ it:
           workflow_set_aside: Lavorazione messa da parte
           workflow_resumed: Lavorazione ripartita dopo la riammissione
           workflow_resumed_automatically: Lavorazione ripartita da sola dopo la riammissione
+          workflow_unblocked: Lavorazione sbloccata da una persona
           agent_safety_stopped: Lavorazione fermata per sicurezza
           delivery_scope_stopped: Consegna fermata dal controllo sui file
           delivery_scope_would_stop: Controllo sui file in prova

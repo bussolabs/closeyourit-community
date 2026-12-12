@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.278.4] - 2026-12-12
+
+### Fixed
+
+- **Rilascio della 0.278.3**: la 0.278.3 non è uscita perché i controlli automatici si fermavano con la nuova versione di Chrome. Questa versione porta in produzione le stesse modifiche.
+
+## [0.278.3] - 2026-12-12
+
+### Fixed
+
+- **Lo sblocco resta nella storia del ticket**: quando una persona fa ripartire una lavorazione ferma, la storia del ticket dice chi l'ha fatto e in quale fase si era fermata.
+
 ## [0.278.2] - 2026-12-11
 
 ### Security

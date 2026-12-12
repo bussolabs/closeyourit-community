@@ -80,6 +80,8 @@ module Ticketing
       # Allowed again after a set-aside: the work starts over from triage (CYRA-1364).
       "workflow_resumed" => "rotate-cw",
       "workflow_resumed_automatically" => "rotate-cw",
+      # A person pressed retry on a stopped run.
+      "workflow_unblocked" => "rotate-cw",
       # The check on the files a delivery really changed (CYRA-1291).
       "delivery_scope_stopped" => "file-warning",
       "delivery_scope_would_stop" => "flask-conical",

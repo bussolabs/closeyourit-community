@@ -6577,7 +6577,7 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "La coda di ciò che aspetta una persona e l'elenco di tutto il lavoro in corso. Si approva, si riprova, si rivaluta, si ferma o si annulla, anche dal terminale con cyi approvals. Ogni riga ferma dice che tipo di fermo è e perché, in parole semplici. Anche un piano che l'agente dei piani ha passato a una persona dice il motivo e il rischio.",
+      "summary": "La coda di ciò che aspetta una persona e l'elenco di tutto il lavoro in corso. Si approva, si riprova, si rivaluta, si ferma o si annulla, anche dal terminale con cyi approvals. Chi fa ripartire una lavorazione ferma resta scritto nella storia del ticket. Ogni riga ferma dice che tipo di fermo è e perché, in parole semplici. Anche un piano che l'agente dei piani ha passato a una persona dice il motivo e il rischio.",
       "files": [
         "app/controllers/member/tickets/automation/**",
         "app/controllers/member/home/approvals_controller.rb",
