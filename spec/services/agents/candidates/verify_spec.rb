@@ -164,13 +164,22 @@ RSpec.describe Agents::Candidates::Verify do
       expect(workflow.blocked_reason).to include("checks_failing")
     end
 
-    # CYRA-1005 — a check GitHub cancelled or could not start never judged the code: the stop says so.
-    it "stops with checks_not_run, not checks_failing, when a check was cancelled before judging the code" do
-      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("SUCCESS"), check_run("CANCELLED") ])))
+    # CYRA-1005 — a check GitHub could not start never judged the code: the stop says so.
+    it "stops with checks_not_run, not checks_failing, when a check could not start" do
+      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("SUCCESS"), check_run("STARTUP_FAILURE") ])))
 
       expect(workflow.reload).to have_attributes(autopilot_approved_at: nil, phase: "review_blocked")
       expect(workflow.blocked_reason).to include("checks_not_run")
       expect(workflow.blocked_reason).not_to include("checks_failing")
+    end
+
+    # CYRA-1411 — a cancelled check is almost always a job that ran past its time limit: hung tests are a code
+    # defect, so the work goes back to the agent like a red check instead of waiting for a person.
+    it "sends the work back to the agent when a check was cancelled" do
+      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("SUCCESS"), check_run("CANCELLED") ])))
+
+      expect(workflow.reload.ci_fix_requested_at).to be_present
+      expect(workflow.phase).not_to eq("review_blocked")
     end
 
     it "keeps checks_failing when a real failure sits next to a cancelled check" do
@@ -403,7 +412,7 @@ RSpec.describe Agents::Candidates::Verify do
     end
 
     it "still stops on checks that never ran: re-running them is not a code fix" do
-      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("CANCELLED") ])))
+      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("STARTUP_FAILURE") ])))
 
       expect(workflow.reload.blocked_reason).to include("checks_not_run")
       expect(workflow.ci_fix_requested_at).to be_nil
@@ -411,7 +420,7 @@ RSpec.describe Agents::Candidates::Verify do
 
     it "does not settle a budget for a stop a person owns" do
       expect do
-        described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("CANCELLED") ])))
+        described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("STARTUP_FAILURE") ])))
       end.not_to have_enqueued_job(Agents::ExhaustedBudgetJob)
     end
   end

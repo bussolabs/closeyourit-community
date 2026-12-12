@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.279.1] - 2026-12-12
+
+### Fixed
+
+- **Controllo annullato, lavoro rimandato alla macchina**: quando un controllo automatico della proposta viene annullato, di solito perché supera il tempo massimo, il lavoro torna alla macchina per correggerlo. Prima restava fermo ad aspettare una persona.
+
 ## [0.279.0] - 2026-12-12
 
 ### Added

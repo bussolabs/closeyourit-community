@@ -36,10 +36,12 @@ module Agents
 
       # Le conclusioni che un controllo può avere e che valgono come rosse. `nil` non c'è: un
       # controllo senza conclusione è ancora in corso, e va aspettato.
-      FAILING_CONCLUSIONS = %w[FAILURE TIMED_OUT ACTION_REQUIRED].freeze
-      # CYRA-1005 — cancelled or never started: GitHub gave no verdict on the code (no runner, an outage).
+      # CYRA-1411 — CANCELLED counts as red: it is almost always a job past its time limit, i.e. hung tests, and
+      # the fix round re-runs the checks anyway. Left as "not run" it waited for a person every time.
+      FAILING_CONCLUSIONS = %w[FAILURE TIMED_OUT ACTION_REQUIRED CANCELLED].freeze
+      # CYRA-1005 — never started: GitHub gave no verdict on the code (no runner, an outage).
       # It still stops, since nothing restarts those checks, but as checks_not_run: re-run them, do not fix code.
-      NOT_RUN_CONCLUSIONS = %w[CANCELLED STARTUP_FAILURE].freeze
+      NOT_RUN_CONCLUSIONS = %w[STARTUP_FAILURE].freeze
       FAILING_STATUS_STATES = %w[FAILURE ERROR].freeze
 
       def initialize(candidate:, client: nil, now: Time.current)
