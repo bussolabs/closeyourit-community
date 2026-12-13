@@ -48,6 +48,26 @@ RSpec.describe Servers::Host, type: :model do
         .to change(Servers::Sample, :count).by(-1)
         .and change(Servers::ContainerSample, :count).by(-1)
     end
+
+    # CYRA-1398 — hourly averages older than the raw window used to block the delete of the server.
+    it "removes the hourly averages with the server" do
+      host = create(:server_host)
+      Servers::SampleRollup.create!(host:, organization: host.organization,
+                                    bucket_at: 200.days.ago.beginning_of_hour, samples_count: 60)
+
+      expect { host.destroy! }.to change(Servers::SampleRollup, :count).by(-1)
+    end
+  end
+
+  describe ".kept" do
+    it "excludes the servers whose deletion was asked (CYRA-1398)" do
+      kept = create(:server_host)
+      deleting = create(:server_host, organization: kept.organization, deletion_requested_at: Time.current)
+
+      expect(described_class.kept).to include(kept)
+      expect(described_class.kept).not_to include(deleting)
+      expect(deleting.deletion_requested?).to be(true)
+    end
   end
 
   describe ".active" do

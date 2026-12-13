@@ -51,7 +51,7 @@ module Member
     end
 
     def infrastructure
-      hosts = ::Servers::Host.where(organization_id: @organization.id)
+      hosts = ::Servers::Host.where(organization_id: @organization.id).kept
       [ Count.new(key: "servers", value: hosts.count, tone: :neutral),
         Count.new(key: "servers_down", value: hosts.where(status: :down).count, tone: :rose) ]
     end

@@ -154,6 +154,13 @@ RSpec.describe Authorization::VisibleScope do
       expect(scope.uptime_groups.pluck(:id)).to contain_exactly(gruppo.id)
     end
 
+    it "hides a server being deleted from the list, the page and the search (CYRA-1398)" do
+      host = create(:server_host, organization: org)
+      create(:server_host, organization: org, deletion_requested_at: Time.current)
+
+      expect(con_permesso { |_area| true }.servers.pluck(:id)).to contain_exactly(host.id)
+    end
+
     it "il verdetto è chiesto per area: servers aperto non apre i gruppi uptime" do
       create(:server_host, organization: org)
       create(:uptime_group, organization: org)

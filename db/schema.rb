@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_100003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -887,7 +887,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100002) do
     t.index ["triage_by_service_account_id"], name: "idx_agents_workflows_triage_by_sa"
     t.check_constraint "blocked_at IS NULL OR blocked_kind IS NOT NULL", name: "agents_workflows_blocco_ha_un_autore"
     t.check_constraint "blocked_at IS NULL OR blocked_reason IS NOT NULL AND btrim(blocked_reason) <> ''::text", name: "agents_workflows_blocco_ha_un_motivo"
-    t.check_constraint "blocked_kind IS NULL OR (blocked_kind::text = ANY (ARRAY['attempt_limit'::character varying, 'agent_blocked'::character varying, 'candidate_check'::character varying, 'release_probe'::character varying, 'held_by_person'::character varying, 'stopped_by_person'::character varying, 'safety_stop'::character varying, 'production_approval'::character varying, 'review_fault'::character varying, 'staging_deploy'::character varying, 'revisions_exhausted'::character varying]::text[]))", name: "agents_workflows_blocked_kind_valido"
+    t.check_constraint "blocked_kind IS NULL OR (blocked_kind::text = ANY (ARRAY['attempt_limit'::character varying::text, 'agent_blocked'::character varying::text, 'candidate_check'::character varying::text, 'release_probe'::character varying::text, 'held_by_person'::character varying::text, 'stopped_by_person'::character varying::text, 'safety_stop'::character varying::text, 'production_approval'::character varying::text, 'review_fault'::character varying::text, 'staging_deploy'::character varying::text, 'revisions_exhausted'::character varying::text]))", name: "agents_workflows_blocked_kind_valido"
     t.check_constraint "candidate_rejections_count >= 0", name: "agents_workflows_candidate_rejections_count_non_negative"
     t.check_constraint "closer_staging_checks_count >= 0", name: "agents_workflows_staging_checks_count_non_negative"
   end
@@ -3983,6 +3983,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100002) do
     t.integer "updates_available"
     t.bigint "uptime_seconds"
     t.jsonb "threshold_breaches", default: {}, null: false
+    t.datetime "deletion_requested_at", comment: "Quando è stata chiesta l'eliminazione: il server resta nascosto finché la pulizia non finisce"
+    t.index ["deletion_requested_at"], name: "index_servers_hosts_pending_deletion", where: "(deletion_requested_at IS NOT NULL)"
     t.index ["enrollment_token_id"], name: "index_servers_hosts_on_enrollment_token_id"
     t.index ["last_push_at"], name: "index_servers_hosts_pending_down_alert", where: "((status = 2) AND (down_alerted_at IS NULL))"
     t.index ["organization_id", "fingerprint"], name: "index_servers_hosts_on_organization_id_and_fingerprint", unique: true
@@ -5504,7 +5506,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100002) do
   add_foreign_key "servers_hosts", "servers_enrollment_tokens", column: "enrollment_token_id", on_delete: :nullify
   add_foreign_key "servers_journal_entries", "organizations", on_delete: :cascade
   add_foreign_key "servers_journal_entries", "servers_hosts", column: "host_id", on_delete: :cascade
-  add_foreign_key "servers_sample_rollups", "servers_hosts", column: "host_id"
+  add_foreign_key "servers_sample_rollups", "servers_hosts", column: "host_id", on_delete: :cascade
   add_foreign_key "servers_samples", "organizations", on_delete: :cascade
   add_foreign_key "servers_samples", "servers_hosts", column: "host_id", on_delete: :cascade
   add_foreign_key "session_health_aggregates", "projects", on_delete: :cascade

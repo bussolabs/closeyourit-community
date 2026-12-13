@@ -98,6 +98,48 @@ RSpec.describe "Api::V1::Servers::Samples (ingest agent)", type: :request do
       expect(host.host_tokens.active.count).to eq(1)
     end
 
+    # CYRA-1398 — the probe of a server just deleted is still on: it must not bring the server back.
+    describe "server being deleted" do
+      let(:host) { create(:server_host, :up, organization:, fingerprint: payload["fingerprint"]) }
+      let(:host_secret) { "cyi_h_deleting-host" }
+
+      before do
+        create(:server_host_token, host:, token_digest: Digest::SHA256.hexdigest(host_secret))
+        Servers::RequestDeletion.call(host:)
+        clear_enqueued_jobs
+      end
+
+      it "refuses the data sent with the machine credential" do
+        post "/api/v1/servers/samples", params: payload.to_json,
+                                        headers: headers.merge("Authorization" => "Bearer #{host_secret}")
+
+        expect(response).to have_http_status(:unauthorized)
+        expect(response.parsed_body.dig("error", "code")).to eq("R401-SERVER-002")
+        expect(Servers::IngestJob).not_to have_been_enqueued
+      end
+
+      it "refuses a new enrollment with the fleet code, issues no credential and keeps the server hidden" do
+        upgraded = payload.merge("agent_version" => "0.4.0")
+
+        expect { post "/api/v1/servers/samples", params: upgraded.to_json, headers: headers }
+          .not_to change(Servers::Host, :count)
+
+        expect(response).to have_http_status(:forbidden)
+        expect(response.parsed_body.dig("error", "code")).to eq("R403-SERVER-002")
+        expect(host.host_tokens.active.count).to eq(0)
+        expect(Servers::IngestJob).not_to have_been_enqueued
+        expect(organization.server_hosts.kept).not_to include(host)
+      end
+
+      it "lets the machine enroll again as a new server once the cleanup is done" do
+        Servers::DeleteHostJob.perform_now(host.id)
+
+        expect { post "/api/v1/servers/samples", params: payload.to_json, headers: headers }
+          .to change(Servers::Host, :count).by(1)
+        expect(response).to have_http_status(:accepted)
+      end
+    end
+
     it "accetta la credenziale per-host e rifiuta un fingerprint diverso" do
       host = create(:server_host, organization:, fingerprint: payload["fingerprint"])
       host_secret = "cyi_h_host-secret"

@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Member::Monitoring::Servers", type: :request do
+  include ActiveJob::TestHelper
+
   let(:organization) { create(:organization) }
   let!(:host) { create(:server_host, organization: organization, name: "apps", status: :up, last_seen_at: Time.current) }
 
@@ -829,15 +831,26 @@ RSpec.describe "Member::Monitoring::Servers", type: :request do
   describe "DELETE destroy" do
     # CYRA-468 — l'eliminazione è definitiva e cancella lo storico: pretende il nome esatto della
     # macchina, la stessa conferma per digitazione delle azioni operative.
+    # CYRA-1398 — the request only marks the server: it leaves the fleet at once, the history goes in background.
     it "owner elimina host e serie con il nome esatto" do
       create(:server_sample, host: host)
       sign_in(owner)
 
       expect { delete member_monitoring_server_path(host), params: { confirm: "1", confirmation: host.name } }
-        .to change(Servers::Host, :count).by(-1)
-        .and change(Servers::Sample, :count).by(-1)
+        .to have_enqueued_job(Servers::DeleteHostJob).with(host.id)
 
       expect(response).to redirect_to(member_monitoring_servers_path)
+      expect(flash[:notice]).to eq(I18n.t("member.servers.deleted"))
+      expect(host.reload.deletion_requested?).to be(true)
+
+      get member_monitoring_servers_path
+      expect(response.body).not_to include(ActionView::RecordIdentifier.dom_id(host))
+      get member_monitoring_server_path(host)
+      expect(response).to have_http_status(:not_found)
+
+      expect { perform_enqueued_jobs(only: Servers::DeleteHostJob) }
+        .to change(Servers::Host, :count).by(-1)
+        .and change(Servers::Sample, :count).by(-1)
     end
 
     it "senza il nome esatto non elimina niente e lo dice" do
@@ -849,6 +862,17 @@ RSpec.describe "Member::Monitoring::Servers", type: :request do
         .and not_change(Servers::Sample, :count)
 
       expect(flash[:alert]).to eq(I18n.t("member.servers.actions.confirmation_invalid"))
+      expect(host.reload.deletion_requested?).to be(false)
+      expect(Servers::DeleteHostJob).not_to have_been_enqueued
+    end
+
+    it "without servers.manage nothing is marked (CYRA-1398)" do
+      sign_in(viewer)
+
+      delete member_monitoring_server_path(host), params: { confirm: "1", confirmation: host.name }
+
+      expect(host.reload.deletion_requested?).to be(false)
+      expect(Servers::DeleteHostJob).not_to have_been_enqueued
     end
   end
 

@@ -78,6 +78,16 @@ RSpec.describe Servers::Broadcast, type: :service do
       described_class.stats(organization.id)
     end
 
+    it "does not count a server being deleted (CYRA-1398)" do
+      host
+      create(:server_host, :down, organization: organization, deletion_requested_at: Time.current)
+
+      expect(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+        .with(fleet_stream, hash_including(locals: { up_count: 1, down_count: 0, total: 1 }))
+
+      described_class.stats(organization.id)
+    end
+
     it "non conta le macchine di un'altra organizzazione" do
       host
       create(:server_host, :up, organization: create(:organization))

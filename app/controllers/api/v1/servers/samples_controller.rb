@@ -41,7 +41,9 @@ module Api
             organization: Current.organization, fingerprint:, hostname: payload.dig("host", "hostname"),
             enrollment_token: current_enrollment_token
           ).value
-          if host.revoked?
+          # CYRA-1398 — a server being deleted is revoked too: the probe found by fingerprint is refused for
+          # good, like a revoked one, until the cleanup removes the row and a new enrollment starts over.
+          if host.revoked? || host.deletion_requested?
             return render_error("R403-SERVER-002", "Host revoked", status: :forbidden)
           end
 
@@ -86,6 +88,9 @@ module Api
         # sostituibile senza una riadozione.
         def issue_host_token(host)
           host.with_lock do
+            # The lock reloads the row: a deletion asked since the check above gets no credential (CYRA-1398).
+            next nil if host.revoked?
+
             active = host.host_tokens.active
             if active.none?
               issue_secret(host)

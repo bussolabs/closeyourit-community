@@ -3088,6 +3088,23 @@
       ]
     },
     {
+      "id": "srv_step_delete",
+      "name": "Eliminare una macchina",
+      "level": 3,
+      "parent": "srv_page_fleet",
+      "kind": "step",
+      "summary": "Dalla pagina, col nome esatto, o da terminale. La macchina sparisce subito e la sua sonda viene respinta; lo storico si cancella dopo, a blocchi. Ogni ora si riprende una pulizia rimasta a metà.",
+      "files": [
+        "app/services/servers/request_deletion.rb",
+        "app/jobs/servers/delete_host_job.rb",
+        "app/jobs/servers/resume_deletions_job.rb",
+        "app/controllers/member/monitoring/servers_controller.rb",
+        "app/controllers/cli/v1/servers_controller.rb",
+        "app/controllers/api/v1/servers/samples_controller.rb",
+        "config/recurring.yml"
+      ]
+    },
+    {
       "id": "srv_page_databases",
       "name": "Database delle macchine",
       "level": 2,

@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe "Cli::V1::Servers", type: :request do
+  include ActiveJob::TestHelper
+
   let(:account) { create(:account) }
   let(:organization) { create(:organization) }
   let(:secret) { Accounts::ApiTokens::Issue.call(account:, organization:, name: "CLI").value[:secret] }
@@ -165,15 +167,56 @@ RSpec.describe "Cli::V1::Servers", type: :request do
       expect(host.reload.revoked?).to be(false)
     end
 
-    it "destroy elimina host e serie" do
-      host = create(:server_host, organization:)
-      create(:server_sample, host: host)
+    # CYRA-1398 — months of metrics made the request time out: it now only marks the server.
+    describe "destroy" do
+      let(:host) { create(:server_host, :up, organization:) }
 
-      expect { delete "/cli/v1/servers/#{host.id}", params: { confirm: "1" }, headers: headers }
-        .to change(Servers::Host, :count).by(-1)
-        .and change(Servers::Sample, :count).by(-1)
+      before do
+        create(:server_sample, host:, recorded_at: 20.days.ago)
+        create(:server_sample, host:, recorded_at: 1.hour.ago)
+        create(:server_container_sample, host:)
+        [ 40, 120, 300 ].each do |days|
+          Servers::SampleRollup.create!(host:, organization:, bucket_at: days.days.ago.beginning_of_hour,
+                                        samples_count: 60, cpu_pct: 10)
+        end
+      end
 
-      expect(response).to have_http_status(:no_content)
+      it "answers at once and leaves months of history to the background job" do
+        expect { delete "/cli/v1/servers/#{host.id}", params: { confirm: "1" }, headers: headers }
+          .to not_change(Servers::Sample, :count)
+          .and not_change(Servers::SampleRollup, :count)
+          .and have_enqueued_job(Servers::DeleteHostJob).with(host.id)
+
+        expect(response).to have_http_status(:no_content)
+        expect(host.reload.deletion_requested?).to be(true)
+        expect(host.revoked?).to be(true)
+      end
+
+      it "drops the server from the list at once, and the job leaves no metric behind" do
+        delete "/cli/v1/servers/#{host.id}", params: { confirm: "1" }, headers: headers
+
+        get "/cli/v1/servers", headers: headers
+        expect(response.parsed_body["data"].map { |row| row["id"] }).not_to include(host.id)
+
+        perform_enqueued_jobs(only: Servers::DeleteHostJob)
+
+        expect(Servers::Host.exists?(host.id)).to be(false)
+        expect(Servers::Sample.where(host_id: host.id).count).to eq(0)
+        expect(Servers::SampleRollup.where(host_id: host.id).count).to eq(0)
+        expect(Servers::ContainerSample.where(host_id: host.id).count).to eq(0)
+      end
+
+      it "treats a server being deleted as gone: no show, no unrevoke, no second delete" do
+        delete "/cli/v1/servers/#{host.id}", params: { confirm: "1" }, headers: headers
+
+        get "/cli/v1/servers/#{host.id}", headers: headers
+        expect(response).to have_http_status(:not_found)
+        put "/cli/v1/servers/#{host.id}/unrevoke", params: { confirm: "1" }, headers: headers
+        expect(response).to have_http_status(:not_found)
+        delete "/cli/v1/servers/#{host.id}", params: { confirm: "1" }, headers: headers
+        expect(response).to have_http_status(:not_found)
+        expect(host.reload.revoked?).to be(true)
+      end
     end
   end
 
@@ -202,6 +245,15 @@ RSpec.describe "Cli::V1::Servers", type: :request do
       get "/cli/v1/servers", headers: headers
 
       expect(response).to have_http_status(:ok)
+    end
+
+    it "destroy → 403 and nothing is marked (CYRA-1398)" do
+      host = create(:server_host, organization:)
+
+      delete "/cli/v1/servers/#{host.id}", params: { confirm: "1" }, headers: headers
+
+      expect(response).to have_http_status(:forbidden)
+      expect(host.reload.deletion_requested?).to be(false)
     end
 
     it "pause → 403 (mutazione richiede servers.manage)" do

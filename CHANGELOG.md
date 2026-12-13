@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.279.2] - 2026-12-13
+
+### Fixed
+
+- **Eliminare un server è di nuovo immediato**: anche con mesi di dati la macchina sparisce subito dall'elenco e la sua sonda viene fermata. Lo storico si cancella poco dopo, senza farti aspettare. Prima l'eliminazione poteva andare in errore e la macchina restava lì. [Server](/member/monitoring/servers)
+
 ## [0.279.1] - 2026-12-12
 
 ### Fixed

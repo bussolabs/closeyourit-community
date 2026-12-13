@@ -31,6 +31,16 @@ RSpec.describe "Member — regole di avviso silenziate su una macchina", type: :
     expect(Alerting::RuleHostExclusion.where(rule:, host:)).to exist
   end
 
+  it "a server being deleted is gone: nothing to mute (CYRA-1398)" do
+    sign_in(owner)
+    host.update_columns(deletion_requested_at: Time.current)
+
+    post member_monitoring_server_alert_exclusions_path(host), params: { rule_id: rule.id }
+
+    expect(response).to have_http_status(:not_found)
+    expect(Alerting::RuleHostExclusion.where(rule:, host:)).not_to exist
+  end
+
   it "silenziarla due volte non è un errore" do
     sign_in(owner)
     Alerting::RuleHostExclusion.create!(rule:, host:)

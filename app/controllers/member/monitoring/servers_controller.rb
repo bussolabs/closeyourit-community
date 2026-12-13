@@ -142,7 +142,8 @@ module Member
         # solo in pagina, così vale anche a chi salta l'interfaccia.
         return redirect_confirmation_denied unless confirmed_host_name?
 
-        @host.destroy
+        # CYRA-1398 — the server leaves the fleet now; its history is pruned in background.
+        ::Servers::RequestDeletion.call(host: @host)
         redirect_to member_monitoring_servers_path, notice: t("member.servers.deleted")
       end
 

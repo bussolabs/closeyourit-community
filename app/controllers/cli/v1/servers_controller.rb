@@ -12,7 +12,7 @@ module Cli
       before_action :require_manage, only: %i[update destroy pause resume revoke unrevoke]
 
       def index
-        scope = Current.organization.server_hosts.ordered
+        scope = Current.organization.server_hosts.kept.ordered
         scope = scope.where(status: status_filter) if status_filter.any?
         records, meta = paginate(scope)
         render_ok(HostSerializer.new(records), meta: meta)
@@ -31,8 +31,9 @@ module Cli
         end
       end
 
+      # CYRA-1398 — answers at once: the server is hidden and its probe stopped, the history goes in background.
       def destroy
-        @host.destroy
+        ::Servers::RequestDeletion.call(host: @host)
         render_no_content
       end
 
@@ -68,8 +69,9 @@ module Cli
       end
 
       # Anti-BOLA: solo host della propria org (id di un'altra org → RecordNotFound → R404).
+      # A server being deleted is gone too: no rename, no unrevoke while its history is pruned (CYRA-1398).
       def set_host
-        @host = Current.organization.server_hosts.find(params[:id])
+        @host = Current.organization.server_hosts.kept.find(params[:id])
       end
 
       def require_view

@@ -40,6 +40,11 @@ production: &schedule
     class: Agents::ResumeSetAsideAfterReleaseJob
     queue: maintenance
     schedule: every hour
+  # CYRA-1398 — a server deletion whose cleanup failed or was lost is queued again; it only queues, so `maintenance`.
+  resume_server_deletions:
+    class: Servers::ResumeDeletionsJob
+    queue: maintenance
+    schedule: every hour at minute 42
   # CYRA-1150 — the undo of a bulk action lives seconds: the expired entries go.
   # Lane `batch` (CYRA-714) like every prune; an expired entry is already refused, so once an hour is enough.
   prune_undo_entries:

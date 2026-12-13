@@ -36,6 +36,8 @@ RSpec.describe Member::GroupOverview do
 
   it "l'infrastruttura conta le macchine e quelle non raggiungibili" do
     create(:server_host, organization:, status: :down)
+    # CYRA-1398 — a server being deleted is no longer counted.
+    create(:server_host, organization:, status: :down, deletion_requested_at: Time.current)
 
     chiavi = counts_for("infrastructure").to_h { |count| [ count.key, count.value ] }
 

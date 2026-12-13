@@ -134,7 +134,8 @@ module Authorization
     def servers
       return Servers::Host.none unless permits_area?("servers")
 
-      Servers::Host.where(organization_id: @organization.id)
+      # A server being deleted is hidden while its history is pruned (CYRA-1398).
+      Servers::Host.where(organization_id: @organization.id).kept
     end
 
     # Kubernetes clusters (CYAG-22): org-level like the servers, under the same permission area.

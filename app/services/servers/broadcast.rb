@@ -31,7 +31,7 @@ module Servers
     # dall'org e il broadcast non ha contesto per-viewer — per i server non c'è discrepanza (risorsa
     # org-level: chi vede la fleet la vede tutta). Un solo GROUP BY status (Prosopite-safe).
     def stats(organization_id)
-      by_status = Servers::Host.where(organization_id: organization_id).group(:status).count
+      by_status = Servers::Host.where(organization_id: organization_id).kept.group(:status).count
       Turbo::StreamsChannel.broadcast_replace_to(
         Realtime::Streams.servers(organization_id),
         target: "servers_stats",

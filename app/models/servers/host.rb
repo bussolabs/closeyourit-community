@@ -14,10 +14,14 @@ module Servers
                class_name: "Servers::EnrollmentToken",
                inverse_of: :hosts,
                optional: true
+    # CYRA-1398 — months of history go in batches through Servers::DeleteHostJob; one statement here
+    # sweeps the few rows written while it ran (it was one DELETE per row inside the request).
     has_many :samples, class_name: "Servers::Sample", foreign_key: :host_id,
-             inverse_of: :host, dependent: :destroy
+             inverse_of: :host, dependent: :delete_all
     has_many :container_samples, class_name: "Servers::ContainerSample", foreign_key: :host_id,
-             inverse_of: :host, dependent: :destroy
+             inverse_of: :host, dependent: :delete_all
+    has_many :sample_rollups, class_name: "Servers::SampleRollup", foreign_key: :host_id,
+             inverse_of: :host, dependent: :delete_all
     has_many :environment_links, class_name: "Connections::EnvironmentHost", foreign_key: :host_id,
              inverse_of: :host, dependent: :destroy
     # Log nativi journald (stream err/crit): append-only, cancellati con l'host via FK cascade.
@@ -104,6 +108,9 @@ module Servers
     scope :ordered, -> { order(:name) }
     # Host che l'agent serve ancora: un host revocato risponde 403 al push (l'agent si ferma).
     scope :active, -> { where(revoked_at: nil) }
+    # CYRA-1398 — the servers people see: one whose deletion was asked is hidden while its history is pruned.
+    scope :kept, -> { where(deletion_requested_at: nil) }
+    scope :deletion_requested, -> { where.not(deletion_requested_at: nil) }
     # Host "silenti": up da troppo tempo senza push → CheckStaleJob li marca down.
     # `now` come bind (Time.current) → testabile con travel_to. paused/revocati esclusi.
     #
@@ -154,6 +161,7 @@ module Servers
     end
 
     def revoked? = revoked_at.present?
+    def deletion_requested? = deletion_requested_at.present?
 
     # CYRA-245 — una persona ha autorizzato la sostituzione della sonda su questa macchina e la
     # finestra è ancora aperta: il prossimo arruolamento col codice della flotta prende il posto della

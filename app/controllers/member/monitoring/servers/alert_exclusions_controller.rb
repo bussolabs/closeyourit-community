@@ -29,7 +29,7 @@ module Member
         private
 
         def set_host
-          @host = current_organization.server_hosts.find(params[:server_id])
+          @host = current_organization.server_hosts.kept.find(params[:server_id])
         end
 
         def set_rule
