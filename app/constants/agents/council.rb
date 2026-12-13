@@ -7,7 +7,7 @@ module Agents
     OPEN_TICKET_CAP = 3
     MAX_PROPOSALS_PER_ENGINE = 3
     ENGINES = %w[claude codex].freeze
-    MODELS = { "claude" => %w[claude-opus-5-5 claude-sonnet-5-5], "codex" => %w[gpt-6-astra] }.freeze
+    MODELS = { "claude" => %w[claude-opus-5-5 claude-sonnet-5-5], "codex" => %w[gpt-6.3-astra gpt-6-astra] }.freeze
     RISKS = %w[low medium serious].freeze
     KINDS = %w[error code product].freeze
     TICKET_KINDS = { "error" => "bug", "code" => "task", "product" => "story" }.freeze

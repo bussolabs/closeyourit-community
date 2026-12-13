@@ -23,6 +23,13 @@ RSpec.describe Agents::PhaseEngine do
     end
   end
 
+  it "accepts gpt-6.3-astra for Codex" do
+    project.update!(light_phase_engine: "codex:gpt-6.3-astra")
+
+    expect(described_class.choice_for(phase: "triage", project:, host:).to_h)
+      .to eq(engine: "codex", model: "gpt-6.3-astra", reviewer: "claude")
+  end
+
   it "leaves the plan and the code on the machine's engine" do
     project.update!(light_phase_engine: "claude:claude-sonnet-5-5")
 

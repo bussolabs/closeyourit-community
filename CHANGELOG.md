@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.280.0] - 2026-12-13
+
+### Changed
+
+- **Codex può usare gpt-6.3-astra**: nelle impostazioni del progetto puoi scegliere il nuovo modello di Codex per le fasi leggere. Le scelte già salvate con gpt-6-astra restano valide.
+
 ## [0.279.2] - 2026-12-13
 
 ### Fixed
