@@ -15,6 +15,30 @@ RSpec.describe "Member performance monitoring", type: :system do
     click_on_test "login-submit"
   end
 
+  it "keeps the time window and order across version choices and pages" do
+    group = create(:metric_group, project:)
+    per = Monitoring::Constants::OCCURRENCES_PER_PAGE
+    (per + 1).times do |index|
+      create(:metric_sample, group:, project:, occurred_at: 5.minutes.ago, duration_ms: 100 + index, app_version: "android@1")
+    end
+    create(:metric_sample, group:, project:, occurred_at: 2.days.ago, duration_ms: 777, app_version: "android@1")
+    create(:metric_sample, group:, project:, occurred_at: 5.minutes.ago, duration_ms: 444, payload: { "release" => "android@2" })
+    sign_in_as(admin_account)
+    visit member_monitoring_metric_group_path(group, from: 1.hour.ago.iso8601, to: Time.current.iso8601, sort: "duration")
+
+    select "android@1 (#{per + 2})", from: "app_version"
+    click_on_test "metric-version-apply"
+    expect(first("[data-test='occurrence-row']")).to have_text("100ms")
+    click_on_test "pagination-next"
+    expect(page).to have_css("[data-test='occurrence-row']", count: 1, text: "#{100 + per}ms")
+    expect_test "bucket-filter"
+
+    select "android@2 (1)", from: "app_version"
+    click_on_test "metric-version-apply"
+    expect(page).to have_css("[data-test='occurrence-row']", count: 1)
+    expect(find("[data-test='occurrence-row']")).to have_text("444ms").and have_text("android@2")
+  end
+
   def admin_account
     account = create(:account)
     create(:membership, account: account, organization: org, role: :owner)

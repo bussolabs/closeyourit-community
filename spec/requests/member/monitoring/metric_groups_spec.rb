@@ -631,4 +631,251 @@ RSpec.describe "Member::Monitoring::MetricGroups", type: :request do
       expect(response.body).not_to include('data-test="occurrences-retention-note"')
     end
   end
+
+  # CYRA-1423 — the app version of each sample: shown in rows and detail, filterable on any version.
+  describe "app version of the samples" do
+    let(:group) { create(:metric_group, project:, samples_count: 0) }
+    let(:missing) { I18n.t("member.metrics.version_missing") }
+
+    def sample!(version, at: 1.minute.ago, target: group)
+      create(:metric_sample, group: target, project: target.project, app_version: version, occurred_at: at)
+    end
+
+    def html = Nokogiri::HTML(response.body)
+    def row_versions = html.css("[data-test='occurrence-app-version']").map { |node| node.text.strip }
+    def select_options = html.css("select[data-test='metric-version-select'] option").map { |node| [ node.text.strip, node["value"] ] }
+    def version_param(version) = Metrics::VersionFilter.param_for(version)
+
+    let(:actor) { owner }
+
+    before { sign_in(actor) }
+
+    it "uses historical releases for rows, sorting, counts and filtering" do
+      sample!("android@2")
+      create(:metric_sample, group:, project:, payload: { "release" => "android@1" })
+      [ 42, [ "android@3" ], " ", "[FILTERED]", "a" * 129 ].each do |release|
+        create(:metric_sample, group:, project:, payload: { "release" => release })
+      end
+      sample!("[FILTERED]")
+
+      get member_monitoring_metric_group_path(group, sort: "version")
+      expect(row_versions).to eq([ "android@1", "android@2" ] + [ missing ] * 6)
+      expect(select_options).to include([ "#{missing} (6)", version_param(nil) ])
+
+      get member_monitoring_metric_group_path(group, app_version: version_param("android@1"))
+      expect(row_versions).to eq([ "android@1" ])
+
+      get member_monitoring_metric_group_path(group, app_version: version_param(nil))
+      expect(row_versions).to eq([ missing ] * 6)
+    end
+
+    it "displays the release even when ingestion dropped the body" do
+      stub_const("Monitoring::Constants::TELEMETRY_FULL_FIDELITY_COUNT", 1)
+      payloads = %w[android@1 android@2].map do |release|
+        {
+          "kind" => "slow_method", "label" => "orders.list", "sample_id" => SecureRandom.uuid,
+          "duration_ms" => 125, "release" => release, "environment" => "production"
+        }
+      end
+      Metrics::Ingest::Record.call_batch(project:, payloads:)
+      target = project.metric_groups.sole
+      expect(target.samples.find_by!(app_version: "android@2").payload).to eq({})
+      get member_monitoring_metric_group_path(target, app_version: version_param("android@2"))
+      expect(row_versions).to eq([ "android@2" ])
+    end
+
+    it "shows two versions and filters on one of them" do
+      2.times { sample!("1.0.0+1") }
+      sample!("2.0.0+5")
+
+      get member_monitoring_metric_group_path(group)
+      expect(row_versions).to contain_exactly("1.0.0+1", "1.0.0+1", "2.0.0+5")
+      expect(html.css("[data-test='metric-version-shortcut']").map { |node| node.text.squish }).to eq([ "1.0.0+1 2", "2.0.0+5 1" ])
+
+      get member_monitoring_metric_group_path(group, app_version: version_param("2.0.0+5"))
+      expect(row_versions).to eq([ "2.0.0+5" ])
+      expect(html.at_css("[data-test='occurrences-filtered']").text).to include("2.0.0+5")
+      expect(html.at_css("[data-test='occurrences-kept']").text).to include(I18n.t("member.metrics.occurrences_kept", count: 3))
+    end
+
+    it "shows the version of the chosen sample in the detail, one value per selectable sample" do
+      sample!("1.0.0", at: 2.minutes.ago)
+      newest = sample!("2.0.0", at: 1.minute.ago)
+
+      get member_monitoring_metric_group_path(group)
+
+      values = html.css("[data-test='detail-app-version-value']")
+      expect(values.map { |node| node.text.strip }).to eq([ "2.0.0", "1.0.0" ])
+      expect(values.reject { |node| node["class"].include?("hidden") }.map { |node| node["data-panel-id"] }).to eq([ newest.id ])
+    end
+
+    it "reaches a rare version beyond the first ten (12 versions)" do
+      12.times do |index|
+        (12 - index).times { sample!("3.#{index}.0") }
+      end
+
+      get member_monitoring_metric_group_path(group)
+      expect(html.css("[data-test='metric-version-shortcut']").size).to eq(Metrics::VersionFilter::TOP)
+      expect(html.css("[data-test='metric-version-shortcut']").map(&:text).join).not_to include("3.11.0")
+      expect(select_options.map(&:last)).to include(version_param("3.11.0"))
+
+      get member_monitoring_metric_group_path(group, app_version: version_param("3.11.0"))
+      expect(row_versions).to eq([ "3.11.0" ])
+      expect(html.at_css("[data-test='occurrences-filtered']").text).to include(I18n.t("member.metrics.occurrences_filtered", count: 1, version: "3.11.0"))
+    end
+
+    it "labels samples without a version «not declared» in rows, detail and filter, and filters on them" do
+      sample!(nil)
+      sample!("1.0.0")
+
+      get member_monitoring_metric_group_path(group)
+      expect(row_versions).to contain_exactly(missing, "1.0.0")
+      expect(html.css("[data-test='metric-version-shortcut']").map(&:text).join).to include(missing)
+      expect(select_options).to include([ "#{missing} (1)", version_param(nil) ])
+
+      get member_monitoring_metric_group_path(group, app_version: version_param(nil))
+      expect(row_versions).to eq([ missing ])
+      expect(html.at_css("[data-test='detail-app-version-value']").text.strip).to eq(missing)
+    end
+
+    it "keeps «not declared» apart from a real version spelled like the reserved value" do
+      sample!(nil)
+      sample!(Metrics::VersionFilter::MISSING)
+
+      get member_monitoring_metric_group_path(group, app_version: version_param(nil))
+      expect(row_versions).to eq([ missing ])
+
+      get member_monitoring_metric_group_path(group, app_version: version_param(Metrics::VersionFilter::MISSING))
+      expect(row_versions).to eq([ Metrics::VersionFilter::MISSING ])
+    end
+
+    describe "version filter navigation" do
+      before do
+        2.times { |index| sample!("1.0.0", at: (index + 1).minutes.ago) }
+        2.times { |index| sample!("2.0.0", at: (index + 1).seconds.ago) }
+
+        get member_monitoring_metric_group_path(group, app_version: version_param("1.0.0"), range: "7d")
+      end
+
+      it "keeps the version in all navigation links and the range in the form" do
+        links = html.css("[data-test='range-selector'] a, thead a, a[data-test='bucket-link']").map { |node| node["href"] }
+        expect(links.size).to be > 4
+        expect(links).to all(include("app_version=#{CGI.escape(version_param("1.0.0"))}"))
+        expect(html.css("[data-test='metric-version-form'] input[type='hidden'][name='range']").map { |node| node["value"] }).to eq([ "7d" ])
+      end
+
+      %w[sort-when sort-duration sort-version sort-queries sort-environment sort-cached range-24h].each do |link|
+        it "keeps only matching rows after following #{link}" do
+          get html.at_css("a[data-test='#{link}']")["href"]
+          expect(response).to have_http_status(:ok)
+          expect(row_versions).to eq([ "1.0.0", "1.0.0" ])
+        end
+      end
+    end
+
+    it "keeps the filter on the next page, following the generated link" do
+      per = Monitoring::Constants::OCCURRENCES_PER_PAGE
+      (per + 3).times { |index| sample!("1.0.0", at: (index + 1).minutes.ago) }
+      4.times { |index| sample!("2.0.0", at: (index + 1).seconds.ago) }
+
+      get member_monitoring_metric_group_path(group, app_version: version_param("1.0.0"))
+      expect(row_versions).to eq([ "1.0.0" ] * per)
+
+      next_href = html.at_css("[data-test='pagination-next']")["href"]
+      expect(next_href).to include("app_version=#{CGI.escape(version_param("1.0.0"))}")
+
+      get next_href
+      expect(response).to have_http_status(:ok)
+      expect(row_versions).to eq([ "1.0.0" ] * 3)
+    end
+
+    it "keeps only the page's own parameters in the version links, never routing options" do
+      sample!("1.0.0")
+      sample!("2.0.0")
+      group_path = member_monitoring_metric_group_path(group)
+      query = { app_version: version_param("1.0.0"), range: "7d", id: "999999", script_name: "/evil",
+                host: "evil.example", only_path: "false", foo: "bar" }
+
+      get "#{group_path}?#{query.to_query}"
+      expect(response).to have_http_status(:ok)
+
+      hrefs = html.css("a[data-test='metric-version-shortcut'], a[data-test='metric-version-clear']").map { |node| node["href"] }
+      expect(hrefs.size).to eq(3)
+      hrefs.each do |href|
+        uri = URI.parse(href)
+        expect(uri.host).to be_nil
+        expect(uri.path).to eq(group_path)
+        expect(Rack::Utils.parse_query(uri.query).keys - %w[app_version]).to eq([ "range" ])
+      end
+      hidden = html.css("[data-test='metric-version-form'] input[type='hidden']").map { |node| node["name"] }
+      expect(hidden).to include("range")
+      expect(hidden).not_to include("id", "script_name", "host", "only_path", "foo")
+    end
+
+    it "shows no retention note when a time block and a version are both chosen but nothing was pruned" do
+      kept = create(:metric_group, project:, samples_count: 3)
+      sample!("1.0.0", at: 3.days.ago, target: kept)
+      sample!("1.0.0", at: 1.minute.ago, target: kept)
+      sample!("2.0.0", at: 1.minute.ago, target: kept)
+
+      get member_monitoring_metric_group_path(kept, app_version: version_param("1.0.0"),
+                                                    from: (3.days.ago - 1.hour).iso8601, to: (3.days.ago + 1.hour).iso8601)
+
+      expect(row_versions).to eq([ "1.0.0" ])
+      expect(html.at_css("[data-test='occurrences-kept']").text).to include(I18n.t("member.metrics.occurrences_kept", count: 3))
+      expect(response.body).not_to include('data-test="occurrences-retention-note"')
+    end
+
+    it "shows no retention note on a time block alone when nothing was pruned" do
+      kept = create(:metric_group, project:, samples_count: 2)
+      sample!("1.0.0", at: 3.days.ago, target: kept)
+      sample!("1.0.0", at: 1.minute.ago, target: kept)
+
+      get member_monitoring_metric_group_path(kept, from: (3.days.ago - 1.hour).iso8601, to: (3.days.ago + 1.hour).iso8601)
+
+      expect(row_versions).to eq([ "1.0.0" ])
+      expect(response.body).not_to include('data-test="occurrences-retention-note"')
+    end
+
+    it "sorts the samples by version" do
+      sample!("1.0.0")
+      sample!("2.0.0")
+      sample!(nil)
+
+      get member_monitoring_metric_group_path(group, sort: "version")
+      expect(row_versions).to eq([ "1.0.0", "2.0.0", missing ])
+
+      get member_monitoring_metric_group_path(group, sort: "-version")
+      expect(row_versions).to eq([ "2.0.0", "1.0.0", missing ])
+    end
+
+    it "lists only the versions of the opened group, never those of another project" do
+      other_project = create(:project, organization: org)
+      sample!("1.0.0")
+      sample!("9.9.9", target: create(:metric_group, project: other_project))
+      # A row pointing at this group but carrying another project's id stays out as well.
+      create(:metric_sample, group:, project: other_project, app_version: "8.8.8")
+      create(:metric_sample, group:, project: other_project, payload: { "release" => "foreign@1" })
+
+      get member_monitoring_metric_group_path(group)
+
+      expect(select_options.map(&:first).join).to include("1.0.0")
+      expect(select_options.map(&:first).join).not_to include("9.9.9", "8.8.8", "foreign@1")
+      expect(row_versions).to eq([ "1.0.0" ])
+    end
+
+    context "as a member assigned to one project only" do
+      let(:actor) { member }
+
+      it "keeps another project's group invisible, version filter included" do
+        create(:project_membership, account: member, project: project)
+        foreign = create(:metric_group, project: create(:project, organization: org))
+        create(:metric_sample, group: foreign, project: foreign.project, app_version: "7.7.7")
+
+        get member_monitoring_metric_group_path(foreign, app_version: version_param("7.7.7"))
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+  end
 end

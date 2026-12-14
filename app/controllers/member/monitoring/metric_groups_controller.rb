@@ -28,7 +28,8 @@ module Member
         "queries" => "CASE WHEN metrics_samples.payload->>'query_count' ~ '^[0-9]+$' " \
                      "THEN (metrics_samples.payload->>'query_count')::bigint END",
         "environment" => "LOWER(metrics_samples.environment)",
-        "cached" => "(metrics_samples.payload->>'cached') = 'true'"
+        "cached" => "(metrics_samples.payload->>'cached') = 'true'",
+        "version" => Metrics::Sample::APP_VERSION_SQL
       }.freeze
 
       SORT_COLUMNS = {
@@ -118,13 +119,17 @@ module Member
         # il periodo precedente della stessa lunghezza. Stessi blocchi dell'istogramma occorrenze.
         @duration_buckets = Metrics::Group.duration_buckets_for(@group.id, @range, @chart_anchor, thresholds: @thresholds)
         @trend = @group.duration_trend(@range, @chart_anchor)
-        scope = @group.samples.order(occurred_at: :desc)
+        scope = group_samples.order(occurred_at: :desc, id: :desc)
         # CYRA-46: drill-down dal blocco dell'istogramma (from/to del blocco cliccato).
         if (window = time_window)
           @bucket_from, @bucket_to = window
           scope = scope.where(occurred_at: @bucket_from...@bucket_to)
         end
+        load_versions
+        scope = @version_filter.apply(scope)
         @occurrences = paginated(scope, columns: OCCURRENCE_SORT_COLUMNS, per: ::Monitoring::Constants::OCCURRENCES_PER_PAGE)
+        # Version counts cover the whole group before either filter.
+        @samples_kept = @version_counts.sum(&:last)
         # CYRA-352 — perché i due numeri non coincidono: il contatore del gruppo conta TUTTE le volte
         # che è successo e non cala mai; le righe qui sotto sono i campioni ancora conservati, che
         # Metrics::PruneSamplesJob pota oltre la retention del progetto. Non c'è nessun
@@ -180,6 +185,18 @@ module Member
 
       def require_triage_role
         require_permission!("metrics.promote", scope: @group.project)
+      end
+
+      # The samples of the visible group, bound to its project as well (CYRA-1423).
+      def group_samples = @group.samples.where(project_id: @group.project_id)
+
+      # CYRA-1423 — every version of the group with its count, most frequent first, the missing one
+      # included as nil: the panel shows the first Metrics::VersionFilter::TOP, the selector all of them.
+      def load_versions
+        @version_filter = Metrics::VersionFilter.new(params[Metrics::VersionFilter::PARAM])
+        version = Arel.sql(Metrics::Sample::APP_VERSION_SQL)
+        @version_counts = group_samples.group(version).reorder(Arel.sql("COUNT(*) DESC"), version.asc.nulls_last)
+                                       .pluck(version, Arel.sql("COUNT(*)"))
       end
 
       # Anti-BOLA + scoping: gruppo non visibile (altra org o progetto non assegnato) → RecordNotFound.

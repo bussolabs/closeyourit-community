@@ -1631,9 +1631,10 @@
       "level": 3,
       "parent": "prf_flow_ingest",
       "kind": "step",
-      "summary": "Usa le regole di pulizia condivise con la ricezione e ricava la firma dai dati già ripuliti: query con valori diversi mantengono la stessa forma. Conserva gli identificativi tecnici per collegare le misure.",
+      "summary": "Usa le regole di pulizia condivise con la ricezione e ricava la firma dai dati già ripuliti: query con valori diversi mantengono la stessa forma. Conserva gli identificativi tecnici per collegare le misure. Legge la versione dichiarata dall’app anche dai dettagli storici disponibili.",
       "files": [
         "app/services/metrics/ingest/normalize.rb",
+        "app/models/metrics/sample.rb",
         "app/services/metrics/ingest/scrubbing.rb",
         "app/services/metrics/ingest/job_context.rb",
         "app/services/metrics/fingerprint.rb"
@@ -1645,7 +1646,7 @@
       "level": 3,
       "parent": "prf_flow_ingest",
       "kind": "step",
-      "summary": "Crea o ritrova il gruppo, salva le misure nuove senza doppioni e aggiorna conteggio, durata totale, minima e massima.",
+      "summary": "Crea o ritrova il gruppo, salva le misure nuove senza doppioni e aggiorna conteggio, durata totale, minima e massima. La versione dell'app resta anche quando il corpo della misura viene scartato per spazio.",
       "files": [
         "app/services/metrics/ingest/record.rb"
       ]
@@ -1752,11 +1753,16 @@
       "level": 3,
       "parent": "prf_page_groups",
       "kind": "step",
-      "summary": "Istogramma, durata nel tempo, confronto col periodo prima e percentili. I colori seguono le soglie di velocità del progetto.",
+      "summary": "Istogramma, durata nel tempo, confronto col periodo prima e percentili. I colori seguono le soglie di velocità del progetto. Ogni campione mostra la versione dell'app, «non indicata» se manca, e l'elenco si filtra su qualunque versione del gruppo.",
       "files": [
         "app/controllers/member/monitoring/metric_groups_controller.rb",
         "app/services/metrics/thresholds.rb",
-        "app/views/member/monitoring/metric_groups/show.html.erb"
+        "app/views/member/monitoring/metric_groups/show.html.erb",
+        "app/views/member/monitoring/metric_groups/_occurrences.html.erb",
+        "app/views/member/monitoring/metric_groups/_sample.html.erb",
+        "app/views/member/monitoring/metric_groups/_versions.html.erb",
+        "app/models/metrics/version_filter.rb",
+        "app/helpers/metrics/occurrences_helper.rb"
       ]
     },
     {
@@ -1925,7 +1931,7 @@
       "level": 3,
       "parent": "prf_data",
       "kind": "data",
-      "summary": "Una volta in cui è successo: durata, quando, ambiente, codice della richiesta. Non cambia mai e viene potata col tempo.",
+      "summary": "Una volta in cui è successo: durata, quando, ambiente, codice della richiesta, versione dell'app se inviata. Non cambia mai e viene potata col tempo.",
       "files": [
         "app/models/metrics/sample.rb"
       ]

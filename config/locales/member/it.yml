@@ -3907,6 +3907,17 @@ it:
       col_when: Quando
       col_duration: Durata
       col_cached: Cached
+      col_version: Versione app
+      version_missing: non indicata
+      occurrences_filtered:
+        one: "1 con versione %{version}"
+        other: "%{count} con versione %{version}"
+      versions_title: Versioni dell'app
+      versions_select: Tutte le versioni presenti
+      versions_all: Tutte le versioni
+      versions_apply: Filtra
+      versions_clear: Mostra tutte le versioni
+      detail_app_version: Versione app
       details: Dettagli
       detail_project: Progetto
       detail_ticket: Ticket

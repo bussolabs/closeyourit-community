@@ -14,7 +14,7 @@ module Metrics
 
       Normalized = Data.define(
         :kind, :sample_id, :duration_ms, :occurred_at, :environment, :title, :signature, :payload,
-        :trace_id, :subtype, :sdk_name, :sdk_version
+        :trace_id, :subtype, :sdk_name, :sdk_version, :app_version
       )
 
       KINDS = %w[slow_query slow_method performance_issue].freeze
@@ -40,7 +40,8 @@ module Metrics
           trace_id: @payload["trace_id"].presence,
           subtype: @payload["subtype"].presence,
           sdk_name: sdk_name,
-          sdk_version: sdk_version
+          sdk_version: sdk_version,
+          app_version: Metrics::Sample.declared_version(@payload)
         )
       end
 

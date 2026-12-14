@@ -143,6 +143,7 @@ module Metrics
           environment: normalized.environment,
           trace_id: normalized.trace_id,
           subtype: normalized.subtype,
+          app_version: normalized.app_version,
           payload: drop_body ? {} : normalized.payload,
           created_at: now
         }
@@ -236,7 +237,7 @@ module Metrics
       end
 
       # `drop_body` (oltre il tetto): il payload resta vuoto. Il resto — durata, quando, ambiente,
-      # trace, sottotipo — c'è sempre, quindi aggregati, grafici e correlazione non cambiano.
+      # trace, sottotipo, versione dell'app — c'è sempre, quindi aggregati, grafici e correlazione non cambiano.
       def occurrence_attributes(sample_id, normalized, drop_body: false)
         {
           sample_id: sample_id,
@@ -246,6 +247,7 @@ module Metrics
           environment: normalized.environment,
           trace_id: normalized.trace_id,
           subtype: normalized.subtype,
+          app_version: normalized.app_version,
           payload: drop_body ? {} : normalized.payload
         }
       end

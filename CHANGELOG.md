@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.282.0] - 2026-12-14
+
+### Added
+
+- **Versione dell'app nei tempi misurati**: accanto alla durata di ogni richiesta trovi la versione dell’app, anche per le misure passate che la riportano. Puoi filtrare per qualsiasi versione o scegliere «non indicata» per vedere le richieste senza versione.
+
 ## [0.281.1] - 2026-12-14
 
 ### Fixed

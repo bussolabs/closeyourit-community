@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_100003) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2943,6 +2943,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_100003) do
   end
 
   create_table "metrics_samples", primary_key: ["id", "created_at"], options: "PARTITION BY RANGE (created_at)", force: :cascade do |t|
+    t.string "app_version", comment: "Versione dell'app dichiarata dal client (contexts.app), null se non inviata"
     t.datetime "created_at", null: false
     t.float "duration_ms", null: false
     t.string "environment"

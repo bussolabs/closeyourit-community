@@ -21,6 +21,28 @@ module Metrics
 
     def occurrence_db_system(occ) = occurrence_payload(occ)["db_system"]
 
+    # CYRA-1423 — one wording for a missing app version everywhere (rows, detail, filter), never a dash.
+    def metric_app_version_label(version) = version.presence || t("member.metrics.version_missing")
+
+    # The active version filter as a link parameter, so time navigation keeps it (nil when off).
+    def metric_version_params = { Metrics::VersionFilter::PARAM => @version_filter&.to_param }.compact
+
+    # The only parameters of the group page a version choice keeps: chart range and anchor, the
+    # clicked block, order and page size. An allowlist, never the raw query: routing options such
+    # as `id`, `format` or `script_name` would otherwise retarget the links. The page restarts.
+    METRIC_VERSION_KEPT_PARAMS = %w[range chart_at from to sort per].freeze
+
+    def metric_version_kept_params
+      request.query_parameters.slice(*METRIC_VERSION_KEPT_PARAMS).select { |_key, value| value.is_a?(String) && value.present? }
+    end
+
+    # The group page restricted to one version (nil = not declared), or unfiltered with `clear: true`.
+    def metric_version_filter_path(group, version = nil, clear: false)
+      query = metric_version_kept_params
+      query = query.merge(Metrics::VersionFilter::PARAM.to_s => Metrics::VersionFilter.param_for(version)) unless clear
+      member_monitoring_metric_group_path(group, params: query)
+    end
+
     # Etichetta SDK leggibile "nome versione" dal blocco `sdk` del payload (Hash Sentry-compatibile
     # {name, version}, come lo estrae Metrics::Ingest::Normalize) — mai l'Hash grezzo via Hash#to_s.
     # Retrocompat: se è già una stringa la ritorna così com'è; Hash vuoto/assente → nil (la vista mostra "—").

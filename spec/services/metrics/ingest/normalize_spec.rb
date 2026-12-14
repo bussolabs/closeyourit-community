@@ -375,4 +375,30 @@ RSpec.describe Metrics::Ingest::Normalize do
       expect(n.signature).not_to include("abc123secret")
     end
   end
+
+  describe "app version" do
+    let(:sample) do
+      { "kind" => "slow_method", "sample_id" => SecureRandom.uuid, "label" => "orders.list",
+        "duration_ms" => 123, "occurred_at" => Time.current.iso8601, "environment" => "test",
+        "sdk" => { "name" => "closeyourit-android", "version" => "0.1.0" } }
+    end
+
+    it "reads the Android release independently of the SDK and grouping" do
+      result = described_class.call(payload: sample.merge("release" => "android@1"))
+      expect(result.app_version).to eq("android@1")
+      expect(result.sdk_version).to eq("0.1.0")
+      expect(result.signature).to eq(described_class.call(payload: sample).signature)
+    end
+
+    it "leaves Swift samples without an app version unversioned" do
+      sample["sdk"]["name"] = "closeyourit-swift"
+      expect(described_class.call(payload: sample).app_version).to be_nil
+    end
+
+    it "rejects malformed, oversized and scrubbed releases" do
+      [ nil, 1, true, {}, [ "1" ], " ", "a" * 129, "[FILTERED]", "admin@example.com" ].each do |value|
+        expect(described_class.call(payload: sample.merge("release" => value)).app_version).to be_nil
+      end
+    end
+  end
 end

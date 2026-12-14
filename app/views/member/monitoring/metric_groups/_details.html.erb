@@ -48,6 +48,16 @@
     <% list.with_item(label: t("member.metrics.detail_last_seen"), value: metric_time_ago(@group.last_seen_at)) %>
     <% list.with_item(label: t("member.metrics.detail_first_seen"), span: 2,
                       value: @group.first_seen_at ? @group.first_seen_at.strftime("%d/%m %H:%M") : "—") %>
+    <%# CYRA-1423 — the app version of the chosen sample: one value per sample on the page, switched
+        with the row selection like the panels above. %>
+    <% if @occurrences.any? %>
+      <% list.with_item(label: t("member.metrics.detail_app_version"), span: 2, test_id: "detail-app-version") do %>
+        <% @occurrences.each do |occ| %>
+          <p class="mt-1 font-mono text-[12px] break-all <%= occ.effective_app_version.present? ? "text-zinc-900 dark:text-zinc-100" : "text-gray-500 dark:text-zinc-400" %> <%= "hidden" unless occ == @selected %>"
+             data-occurrence-select-target="panel" data-panel-id="<%= occ.id %>" data-test="detail-app-version-value"><%= metric_app_version_label(occ.effective_app_version) %></p>
+        <% end %>
+      <% end %>
+    <% end %>
     <% if occurrence_sdk(@selected).present? %>
       <% list.with_item(label: t("member.metrics.detail_sdk"), span: 2, test_id: "detail-sdk",
                         value: occurrence_sdk(@selected), class: "pt-3 border-t border-stone-100 dark:border-zinc-800") %>

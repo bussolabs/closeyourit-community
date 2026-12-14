@@ -7,7 +7,7 @@
       blocco attivo si evidenzia (@bucket_from). CYRA-46. %>
   <%= render Ui::HistogramComponent.new(
         bars: metric_chart_bars(buckets, max, @range,
-                bucket_href: ->(from, to) { member_monitoring_metric_group_path(@group, range: @range, chart_at: @chart_anchor.iso8601(6), from: from.iso8601(6), to: to.iso8601(6)) },
+                bucket_href: ->(from, to) { member_monitoring_metric_group_path(@group, range: @range, chart_at: @chart_anchor.iso8601(6), from: from.iso8601(6), to: to.iso8601(6), **metric_version_params) },
                 active_from: @bucket_from, active_to: @bucket_to),
         gridlines: chart_gridlines(max),
         xticks: chart_xticks(buckets, @range),

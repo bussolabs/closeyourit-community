@@ -114,4 +114,38 @@ RSpec.describe Metrics::Ingest::Record, "tetto per gruppo (CYRA-196)", type: :se
       expect(result.value.accepted).to eq(2)
     end
   end
+
+  # CYRA-1423 — the app version is a column of its own: it survives the body being dropped.
+  describe "app version beyond the cap" do
+    def versioned(sample_id, version)
+      payload(sample_id).except("sql").merge("kind" => "slow_method", "label" => "orders.list", "release" => version,
+                                            "sdk" => { "name" => "closeyourit-android", "version" => "0.1.0" })
+    end
+
+    it "keeps the version on the last single sample whose body was dropped" do
+      cap!(1)
+      described_class.call(project: project, payload: versioned("a", "1.0.0"))
+      described_class.call(project: project, payload: versioned("b", "1.1.0"))
+
+      last = project.metric_groups.sole.samples.find_by(sample_id: "b")
+      expect(last.payload).to eq({})
+      expect(last.app_version).to eq("1.1.0")
+    end
+
+    it "keeps the version on every batch row whose body was dropped" do
+      cap!(1)
+      described_class.call_batch(project: project, payloads: [ versioned("a", "1.0.0") ])
+      described_class.call_batch(project: project, payloads: [ versioned("b", "1.1.0"), versioned("c", "1.2.0") ])
+
+      rows = project.metric_groups.sole.samples.where(sample_id: %w[b c]).order(:sample_id)
+      expect(rows.map(&:payload)).to all(eq({}))
+      expect(rows.map(&:app_version)).to eq(%w[1.1.0 1.2.0])
+    end
+
+    it "leaves the version empty when the client did not declare it" do
+      described_class.call(project: project, payload: payload("a"))
+
+      expect(project.metric_groups.sole.samples.sole.app_version).to be_nil
+    end
+  end
 end

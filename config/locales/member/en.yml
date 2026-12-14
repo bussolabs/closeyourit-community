@@ -3814,6 +3814,17 @@ en:
       col_duration: Duration
       col_environment: Environment
       col_cached: Cached
+      col_version: App version
+      version_missing: not declared
+      occurrences_filtered:
+        one: "1 with version %{version}"
+        other: "%{count} with version %{version}"
+      versions_title: App versions
+      versions_select: Every version present
+      versions_all: All versions
+      versions_apply: Filter
+      versions_clear: Show all versions
+      detail_app_version: App version
       details: Details
       detail_project: Project
       detail_ticket: Ticket

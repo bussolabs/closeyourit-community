@@ -5,7 +5,7 @@
   <% section.with_actions do %>
     <div class="ml-auto inline-flex rounded-md border border-stone-200 dark:border-zinc-800 p-0.5 bg-stone-50 dark:bg-zinc-800" data-test="range-selector">
       <% Metrics::Group::RANGES.keys.each do |r| %>
-        <%= link_to r, member_monitoring_metric_group_path(@group, range: r),
+        <%= link_to r, member_monitoring_metric_group_path(@group, range: r, **metric_version_params),
               class: "h-[26px] px-2.5 inline-flex items-center rounded-[5px] text-[12px] font-medium #{@range == r ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 border border-stone-200 dark:border-zinc-800' : 'text-gray-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'}",
               data: { test: "range-#{r}" } %>
       <% end %>
