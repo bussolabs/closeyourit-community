@@ -16,6 +16,33 @@ RSpec.describe Ticketing::Questions::Answer, type: :service do
     expect(question.resolved_answer).to eq(result.value)
   end
 
+  it "records one written answer after the question author leaves" do
+    original = question.slice(:author_id, :ticket_id, :body, :options)
+    Connections::Membership.find_by!(organization:, account: question.author).destroy!
+
+    result = described_class.call(question:, author:, body: "Confirmed.")
+
+    expect(result).to be_ok
+    expect(question.reload).to have_attributes(original.symbolize_keys)
+    expect(question.answered_at).to be_present
+    expect(question.answers).to contain_exactly(result.value)
+    expect(question.resolved_answer).to eq(result.value)
+    expect(result.value).to have_attributes(author:, body: "Confirmed.")
+    expect(ticket.events.where(action: "question_answered").count).to eq(1)
+  end
+
+  it "rejects a member of another organization without recording an answer or closing the question" do
+    outsider = create(:membership, organization: create(:organization)).account
+
+    result = described_class.call(question:, author: outsider, body: "Confirmed.")
+
+    expect(result).to be_err
+    expect(result.error.code).to eq("R422-QUESTION-002")
+    expect(question.reload).to be_open
+    expect(question.answers).to be_empty
+    expect(ticket.events.where(action: "question_answered")).to be_empty
+  end
+
   it "scrive una riga di cronologia" do
     expect { described_class.call(question: question, author: author, body: "Sì.") }
       .to change { ticket.events.where(action: "question_answered").count }.by(1)

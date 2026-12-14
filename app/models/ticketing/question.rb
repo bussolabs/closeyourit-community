@@ -50,7 +50,7 @@ module Ticketing
     length_budget :body, maximum: Ticketing::Constants::QUESTION_MAX_CHARS
     validates :body, length: { maximum: Ticketing::Constants::AGENT_QUESTION_MAX_CHARS }, if: :origin_agent?
     validate :body_reads_as_a_question
-    validate :author_belongs_to_organization
+    validate :author_belongs_to_organization, unless: :recording_first_answer?
 
     scope :open, -> { where(answered_at: nil, closed_at: nil) }
     scope :blocking_open, -> { open.where(blocking: true) }
@@ -87,6 +87,12 @@ module Ticketing
     def choice_label(choice) = (choice_options[choice - 1]&.fetch("label") if choice.to_i.positive?)
 
     private
+
+    # Only the first answer can close a former member's question without rechecking its author.
+    def recording_first_answer?
+      persisted? && answered_at_in_database.nil? && answered_at.present? && resolved_answer_id.present? &&
+        changes_to_save.except("answered_at", "resolved_answer_id").empty?
+    end
 
     def body_reads_as_a_question
       return if body.blank?

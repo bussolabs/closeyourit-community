@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.280.6] - 2026-12-14
+
+### Fixed
+
+- **Domande nei ticket**: puoi rispondere anche se chi ha posto la domanda ha lasciato il gruppo. Puoi scrivere una risposta o scegliere una delle opzioni proposte. [Ticket](/member/tickets)
+
 ## [0.280.5] - 2026-12-14
 
 ### Added

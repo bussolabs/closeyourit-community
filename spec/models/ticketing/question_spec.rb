@@ -64,6 +64,29 @@ RSpec.describe Ticketing::Question, type: :model do
   end
 
   describe "isolamento tenant" do
+    it "still checks a former member's authorship on withdrawal" do
+      question = create(:ticket_question)
+      Connections::Membership.find_by!(organization: question.ticket.project.organization, account: question.author).destroy!
+
+      expect(question.update(closed_at: Time.current)).to be(false)
+      expect(question.errors.of_kind?(:author, :not_member)).to be(true)
+    end
+
+    it "rejects reassignment to a nonmember" do
+      question = create(:ticket_question)
+
+      expect(question.update(author: create(:account))).to be(false)
+      expect(question.errors.of_kind?(:author, :not_member)).to be(true)
+    end
+
+    it "rejects moving a question to a ticket outside its author's organization" do
+      question = create(:ticket_question)
+      destination = create(:ticket, organization: create(:organization))
+
+      expect(question.update(ticket: destination)).to be(false)
+      expect(question.errors.of_kind?(:author, :not_member)).to be(true)
+    end
+
     it "rifiuta un autore che non è membro dell'organizzazione del ticket" do
       question = build(:ticket_question, author: create(:account))
 

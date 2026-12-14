@@ -100,6 +100,21 @@ RSpec.describe Ticketing::Questions::Reply, type: :service do
       expect(clarification.reload.answered_at).to be_present
     end
 
+    it "records one choice after the question author leaves" do
+      original = question.slice(:author_id, :ticket_id, :body, :options)
+      Connections::Membership.find_by!(organization:, account: question.author).destroy!
+
+      result = described_class.call(question:, author:, body: nil, choice: 2)
+
+      expect(result).to be_ok
+      expect(question.reload).to have_attributes(original.symbolize_keys)
+      expect(question.answered_at).to be_present
+      expect(question.answers).to contain_exactly(result.value)
+      expect(question.resolved_answer).to have_attributes(author:, body: "Email", choice_index: 2)
+      expect(ticket.events.where(action: "question_answered").count).to eq(1)
+      expect(clarification.reload.answered_at).to be_present
+    end
+
     it "refuses a choice out of range and leaves the round open" do
       result = described_class.call(question:, author:, body: nil, choice: 3)
 

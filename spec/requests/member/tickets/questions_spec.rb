@@ -328,6 +328,17 @@ RSpec.describe "Member ticket questions", type: :request do
       expect(response.body).to include("Il piano tocca il file dei segreti?")
     end
 
+    it "hides a former member's internal question from a customer trying to answer" do
+      question = domanda
+      Connections::Membership.find_by!(organization:, account: question.author).destroy!
+
+      post member_ticket_question_answers_path(ticket, question), params: { body: "Confirmed." }
+
+      expect(response).to have_http_status(:not_found)
+      expect(question.reload).to be_open
+      expect(question.answers).to be_empty
+    end
+
     it "il cliente non può rispondere a una domanda riservata" do
       riservata = domanda
 
