@@ -79,13 +79,22 @@ module Ticketing
     # comunque nella coda degli agenti. Stessa scelta (e stesse ragioni) del default del rake.
     # Il preload copre tutto ciò che entra nel checksum: senza, è un N+1 sull'intero backlog aperto.
     def recoverable
-      Ticketing::Ticket
-        .joins(:status)
-        .includes(:scenarios, :conditions, comments: :author)
-        .with_attached_files
-        .where(types_ticket_statuses: { category: Types::TicketStatus.categories.fetch("open") })
-        .where(agent_eligibility_advice: :unknown)
-        .where(agent_eligibility_source: :automatic)
+      tickets = Ticketing::Ticket.joins(:status)
+                                 .includes(:scenarios, :conditions, comments: :author)
+                                 .with_attached_files
+                                 .where(types_ticket_statuses: { category: Types::TicketStatus.categories.fetch("open") })
+                                 .where(agent_eligibility_source: :automatic)
+      tickets.where(agent_eligibility_advice: :unknown).or(
+        tickets.where(agent_eligibility: :pending, agent_eligibility_advice: :allowed, id: active_proposals)
+      )
+    end
+
+    # CYRA-1416: opening a proposal can invalidate the assessment before the ticket leaves Open.
+    def active_proposals
+      Agents::Workflow.where(blocked_at: nil, cancelled_at: nil, completed_at: nil, set_aside_at: nil)
+                      .where.not(autopilot_started_at: nil)
+                      .where(ticket_id: ::Github::PullRequest.state_open.select(:ticket_id))
+                      .select(:ticket_id)
     end
   end
 end

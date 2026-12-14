@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.280.2] - 2026-12-14
+
+### Fixed
+
+- Se una proposta aperta dalle macchine rende superata la valutazione di un ticket ancora aperto, il server chiede un nuovo parere. I lavori fermi e le decisioni manuali restano invariati.
+
 ## [0.280.1] - 2026-12-14
 
 ### Fixed

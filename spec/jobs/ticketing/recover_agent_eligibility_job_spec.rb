@@ -141,6 +141,37 @@ RSpec.describe Ticketing::RecoverAgentEligibilityJob do
       .not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
   end
 
+  describe "open deliveries with stale advice" do
+    def open_delivery(state: :open, **workflow)
+      create_ticket.tap do |ticket|
+        mark_evaluated(ticket)
+        ticket.update!(title: "Changed after assessment", agent_eligibility: :pending)
+        create(:agent_workflow, ticket:, autopilot_started_at: 1.hour.ago, **workflow)
+        create(:github_pull_request, ticket:, state:)
+      end
+    end
+
+    it "queues one reassessment per delivery without granting stale advice" do
+      project.update!(auto_go_ahead_enabled: true)
+      ticket = open_delivery
+      create(:github_pull_request, ticket:)
+      expect { described_class.perform_now }
+        .to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ticket.id).once
+      expect(ticket.reload).to be_agent_eligibility_pending
+    end
+
+    it "skips closed proposals, stopped deliveries, current advice and explicit decisions" do
+      open_delivery(state: :closed)
+      open_delivery(completed_at: Time.current)
+      open_delivery(cancelled_at: Time.current)
+      open_delivery(blocked_at: Time.current, blocked_phase: "autopilot", blocked_kind: "held_by_person", blocked_reason: "Hold")
+      mark_evaluated(open_delivery)
+      open_delivery.update!(agent_eligibility_source: :human, agent_eligibility: :blocked)
+      open_delivery.update!(agent_eligibility_advice: :blocked)
+      expect { described_class.perform_now }.not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+    end
+  end
+
   # CYRA-1397 — a change took the go-ahead back while the work was under way: only a new advice gives it again,
   # and nothing else asks for one once the ticket left Open.
   describe "a ticket in progress whose go-ahead a change took back" do
