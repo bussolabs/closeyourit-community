@@ -234,6 +234,20 @@ RSpec.describe Ticketing::AddComment do
         record.agent_eligibility_checksum
       end
 
+      it "reassesses a withdrawal when a machine comments after the plan added a condition" do
+        allow_automatically(ticket)
+        ticket.conditions.create!(text: "Check the latest event", position: 1)
+        agent = create(:account, :service).tap { |a| create(:membership, account: a, organization:, role: :member) }
+
+        expect do
+          described_class.call(ticket:, author: agent, params: { body: "Opened a proposal." })
+        end.to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ticket.id).once
+        expect(ticket.reload).to be_agent_eligibility_pending
+        expect do
+          described_class.call(ticket:, author: agent, params: { body: "Updated the proposal." })
+        end.not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+      end
+
       it "keeps checksum and go-ahead when a service account comments" do
         checksum = allow_automatically(ticket)
         agent = create(:account, :service).tap { |a| create(:membership, account: a, organization:, role: :member) }

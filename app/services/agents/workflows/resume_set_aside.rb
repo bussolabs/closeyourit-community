@@ -41,9 +41,33 @@ module Agents
       def self.automatic_limit_reached?(ticket)
         count = ticket.events.where(action: "workflow_resumed_automatically").count
         return false if count < AUTOMATIC_LIMIT
+        return false if count <= AUTOMATIC_LIMIT + 1 && recoverable_claude_startup?(ticket)
         return true if count > AUTOMATIC_LIMIT
 
         !recoverable_mise_failure?(ticket)
+      end
+
+      # CYRA-1418: a review that never started may retry across this specific fix only.
+      CLAUDE_TEMP_FIX = Gem::Version.new("0.72.4")
+      CLAUDE_TEMP_ERROR = %r{EROFS: read-only file system, mkdir '/tmp/claude-[0-9]+'}
+
+      def self.recoverable_claude_startup?(ticket)
+        workflow = ticket.agent_workflow
+        return false unless ExhaustedBudget.held?(workflow) && workflow.blocked_kind == "review_fault"
+        return false unless workflow.blocked_phase == "autopilot" && workflow.set_aside_automator_version.present?
+
+        previous = Gem::Version.create(workflow.set_aside_automator_version) if Gem::Version.correct?(workflow.set_aside_automator_version)
+        return false unless previous && previous < CLAUDE_TEMP_FIX
+
+        current = Agents::Host.newest_automator_version(ticket.project.organization_id)
+        return false unless current && Gem::Version.new(current) >= CLAUDE_TEMP_FIX
+
+        attempts = workflow.attempts.where(phase: "autopilot").order(created_at: :desc).limit(3).to_a
+        attempts.size == 3 && attempts.all? do |attempt|
+          attempt.status == "failed" && attempt.review_fault == "transient" &&
+            attempt.failure_reason.to_s.start_with?("review not produced by a technical fault (transient),") &&
+            CLAUDE_TEMP_ERROR.match?(attempt.failure_reason)
+        end
       end
 
       # CYRA-1415: before 0.71.8 a mise shim could fail before the engine started. Only this historical

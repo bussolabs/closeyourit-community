@@ -160,6 +160,14 @@ RSpec.describe Ticketing::RecoverAgentEligibilityJob do
       expect(ticket.reload).to be_agent_eligibility_pending
     end
 
+    it "reassesses a reopened delivery after the start marker was cleared" do
+      ticket = open_delivery(approved_at: 2.hours.ago)
+      ticket.agent_workflow.reopen_execution_phase!("autopilot")
+      expect(ticket.agent_workflow.reload.autopilot_started_at).to be_nil
+      expect { described_class.perform_now }
+        .to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ticket.id).once
+    end
+
     it "skips closed proposals, stopped deliveries, current advice and explicit decisions" do
       open_delivery(state: :closed)
       open_delivery(completed_at: Time.current)

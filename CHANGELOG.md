@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.280.4] - 2026-12-14
+
+### Fixed
+
+- Se il piano cambia le condizioni del ticket e un commento automatico fa ritirare il via libera, il server richiede un nuovo parere. Il controllo periodico include anche le proposte da correggere.
+
+## [0.280.3] - 2026-12-14
+
+### Fixed
+
+- Se tre riletture di fila non sono partite perché Claude non poteva scrivere i file temporanei, il server può riprovare una volta dopo l’aggiornamento alla versione corretta.
+
 ## [0.280.2] - 2026-12-14
 
 ### Fixed

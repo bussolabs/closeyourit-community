@@ -26,9 +26,10 @@ module Ticketing
       comment = @ticket.comments.new(body: @params[:body], author: @author, **@github)
       comment.files.attach(files) if files.present?
       if comment.save
+        was_allowed = @ticket.agent_eligibility_allowed?
         SetAgentEligibility.call(ticket: @ticket, source: :invalidate, locked: true)
         capture_legacy_answer(comment)
-        enqueue_agent_eligibility(comment)
+        enqueue_agent_eligibility(comment, was_allowed:)
         notify(comment) if @notify
         ActiveRecord.after_all_transactions_commit { Ticketing::BroadcastComment.call(comment:) }
         ::Github::Issues::Outbound.comment_added(comment)
@@ -113,9 +114,12 @@ module Ticketing
 
     # CYRA-1343 — a person's comment may answer what kept an open ticket from the agents: evaluated again.
     # Manual approvals survive content changes; automatic approvals are withdrawn before this check.
-    # CYRA-1381 — a machine's comment asks for nothing: only what a person wrote, here or on GitHub.
-    def enqueue_agent_eligibility(comment)
-      return if !comment.written_by_person? || !@ticket.status.category_open? || @ticket.agent_eligibility_allowed?
+    # Machine comments stay out of the assessment text even when a prior change requires a new assessment.
+    def enqueue_agent_eligibility(comment, was_allowed:)
+      # A machine comment can uncover a stale assessment after a plan changed the ticket.
+      withdrawn = was_allowed && @ticket.agent_eligibility_pending? && @ticket.agent_eligibility_source_automatic?
+      return unless comment.written_by_person? || withdrawn
+      return if !@ticket.status.category_open? || @ticket.agent_eligibility_allowed?
       return unless @ticket.agent_eligibility_stale?
 
       Ticketing::AgentEligibilityQueue.enqueue(ticket: @ticket)

@@ -82,6 +82,42 @@ RSpec.describe Agents::Workflows::ResumeSetAsideAfterRelease do
       create(:agent_host, organization:, automator_version: version)
     end
 
+    context "when Claude could not create its private temporary directory" do
+      def failed_reviews(version: "0.72.3", faults: 3, restarts: 3, reason: nil)
+        ticket = held_ticket
+        workflow = ticket.agent_workflow
+        workflow.update!(blocked_kind: "review_fault", blocked_reason: "review_fault: autopilot not judged 3 times",
+                         set_aside_automator_version: version)
+        restarts.times { Ticketing::RecordActivity.call(ticket:, action: "workflow_resumed_automatically") }
+        host = machine_on(version)
+        faults.times do |index|
+          create(:agent_attempt, organization:, workflow:, host:, phase: "autopilot", status: "failed",
+                                 created_at: (65 + index).minutes.ago, finished_at: (64 + index).minutes.ago,
+                                 review_fault: "transient",
+                                 failure_reason: reason || "review not produced by a technical fault (transient), " \
+                                                 "not a rejection of the work: EROFS: read-only file system, mkdir '/tmp/claude-1002'")
+        end
+        ticket
+      end
+
+      it "recovers once only after the stable fix" do
+        ticket = failed_reviews
+        machine_on("0.72.4-beta.1")
+        described_class.call
+        expect(ticket.events.where(action: "workflow_resumed_automatically").count).to eq(3)
+        machine_on("0.72.4")
+        2.times { described_class.call }
+        expect(ticket.events.where(action: "workflow_resumed_automatically").count).to eq(4)
+      end
+
+      it "keeps the cap for partial evidence, different faults and failures on the fixed version" do
+        machine_on("0.72.5")
+        other = failed_reviews(reason: "Review timed out")
+        tickets = [ other, failed_reviews(faults: 2), failed_reviews(version: "0.72.4"), failed_reviews(restarts: 4) ]
+        expect { described_class.call }.not_to(change { tickets.map { |t| t.reload.agent_workflow.id } })
+      end
+    end
+
     context "when the worktree could not start before the mise fix" do
       def exhausted_ticket(at: Time.utc(2026, 12, 12, 14, 57), restarts: 2, failures: 4)
         ticket = held_ticket

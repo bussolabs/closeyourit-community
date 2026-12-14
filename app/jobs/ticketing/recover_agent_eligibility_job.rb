@@ -92,7 +92,7 @@ module Ticketing
     # CYRA-1416: opening a proposal can invalidate the assessment before the ticket leaves Open.
     def active_proposals
       Agents::Workflow.where(blocked_at: nil, cancelled_at: nil, completed_at: nil, set_aside_at: nil)
-                      .where.not(autopilot_started_at: nil)
+                      .where.not(autopilot_started_at: nil, approved_at: nil)
                       .where(ticket_id: ::Github::PullRequest.state_open.select(:ticket_id))
                       .select(:ticket_id)
     end
