@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.281.0] - 2026-12-14
+
+### Added
+
+- **Motivo del fermo nel dettaglio da terminale**: il dettaglio di un ticket letto dal terminale dice quale regola della coda lo tiene fermo, con lo stesso motivo mostrato sulla pagina del ticket; il campo resta vuoto quando nulla lo trattiene.
+
 ## [0.280.6] - 2026-12-14
 
 ### Fixed

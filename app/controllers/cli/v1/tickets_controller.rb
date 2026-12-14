@@ -50,8 +50,12 @@ module Cli
         guidance = ::Guidance::Resolve.call(project: @ticket.project)
         answered = @ticket.questions.readable_by(Current.account, organization: Current.organization)
         previews = ::Ticketing::LinkPreviews::ForTicket.call(ticket: @ticket)
+        # CYRA-1420 — the queue filter that holds the ticket, from the same rule the page reads: computed once
+        # here, so the list and the create/update answers neither pay for it nor change shape.
+        hold = ::Agents::TicketQueues::HoldReason.call(ticket: @ticket)
         render_ok(TicketSerializer.new(@ticket, params: { guidance: guidance, answered_questions: answered,
-                                                          link_previews: previews }))
+                                                          link_previews: previews,
+                                                          agent_hold_reason: hold }))
       end
 
       # Lo stesso dettaglio di show, dal solo UUID (CYRA-1277): il link della scheda web non porta il

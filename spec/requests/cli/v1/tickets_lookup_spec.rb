@@ -52,6 +52,15 @@ RSpec.describe "Cli::V1::Tickets lookup", type: :request do
       expect(lookup(ticket.id, headers).parsed_body).to eq(dal_progetto)
     end
 
+    # CYRA-1420 — the lookup reuses the detail, so it carries the queue hold reason too (null here: not allowed).
+    it "carries the queue hold reason key like the detail" do
+      lookup(ticket.id, headers_for(member))
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["data"]).to have_key("agent_hold_reason")
+      expect(response.parsed_body.dig("data", "agent_hold_reason")).to be_nil
+    end
+
     it "smette di restituirlo appena la persona perde il progetto" do
       headers = headers_for(member)
       expect(lookup(ticket.id, headers)).to have_http_status(:ok)

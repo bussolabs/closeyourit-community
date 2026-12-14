@@ -75,6 +75,12 @@ class TicketSerializer < ApplicationSerializer
     ticket.answered_question_decisions(params[:answered_questions])
   end
 
+  # CYRA-1420 — why the queue does not offer this ticket (Agents::TicketQueues::HoldReason, the rule the page
+  # reads), or null when nothing holds it. Detail only: the key is present when show passes it, even as nil.
+  attribute :agent_hold_reason, if: proc { params.key?(:agent_hold_reason) } do |_ticket|
+    params[:agent_hold_reason]&.to_s
+  end
+
   # CYRA-1163 — the cards of the description's links. Detail only, like guidance: the list pays nothing.
   # The image address is ours and checks who opens it; a card without an image has none.
   attribute :link_previews, if: proc { params[:link_previews] } do |ticket|

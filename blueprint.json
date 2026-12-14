@@ -6073,10 +6073,12 @@
       "level": 3,
       "parent": "agt_flow_claim",
       "kind": "step",
-      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda.",
+      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola.",
       "files": [
         "app/controllers/api/v1/agents/ticket_queue_next_claims_controller.rb",
         "app/controllers/api/v1/agents/ticket_queues_controller.rb",
+        "app/controllers/cli/v1/tickets_controller.rb",
+        "app/serializers/ticket_serializer.rb",
         "app/services/agents/ticket_queues/claim_next.rb",
         "app/services/agents/ticket_queues/candidates.rb",
         "app/services/agents/ticket_queues/hold_reason.rb",

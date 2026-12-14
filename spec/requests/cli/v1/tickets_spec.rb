@@ -587,4 +587,126 @@ RSpec.describe "Cli::V1::Tickets", type: :request do
       expect(response.parsed_body["data"].first).not_to have_key("guidance")
     end
   end
+
+  # CYRA-1420 — the detail says which queue filter holds the ticket, from the same rule the page reads.
+  describe "queue hold reason in the detail (CYRA-1420)" do
+    let!(:repository) { create(:github_repository, project:) }
+    let!(:host) do
+      service_account = Accounts::Service::Create.call(organization:, name: "Host SA", project_ids: [ project.id ]).value
+      create(:agent_host, organization:, service_account:, last_heartbeat_at: Time.current,
+                          repositories: [ project.key ], runtimes: [ { "name" => "claude", "present" => true } ])
+    end
+
+    def ready_ticket(phase = "triage")
+      ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+      pronta_per!(ticket.agent_workflow, phase)
+      ticket
+    end
+
+    def show_data(ticket)
+      get "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}", headers: headers
+      expect(response).to have_http_status(:ok)
+      response.parsed_body["data"]
+    end
+
+    it "gives a held ticket the same reason code the page computes" do
+      ticket = ready_ticket
+      Ticketing::Question.create!(ticket:, author: account, body: "Which way?", blocking: true)
+      page_reason = Agents::TicketQueues::HoldReason.call(ticket: ticket.reload)
+
+      data = show_data(ticket)
+
+      expect(page_reason).to eq(:blocking_question)
+      expect(data["agent_hold_reason"]).to eq(page_reason.to_s)
+    end
+
+    it "gives the same reason through the lookup by id alone" do
+      ticket = ready_ticket("planner")
+      ticket.agent_workflow.update!(planned_at: Time.current)
+
+      get "/cli/v1/tickets/#{ticket.id}", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.dig("data", "agent_hold_reason")).to eq("plan_awaiting_approval")
+    end
+
+    it "keeps the key with a null value for a ticket the queue offers" do
+      ticket = ready_ticket
+
+      data = show_data(ticket)
+
+      expect(Agents::TicketQueues::Candidates.new(project:, host:).relation.pluck(:id)).to include(ticket.id)
+      expect(data).to have_key("agent_hold_reason")
+      expect(data["agent_hold_reason"]).to be_nil
+    end
+
+    it "answers the full detail for an allowed ticket with no run yet" do
+      ticket = create(:ticket, :agent_workable, organization:, project:)
+      expect(ticket.agent_workflow).to be_nil
+
+      data = show_data(ticket)
+
+      expect(data["id"]).to eq(ticket.id)
+      expect(data["code"]).to eq(ticket.code)
+      expect(data["agent_hold_reason"]).to eq("no_run")
+    end
+
+    it "keeps the key null for a ticket that is not allowed" do
+      ticket = create(:ticket, organization:, project:)
+
+      data = show_data(ticket)
+
+      expect(data).to have_key("agent_hold_reason")
+      expect(data["agent_hold_reason"]).to be_nil
+    end
+
+    it "answers not found for a ticket of a project the caller does not see" do
+      ticket = ready_ticket
+      outsider = create(:account).tap { |a| create(:membership, account: a, organization:, role: :member) }
+      outsider_secret = Accounts::ApiTokens::Issue.call(account: outsider, organization:, name: "CLI").value[:secret]
+      outsider_headers = { "Authorization" => "Bearer #{outsider_secret}" }
+
+      get "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}", headers: outsider_headers
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include("agent_hold_reason")
+
+      get "/cli/v1/tickets/#{ticket.id}", headers: outsider_headers
+      expect(response).to have_http_status(:not_found)
+      expect(response.body).not_to include("agent_hold_reason")
+    end
+
+    it "leaves the list without the field and without computing it" do
+      ready_ticket
+      expect(Agents::TicketQueues::HoldReason).not_to receive(:call)
+
+      get "/cli/v1/projects/#{project.id}/tickets", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["data"]).not_to be_empty
+      expect(response.parsed_body["data"]).to all(satisfy { |row| !row.key?("agent_hold_reason") })
+    end
+
+    it "leaves create and update responses without the field" do
+      status = create(:ticket_status, organization:)
+      priority = create(:ticket_priority, organization:)
+      expect(Agents::TicketQueues::HoldReason).not_to receive(:call)
+
+      post "/cli/v1/projects/#{project.id}/tickets", headers: headers, params: {
+        title: "Crash al login", kind: "bug",
+        scenarios_attributes: [ { step_given: "g", step_when: "w", step_then: "t", step_expected: "e" } ],
+        status_id: status.id, priority_id: priority.id
+      }
+      expect(response).to have_http_status(:created)
+      expect(response.parsed_body["data"]).not_to have_key("agent_hold_reason")
+
+      ticket = Ticketing::Ticket.find(response.parsed_body.dig("data", "id"))
+      put "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}", headers: headers, params: {
+        title: "Aggiornato", kind: "bug",
+        scenarios_attributes: [ { step_given: "g", step_when: "w", step_then: "t", step_expected: "e" } ],
+        status_id: status.id, priority_id: priority.id
+      }
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["data"]).not_to have_key("agent_hold_reason")
+    end
+  end
 end
