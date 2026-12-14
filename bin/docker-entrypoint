@@ -1,12 +1,38 @@
 #!/bin/bash -e
 
-# Prepara il database all'avvio del server. In Rails 8 `db:prepare` è connect-first: migra il
-# primary e carica gli schemi solid_queue/cache/cable, ma NON chiama db:create sui DB postgres
-# già provisionati → sicuro anche senza privilegio CREATEDB. (`solid:prepare` NON esiste come task.)
-# Solo il role web esegue `./bin/rails server`; il worker (solid_queue:start) salta questo blocco.
+# Both services need authenticated connections to primary and queue before boot (CYRA-1410).
+wait_for_databases() {
+  local deadline remaining budget url
+  local pending=() retry=()
+  [ -n "${DATABASE_URL}" ] && pending+=("${DATABASE_URL}")
+  [ -n "${QUEUE_DATABASE_URL}" ] && pending+=("${QUEUE_DATABASE_URL}")
+  deadline=$(( $(date +%s) + 120 ))
+
+  while [ "${#pending[@]}" -gt 0 ]; do
+    retry=()
+    for url in "${pending[@]}"; do
+      remaining=$((deadline - $(date +%s)))
+      [ "$remaining" -gt 0 ] || return 0
+      budget=$((remaining < 5 ? remaining : 5))
+      if ! PGCONNECT_TIMEOUT="$budget" timeout --foreground -s KILL "$budget" \
+          psql -X -w -qAt -c "SELECT 1" --dbname "$url" >/dev/null 2>&1; then
+        retry+=("$url")
+      fi
+    done
+    pending=("${retry[@]}")
+    [ "${#pending[@]}" -gt 0 ] || return 0
+    remaining=$((deadline - $(date +%s)))
+    [ "$remaining" -gt 0 ] || return 0
+    sleep "$((remaining < 2 ? remaining : 2))"
+  done
+}
+
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+  wait_for_databases
   ./bin/rails db:prepare
   ./bin/rails db:seed
+elif [ "${@: -1:1}" == "solid_queue:start" ]; then
+  wait_for_databases
 fi
 
-exec "${@}"
+exec "$@"

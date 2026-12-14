@@ -33,6 +33,17 @@ CloseYourIt.init do |config|
   # spedisce come un job su questa stessa corsia: se è in ritardo, misurarla la allunga (CYRA-849).
   ingest_queue = "ingest"
 
+  # Only PostgreSQL's explicit shutdown refusal is expected during job shutdown (CYRA-1410).
+  connection_errors = %w[PG::ConnectionBad PG::CannotConnectNow ActiveRecord::ConnectionNotEstablished ActiveRecord::DatabaseConnectionError]
+  shutdown_refusal = lambda do |payload|
+    exception = payload["exception"]
+    values = exception["values"] if exception.is_a?(Hash)
+    values.is_a?(Array) && values.any? do |cause|
+      cause.is_a?(Hash) && connection_errors.include?(cause["type"]) &&
+        /\bthe database system is shutting down\b/i.match?(cause["value"].to_s)
+    end
+  end
+
   config.before_send = lambda do |payload|
     case payload["kind"]
     when "slow_query"
@@ -40,7 +51,7 @@ CloseYourIt.init do |config|
     when "performance_issue"
       payload["queue"] == ingest_queue ? nil : payload
     else
-      payload
+      SolidQueueShutdown.stopping? && shutdown_refusal.call(payload) ? nil : payload
     end
   end
 

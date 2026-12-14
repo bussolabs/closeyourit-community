@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.281.1] - 2026-12-14
+
+### Fixed
+
+- **Riavvii del database**: sito e lavori in sottofondo aspettano fino a due minuti che il database risponda. Quando i lavori si fermano, viene ignorato solo il rifiuto di accesso dovuto allo spegnimento del database. Gli altri guasti restano visibili.
+
 ## [0.281.0] - 2026-12-14
 
 ### Added
