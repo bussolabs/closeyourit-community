@@ -109,20 +109,24 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     # `changes_requested` (LAB-70 had `unavailable` next to two major findings): what matters is that the
     # attempt was rejected and its review left blocking findings.
     rejected = last && (last.status == "review_failed" || last.review_status == "changes_requested")
-    extras = [ guidance, *human ].compact
-    return extras.presence && { phase:, attempt_id: last&.id, findings: extras } unless rejected
+    # Plan advice is context for the implementer. A reviewer confirming it must not create a rejection.
+    notes = guidance&.dig(:plan_notes)
+    extras = [ (guidance unless notes), *human ].compact
+    findings = rejected ? review_findings(last, extras.size) : []
+    findings.concat(extras)
+    return if findings.empty? && !notes
 
+    { phase:, attempt_id: last&.id, findings: }.merge(notes ? { plan_notes: notes } : {})
+  end
+
+  def self.review_findings(last, reserved)
     # The automator reads the first REWORK_FINDINGS_LIMIT findings: the review's leave room for a person's.
-    findings = Array(last.review&.dig("findings")).filter_map do |finding|
+    Array(last.review&.dig("findings")).filter_map do |finding|
       next unless finding.is_a?(Hash) && finding["severity"].present? && finding["severity"] != "info"
 
       { severity: finding["severity"].to_s, title: finding["title"].to_s.truncate(REWORK_TEXT_LIMIT),
         detail: finding["detail"].to_s.truncate(REWORK_TEXT_LIMIT) }
-    end.first(REWORK_FINDINGS_LIMIT - extras.size)
-    findings.concat(extras)
-    return if findings.empty?
-
-    { phase:, attempt_id: last.id, findings: }
+    end.first(REWORK_FINDINGS_LIMIT - reserved)
   end
 
   # CYRA-1154 — main moved and the delivered proposal no longer merges: the agent reads which changes
@@ -207,9 +211,10 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     return if decision.nil? || decision.evidence["guidance"].blank?
     return if answered_since?(workflow, decision.created_at)
 
-    title = decision.target_type == "plan" ? "Supporter notes on the approved plan" : "Supporter guidance after the stop"
-    { severity: "major", title:,
-      detail: decision.evidence["guidance"].to_s.truncate(REWORK_TEXT_LIMIT * 2) }
+    detail = decision.evidence["guidance"].to_s.truncate(REWORK_TEXT_LIMIT * 2)
+    return { plan_notes: detail } if decision.target_type == "plan"
+
+    { severity: "major", title: "Supporter guidance after the stop", detail: }
   end
 
   # CYRA-1380 — a decision travels once: the latest finished attempt of ANY phase started after it already

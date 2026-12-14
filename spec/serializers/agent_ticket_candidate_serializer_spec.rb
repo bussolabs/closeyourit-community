@@ -345,8 +345,23 @@ RSpec.describe AgentTicketCandidateSerializer do
       create(:agent_attempt, organization: org, workflow:, phase: "autopilot", status: "running")
 
       rework = described_class.new(ticket.reload).as_json.dig("workflow", :rework)
-      expect(rework[:findings]).to eq([ { severity: "major", title: "Supporter notes on the approved plan",
-                                          detail: "Add the migration that only adds the column." } ])
+      expect(rework).to include(plan_notes: "Add the migration that only adds the column.", findings: [])
+      workflow.attempts.status_running.last.update!(status: "failed")
+      expect(described_class.new(ticket.reload).as_json.dig("workflow", :rework)).to be_nil
+    end
+
+    it "keeps real findings alongside advice without treating the advice as a rejection" do
+      org = ticket.project.organization
+      create(:agent_attempt, organization: org, workflow:, phase: "autopilot", created_at: 5.minutes.ago,
+                             status: "review_failed", review_status: "changes_requested",
+                             review: review([ { "severity" => "major", "title" => "Bug", "detail" => "Fix it" } ]))
+      Agents::SupporterDecision.create!(organization: org, workflow:, target_type: "plan", target_id: SecureRandom.uuid,
+                                        target_digest: "sha256:p", outcome: "approved", engine: "codex", risk_score: 4,
+                                        evidence: { "guidance" => "See the decision." })
+
+      rework = described_class.new(ticket.reload).as_json.dig("workflow", :rework)
+      expect(rework[:plan_notes]).to eq("See the decision.")
+      expect(rework[:findings]).to eq([ { severity: "major", title: "Bug", detail: "Fix it" } ])
     end
 
     # CYRA-1306 — a person rejected a delivery the automatic review had accepted and sent it back to the

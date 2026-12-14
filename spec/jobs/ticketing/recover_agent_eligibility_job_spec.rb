@@ -151,6 +151,34 @@ RSpec.describe Ticketing::RecoverAgentEligibilityJob do
       end
     end
 
+    it "rechecks current advice for an approved delivery and leaves unrelated work alone" do
+      project.update!(auto_go_ahead_enabled: true)
+      delivery = withdrawn_in_progress
+      create(:agent_workflow, :closer_staging_completed, ticket: delivery)
+      other = withdrawn_in_progress
+      create(:agent_workflow, ticket: other)
+      [ delivery, other ].each { |ticket| mark_evaluated(ticket) }
+
+      expect { described_class.perform_now }.not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+      expect(delivery.reload).to be_agent_eligibility_allowed
+      expect(other.reload).to be_agent_eligibility_pending
+    end
+
+    it "leaves stopped deliveries and manual decisions untouched" do
+      project.update!(auto_go_ahead_enabled: true)
+      stopped = withdrawn_in_progress
+      create(:agent_workflow, :closer_staging_completed, ticket: stopped, blocked_at: Time.current,
+             blocked_phase: "closer_production", blocked_kind: "held_by_person", blocked_reason: "Hold")
+      manual = withdrawn_in_progress
+      create(:agent_workflow, :closer_staging_completed, ticket: manual)
+      [ stopped, manual ].each { |ticket| mark_evaluated(ticket) }
+      manual.update!(agent_eligibility_source: :human, agent_eligibility: :blocked)
+
+      described_class.perform_now
+      expect(stopped.reload).to be_agent_eligibility_pending
+      expect(manual.reload).to be_agent_eligibility_blocked
+    end
+
     it "asks for the advice again" do
       ticket = withdrawn_in_progress
 

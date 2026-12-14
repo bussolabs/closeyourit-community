@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.280.1] - 2026-12-14
+
+### Fixed
+
+- **Recupero dei lavori mai partiti**: se quattro avvii di fila erano falliti per lo stesso errore di configurazione prima della correzione, una macchina aggiornata può riprovare una sola volta.
+
+- **Rilasci in attesa**: se la valutazione favorevole è arrivata ma manca ancora la decisione, il controllo periodico la riprende anche per le consegne approvate. Restano validi i fermi e le scelte delle persone.
+
+- **Rilettura del lavoro**: le note di un piano approvato arrivano a chi scrive il codice. Confermare una nota non blocca più il ticket. Le richieste di correzione restano valide.
+
 ## [0.280.0] - 2026-12-13
 
 ### Changed

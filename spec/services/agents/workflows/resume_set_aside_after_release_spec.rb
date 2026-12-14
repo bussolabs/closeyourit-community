@@ -82,6 +82,56 @@ RSpec.describe Agents::Workflows::ResumeSetAsideAfterRelease do
       create(:agent_host, organization:, automator_version: version)
     end
 
+    context "when the worktree could not start before the mise fix" do
+      def exhausted_ticket(at: Time.utc(2026, 12, 12, 14, 57), restarts: 2, failures: 4)
+        ticket = held_ticket
+        workflow = ticket.agent_workflow
+        workflow.update!(blocked_at: at, set_aside_at: at, blocked_reason: "attempt_limit: autopilot machine faults 4 times")
+        restarts.times { Ticketing::RecordActivity.call(ticket:, action: "workflow_resumed_automatically") }
+        host = machine_on("0.71.7")
+        failures.times do |index|
+          create(:agent_attempt, organization:, workflow:, host:, phase: "autopilot", status: "failed",
+                                 created_at: at - (index + 1).minutes, finished_at: at - index.minutes,
+                                 failure_reason: "session ended without a delivery: status=failure, error=C001-EXEC-003, "                                                  "exit=1; log tail: mise ERROR https://mise.jdx.dev/cli/trust.html")
+        end
+        ticket
+      end
+
+      it "recovers once on a fixed machine even if both previous restarts were used" do
+        ticket = exhausted_ticket
+        machine_on("0.71.8")
+        2.times { described_class.call }
+        expect(ticket.events.where(action: "workflow_resumed_automatically").count).to eq(3)
+      end
+
+      it "keeps the cap for partial evidence, later failures and a third restart" do
+        machine_on("0.72.2")
+        [ exhausted_ticket(failures: 3), exhausted_ticket(at: Time.utc(2026, 12, 14)),
+          exhausted_ticket(restarts: 3) ].each do |ticket|
+          expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
+        end
+      end
+
+      it "does not retry unrelated execution failures or safety stops" do
+        machine_on("0.72.2")
+        other = exhausted_ticket
+        create(:agent_attempt, organization:, workflow: other.agent_workflow, phase: "autopilot", status: "failed",
+                               failure_reason: "session ended without a delivery: status=failure")
+        held = exhausted_ticket
+        held.agent_workflow.update!(blocked_kind: "safety_stop")
+        [ other, held ].each do |ticket|
+          expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
+        end
+      end
+
+      it "waits for the fix in this organization" do
+        ticket = exhausted_ticket
+        machine_on("0.71.7")
+        machine_on("0.72.2", organization: create(:organization))
+        expect { described_class.call }.not_to(change { ticket.reload.agent_workflow.id })
+      end
+    end
+
     it "starts over a delivery set aside on an older automator" do
       ticket = held_ticket
       ticket.agent_workflow.update!(set_aside_automator_version: "0.71.2")

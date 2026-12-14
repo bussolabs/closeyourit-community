@@ -39,7 +39,37 @@ module Agents
       end
 
       def self.automatic_limit_reached?(ticket)
-        ticket.events.where(action: "workflow_resumed_automatically").count >= AUTOMATIC_LIMIT
+        count = ticket.events.where(action: "workflow_resumed_automatically").count
+        return false if count < AUTOMATIC_LIMIT
+        return true if count > AUTOMATIC_LIMIT
+
+        !recoverable_mise_failure?(ticket)
+      end
+
+      # CYRA-1415: before 0.71.8 a mise shim could fail before the engine started. Only this historical
+      # failure qualifies, once. Keep the existing stop, permission and release checks in the caller.
+      MISE_FAILURE_COUNT = 4
+      MISE_FIX_PUBLISHED_AT = Time.utc(2026, 12, 13, 18, 14)
+      MISE_FIX_VERSION = Gem::Version.new("0.71.8")
+
+      def self.recoverable_mise_failure?(ticket)
+        workflow = ticket.agent_workflow
+        return false unless workflow&.set_aside_at && workflow.set_aside_at < MISE_FIX_PUBLISHED_AT
+        return false unless workflow.blocked_kind == "attempt_limit" && workflow.blocked_phase == "autopilot"
+        return false unless workflow.blocked_reason.to_s.start_with?("attempt_limit: autopilot machine faults ")
+
+        version = Agents::Host.newest_automator_version(ticket.project.organization_id)
+        return false if version.nil? || Gem::Version.new(version) < MISE_FIX_VERSION
+
+        attempts = workflow.attempts.where(phase: "autopilot").order(created_at: :desc).limit(MISE_FAILURE_COUNT).to_a
+        attempts.size == MISE_FAILURE_COUNT && attempts.all? { |attempt| mise_trust_failure?(attempt) }
+      end
+
+      def self.mise_trust_failure?(attempt)
+        reason = attempt.failure_reason.to_s
+        attempt.status == "failed" && attempt.review_fault.nil? &&
+          reason.start_with?("session ended without a delivery: status=failure, error=C001-EXEC-003, exit=1;") &&
+          reason.include?("mise ERROR") && reason.include?("mise.jdx.dev/cli/trust.html")
       end
 
       private
