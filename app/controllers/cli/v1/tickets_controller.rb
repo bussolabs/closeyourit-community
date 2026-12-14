@@ -37,8 +37,11 @@ module Cli
         scope = scope.where.not(status_id: ::Types::TicketStatus.category_done.select(:id)) if params[:open] == "true"
         records, meta = paginate(scope)
         # blocked/workable senza N+1: UN Set aggregato per l'intera pagina (mai un blocked? per riga).
-        blocked_ids = Connections::TicketDependency.blocked_ids_among(records.map(&:id))
-        render_ok(TicketSerializer.new(records, params: { blocked_ids: blocked_ids }), meta: meta)
+        ids = records.map(&:id)
+        blocked_ids = Connections::TicketDependency.blocked_ids_among(ids)
+        # CYRA-1417 — when each ticket's history last moved: ONE grouped read for the page, never per row.
+        last_activity_ats = Ticketing::Event.last_created_at_by_ticket(ids)
+        render_ok(TicketSerializer.new(records, params: { blocked_ids:, last_activity_ats: }), meta: meta)
       end
 
       def show

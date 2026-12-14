@@ -69,6 +69,14 @@ module Ticketing
     # comunque totale e deterministico (created_at da solo non basta — vedi timeline show).
     scope :chronological, -> { order(:created_at, :id) }
 
+    # CYRA-1417 — { ticket_id => latest created_at } for the given tickets, in one grouped query that
+    # rides the (ticket_id, created_at) index. A ticket without events has no key.
+    def self.last_created_at_by_ticket(ticket_ids)
+      return {} if ticket_ids.empty?
+
+      where(ticket_id: ticket_ids).group(:ticket_id).maximum(:created_at)
+    end
+
     # Vero quando il fatto è avvenuto sotto impersonation (god ≠ account percepito).
     def impersonated?
       true_actor_id.present? && true_actor_id != actor_id

@@ -42,6 +42,12 @@ class TicketSerializer < ApplicationSerializer
   attribute(:blocked) { |ticket| StatusReference.blocked?(ticket, params) }
   attribute(:workable) { |ticket| !StatusReference.blocked?(ticket, params) }
 
+  # CYRA-1417 — when the ticket's history last moved (null without events). List only: the index passes
+  # params[:last_activity_ats], one grouped read for the whole page; the detail keeps today's shape.
+  attribute :last_activity_at, if: proc { params[:last_activity_ats] } do |ticket|
+    params[:last_activity_ats][ticket.id]
+  end
+
   # Scenari e DoD in ordine (has_many :ordered). Chiavi allineate ai flag CLI.
   attribute(:scenarios) do |ticket|
     ticket.scenarios.map do |scenario|

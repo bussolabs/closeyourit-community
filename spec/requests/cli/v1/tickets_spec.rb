@@ -31,6 +31,101 @@ RSpec.describe "Cli::V1::Tickets", type: :request do
     expect(response.parsed_body["meta"]).to include("total")
   end
 
+  # CYRA-1417 — when the ticket's history last moved, read once for the whole page.
+  describe "GET index last_activity_at" do
+    def listed
+      get "/cli/v1/projects/#{project.id}/tickets", headers: headers
+      response.parsed_body["data"].index_by { |t| t["id"] }
+    end
+
+    def event_queries
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("ticketing_events") }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { listed }
+      queries
+    end
+
+    it "is null for a ticket without events" do
+      ticket = create(:ticket, project:, organization:)
+      Ticketing::Event.where(ticket:).delete_all
+
+      row = listed[ticket.id]
+
+      expect(row).to have_key("last_activity_at")
+      expect(row["last_activity_at"]).to be_nil
+    end
+
+    it "is the latest event's date for a ticket with many events" do
+      ticket = create(:ticket, project:, organization:)
+      create(:ticket_event, ticket:, created_at: 3.days.ago)
+      latest = create(:ticket_event, ticket:, created_at: 1.hour.ago)
+      create(:ticket_event, ticket:, created_at: 2.days.ago)
+
+      expect(Time.zone.parse(listed[ticket.id]["last_activity_at"])).to be_within(1.second).of(latest.created_at)
+    end
+
+    it "gives each ticket of the same page its own latest date, never the page's" do
+      older = create(:ticket, project:, organization:)
+      create(:ticket_event, ticket: older, created_at: 4.days.ago)
+      older_latest = create(:ticket_event, ticket: older, created_at: 3.days.ago)
+      newer = create(:ticket, project:, organization:)
+      create(:ticket_event, ticket: newer, created_at: 2.days.ago)
+      newer_latest = create(:ticket_event, ticket: newer, created_at: 10.minutes.ago)
+
+      rows = listed
+
+      expect(Time.zone.parse(rows[older.id]["last_activity_at"])).to be_within(1.second).of(older_latest.created_at)
+      expect(Time.zone.parse(rows[newer.id]["last_activity_at"])).to be_within(1.second).of(newer_latest.created_at)
+    end
+
+    it "shows a newer event even when the ticket itself did not change" do
+      ticket = create(:ticket, project:, organization:)
+      ticket.update_columns(updated_at: 5.days.ago)
+      event = create(:ticket_event, ticket:, created_at: 1.minute.ago)
+
+      row = listed[ticket.id]
+
+      expect(Time.zone.parse(row["last_activity_at"])).to be_within(1.second).of(event.created_at)
+      expect(Time.zone.parse(row["updated_at"])).to be < 4.days.ago
+    end
+
+    it "ignores events of a ticket in another project" do
+      ticket = create(:ticket, project:, organization:)
+      create(:ticket_event, ticket:, created_at: 2.days.ago)
+      other = create(:ticket, project: create(:project, organization:), organization:)
+      create(:ticket_event, ticket: other, created_at: 1.minute.ago)
+
+      rows = listed
+
+      expect(Time.zone.parse(rows[ticket.id]["last_activity_at"])).to be < 1.day.ago
+      expect(rows).not_to have_key(other.id)
+    end
+
+    it "reads the events once per page, however many tickets it holds" do
+      # Fixture bulk and the first of two requests repeat per record/per request by design: not a
+      # production N+1. The page with many rows stays under Prosopite's scan.
+      one_row = allow_n_plus_one do
+        create(:ticket_event, ticket: create(:ticket, project:, organization:))
+        rows = event_queries
+        3.times { create(:ticket_event, ticket: create(:ticket, project:, organization:)) }
+        rows
+      end
+      many_rows = event_queries
+
+      expect(one_row.size).to eq(1)
+      expect(many_rows.size).to eq(one_row.size)
+    end
+
+    it "is left out of the single ticket's detail" do
+      ticket = create(:ticket, project:, organization:)
+      create(:ticket_event, ticket:)
+
+      get "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}", headers: headers
+
+      expect(response.parsed_body["data"]).not_to have_key("last_activity_at")
+    end
+  end
+
   describe "GET index filters for the caller's own work" do
     let(:done_status) { create(:ticket_status, organization:, category: :done) }
 

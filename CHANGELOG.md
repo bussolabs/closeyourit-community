@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.280.5] - 2026-12-14
+
+### Added
+
+- **Ultima attività nell'elenco dei ticket da terminale**: ogni ticket dice quando è successo l'ultimo evento della sua cronologia, vuoto se non ce ne sono. Il dettaglio del singolo ticket resta com'è.
+
 ## [0.280.4] - 2026-12-14
 
 ### Fixed
