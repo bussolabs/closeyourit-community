@@ -16,7 +16,7 @@ RSpec.describe Assistant::Proposal do
     expect(proposal).to be_confirmable
     proposal.status = :failed
     expect(proposal).to be_confirmable
-    %i[running confirmed discarded].each do |status|
+    %i[running confirmed discarded uncertain].each do |status|
       proposal.status = status
       expect(proposal).not_to be_confirmable
     end

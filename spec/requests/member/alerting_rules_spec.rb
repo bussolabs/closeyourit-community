@@ -396,6 +396,52 @@ RSpec.describe "Member::AlertingRules", type: :request do
       expect { delete member_alerting_rule_path(rule) }.to change(::Alerting::Rule, :count).by(-1)
       expect(response).to redirect_to(member_alerting_rules_path)
     end
+
+    [ false, true ].each do |reverse|
+      it "keeps overlapping notifications readable after deletion (reverse: #{reverse})" do
+        sign_in(owner)
+        project = create(:project, organization: organization)
+        group = create(:error_group, project: project)
+        general = create(:alerting_rule, organization: organization, name: "Tutta la squadra")
+        scoped = create(:alerting_rule, organization: organization, name: "Solo il progetto", project: project)
+        notifications = [ general, scoped ].map do |rule|
+          create(:alerting_notification, organization: organization, account: owner, project: project, rule: rule,
+                                         subject: group, title: "Avviso da #{rule.name}",
+                                         dedup_key: "#{owner.id}:in_app:error_new:#{group.id}:5666666")
+        end
+        notifications.first.update!(read_at: 1.day.ago)
+        snapshots = notifications.map { _1.attributes.except("rule_id", "dedup_key") }
+        rules = [ general, scoped ]
+        rules.reverse! if reverse
+
+        expect do
+          rules.each do |rule|
+            # Scan each HTTP request separately, including repeated session lookups.
+            Prosopite.finish
+            Prosopite.scan
+            delete member_alerting_rule_path(rule)
+            expect(response).to redirect_to(member_alerting_rules_path)
+          end
+        end.not_to change(::Alerting::Notification, :count)
+
+        retained = ::Alerting::Notification.where(id: notifications.map(&:id))
+        expect(retained.map { _1.attributes.except("rule_id", "dedup_key") }).to match_array(snapshots)
+        expect(retained.map(&:rule_id)).to all(be_nil)
+        expect(::Alerting::Rule.where(id: [ general.id, scoped.id ])).to be_empty
+        get member_alerting_rules_path
+        expect(response.body).not_to include("Solo il progetto")
+
+        # Read filters expose both snapshots even when the unfiltered inbox groups the same error.
+        { "read" => notifications.first, "unread" => notifications.last }.each do |state, notification|
+          # Scan each HTTP request separately, including repeated session lookups.
+          Prosopite.finish
+          Prosopite.scan
+          get member_alerting_notifications_path, params: { read: state }
+          expect(response).to have_http_status(:ok)
+          expect(response.body).to include(notification.title)
+        end
+      end
+    end
   end
 
   describe "filtri e scope completo" do

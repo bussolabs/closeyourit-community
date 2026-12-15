@@ -12,8 +12,12 @@ module Clusters
       end
 
       def call
-        previous_status = @cluster.status
+        previous_status = nil
         ActiveRecord::Base.transaction do
+          # The status is read under the row lock: a snapshot racing CheckStaleJob or another
+          # snapshot sees the down → up once, so one return is one episode (CYRA-1208).
+          @cluster.lock!
+          previous_status = @cluster.status
           apply_cluster
           apply_nodes
           apply_workloads(apply_namespaces)

@@ -7,6 +7,58 @@ RSpec.describe Agents::Hosts::RecordHeartbeat, type: :service do
   let(:project) { create(:project, organization:, key: "CYRA") }
   let(:host) { create(:agent_host, organization:) }
 
+  context "stale prepared statements" do
+    self.use_transactional_tests = false
+    include StalePreparedPlan
+
+    after { organization.destroy! }
+
+    it "retries a rolled-back heartbeat and broadcasts exactly once" do
+      calls = 0
+      allow_any_instance_of(Agents::Host).to receive(:update!).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs)
+        calls += 1
+        raise stale_prepared_plan if calls == 1
+      end
+      at = Time.utc(2026, 11, 20, 12)
+      expect(Agents::Hosts::Broadcast).to receive(:activity).once
+      expect(described_class.call(project:, payload: payload(running: 1), at:)).to be_ok
+      expect(host.reload).to have_attributes(running: 1, last_heartbeat_at: at)
+      expect(calls).to eq(2)
+    end
+
+    it "rechecks authorization after rollback" do
+      calls = 0
+      allow_any_instance_of(described_class).to receive(:after_host_resolved) do
+        calls += 1
+        raise stale_prepared_plan if calls == 1
+      end
+      allow(ApplicationRecord.lease_connection).to receive(:clear_cache!).and_wrap_original do |original|
+        original.call
+        host.update_column(:heartbeat_project_id, create(:project, organization:).id)
+      end
+      expect(Agents::Hosts::Broadcast).not_to receive(:activity)
+      expect(described_class.call(project:, payload: payload)).to be_err
+      expect(host.reload.last_heartbeat_at).to be_nil
+    end
+
+    it "keeps a newer heartbeat committed between attempts" do
+      calls = 0
+      at = Time.utc(2026, 11, 20, 12)
+      allow_any_instance_of(described_class).to receive(:after_host_resolved) do
+        calls += 1
+        raise stale_prepared_plan if calls == 1
+      end
+      allow(ApplicationRecord.lease_connection).to receive(:clear_cache!).and_wrap_original do |original|
+        original.call
+        host.update_columns(last_heartbeat_at: at + 1.minute, running: 2)
+      end
+      expect(Agents::Hosts::Broadcast).not_to receive(:activity)
+      expect(described_class.call(project:, payload: payload(running: 1), at:)).to be_ok
+      expect(host.reload.running).to eq(2)
+    end
+  end
+
   def payload(overrides = {})
     {
       host_id: host.id,

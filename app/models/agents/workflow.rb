@@ -49,6 +49,7 @@ module Agents
 
     before_update :ensure_review_candidate_is_write_once
     before_update :keep_safety_stop_until_a_person_releases_it
+    after_update :sync_set_aside_proposals, if: :saved_change_to_set_aside_at?
 
     # CYRA-1197 — set only by a person's Unblock: the one way out of a safety stop.
     attr_accessor :safety_release
@@ -510,6 +511,11 @@ module Agents
     end
 
     private
+
+    # A set-aside run can resume on the same workflow without going through Restart. CYRA-1335
+    def sync_set_aside_proposals
+      Agents::PullRequestOperation.request!(self, set_aside_at? || cancelled_at? ? "closed" : "open")
+    end
 
     # Il workflow punta a due dei propri figli (`frozen_plan_id`, `review_candidate_id`) con
     # foreign key senza on_delete: finche quei riferimenti esistono, distruggere il piano o il

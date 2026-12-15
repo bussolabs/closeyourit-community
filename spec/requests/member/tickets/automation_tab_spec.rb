@@ -20,6 +20,62 @@ RSpec.describe "Member ticket automation tab", type: :request do
     post login_path, params: { email: cto.email, password: "Secret123!" }
   end
 
+  describe "release rule settings" do
+    let!(:repository) { create(:github_repository, project:, release_probe: nil) }
+    let!(:plan) do
+      attempt = create(:agent_attempt, workflow:, organization:, host:, phase: "planner")
+      Agents::Plan.create!(workflow:, attempt:, technical_analysis: "Plan", scenarios: [],
+                          definition_of_done: [ "RSpec" ], notes: [], ticket_snapshot_digest: "snapshot")
+    end
+
+    before do
+      workflow.update!(triage_requested_at: 3.hours.ago, triage_started_at: 3.hours.ago,
+                       triaged_at: 2.hours.ago, planned_at: 1.hour.ago, approved_at: 30.minutes.ago,
+                       frozen_plan: plan, plan_frozen_at: 30.minutes.ago)
+    end
+
+    def needs_row
+      get member_ticket_path(ticket, tab: "automation")
+      expect(response).to have_http_status(:ok)
+      Nokogiri::HTML(response.body).at_css("[data-test='automation-summary-needs']")
+    end
+
+    it "links the request to the project's GitHub settings" do
+      row = needs_row
+      expect(row.text).to include(I18n.t("member.tickets.automation.summary.needs.set_release_probe"))
+      expect(row.at_css("a")["href"]).to eq(member_project_github_path(project))
+      get row.at_css("a")["href"]
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "asks a GitHub manager when the reader lacks permission" do
+      reader = create(:account)
+      create(:membership, organization:, account: reader, role: :member)
+      create(:project_membership, project:, account: reader)
+      Authorization::SetAccountPermissions.call(organization:, account: reader, deny_keys: [ "github.manage" ], actor: cto)
+      post login_path, params: { email: reader.email, password: "Secret123!" }
+      row = needs_row
+      expect(row.css("a")).to be_empty
+      expect(row.text).to include(I18n.t("member.tickets.automation.summary.needs.ask_release_probe_manager"))
+    end
+
+    it "keeps questions ahead of settings" do
+      create(:agent_clarification, workflow:, questions: [ "Which rule?" ])
+      row = needs_row
+      expect(row.css("a")).to be_empty
+      expect(row.text).to include(I18n.t("member.tickets.automation.summary.needs.answer_questions", count: 1))
+    end
+
+    it "does not ask for settings when the approved plan has a release rule" do
+      repository.update!(release_probe: :merge)
+      plan.update!(candidate_items: [ { "repo" => repository.full_name, "base" => "main" } ],
+                   completion_probe: { "kind" => "merge", "repo" => repository.full_name })
+      row = needs_row
+      expect(row.css("a")).to be_empty
+      expect(row.text).to include(I18n.t("member.tickets.automation.summary.needs.nothing"))
+    end
+  end
+
   describe "i passi della lavorazione" do
     before do
       workflow.update!(triage_started_at: 3.minutes.ago, triaged_at: 2.minutes.ago)

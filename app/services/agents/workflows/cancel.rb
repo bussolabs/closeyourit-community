@@ -29,6 +29,7 @@ module Agents
           @workflow.attempts.status_running.update_all(status: Agents::Attempt.statuses.fetch("cancelled"),
                                                        finished_at: Time.current, updated_at: Time.current)
           @workflow.update!(cancelled_by: @actor, cancelled_at: Time.current, cancellation_reason: @reason)
+          Agents::PullRequestOperation.request!(@workflow, "closed")
         end
         give_status_back
         Result.ok(@workflow)

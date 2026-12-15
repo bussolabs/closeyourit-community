@@ -317,4 +317,102 @@ RSpec.describe Alerting::Evaluate do
 
     expect(Alerting::Notification.where(account: owner, event_type: "server_down", via: :in_app).count).to eq(1)
   end
+
+  # CYRA-1208 — the episode instant is part of the dedup key: two real falls in one window both alert,
+  # the same fall processed twice stays one.
+  describe "episodes inside the same window" do
+    # FIXED epoch away from a bucket boundary (see the channel throttle in evaluate_spec).
+    let(:at) { Time.zone.at(1_700_000_000) }
+    let(:first_down) { Alerting::EvaluateJob.episode_ms(at - 2.minutes) }
+    let(:second_down) { Alerting::EvaluateJob.episode_ms(at) }
+    let(:channel) { create(:alerting_channel, organization: org) }
+
+    before do
+      allow(NetworkGuard).to receive(:resolve).and_return([ "93.184.216.34" ])
+      rule = create(:alerting_rule, organization: org, event_type: :server_down, name: "Down", throttle_seconds: 300)
+      create(:alerting_rule_channel, rule:, channel:)
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    end
+
+    def evaluate_episode(episode_ms, at: self.at, event_type: "server_down")
+      perform_enqueued_jobs(only: Alerting::DeliverChannelJob) do
+        described_class.call(
+          event_type: event_type, subject_type: "Servers::Host", subject_id: host.id,
+          project_id: nil, organization_id: org.id, at: at, episode_ms: episode_ms
+        )
+      end
+    end
+
+    def notifications(via, event_type: "server_down")
+      Alerting::Notification.where(account: owner, event_type: event_type, via: via)
+    end
+
+    it "alerts again on every channel for a second fall soon after" do
+      stub = stub_request(:post, "https://hooks.example.test/cyi").to_return(status: 200)
+
+      evaluate_episode(first_down)
+      evaluate_episode(second_down, at: at + 1.second)
+
+      expect(notifications(:in_app).count).to eq(2)
+      expect(notifications(:email).count).to eq(2)
+      expect(stub).to have_been_requested.twice
+    end
+
+    it "alerts once per channel when the same fall is processed twice" do
+      stub = stub_request(:post, "https://hooks.example.test/cyi").to_return(status: 200)
+
+      evaluate_episode(second_down)
+      evaluate_episode(second_down, at: at + 1.second)
+
+      expect(notifications(:in_app).count).to eq(1)
+      expect(notifications(:email).count).to eq(1)
+      expect(stub).to have_been_requested.once
+    end
+
+    # The processing time never enters the key of an episode: the same fall processed on both sides of
+    # a window boundary (1_700_000_100 is a multiple of 300) is still one alert per channel.
+    it "alerts once per channel when the same fall is processed across a window boundary" do
+      stub = stub_request(:post, "https://hooks.example.test/cyi").to_return(status: 200)
+
+      evaluate_episode(second_down, at: Time.zone.at(1_700_000_099))
+      evaluate_episode(second_down, at: Time.zone.at(1_700_000_100))
+
+      expect(notifications(:in_app).count).to eq(1)
+      expect(notifications(:in_app).first.dedup_key).to eq("#{owner.id}:in_app:server_down:#{host.id}:e#{second_down}")
+      expect(notifications(:email).count).to eq(1)
+      expect(stub).to have_been_requested.once
+    end
+
+    # A retry that comes back after the throttle window still finds the channel memory of its episode.
+    it "alerts once per channel when the same fall is retried after the window" do
+      stub = stub_request(:post, "https://hooks.example.test/cyi").to_return(status: 200)
+
+      evaluate_episode(second_down)
+      travel_to(Time.current + 20.minutes) { evaluate_episode(second_down, at: at + 20.minutes) }
+
+      expect(notifications(:in_app).count).to eq(1)
+      expect(stub).to have_been_requested.once
+    end
+
+    it "alerts again for a second return soon after" do
+      create(:alerting_rule, organization: org, event_type: :server_up, name: "Up", throttle_seconds: 300)
+
+      evaluate_episode(first_down, event_type: "server_up")
+      evaluate_episode(second_down, at: at + 1.second, event_type: "server_up")
+
+      expect(notifications(:in_app, event_type: "server_up").count).to eq(2)
+    end
+
+    # An alert queued before the release carries no instant: same key and throttle as before.
+    it "keeps the old filter when the episode instant is missing" do
+      stub = stub_request(:post, "https://hooks.example.test/cyi").to_return(status: 200)
+
+      evaluate_episode(nil)
+      evaluate_episode(nil, at: at + 1.second)
+
+      expect(notifications(:in_app).count).to eq(1)
+      expect(notifications(:in_app).first.dedup_key).to eq("#{owner.id}:in_app:server_down:#{host.id}:#{at.to_i / 300}")
+      expect(stub).to have_been_requested.once
+    end
+  end
 end

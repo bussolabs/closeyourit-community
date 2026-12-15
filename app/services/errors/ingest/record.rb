@@ -60,11 +60,16 @@ module Errors
               false
             end
         end
-        reconcile_artifacts(existing || stored&.occurrence)
-        return Result.ok(existing) if existing
+        if existing
+          reconcile_artifacts(existing)
+          return Result.ok(existing)
+        end
 
         group = stored.group
         reading = stored.reading
+        # A retry sees an existing occurrence and cannot rediscover this transition.
+        notify_alerts(group, reading.created, reopened, normalized)
+        reconcile_artifacts(stored.occurrence)
         # After the commit: the release row takes every event of a version, so holding it together
         # with the group row doubled the contention (CYRA-894).
         Projects::Release.track_event!(project: @project, version: normalized.release,
@@ -72,7 +77,6 @@ module Errors
                                        occurred_at: normalized.occurred_at)
         track_source(normalized)                                   # dopo il commit
         record_first_error(reading)                                # dopo il commit
-        notify_alerts(group, reading.created, reopened, normalized) # dopo il commit
         # In raffica il lavoro che passa da Rails.cache — probe dello spike e segnale di refresh — si fa
         # una volta ogni TELEMETRY_BURST_WORK_EVERY. Fuori dalla raffica: sempre, come prima.
         if reading.burst_tick

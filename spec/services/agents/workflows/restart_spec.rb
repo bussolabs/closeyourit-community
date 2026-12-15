@@ -61,4 +61,12 @@ RSpec.describe Agents::Workflows::Restart do
     expect(described_class.call(workflow:, actor: owner)).to be_err
     expect(ticket.reload.agent_workflow.id).to eq(workflow.id)
   end
+
+  it "does not replace the new workflow when a second restart holds a stale instance" do
+    stale = Agents::Workflow.find(workflow.id)
+    expect(described_class.call(workflow:, actor: owner)).to be_ok
+    new_id = ticket.reload.agent_workflow.id
+    expect(described_class.call(workflow: stale, actor: owner)).to be_err
+    expect(ticket.reload.agent_workflow.id).to eq(new_id)
+  end
 end

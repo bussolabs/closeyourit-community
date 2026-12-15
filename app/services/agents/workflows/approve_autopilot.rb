@@ -46,6 +46,11 @@ module Agents
           return stale if observed && @workflow.review_candidate_id != observed[:candidate_id]
           return code_changed!(observed) if observed && observed[:head_sha] != observed[:approved_sha]
 
+          # CYAU-347: a customer may have commented during the remote checks. Only gate automatic approval.
+          if @actor.nil? && ReviewFeedback.requested?(ticket, @workflow.review_candidate&.attempt)
+            return ReviewFeedback.requeue(@workflow)
+          end
+
           # Gate dipendenze (CYRA-81) PRIMA di ogni scrittura e PRIMA di risolvere la destinazione
           # (CYRA-622): la categoria da proteggere si legge dalla FASE a cui l'approvazione porta, non
           # da una riga di stato. Prima si risolveva la riga per prima, e in un'organizzazione senza

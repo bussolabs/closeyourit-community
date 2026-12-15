@@ -59,6 +59,36 @@ RSpec.describe Ticketing::ChangeStatus do
       end.not_to change(Ticketing::Event, :count)
     end
 
+    it "does not notify or broadcast a duplicate transition from a stale copy" do
+      target = create(:ticket_status, organization: org)
+      stale = Ticketing::Ticket.find(ticket.id)
+      described_class.call(channel: :web, organization: org, ticket: ticket, status_id: target.id, actor: actor)
+
+      result = nil
+      expect do
+        expect do
+          expect do
+            result = described_class.call(channel: :web, organization: org, ticket: stale, status_id: target.id, actor: actor)
+          end.not_to have_enqueued_job(Ticketing::NotifyJob)
+        end.not_to change(Ticketing::Event, :count)
+      end.not_to have_broadcasted_to(Realtime::Streams.project_board(ticket.project))
+      expect(result).to be_ok
+      expect(stale.status).to eq(target)
+    end
+
+    it "records the actual starting status when the caller holds a stale copy" do
+      moved = create(:ticket_status, organization: org, label: "Moved")
+      target = create(:ticket_status, organization: org, label: "Destination")
+      stale = Ticketing::Ticket.find(ticket.id)
+      described_class.call(channel: :web, organization: org, ticket: ticket, status_id: moved.id, actor: actor)
+
+      result = described_class.call(channel: :web, organization: org, ticket: stale, status_id: target.id, actor: actor)
+
+      expect(result).to be_ok
+      expect(Ticketing::Event.where(ticket:, action: "status_changed").order(:created_at).last.data)
+        .to eq("status" => { "from" => "Moved", "to" => "Destination" })
+    end
+
     it "rollback atomico: se l'evento fallisce, lo status non cambia" do
       target = create(:ticket_status, organization: org)
       allow(Ticketing::RecordActivity).to receive(:call).and_raise(ActiveRecord::RecordInvalid)

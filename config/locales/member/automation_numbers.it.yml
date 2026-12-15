@@ -20,6 +20,7 @@ it:
         col_first_pass: Al primo colpo
         col_attempts: Tentativi per ticket
         col_plans: Piani passati da soli
+        col_resumed: Ripartite dopo una risposta dell’agente
         col_lead: Ore per chiudere
         col_cost: Spesa per ticket
         col_failures: Guasti ogni 100 rilasci

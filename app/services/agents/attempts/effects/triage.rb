@@ -18,7 +18,7 @@ module Agents
           return if @clarification.nil?
 
           Ticketing::CommentNotifyJob.perform_later(
-            comment_id: @clarification.question_comment_id, mentioned_ids: []
+            comment_id: @clarification.question_comment_id, clarification: true
           )
         end
 

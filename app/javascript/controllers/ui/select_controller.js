@@ -41,6 +41,8 @@ export default class extends Controller {
 
   connect() {
     if (this.enhanced) return
+    // Turbo clones the enhanced page before disconnect. Never reuse another instance's generated nodes.
+    this.element.querySelectorAll(":scope > [data-ui-select-part]").forEach((part) => part.remove())
     this.enhanced = true
     this.select = this.selectTarget
     this.select.classList.add("sr-only")
@@ -60,6 +62,8 @@ export default class extends Controller {
 
     this.trigger = this.buildTrigger()
     this.panel = this.buildPanel()
+    this.trigger.dataset.uiSelectPart = ""
+    this.panel.dataset.uiSelectPart = ""
     this.element.appendChild(this.trigger)
     this.element.appendChild(this.panel)
     this.renderList()
@@ -70,8 +74,9 @@ export default class extends Controller {
     // già e poi dispatcha: il re-render è idempotente, niente loop. "ui--select:refresh" copre i
     // controller che mutano SOLO hidden/disabled (nessun cambio .value/.selected → nessun "change"
     // nativo da intercettare).
-    this.select.addEventListener("change", () => this.sync())
-    this.select.addEventListener("ui--select:refresh", () => this.sync())
+    this.onChange = () => this.sync()
+    this.select.addEventListener("change", this.onChange)
+    this.select.addEventListener("ui--select:refresh", this.onChange)
 
     // isConnected: il click su un'opzione ri-renderizza la lista e stacca la riga cliccata dal
     // DOM — senza il check il panel si chiuderebbe a ogni pick (in multiple si vuole pick-pick-
@@ -83,6 +88,9 @@ export default class extends Controller {
   disconnect() {
     if (this.outside) document.removeEventListener("click", this.outside)
     this.close()
+    this.select.removeEventListener("change", this.onChange)
+    this.select.removeEventListener("ui--select:refresh", this.onChange)
+    this.enhanced = false
   }
 
   // Punto unico di ri-sincronizzazione (native "change" + custom "ui--select:refresh"): rilegge le
@@ -133,6 +141,7 @@ export default class extends Controller {
     span.className = "sr-only"
     span.id = `${this.uid}-aria-label`
     span.textContent = ariaLabel
+    span.dataset.uiSelectPart = ""
     this.element.appendChild(span)
     return span.id
   }

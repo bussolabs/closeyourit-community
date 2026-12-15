@@ -188,6 +188,18 @@ RSpec.describe Ticketing::Notifications::DispatchComment do
       expect(Alerting::Notification.where(account: watcher).where.not(via: :in_app)).not_to exist
     end
 
+    it "honors question preferences and deduplicates clarification retries" do
+      note = create(:ticket_comment, ticket:, author:, kind: :service, body: "Please answer the questions.")
+      create(:alerting_preference, account: watcher, organization:,
+                                   email_cadences: { "ticket_question_asked" => "off" })
+
+      2.times { described_class.call(comment: note, clarification: true) }
+
+      notices = Alerting::Notification.where(event_type: :ticket_question_asked)
+      expect(notices.where(account: watcher).pluck(:via)).to eq([ "in_app" ])
+      expect(notices.where(account: mentioned).pluck(:via)).to contain_exactly("in_app", "email")
+    end
+
     it "a machine that mentions a person still emails that person" do
       described_class.call(comment: comment, mentioned_ids: [ mentioned.id ])
 

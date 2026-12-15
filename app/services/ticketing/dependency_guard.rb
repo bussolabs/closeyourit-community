@@ -61,18 +61,35 @@ module Ticketing
     end
 
     def call
-      # Movimento verso uno status open sempre permesso: il gate riguarda solo l'ingresso in
-      # in_progress/done. Caso caldo (drag tra colonne "da fare") → nessun lock, nessuna query.
-      return Result.ok(@ticket) unless GATED_CATEGORIES.include?(@target_category)
+      return Result.ok(@ticket) unless gated?
 
       lock_dependency_graph
+      check_dependencies
+    end
+
+    # Transitions must serialize even when moving between two open columns.
+    # Check the workflow after refreshing the ticket, but before testing dependencies.
+    def for_transition(target_id)
+      lock_dependency_graph
+      @ticket.reload
+      return Result.ok(@ticket) if @ticket.status_id == target_id
+
+      result = yield
+      return result if result.err? || !gated?
+
+      check_dependencies
+    end
+
+    private
+
+    def gated? = GATED_CATEGORIES.include?(@target_category)
+
+    def check_dependencies
       open_count = unmet.count
       return Result.ok(@ticket) if open_count.zero?
 
       Result.err(blocked_error(open_count))
     end
-
-    private
 
     def unmet = @ticket.unmet_dependencies(mode: @mode)
 
@@ -81,7 +98,8 @@ module Ticketing
     # TicketDependency). Preso PRIMA di rivalutare i prerequisiti così un blocker riaperto in
     # concorrenza aspetta il commit e viene visto non-done.
     def lock_dependency_graph
-      ids = ([ @ticket.id ] + @ticket.blockers.pluck(:id)).uniq.sort
+      ids = [ @ticket.id ]
+      ids += @ticket.blockers.pluck(:id) if gated?
       Ticketing::Ticket.where(id: ids).order(:id).lock.load
     end
 

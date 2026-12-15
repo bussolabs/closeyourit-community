@@ -18,6 +18,7 @@ namespace :member do
     end
     # Actions a Puck proposed and the rules that decide them (CYRA-1010, CYRA-1017).
     resources :proposals, only: [], controller: "coworker_proposals" do
+      post :verify, on: :member
       post :confirm, on: :member
       post :discard, on: :member
     end

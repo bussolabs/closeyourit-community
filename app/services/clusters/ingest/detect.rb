@@ -14,7 +14,9 @@ module Clusters
       def call
         return Result.ok(0) if @cluster.status_paused?
 
-        Clusters::Alerts.notify(:cluster_up, subject: @cluster, cluster: @cluster) if @previous_status == "down"
+        if @previous_status == "down"
+          Clusters::Alerts.notify(:cluster_up, subject: @cluster, cluster: @cluster, episode_at: @now)
+        end
         @cluster.nodes.present.find_each { |node| detect_node(node) }
         @cluster.workloads.present.includes(:namespace).find_each { |workload| detect_workload(workload) }
         Result.ok(1)

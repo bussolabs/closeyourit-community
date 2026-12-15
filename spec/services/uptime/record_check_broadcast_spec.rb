@@ -11,7 +11,7 @@ require "rails_helper"
 # Gli stream sono org-prefissati da Realtime::Streams → l'isolamento tenant è implicito nel nome-stream.
 # (have_broadcasted_to su stream String legge il broadcast Turbo grezzo, niente .from_channel.)
 RSpec.describe Uptime::RecordCheck, "broadcasts", type: :service do
-  let(:organization) { create(:organization) }
+  let(:organization) { create(:organization, slug: "uptime-#{SecureRandom.hex(8)}") }
   let(:project) { create(:project, organization:) }
   let(:monitor) { create(:uptime_monitor, project:, current_status: :unknown) }
   let(:uptime_stream)  { Realtime::Streams.uptime(organization) }
@@ -22,6 +22,25 @@ RSpec.describe Uptime::RecordCheck, "broadcasts", type: :service do
   end
 
   def record(up: true, **opts) = described_class.call(monitor:, result: result(up:, **opts))
+
+  context "after a rolled-back attempt" do
+    self.use_transactional_tests = false
+    include StalePreparedPlan
+
+    after { organization.reload.destroy! }
+
+    it "transmits the check and project row once after recovering a partial write" do
+      calls = 0
+      allow(monitor).to receive(:update!).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs)
+        calls += 1
+        raise stale_prepared_plan if calls == 1
+      end
+      expect { record }.to have_broadcasted_to(monitor_stream).once
+        .and have_broadcasted_to(Realtime::Streams.project_uptime(project)).once
+      expect(monitor.checks.count).to eq(1)
+    end
+  end
 
   describe "stream uptime — org-wide (solo refresh) vs per-progetto (riga)" do
     let(:project_uptime_stream) { Realtime::Streams.project_uptime(project) }

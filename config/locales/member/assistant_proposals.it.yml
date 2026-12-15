@@ -53,4 +53,5 @@ it:
           not_confirmable: "Questa azione è già stata gestita."
           not_visible: "Non vedi più quello su cui agiva questa azione."
           forbidden: "Non hai il permesso per questa azione."
-          failed_external: "L'app collegata non ha eseguito l'azione. Riprova o controlla il collegamento."
+          failed_external: "L'esito nell'app collegata è incerto. Verificalo prima di riprovare."
+          verification_required: "Conferma che l'operazione remota è terminata senza effetti e descrivi come l'hai verificato."

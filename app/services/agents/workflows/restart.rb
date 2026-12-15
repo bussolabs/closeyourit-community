@@ -26,6 +26,11 @@ module Agents
         ticket = @workflow.ticket
         ApplicationRecord.transaction do
           ticket.lock!
+          return not_cancelled unless Agents::Workflow.exists?(id: @workflow.id, ticket_id: ticket.id)
+
+          @workflow.reload
+          return not_cancelled unless @by_server || @workflow.cancelled_at?
+
           # The lease belongs to the TICKET and outlives the run it was taken for: a stopped run still
           # holds one, and leaving it there would make the new run find the ticket held by a machine
           # that is no longer working on it. Never a person's (as in Cancel, CYRA-293). Only on the
@@ -33,6 +38,7 @@ module Agents
           release_machine_lease!(ticket) if @by_server
           @workflow.destroy!
           ticket.create_agent_workflow!(triage_requested_at: Time.current, budget_restart_engine: @engine)
+          Agents::PullRequestOperation.request!(ticket.agent_workflow, "open")
         end
         Result.ok(ticket.agent_workflow)
       end

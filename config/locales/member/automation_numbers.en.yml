@@ -20,6 +20,7 @@ en:
         col_first_pass: First pass
         col_attempts: Attempts per ticket
         col_plans: Plans passed alone
+        col_resumed: Resumed after an agent answer
         col_lead: Hours to close
         col_cost: Cost per ticket
         col_failures: Failures per 100 releases

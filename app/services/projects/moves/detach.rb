@@ -95,10 +95,15 @@ module Projects
 
       # Host exclusions have no cascade on their rule, so they go first (CYRA-879).
       def apply!(subject)
-        Alerting::RuleHostExclusion.where(rule_id: scope("alerting_rules", subject).select(:id)).delete_all
-        Registry::DETACH.each do |table, rule|
-          relation = scope(table, subject)
-          rule == :delete ? relation.delete_all : relation.update_all(rule[:nullify].index_with(nil))
+        ApplicationRecord.transaction do
+          # Only delete the rules locked and prepared here, even if a rule is added during the move.
+          rule_ids = scope("alerting_rules", subject).order(:id).lock.pluck(:id)
+          Alerting::Notification.prepare_detachment!(Alerting::Notification.where(rule_id: rule_ids))
+          Alerting::RuleHostExclusion.where(rule_id: rule_ids).delete_all
+          Registry::DETACH.each do |table, rule|
+            relation = table == "alerting_rules" ? Alerting::Rule.where(id: rule_ids) : scope(table, subject)
+            rule == :delete ? relation.delete_all : relation.update_all(rule[:nullify].index_with(nil))
+          end
         end
       end
 

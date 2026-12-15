@@ -5,6 +5,21 @@ require "rails_helper"
 # CYRA-1228 — il punto unico che accoda l'avviso di fermo e ne scrive il segno, per il controllo e per
 # il giro di recupero.
 RSpec.describe Alerting::AnnounceOutage, type: :service do
+  it "keeps the same episode when reconciliation retries an unmarked announcement" do
+    host = create(:server_host, status: :up, last_push_at: 10.minutes.ago)
+    episode = Alerting::EvaluateJob.episode_ms(host.last_push_at)
+
+    expect { described_class.declare(subject: host) }
+      .to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(episode_ms: episode))
+    expect(host.reload.down_alerted_at).to be_present
+    host.update!(down_alerted_at: nil)
+
+    travel(6.minutes) do
+      expect { Alerting::ReconcileOutages.call }
+        .to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(episode_ms: episode))
+    end
+  end
+
   describe "server giù" do
     it "accoda server_down e scrive il segno" do
       host = create(:server_host, :down, last_push_at: 10.minutes.ago)

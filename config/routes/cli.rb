@@ -227,6 +227,7 @@ namespace :cli do
     resources :coworkers, only: :index do
       resources :runs, only: %i[index show create update], module: :coworkers
       resources :proposals, only: [], module: :coworkers do
+        post :verify, on: :member
         post :confirm, on: :member
         post :discard, on: :member
       end

@@ -190,6 +190,24 @@ RSpec.describe Alerting::Evaluate do
       expect { evaluate_error(at: now + 301) }
         .to change(Alerting::Notification.where(via: :in_app), :count).by(1)
     end
+
+    it "keeps the existing key and sends once per rule and window" do
+      general = create(:alerting_rule, organization: organization, event_type: :error_new, throttle_seconds: 300)
+      scoped = create(:alerting_rule, organization: organization, event_type: :error_new, project: project,
+                                      throttle_seconds: 300)
+      now = Time.zone.at(1_700_000_000)
+      evaluate_error(at: now)
+      evaluate_error(at: now + 60)
+
+      in_app = Alerting::Notification.where(via: :in_app)
+      expect(in_app.pluck(:rule_id)).to contain_exactly(general.id, scoped.id)
+      expect(in_app.find_by(rule: general).dedup_key).to start_with("#{owner.id}:in_app:")
+      active_key = in_app.find_by(rule: scoped).dedup_key
+      general.destroy!
+      expect { evaluate_error(at: now + 60) }.not_to change(in_app, :count)
+      expect(in_app.find_by(rule: scoped).dedup_key).to eq(active_key)
+      expect { evaluate_error(at: now + 301) }.to change(in_app, :count).by(1)
+    end
   end
 
   describe "cadenza per-notifica" do

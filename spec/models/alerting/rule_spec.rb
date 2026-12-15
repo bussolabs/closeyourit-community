@@ -162,4 +162,59 @@ RSpec.describe Alerting::Rule, type: :model do
       expect(assoc.options[:optional]).to be(true)
     end
   end
+
+  describe "destroy" do
+    it "gives overlapping notifications distinct identities without weakening ruleless deduplication" do
+      organization = create(:organization)
+      account = create(:account)
+      rules = create_list(:alerting_rule, 2, organization:)
+      notifications = rules.map do |rule|
+        create(:alerting_notification, organization:, account:, rule:, dedup_key: "same-window")
+      end
+      direct = create(:alerting_notification, organization:, account:, dedup_key: "same-window")
+      direct_snapshot = direct.attributes
+
+      rules.each(&:destroy!)
+
+      expect(notifications.map { _1.reload.dedup_key }).to eq(notifications.map { "detached-notification:#{_1.id}" })
+      expect(notifications.map(&:rule_id)).to eq([ nil, nil ])
+      expect(direct.reload.attributes).to eq(direct_snapshot)
+      duplicate = build(:alerting_notification, organization:, account:, dedup_key: direct.dedup_key)
+      expect(duplicate).not_to be_valid
+      expect(duplicate.errors.of_kind?(:dedup_key, :taken)).to be(true)
+    end
+
+    it "preserves every snapshot and read state for overlapping legacy keys" do
+      rule = create(:alerting_rule)
+      account = create(:account)
+      old_key = "#{account.id}:in_app:error_new:same-group:5666666"
+      new_key = "rule:#{rule.id}:#{old_key}"
+      written = [ old_key, new_key ].map do |key|
+        create(:alerting_notification, organization: rule.organization, account:, rule:, dedup_key: key,
+                                      read_at: 1.day.ago, body: "Retained snapshot")
+      end
+      detached = create(:alerting_notification, organization: rule.organization, account:, dedup_key: old_key)
+      snapshots = written.map { _1.attributes.except("rule_id", "dedup_key") }
+      detached_snapshot = detached.attributes
+
+      rule.destroy!
+
+      expect(written.map { _1.reload.rule_id }).to eq([ nil, nil ])
+      expect(written.map { _1.attributes.except("rule_id", "dedup_key") }).to eq(snapshots)
+      expect(written.map(&:dedup_key)).to eq(written.map { "detached-notification:#{_1.id}" })
+      expect(detached.reload.attributes).to eq(detached_snapshot)
+    end
+
+    it "rolls back preparation and nullification when deletion fails" do
+      rule = create(:alerting_rule)
+      notification = create(:alerting_notification, rule:, organization: rule.organization)
+      snapshot = notification.attributes
+      allow(rule).to receive(:destroy_row).and_raise(ActiveRecord::StatementInvalid, "delete failed")
+
+      expect { rule.destroy! }.to raise_error(ActiveRecord::StatementInvalid, "delete failed")
+
+      expect(described_class.exists?(rule.id)).to be(true)
+      expect(notification.reload.attributes).to eq(snapshot)
+    end
+  end
 end

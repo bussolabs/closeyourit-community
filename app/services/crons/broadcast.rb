@@ -8,6 +8,41 @@ module Crons
   module Broadcast
     module_function
 
+    # Complete all database reads and rendering before the first transmission. CYRA-1282
+    def prepare(monitor, check_in)
+      {
+        project_stream: Realtime::Streams.project_crons(monitor.project),
+        organization_stream: Realtime::Streams.crons(monitor.project.organization),
+        monitor_stream: Realtime::Streams.cron_monitor(monitor),
+        row_target: ActionView::RecordIdentifier.dom_id(monitor),
+        check_target: "cron_monitor_check_ins_#{monitor.id}",
+        labels_target: "cron_monitor_labels_#{monitor.id}",
+        row: render("monitor_row", monitor: monitor),
+        check_in: render("check_in_row", check_in: check_in),
+        labels: render("labels", monitor: monitor)
+      }
+    end
+
+    def render(partial, **locals)
+      ApplicationController.render(partial: "member/monitoring/cron_monitors/#{partial}", locals: locals)
+    rescue ActionView::Template::Error => error
+      raise error.cause if error.cause.is_a?(ActiveRecord::PreparedStatementCacheExpired)
+
+      raise
+    end
+
+    def deliver(prepared)
+      return unless prepared
+
+      Turbo::StreamsChannel.broadcast_replace_to(prepared.fetch(:project_stream),
+        target: prepared.fetch(:row_target), html: prepared.fetch(:row))
+      Realtime::ThrottledRefresh.call(prepared.fetch(:organization_stream))
+      Turbo::StreamsChannel.broadcast_prepend_to(prepared.fetch(:monitor_stream),
+        target: prepared.fetch(:check_target), html: prepared.fetch(:check_in))
+      Turbo::StreamsChannel.broadcast_replace_to(prepared.fetch(:monitor_stream),
+        target: prepared.fetch(:labels_target), html: prepared.fetch(:labels))
+    end
+
     # Project stream (list): replace of the monitor row (target dom_id(monitor)). Per project, not
     # org-wide: on the org stream the HTML reached viewers who cannot see the project (CYRA-1040).
     # Replace only (no append): monitors born at the first check-in appear on reload, the same

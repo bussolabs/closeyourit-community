@@ -19,13 +19,14 @@ module Github
     # si riprova, non c'è niente da chiedere a nessuno). Ora lo status è quello vero, e `retry_after`
     # porta i secondi che GitHub stesso chiede di aspettare quando li dichiara.
     class Error < StandardError
-      attr_reader :code, :status, :retry_after
+      attr_reader :code, :status, :retry_after, :http_status
 
-      def initialize(message, code:, status: :bad_gateway, retry_after: nil)
+      def initialize(message, code:, status: :bad_gateway, retry_after: nil, http_status: nil)
         super(message)
         @code = code
         @status = status
         @retry_after = retry_after
+        @http_status = http_status
       end
 
       # Vero quando riprovare ha senso: il fatto non è stato osservato, il canale era rotto.
@@ -156,6 +157,47 @@ module Github
     # Open pull requests or issues of a repository, newest first, for a Puck (CYRA-1014).
     def pull_requests(installation_id, repo_full_name, state: "open")
       token_request(Net::HTTP::Get, installation_id, "/repos/#{repo_full_name}/pulls?state=#{URI.encode_www_form_component(state)}&per_page=20")
+    end
+
+    def app_bot_login
+      app = app_request(Net::HTTP::Get, "/app")
+      "#{app.fetch('slug')}[bot]"
+    end
+
+    def pull_request(installation_id, repo_full_name, number)
+      token_request(Net::HTTP::Get, installation_id, "/repos/#{repo_full_name}/pulls/#{number.to_i}")
+    end
+
+    # State changes never delete the head ref. CYRA-1335
+    def update_pull_request_state(installation_id, repo_full_name, number, state:)
+      raise ArgumentError, "Invalid pull request state" unless %w[open closed].include?(state)
+
+      token_request(Net::HTTP::Patch, installation_id, "/repos/#{repo_full_name}/pulls/#{number.to_i}", { state: })
+    end
+
+    def comment_pull_request_once(installation_id, repo_full_name, number, marker:, body:)
+      page = 1
+      loop do
+        comments = issue_comments(installation_id, repo_full_name, number, page:)
+        return if comments.any? { |comment| comment["body"].to_s.include?(marker) }
+        break if comments.size < 100
+
+        page += 1
+      end
+      create_issue_comment(installation_id, repo_full_name, number, body: "#{body}\n\n#{marker}")
+    end
+
+    def pull_request_last_transition(installation_id, repo_full_name, number)
+      page = 1
+      transition = nil
+      loop do
+        events = token_request(Net::HTTP::Get, installation_id,
+                               "/repos/#{repo_full_name}/issues/#{number.to_i}/events?per_page=100&page=#{page}")
+        transition = events.reverse.find { |event| %w[closed reopened merged].include?(event["event"]) } || transition
+        return transition if events.size < 100
+
+        page += 1
+      end
     end
 
     def issues(installation_id, repo_full_name, state: "open")
@@ -721,7 +763,7 @@ module Github
       end
 
       raise Error.new("GitHub API errore (#{code})", code: "R502-GITHUB-001",
-                      retry_after: retry_after_seconds(response))
+                      retry_after: retry_after_seconds(response), http_status: code)
     end
 
     # Un 403 è ambiguo: GitHub lo usa sia per «non hai il permesso» sia per «hai finito la quota».

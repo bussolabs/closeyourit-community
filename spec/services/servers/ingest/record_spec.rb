@@ -11,6 +11,9 @@ RSpec.describe Servers::Ingest::Record do
   # Il recorded_at della fixture è fisso: congela il tempo poco dopo, o il clamp anti-skew scatta.
   before { travel_to Time.zone.parse("2026-07-02T10:05:00Z") }
 
+  # CYRA-1208 — the episode instant as it travels in the job: integer epoch ms.
+  def episode(iso) = (Time.zone.parse(iso).to_r * 1000).to_i
+
   it "aggiorna lo snapshot dell'host e lo marca up" do
     described_class.call(host:, payload:)
 
@@ -72,7 +75,41 @@ RSpec.describe Servers::Ingest::Record do
       expect { described_class.call(host:, payload:) }
         .to have_enqueued_job(Alerting::EvaluateJob)
         .with(hash_including(event_type: "server_up", subject_id: host.id,
-                             organization_id: host.organization_id, project_id: nil))
+                             organization_id: host.organization_id, project_id: nil,
+                             episode_ms: episode("2026-07-02T10:00:00Z")))
+    end
+
+    # CYRA-1208 — two returns close together are two episodes, each with the instant of its sample.
+    it "falls and returns again → a second server_up with a different instant" do
+      host.update!(status: :down)
+      described_class.call(host:, payload:)
+      host.update!(status: :down)
+      back = payload.deep_dup
+      back["recorded_at"] = "2026-07-02T10:03:00Z"
+
+      expect { described_class.call(host: host.reload, payload: back) }
+        .to have_enqueued_job(Alerting::EvaluateJob)
+        .with(hash_including(event_type: "server_up", episode_ms: episode("2026-07-02T10:03:00Z")))
+    end
+
+    # CYRA-1208 — two pushes that both loaded the host while down: the state is read under the row
+    # lock, so only the first sees the return and the second does not open another episode.
+    it "two pushes processed together → one server_up only" do
+      host.update!(status: :down)
+      rival_copy = Servers::Host.find(host.id) # loaded by the second worker while still down
+      later = payload.deep_dup
+      later["recorded_at"] = "2026-07-02T10:01:00Z"
+
+      described_class.call(host:, payload:)
+
+      expect { described_class.call(host: rival_copy, payload: later) }
+        .not_to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "server_up"))
+    end
+
+    it "alerts that are not state changes carry no instant" do
+      expect { described_class.call(host:, payload:) }
+        .to have_enqueued_job(Alerting::EvaluateJob)
+        .with(a_hash_including(event_type: "server_service_failed").and(satisfy { |args| !args.key?(:episode_ms) }))
     end
 
     it "primo push (pending) NON genera server_up" do
@@ -568,9 +605,24 @@ RSpec.describe Servers::Ingest::Record do
         push(host) { |raw| raw["database"]["reachable"] = false }
         push(host, at: "2026-07-02T10:02:00Z") { |raw| raw["database"]["reachable"] = true }
 
+        # CYRA-1208 — the second fall carries its own instant, so the dedup filter keeps it.
         expect { push(host, at: "2026-07-02T10:03:00Z") { |raw| raw["database"]["reachable"] = false } }
           .to have_enqueued_job(Alerting::EvaluateJob)
-          .with(hash_including(event_type: "server_db_down"))
+          .with(hash_including(event_type: "server_db_down", episode_ms: episode("2026-07-02T10:03:00Z")))
+      end
+
+      # CYRA-1208 — the previous state is read under the row lock: two pushes that both loaded the
+      # host while the database was up announce one fall, not two episodes.
+      it "two pushes processed together → one server_db_down only" do
+        described_class.call(host:, payload:)
+        rival_copy = Servers::Host.find(host.id) # loaded by the second worker while the DB was up
+        push(host) { |raw| raw["database"]["reachable"] = false }
+        later = payload.deep_dup
+        later["recorded_at"] = "2026-07-02T10:02:00Z"
+        later["database"]["reachable"] = false
+
+        expect { described_class.call(host: rival_copy, payload: later) }
+          .not_to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "server_db_down"))
       end
     end
 
@@ -646,10 +698,12 @@ RSpec.describe Servers::Ingest::Record do
     it "un container sparito (motore su) → server_container_down coi nomi caduti, un solo avviso" do
       described_class.call(host:, payload:) # set iniziale: closeyourit-web + kamal-proxy
 
+      # CYRA-1208 — the episode is the outage start already recorded (`since`).
       expect { push(host, only_web) }
         .to have_enqueued_job(Alerting::EvaluateJob)
         .with(hash_including(event_type: "server_container_down", subject_id: host.id,
-                             organization_id: host.organization_id, project_id: nil))
+                             organization_id: host.organization_id, project_id: nil,
+                             episode_ms: episode("2026-07-02T10:01:00Z")))
         .once
 
       # CYRA-489 — l'outage porta anche l'istante d'inizio (serve all'avviso per dire «da quanto»).
@@ -852,9 +906,30 @@ RSpec.describe Servers::Ingest::Record do
       expect { push(host, [ web, proxy ], at: "2026-07-02T10:02:00Z") }
         .to have_enqueued_job(Alerting::EvaluateJob)
         .with(hash_including(event_type: "server_container_up", subject_id: host.id,
-                             organization_id: host.organization_id, project_id: nil))
+                             organization_id: host.organization_id, project_id: nil,
+                             episode_ms: episode("2026-07-02T10:02:00Z")))
         .once
       expect(host.reload.container_outage).to eq({})
+    end
+
+    # CYRA-1208 — back up and down again inside the window: the second fall is a new episode.
+    it "returns and falls again → a second server_container_down with a different instant" do
+      described_class.call(host:, payload:)
+      push(host, [ web ], at: "2026-07-02T10:01:00Z")
+      push(host, [ web, proxy ], at: "2026-07-02T10:02:00Z")
+
+      expect { push(host, [ web ], at: "2026-07-02T10:03:00.321Z") }
+        .to have_enqueued_job(Alerting::EvaluateJob)
+        .with(hash_including(event_type: "server_container_down", episode_ms: episode("2026-07-02T10:03:00.321Z")))
+        .once
+    end
+
+    it "engine down without `since` uses the sample instant" do
+      described_class.call(host:, payload:)
+
+      expect { push(host, [], at: "2026-07-02T10:01:00Z") }
+        .to have_enqueued_job(Alerting::EvaluateJob)
+        .with(hash_including(event_type: "server_container_down", episode_ms: episode("2026-07-02T10:01:00Z")))
     end
 
     it "anche il motore che riparte annuncia il rientro" do
@@ -1031,7 +1106,7 @@ RSpec.describe Servers::Ingest::Record do
 
       expect { replication_push(host, replicas: [], at: "2026-07-02T10:01:00Z") }
         .to have_enqueued_job(Alerting::EvaluateJob)
-        .with(hash_including(event_type: "server_replication_down"))
+        .with(hash_including(event_type: "server_replication_down", episode_ms: episode("2026-07-02T10:01:00Z")))
       expect(host.reload.replication_outage).to include("expected" => 1, "streaming" => 0)
 
       expect { replication_push(host, replicas: [], at: "2026-07-02T10:02:00Z") }
@@ -1041,8 +1116,13 @@ RSpec.describe Servers::Ingest::Record do
       replicas = [ { "client" => "10.0.0.10", "state" => "streaming" } ]
       expect { replication_push(host, replicas:, at: "2026-07-02T10:03:00Z") }
         .to have_enqueued_job(Alerting::EvaluateJob)
-        .with(hash_including(event_type: "server_replication_up"))
+        .with(hash_including(event_type: "server_replication_up", episode_ms: episode("2026-07-02T10:03:00Z")))
       expect(host.reload.replication_outage).to eq({})
+
+      # CYRA-1208 — down again inside the window: new episode, new alert.
+      expect { replication_push(host, replicas: [], at: "2026-07-02T10:04:00Z") }
+        .to have_enqueued_job(Alerting::EvaluateJob)
+        .with(hash_including(event_type: "server_replication_down", episode_ms: episode("2026-07-02T10:04:00Z")))
     end
 
     it "non valuta come replica un database standalone senza peer noto" do

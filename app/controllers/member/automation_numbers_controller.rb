@@ -14,6 +14,7 @@ module Member
       "first_pass" => ->(row) { row.numbers.first_pass_rate },
       "attempts" => ->(row) { row.numbers.attempts_per_ticket },
       "plans" => ->(row) { row.numbers.plans_approved_rate },
+      "resumed" => ->(row) { row.numbers.resumed_after_answer },
       "lead" => ->(row) { row.numbers.lead_hours },
       "cost" => ->(row) { row.numbers.cost_per_ticket },
       "failures" => ->(row) { row.numbers.failures_per_hundred }

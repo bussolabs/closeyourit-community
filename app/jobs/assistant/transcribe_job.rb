@@ -18,6 +18,7 @@ module Assistant
       complete(message, text)
       StartReply.call(question: message)
     rescue Ai::Llm::Client::Error => e
+      # The organization's monthly cap included (CYRA-1125): the bubble then shows the cap, not an outage.
       fail_message(message, e.code)
     rescue KeyError
       # Gateway not configured: an operating fault, told with the same code the chat uses.

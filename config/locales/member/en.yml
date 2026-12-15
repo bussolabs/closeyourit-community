@@ -879,7 +879,8 @@ en:
           probe_publish: It will count as released when the package shows up on the public registry
           probe_merge: It will count as released when the code is merged
           missing_repository: "This project is not linked to any code repository: if you approve, a person will have to call it done at the end."
-          missing_probe: "Nobody has said yet how a release is proved on this project: if you approve, a person will have to call it done at the end."
+          missing_probe: "The project's release rule is missing: automatic work will remain stopped after the plan is approved. Set it in the project's GitHub tab."
+          missing_probe_short: "Without a release rule, work will remain stopped after approval"
           missing_short: No release proof set
       filters:
         all: All
@@ -2268,6 +2269,7 @@ en:
             review_delivery: Read the delivered work and decide at the top of the ticket.
             set_aside: "Carry it on by hand. To hand it back to the machine put the ticket in review again and choose «Send back to the agent»."
             set_release_probe: "Set on the project, in its GitHub tab, how we know a release landed: then it restarts by itself."
+            ask_release_probe_manager: "Ask someone who can manage GitHub for the project to set the release rule: then work restarts by itself."
             unblock: Get the work going again, or stop it.
             nothing: "Nothing: the work carries on by itself."
             finished: "Nothing: the work is over."

@@ -168,6 +168,12 @@
         "cancel": "Annulla",
         "rules_tab": "Regole",
         "actions": {
+          "running": "L'app collegata sta elaborando questa azione.",
+          "uncertain": "Esito incerto. Non riprovare prima di aver verificato l'operazione remota.",
+          "verify": "Registra verifica",
+          "evidence": "Riscontro dell'app o del suo gestore",
+          "acknowledged": "Ho verificato che l'operazione remota è terminata e non ha prodotto effetti.",
+          "verification_help": "Un timeout o un errore non fermano l'app. Un risultato assente non basta: serve il registro definitivo dell'operazione nell'app o la conferma del suo gestore. Se non puoi accertare sia la conclusione sia l'assenza di effetti, non riprovare.",
           "pending": "Aspetta la tua conferma.",
           "confirmed_user": "Fatto, confermato da te.",
           "confirmed_rule": "Fatto dal Puck, come dicono le regole.",

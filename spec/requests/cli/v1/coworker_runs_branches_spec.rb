@@ -56,18 +56,41 @@ RSpec.describe "Cli::V1::Coworkers runs and proposals", type: :request do
     end
     let(:headers) { headers_for(owner) }
 
+    it "requires an owner declaration with the current attempt before enabling another confirmation" do
+      proposal.update!(kind: :external_tool, status: :uncertain, execution_token: SecureRandom.uuid)
+      post "/cli/v1/coworkers/#{puck.id}/proposals/#{proposal.id}/verify", headers: headers, as: :json,
+           params: { execution_token: proposal.execution_token, evidence: "No result" }
+      expect(response).to have_http_status(:conflict)
+      expect(proposal.reload).to be_status_uncertain
+      # Both requests intentionally repeat authentication and ownership checks.
+      allow_n_plus_one do
+        post "/cli/v1/coworkers/#{puck.id}/proposals/#{proposal.id}/verify", headers: headers, as: :json,
+             params: { execution_token: proposal.execution_token, acknowledged: "1", evidence: "Operator confirmed termination without effects" }
+      end
+      expect(response).to have_http_status(:ok)
+      expect(proposal.reload).to be_confirmable
+    end
+
+    it "refuses another account's verification" do
+      proposal.update!(kind: :external_tool, status: :uncertain, execution_token: SecureRandom.uuid)
+      post "/cli/v1/coworkers/#{puck.id}/proposals/#{proposal.id}/verify", headers: headers_for(member), as: :json,
+           params: { execution_token: proposal.execution_token, acknowledged: "1", evidence: "Checked" }
+      expect(response).to have_http_status(:not_found)
+      expect(proposal.reload).to be_status_uncertain
+    end
+
     it "discards a pending proposal once and leaves a discarded one as it is" do
       post "/cli/v1/coworkers/#{puck.id}/proposals/#{proposal.id}/discard", headers: headers, as: :json
       expect(response.parsed_body["data"]).to eq("id" => proposal.id, "status" => "discarded")
       post "/cli/v1/coworkers/#{puck.id}/proposals/#{proposal.id}/discard", headers: headers, as: :json
-      expect(response).to have_http_status(:ok)
+      expect(response).to have_http_status(:conflict)
       expect(proposal.reload).to be_status_discarded
     end
 
     it "refuses to confirm a proposal that was already discarded" do
       proposal.update!(status: :discarded)
       post "/cli/v1/coworkers/#{puck.id}/proposals/#{proposal.id}/confirm", headers: headers, as: :json
-      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).to have_http_status(:conflict)
       expect(ticket.comments).to be_empty
     end
   end

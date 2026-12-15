@@ -19,6 +19,10 @@ module Assistant
       Result.ok(text.truncate(Constants::MAX_MESSAGE_CHARS))
     rescue Ai::Llm::Client::Error => e
       Rails.logger.warn("[assistant] dictation failed code=#{e.code}")
+      # The organization's monthly cap is told as such, not as an outage (CYRA-1125).
+      return Result.err(AppError.new(e.message, code: e.code, status: :payment_required)) if
+        e.code == Ai::TokenBudget::EXHAUSTED_CODE
+
       Result.err(failure(:failed, e.code, :bad_gateway))
     rescue KeyError
       # Gateway not configured: an operating fault, told with the same code the chat uses.

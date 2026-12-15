@@ -62,4 +62,108 @@ RSpec.describe Uptime::CheckJob, type: :job do
     monitor = create(:uptime_monitor, :paused)
     expect { described_class.perform_now(monitor.id) }.not_to change(Uptime::Check, :count)
   end
+
+  def lock_available_on_another_connection?(monitor_id)
+    # Rails pins every ordinary checkout to the test transaction's session.
+    handler = ActiveRecord::ConnectionAdapters::ConnectionHandler.new
+    pool = handler.establish_connection(ApplicationRecord.connection_db_config)
+    pool.with_connection do |connection|
+      key = Digest::SHA256.digest("uptime:check:#{monitor_id}").unpack1("q>")
+      connection.select_value("SELECT pg_try_advisory_lock(#{key})")
+    end
+  ensure
+    handler.clear_all_connections!
+  end
+
+  it "locks the same site across connections while allowing other sites" do
+    monitor_id = SecureRandom.uuid
+    described_class.with_monitor_lock(monitor_id) do
+      expect(lock_available_on_another_connection?(monitor_id)).to be(false)
+      expect(lock_available_on_another_connection?(SecureRandom.uuid)).to be(true)
+    end
+    expect(lock_available_on_another_connection?(monitor_id)).to be(true)
+  end
+
+  it "releases the lock when recording fails and permits a retry" do
+    monitor = create(:uptime_monitor)
+    allow(NetworkGuard).to receive(:resolve).and_return([ "93.184.216.34" ])
+    stub_request(:get, monitor.url).to_return(status: 200)
+    allow(Uptime::RecordCheck).to receive(:call).and_raise("record failed")
+    expect { described_class.perform_now(monitor.id) }.to raise_error("record failed")
+    expect(lock_available_on_another_connection?(monitor.id)).to be(true)
+    allow(Uptime::RecordCheck).to receive(:call).and_call_original
+    expect { described_class.perform_now(monitor.id) }.to change(monitor.checks, :count).by(1)
+  end
+
+  it "holds the site lock throughout the request and recording, independently of queue leases" do
+    monitor = create(:uptime_monitor)
+    allow(NetworkGuard).to receive(:resolve).and_return([ "93.184.216.34" ])
+    stub_request(:get, monitor.url).to_return(status: 200)
+    [ Uptime::Ping, Uptime::RecordCheck ].each do |service|
+      allow(service).to receive(:call).and_wrap_original do |original, **arguments|
+        expect(lock_available_on_another_connection?(monitor.id)).to be(false)
+        expect(lock_available_on_another_connection?(SecureRandom.uuid)).to be(true)
+        original.call(**arguments)
+      end
+    end
+
+    described_class.perform_now(monitor.id)
+
+    expect(monitor.checks.count).to eq(1)
+    expect(lock_available_on_another_connection?(monitor.id)).to be(true)
+  end
+
+  [ 1, 15, 60, 300 ].each do |interval|
+    it "ignores old duplicates until maturity for interval #{interval}" do
+      travel_to(Time.utc(2026, 11, 22, 12)) do
+        monitor = create(:uptime_monitor, interval_seconds: interval, failure_threshold: 3)
+        allow(NetworkGuard).to receive(:resolve).and_return([ "93.184.216.34" ])
+        request = stub_request(:get, monitor.url).to_return(status: 503)
+        10.times { described_class.perform_now(monitor.id) }
+        expect(request).to have_been_requested.once
+        expect(monitor.checks.count).to eq(1)
+        expect(monitor.reload.consecutive_failures).to eq(1)
+        expect(monitor.incidents.count).to eq(0)
+
+        maturity = [ interval, 60 ].max - 30
+        travel maturity - 1
+        described_class.perform_now(monitor.id)
+        expect(request).to have_been_requested.once
+        travel 1.second
+        described_class.perform_now(monitor.id)
+        expect(monitor.reload.consecutive_failures).to eq(2)
+        travel maturity.seconds
+        described_class.perform_now(monitor.id)
+        expect(monitor.incidents.open.count).to eq(1)
+        expect(monitor.reload.consecutive_failures).to eq(3)
+      end
+    end
+  end
+
+  it "keeps threshold one and recovers at the next tick" do
+    travel_to(Time.utc(2026, 11, 22, 12)) do
+      monitor = create(:uptime_monitor, interval_seconds: 60, failure_threshold: 1)
+      allow(NetworkGuard).to receive(:resolve).and_return([ "93.184.216.34" ])
+      stub_request(:get, monitor.url).to_return(status: 503).then.to_return(status: 200)
+      described_class.perform_now(monitor.id)
+      described_class.perform_now(monitor.id)
+      expect(monitor.incidents.open.count).to eq(1)
+      travel 60.seconds
+      described_class.perform_now(monitor.id)
+      expect(monitor.reload.consecutive_failures).to eq(0)
+      expect(monitor.incidents.open.count).to eq(0)
+    end
+  end
+
+  it "releases the measurement lock after a request error" do
+    monitor = create(:uptime_monitor)
+    allow(Uptime::Ping).to receive(:call).and_raise("request failed")
+    expect { described_class.perform_now(monitor.id) }.to raise_error("request failed")
+    expect(monitor.reload.last_checked_at).to be_nil
+    expect(lock_available_on_another_connection?(monitor.id)).to be(true)
+    allow(NetworkGuard).to receive(:resolve).and_return([ "93.184.216.34" ])
+    allow(Uptime::Ping).to receive(:call).and_call_original
+    stub_request(:get, monitor.url).to_return(status: 200)
+    expect { described_class.perform_now(monitor.id) }.to change(monitor.checks, :count).by(1)
+  end
 end

@@ -28,7 +28,8 @@ module Crons
     def call
       return Result.err(AppError.new("slug obbligatorio", code: "R422-CRON-001")) if @slug.blank?
 
-      outcome = ApplicationRecord.transaction do
+      outcome = ApplicationRecord.recoverable_transaction do
+        @project.reload
         monitor = @project.cron_monitors.find_or_initialize_by(slug: @slug)
         created = monitor.new_record?
         created ? configure_new_monitor(monitor) : monitor.lock!
@@ -87,13 +88,11 @@ module Crons
       ActiveRecord.after_all_transactions_commit do
         # Il callback di un commit precedente può riprendere dopo quello successivo. Il row lock
         # serializza commit e broadcast; il reload implicito scarta lo snapshot ormai superato.
-        monitor.with_lock do
+        ApplicationRecord.recoverable_transaction(deliver: Crons::Broadcast.method(:deliver)) do
+          monitor.reload.lock!
           next if check_in.checked_in_at < monitor.last_check_in_at
 
-          Crons::Broadcast.row(monitor)
-          Crons::Broadcast.stats(@project.organization)
-          Crons::Broadcast.check_in(monitor, check_in)
-          Crons::Broadcast.labels(monitor)
+          Crons::Broadcast.prepare(monitor, check_in)
         end
       end
     end

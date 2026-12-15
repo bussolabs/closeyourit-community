@@ -17,7 +17,9 @@ module Uptime
     def call
       now = Time.current
       check = nil
-      ApplicationRecord.transaction do
+      ApplicationRecord.recoverable_transaction do
+        @incident = @transition = @down_confirmed = @unannounced_incident = nil
+        @monitor.reload
         # Lock sul monitor PRIMA del check-then-act su open_incident: serializza i check concorrenti
         # sullo stesso monitor, così due esecuzioni non aprono due incident in parallelo (CYRA-269).
         # limits_concurrency sul CheckJob previene già i job paralleli — RecordCheck è l'unico punto che

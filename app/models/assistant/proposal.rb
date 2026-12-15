@@ -17,7 +17,7 @@ module Assistant
                   start_agent_work: 7,
                   # A Puck wants to act in a connected app; the person's click runs the MCP call (CYRA-1014).
                   external_tool: 8 }, prefix: :kind
-    enum :status, { pending: 0, running: 1, confirmed: 2, discarded: 3, failed: 4 }, prefix: :status
+    enum :status, { pending: 0, running: 1, confirmed: 2, discarded: 3, failed: 4, uncertain: 5 }, prefix: :status
 
     # Kinds only a Puck proposes: the assistant's conversation never replays them (CYRA-1028, CYRA-1014).
     PUCK_ONLY_KINDS = %w[start_agent_work external_tool].freeze
@@ -34,7 +34,34 @@ module Assistant
 
     def confirmable? = status_pending? || status_failed?
 
+    after_update_commit :publish_outcome, if: -> { coworkers_run_id && saved_change_to_status? }
+
+    # The lock reloads status so a stale discard cannot hide an in-flight call (CYRA-1263).
+    def discard_safely!
+      with_lock do
+        return false unless confirmable?
+
+        update!(status: :discarded)
+      end
+    end
+
+    def verify_external_absence!(account:, token:, acknowledged:, evidence:)
+      with_lock do
+        return false unless account_id == account.id && kind_external_tool? && status_uncertain?
+        return false unless token.present? && token == execution_token && acknowledged == "1" && evidence.to_s.strip.present?
+
+        update!(status: :failed, execution_token: nil, error_code: nil,
+                payload: payload.merge("external_verification" => { "attempt" => token, "account_id" => account.id,
+                                        "at" => Time.current.iso8601, "evidence" => evidence.to_s.strip.first(2000) }))
+      end
+    end
+
     private
+
+    def publish_outcome
+      coworkers_run.association(:action_proposals).reset
+      coworkers_run.publish
+    end
 
     def settle_decision_notice
       Alerting::Notification.where(event_type: :puck_decision_needed, read_at: nil)

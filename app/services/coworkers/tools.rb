@@ -243,7 +243,7 @@ module Coworkers
                                                    allowed_project_ids: Scope.snapshot(@run).project_ids)
       return { proposal_id: proposal.id, status: "applied" } if outcome.ok?
 
-      { proposal_id: proposal.id, status: "failed", message: outcome.error.message }
+      { proposal_id: proposal.id, status: proposal.reload.status, message: outcome.error.message }
     end
   end
 end

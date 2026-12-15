@@ -27,6 +27,27 @@ RSpec.describe "Ui::Select — combobox ARIA + tastiera", :js, type: :system do
     find("select[data-test='#{test_id}']", visible: :all).find(:xpath, "..")
   end
 
+  it "keeps one working dropdown after returning to the form through Turbo history" do
+    sign_in_as(account)
+    visit new_member_ticket_path
+    combo = combobox_for("ticket-priority")
+    selector = "button[aria-haspopup='listbox']"
+    first_id = combo.find(selector)["aria-controls"]
+
+    page.execute_script("window.sameDocForBack = true; window.Turbo.visit(arguments[0])", member_tickets_path)
+    expect(page).to have_current_path(member_tickets_path, ignore_query: true)
+    expect(page).to have_no_css("[data-test=ticket-form]")
+    page.go_back
+    expect(page).to have_css("[data-test=ticket-form]")
+    combo = combobox_for("ticket-priority")
+    expect(page.evaluate_script("window.sameDocForBack")).to be(true)
+    expect(combo).to have_css("#{selector}:not([aria-controls='#{first_id}'])")
+    expect(combo.all(selector, minimum: 1).size).to eq(1)
+    expect(combo).to have_css("[role=listbox]", count: 1, visible: :all)
+    combo.find(selector).click
+    expect(combo).to have_css("[role=option]", text: "High")
+  end
+
   it "arricchisce il <select> in un combobox WAI-ARIA e naviga/seleziona da tastiera" do
     sign_in_as(account)
     visit new_member_ticket_path

@@ -727,6 +727,33 @@ RSpec.describe "Member::Home::Approvals", type: :request do
   # niente: l'archivio veniva riletto a ogni presa in carico e la prova la sceglieva chi esegue, alla
   # fine, quando era tardi per discuterne.
   describe "cosa fissa questa approvazione" do
+    %i[it en].each do |locale|
+      [ false, true ].each do |linked|
+        it "preserves approval and distinguishes both warnings in #{locale} with repository linked: #{linked}" do
+          create(:github_repository, project:, release_probe: nil) if linked
+          workflow = piano_da_approvare(title: "Release configuration")
+          owner.update!(locale: locale.to_s)
+          sign_in(owner)
+
+          I18n.with_locale(locale) do
+            get member_home_approvals_path(state: "awaiting_approval", item: "agent_plan:#{workflow.id}")
+
+            expect(response).to have_http_status(:ok)
+            page = Nokogiri::HTML(response.body)
+            warning = linked ? "missing_probe" : "missing_repository"
+            short = linked ? "missing_probe_short" : "missing_short"
+            expect(page.at_css("[data-test='approvals-detail-freeze-warning']").text)
+              .to eq(I18n.t("member.approvals.board.freeze.#{warning}"))
+            get member_home_approvals_path(state: "awaiting_approval")
+            page = Nokogiri::HTML(response.body)
+            expect(page.at_css("[data-test='approvals-board-freeze-warning']").text.strip)
+              .to eq(I18n.t("member.approvals.board.freeze.#{short}"))
+            expect(page.at_css("[data-test='approvals-row-approve']")).to be_present
+          end
+        end
+      end
+    end
+
     def piano_da_approvare(**attributes)
       ticket = create(:ticket, organization: org, project:, **attributes)
       create(:agent_workflow, ticket:, triage_requested_at: 2.days.ago, triaged_at: 1.day.ago,
@@ -765,8 +792,10 @@ RSpec.describe "Member::Home::Approvals", type: :request do
 
       get member_home_approvals_path(state: "awaiting_approval", item: "agent_plan:#{workflow.id}")
 
-      expect(response.body).to include(I18n.t("member.approvals.board.freeze.missing_probe"))
-      expect(response.body).not_to include(I18n.t("member.approvals.board.freeze.missing_repository"))
+      text = Nokogiri::HTML(response.body).text
+      expect(text).to include(I18n.t("member.approvals.board.freeze.missing_probe"))
+      expect(text).not_to include(I18n.t("member.approvals.board.freeze.missing_repository"))
+      expect(I18n.t("member.approvals.board.freeze.missing_probe", locale: :it)).to include("il lavoro automatico resterà fermo")
     end
 
     # L'avviso sta ANCHE nell'elenco: da lì si approvano dieci piani in una volta senza aprirne
@@ -779,6 +808,7 @@ RSpec.describe "Member::Home::Approvals", type: :request do
 
       expect(response.body).to include('data-test="approvals-board-freeze-warning"')
       expect(response.body).to include(I18n.t("member.approvals.board.freeze.missing_short"))
+      expect(response.body).not_to include(I18n.t("member.approvals.board.freeze.missing_probe_short"))
     end
 
     it "nella riga di un piano a posto non compare nessun avviso" do
@@ -1409,6 +1439,17 @@ RSpec.describe "Member::Home::Approvals", type: :request do
     end
 
     def doc = Nokogiri::HTML(response.body)
+
+    it "shows the same stop reason on the board and the card without a review" do
+      workflow = blocked
+      sign_in(owner)
+
+      get member_home_approvals_path
+      expect(doc.at_css("[data-test='approvals-board-stop-reason']")&.text&.strip).to eq(workflow.stop_reason.reason)
+
+      get member_home_approvals_item_path(kind: "agent_plan", id: workflow.id)
+      expect(doc.at_css("[data-test='approvals-detail-stop-reason']")&.text&.strip).to eq(workflow.stop_reason.reason)
+    end
 
     # CYRA-998 — a rewritten plan says which version is waiting, without opening it.
     it "shows the plan version on the row, one query for the whole board" do

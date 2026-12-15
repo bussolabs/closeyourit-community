@@ -376,6 +376,8 @@ RSpec.describe "Member::ProjectGithub", type: :request do
       expect(response.body).to include(I18n.t("github.release_probe.options.publish"))
       expect(response.body).to include(I18n.t("github.release_probe.options.merge"))
       expect(response.body).to include(I18n.t("github.release_probe.undeclared"))
+      expect(Nokogiri::HTML(response.body).text.squish).to include(I18n.t("github.release_probe.hint").squish)
+      expect(I18n.t("github.release_probe.hint", locale: :it)).to include("si ferma dopo l'approvazione del piano")
     end
 
     it "salva la scelta" do

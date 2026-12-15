@@ -26,6 +26,8 @@ module Alerting
 
     has_many :notifications, class_name: "Alerting::Notification", foreign_key: :rule_id,
              inverse_of: :rule, dependent: :nullify
+    # Lock before nullification; FK checks block concurrent inserts until commit. CYRA-1213.
+    before_destroy :prepare_notification_detachment!, prepend: true
     # CYRA-519 — le macchine su cui QUESTA regola tace. La regola resta accesa per tutte le altre:
     # un falso positivo su due runner non deve costare il segnale sull'intera flotta.
     has_many :host_exclusions, class_name: "Alerting::RuleHostExclusion", foreign_key: :rule_id,
@@ -275,6 +277,11 @@ module Alerting
     def server_threshold_event? = THRESHOLD_EVENT_TYPES.include?(event_type.to_s)
 
     private
+
+    def prepare_notification_detachment!
+      lock!
+      Notification.prepare_detachment!(notifications)
+    end
 
     def validate_measurement_configuration
       series = measurement_series

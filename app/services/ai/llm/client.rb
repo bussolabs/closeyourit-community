@@ -40,6 +40,8 @@ module Ai
       TRUNCATED_CODE = "R502-LLM-006"
       # Nessun testo: il modello non ha detto niente (filtro, o solo tool_calls dove non attesi).
       NO_TEXT_CODE = "R502-LLM-004"
+      # Reject requests whose cost cannot be estimated (CYRA-1125).
+      UNESTIMABLE_CODE = "R422-LLM-001"
 
       Profile = Data.define(:api_key_env, :base_url_env)
 
@@ -145,15 +147,26 @@ module Ai
       # Speech to text through the same gateway and key. Returns the stripped text, empty when
       # nothing was heard. No language is sent: Whisper detects the spoken one, which is not always
       # the account's. The audio and the text are never logged. CYRA-908
+      #
+      # Its length counts under the organization's monthly cap like any other call (CYRA-1125): the
+      # seconds of the WAV header are reserved before the audio leaves, then the usage Whisper reports
+      # replaces them, or the estimate itself when it reports none.
       def transcribe(audio:, filename:)
-        with_transport_errors do
-          http, req = build_transcription_request(audio, filename)
-          response = http.request(req)
-          raise error_for(response.code.to_i) unless response.code.to_i == 200
+        estimate = estimated { Ai::TokenEstimate.audio(audio) }
+        metered(estimate) do
+          with_transport_errors do
+            http, req = build_transcription_request(audio, filename)
+            response = http.request(req)
+            raise error_for(response.code.to_i) unless response.code.to_i == 200
 
-          JSON.parse(response.body).fetch("text", "").to_s.strip
-        rescue JSON::ParserError
-          raise Error.new("AI server sent an unreadable transcription", code: "R502-LLM-007")
+            answered!
+            payload = JSON.parse(response.body)
+            reported = Ai::TokenEstimate.reported(payload["usage"]) || { tokens_input: estimate, tokens_output: 0 }
+            @usage = Usage.new(**reported, model: Ai::Configuration.current.transcription_model, request_id: nil)
+            payload.fetch("text", "").to_s.strip
+          rescue JSON::ParserError
+            raise Error.new("AI server sent an unreadable transcription", code: "R502-LLM-007")
+          end
         end
       end
 
@@ -194,39 +207,69 @@ module Ai
       # Legge la risposta a pezzi (Server-Sent Events), yielda ogni delta di testo e ritorna il motivo
       # per cui il modello ha smesso.
       def post_stream(body, deadline_seconds, &block)
-        Ai::TokenBudget.check!(Current.organization&.id)
-        reset_usage
-        finish_reason = nil
-        started_at = monotonic_now
+        metered(estimated { Ai::TokenEstimate.chat(body, default_output: @max_output_tokens) }) do
+          finish_reason = nil
+          started_at = monotonic_now
 
-        with_transport_errors do
-          http, req = build_request(body, accept: "text/event-stream", read_timeout: read_timeout(deadline_seconds))
-          http.request(req) do |response|
-            raise error_for(response.code.to_i) unless response.code.to_i == 200
+          with_transport_errors do
+            http, req = build_request(body, accept: "text/event-stream", read_timeout: read_timeout(deadline_seconds))
+            http.request(req) do |response|
+              raise error_for(response.code.to_i) unless response.code.to_i == 200
 
-            buffer = +""
-            response.read_body do |piece|
-              buffer << piece
-              # Un evento può arrivare spezzato fra due pezzi: si consuma solo fino all'ultimo
-              # separatore completo e il resto resta nel buffer.
-              while (cut = buffer.index("\n\n"))
-                finish_reason = consume(buffer.slice!(0, cut + 2), finish_reason, &block)
+              answered!
+              buffer = +""
+              response.read_body do |piece|
+                buffer << piece
+                # Buffer partial events until the next complete delimiter.
+                while (cut = buffer.index("\n\n"))
+                  finish_reason = consume(buffer.slice!(0, cut + 2), finish_reason, &block)
+                end
+                # Enforce the total deadline even when chunks arrive within the read timeout.
+                tighten_deadline(http, deadline_seconds, started_at) if deadline_seconds
+                # A stream may run past an hour: its reservation must not look like a dead call's.
+                @reservation&.beat
               end
-              # Dopo ogni pezzo, non prima: un modello lento produce pezzi vivi ma pochi, e il read
-              # timeout fra l'uno e l'altro non lo vede mai.
-              tighten_deadline(http, deadline_seconds, started_at) if deadline_seconds
+              # The last event can arrive without a trailing blank line.
+              finish_reason = consume(buffer, finish_reason, &block) unless buffer.empty?
             end
-            # L'ultimo evento può arrivare senza la riga vuota di chiusura.
-            finish_reason = consume(buffer, finish_reason, &block) unless buffer.empty?
           end
+          finish_reason
         end
-
-        record_usage
-        finish_reason
       end
 
-      # The organization's monthly count, for its token cap (CYRA-914).
-      def record_usage = Ai::TokenBudget.record(Current.organization&.id, @usage.tokens_input + @usage.tokens_output)
+      # The organization's monthly cap (CYRA-914): the most the call can cost is reserved before it
+      # leaves (CYRA-1125), and in every outcome the reservation closes: with the real usage once the
+      # model reported one; with the whole estimate once the model started answering without one (a
+      # stream cut by a timeout, an answer without usage), so a started answer is never free; freed
+      # only when the call failed before any answer.
+      def metered(tokens)
+        reservation = @reservation = Ai::TokenBudget.reserve!(Current.organization&.id, tokens)
+        reset_usage
+        @answered = false
+        yield
+      ensure
+        if reservation
+          used = @usage.tokens_input + @usage.tokens_output
+          if used.positive?
+            reservation.settle(used)
+          elsif @answered
+            reservation.settle(tokens)
+          else
+            reservation.release
+          end
+        end
+      end
+
+      # The model accepted the call: from here on it may be spending tokens.
+      def answered! = @answered = true
+
+      # A request whose cost cannot be bounded does not leave: same rule as the CloseYourIt AI keys.
+      def estimated
+        yield
+      rescue Ai::TokenEstimate::Unestimable
+        raise Error.new("Cannot estimate content with an unreadable WAV header or an unknown part",
+                        code: UNESTIMABLE_CODE, status: :unprocessable_entity)
+      end
 
       # Each call starts from zero: a reused client whose next answer brings no usage counts nothing.
       def reset_usage = @usage = Usage.new(tokens_input: 0, tokens_output: 0, model: @model, request_id: nil)
@@ -275,23 +318,23 @@ module Ai
       end
 
       def post_json(body)
-        Ai::TokenBudget.check!(Current.organization&.id)
-        reset_usage
-        with_transport_errors do
-          http, req = build_request(body, accept: "application/json")
-          response = http.request(req)
-          raise error_for(response.code.to_i) unless response.code.to_i == 200
+        metered(estimated { Ai::TokenEstimate.chat(body, default_output: @max_output_tokens) }) do
+          with_transport_errors do
+            http, req = build_request(body, accept: "application/json")
+            response = http.request(req)
+            raise error_for(response.code.to_i) unless response.code.to_i == 200
 
-          begin
-            JSON.parse(response.body).tap do |payload|
-              @usage = read_usage(payload) if payload["usage"].present?
-              record_usage
+            answered!
+            begin
+              JSON.parse(response.body).tap do |payload|
+                @usage = read_usage(payload) if payload["usage"].present?
+              end
+            rescue JSON::ParserError => e
+              # Invalid JSON in the response envelope is a transport failure.
+              Rails.logger.error("[Ai::Llm::Client] unreadable response body " \
+                                 "(#{self.class.parser_position(e)}), #{response.body.to_s.bytesize} byte")
+              raise Error.new("The AI server sent an unreadable response", code: "R502-LLM-007")
             end
-          rescue JSON::ParserError => e
-            # Corpo illeggibile = guasto del trasporto, non del modello (distinto da R502-LLM-005).
-            Rails.logger.error("[Ai::Llm::Client] corpo della risposta illeggibile " \
-                               "(#{self.class.parser_position(e)}), #{response.body.to_s.bytesize} byte")
-            raise Error.new("Il server AI ha mandato una risposta illeggibile", code: "R502-LLM-007")
           end
         end
       end

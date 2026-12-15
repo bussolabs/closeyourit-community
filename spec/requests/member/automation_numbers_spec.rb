@@ -29,6 +29,18 @@ RSpec.describe "Member::AutomationNumbers", type: :request do
 
   def row_names = doc.css("[data-test='automation-numbers-row'] [data-test='automation-numbers-project']").map { |node| node.text.strip }
 
+  it "shows the workflows resumed after a supporter answer per visible project" do
+    flow = create(:ticket, organization: org, project: beta, with_agent_workflow: true).agent_workflow
+    Agents::SupporterDecision.create!(organization: org, workflow: flow, target_type: "question", outcome: "answered",
+                                      target_id: SecureRandom.uuid, target_digest: "answer", engine: "claude",
+                                      risk_score: 2, created_at: 2.days.ago)
+    create(:agent_attempt, organization: org, workflow: flow, phase: "autopilot", status: :approved)
+    sign_in(owner)
+    get member_automation_numbers_path, params: { sort: "-resumed" }
+
+    expect(doc.css("[data-test='automation-numbers-resumed']").map { |cell| cell.text.strip }).to eq(%w[1 0])
+  end
+
   it "sends an anonymous visitor to the login" do
     get member_automation_numbers_path
     expect(response).to redirect_to(login_path)

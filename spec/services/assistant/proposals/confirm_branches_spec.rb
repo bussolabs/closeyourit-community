@@ -104,7 +104,7 @@ RSpec.describe Assistant::Proposals::Confirm, "edge cases" do
       expect(Coworkers::Mcp).not_to have_received(:call_tool)
     end
 
-    it "marks the proposal failed when the app answers with an error" do
+    it "requires verification even when the app explicitly answers with an error" do
       connection = puck.connections.create!(provider: "mcp", name: "Notion", url: "https://mcp.example.com/mcp", token: "secret-token",
                                             access: "write", tools: [ { "name" => "create-page", "input_schema" => { "type" => "object" } } ])
       run = Coworkers::Start.call(puck: puck, kind: "chat", input: "Go", account: account)
@@ -116,7 +116,7 @@ RSpec.describe Assistant::Proposals::Confirm, "edge cases" do
 
       expect(result.error.code).to eq("R502-PROPOSAL-001")
       expect(Coworkers::Mcp).to have_received(:call_tool).with(connection, "create-page", {})
-      expect(record.reload).to have_attributes(status: "failed", error_code: "R502-PROPOSAL-001")
+      expect(record.reload).to have_attributes(status: "uncertain", error_code: "R502-PROPOSAL-001")
     end
   end
 end

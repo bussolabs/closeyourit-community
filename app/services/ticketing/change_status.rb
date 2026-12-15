@@ -53,7 +53,6 @@ module Ticketing
       # No-op: stesso status → nessuna mutazione, nessun evento (niente rumore in timeline), nessun broadcast.
       return Result.ok(@ticket) if status.id == @ticket.status_id
 
-      from_status = @ticket.status
       event = nil
       guard = Result.ok(@ticket)
       ApplicationRecord.transaction do
@@ -66,16 +65,13 @@ module Ticketing
         #
         # Refusal rolls back ticket changes. The customer hold notice uses the separate queue so
         # even an enclosing rollback cannot erase it. CYRA-1310
-        guard = workflow_guard(status)
+        dependencies = Ticketing::DependencyGuard.new(ticket: @ticket, target_category: status.category,
+                                                       mode: @dependency_mode)
+        guard = dependencies.for_transition(status.id) { workflow_guard(status) }
         raise ActiveRecord::Rollback if guard.err?
+        next if status.id == @ticket.status_id
 
-        # Gate dipendenze DENTRO la transazione (CYRA-81): il guard prende il lock su ticket + blocker e
-        # rivaluta i prerequisiti col target RISOLTO. Se è gated e resta un blocker aperto → rollback,
-        # nessun update/evento e (fuori dalla transazione) nessun NotifyJob né broadcast.
-        guard = Ticketing::DependencyGuard.call(ticket: @ticket, target_category: status.category,
-                                                mode: @dependency_mode)
-        raise ActiveRecord::Rollback if guard.err?
-
+        from_status = @ticket.status
         @ticket.update!(status: status)
         count_closing(from_status, status)
         event = RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
@@ -86,6 +82,7 @@ module Ticketing
         # simplecov:enable
       end
       return guard if guard.err?
+      return Result.ok(@ticket) unless event
 
       # Notifiche watcher + broadcast realtime, DOPO il commit — quello vero, non solo quello della
       # transazione qui sopra.

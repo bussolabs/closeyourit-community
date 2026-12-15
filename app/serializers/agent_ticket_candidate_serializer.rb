@@ -180,7 +180,23 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
 
     reason = { severity: "major", title: "A person rejected the delivery and asked for this change",
                detail: event.data["reason"].to_s.truncate(REWORK_TEXT_LIMIT * 4) }
-    [ reason, review_notes_finding(event) ].compact
+    [ customer_correction(workflow, event) || reason, review_notes_finding(event) ].compact
+  end
+
+  # CYAU-347: the queue skill needs the actual correction, not just the system rejection message.
+  # Read it from this ticket at claim time so deleted comments never survive in the event.
+  def self.customer_correction(workflow, event)
+    return if event.actor_id.present?
+
+    attempt_id = event.data.dig("delivery", "attempt_id")
+    return if attempt_id.blank?
+
+    attempt = workflow.attempts.find_by(id: attempt_id, phase: "autopilot")
+    comments = Agents::Workflows::ReviewFeedback.corrections(workflow.ticket, attempt, through: event.created_at)
+    return if comments.empty?
+
+    { severity: "major", title: "Customer feedback received during review",
+      detail: comments.map(&:full_body).join("\n").truncate(REWORK_TEXT_LIMIT * 4) }
   end
 
   # CYRA-1135 — every note in a single finding (the automator reads at most REWORK_FINDINGS_LIMIT), each with

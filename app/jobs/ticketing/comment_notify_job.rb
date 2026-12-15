@@ -6,11 +6,11 @@ module Ticketing
   class CommentNotifyJob < ApplicationJob
     queue_as :notifications
 
-    def perform(comment_id:, mentioned_ids: [])
+    def perform(comment_id:, mentioned_ids: [], clarification: false)
       comment = Ticketing::Comment.find_by(id: comment_id)
       return if comment.nil?
 
-      Ticketing::Notifications::DispatchComment.call(comment: comment, mentioned_ids: mentioned_ids)
+      Ticketing::Notifications::DispatchComment.call(comment:, mentioned_ids:, clarification:)
     end
   end
 end

@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Servers::CheckStaleJob, type: :job do
+  include ActiveJob::TestHelper
+
   let(:threshold) { Servers::Constants::STALE_AFTER_SECONDS }
 
   it "gira sulla coda :servers" do
@@ -76,6 +78,45 @@ RSpec.describe Servers::CheckStaleJob, type: :job do
         .to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "server_down"))
       expect(host.reload.down_alerted_at).to be > 1.minute.ago
     end
+  end
+
+  # CYRA-1208 — each fall carries its instant (integer epoch ms): a second fall soon after is another
+  # episode, and the dedup filter does not mistake it for the first.
+  it "stamps each fall with its own instant" do
+    first_down = Time.zone.at(1_700_000_000, 250, :millisecond)
+    second_down = first_down + 2.minutes
+    host = create(:server_host, status: :up, last_push_at: first_down - (threshold + 60).seconds)
+
+    travel_to(first_down, with_usec: true) { described_class.perform_now }
+    host.reload.update!(status: :up, last_push_at: second_down - (threshold + 60).seconds)
+    travel_to(second_down, with_usec: true) { described_class.perform_now }
+
+    episodes = enqueued_jobs.select { |job| job[:job] == Alerting::EvaluateJob }
+                            .map { |job| job[:args].first["episode_ms"] }
+    expect(episodes).to eq([ first_down, second_down ].map do |at|
+      Alerting::EvaluateJob.episode_ms(at - (threshold + 60).seconds)
+    end)
+  end
+
+  # CYRA-1208 — two workers that both picked the same silent host: only the first declares the fall,
+  # the second finds it already down and neither stamps a second instant nor alerts again.
+  it "declares one fall when two workers detect it together" do
+    host = create(:server_host, status: :up, last_push_at: (threshold + 60).seconds.ago)
+    rival_copy = Servers::Host.find(host.id) # loaded by the second worker while still up
+
+    expect { described_class.perform_now }
+      .to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "server_down")).once
+    expect(Alerting::AnnounceOutage.declare(subject: rival_copy).value).to be(false)
+    expect(host.reload.status_down?).to be(true)
+  end
+
+  it "does not declare the fall of a host that pushed again meanwhile" do
+    host = create(:server_host, status: :up, last_push_at: (threshold + 60).seconds.ago)
+    stale_copy = Servers::Host.find(host.id)
+    host.update!(last_push_at: Time.current)
+
+    expect(Alerting::AnnounceOutage.declare(subject: stale_copy).value).to be(false)
+    expect(host.reload.status_up?).to be(true)
   end
 
   # CYRA-649 — la regressione da non far tornare mai: la corsia di ricezione in arretrato (i backfill

@@ -392,6 +392,20 @@ RSpec.describe Uptime::Monitor, type: :model do
     end
 
     describe ".due (scaduti da pingare)" do
+      [ 1, 15, 60, 300 ].each do |interval|
+        it "uses the same maturity boundary in dispatch and execution for #{interval} seconds" do
+          travel_to(Time.utc(2026, 11, 22, 12)) do
+            monitor = create(:uptime_monitor, interval_seconds: interval, last_checked_at: Time.current)
+            travel ([ interval, 60 ].max - 31).seconds
+            expect(monitor).not_to be_check_due
+            expect(described_class.due).not_to include(monitor)
+            travel 1.second
+            expect(monitor).to be_check_due
+            expect(described_class.due).to include(monitor)
+          end
+        end
+      end
+
       it "include mai-controllati, esclude controllati entro l'intervallo, include oltre" do
         travel_to(Time.utc(2026, 6, 26, 12)) do
           never    = create(:uptime_monitor, interval_seconds: 60, last_checked_at: nil)

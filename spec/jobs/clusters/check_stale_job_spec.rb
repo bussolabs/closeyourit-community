@@ -17,6 +17,16 @@ RSpec.describe Clusters::CheckStaleJob do
     expect { described_class.perform_now }.not_to have_enqueued_job(Alerting::EvaluateJob)
   end
 
+  # The last signal identifies the same outage in both detection and reconciliation (CYRA-1208).
+  it "stamps the alert with the last snapshot before the outage" do
+    down_at = Time.zone.at(1_700_000_000, 500, :millisecond)
+    create(:cluster, status: :up, last_snapshot_at: down_at - 4.minutes)
+
+    travel_to(down_at, with_usec: true) { described_class.perform_now }
+
+    expect(enqueued_jobs.last[:args].first["episode_ms"]).to eq(1_699_999_760_500)
+  end
+
   it "writes the delivery mark once the alert is queued" do
     silent = create(:cluster, status: :up, last_snapshot_at: 4.minutes.ago)
 

@@ -53,4 +53,5 @@ en:
           not_confirmable: "This action has already been handled."
           not_visible: "You no longer see what this action was about."
           forbidden: "You do not have permission for this action."
-          failed_external: "The connected app did not carry out the action. Try again or check the connection."
+          failed_external: "The outcome in the connected app is uncertain. Verify it before trying again."
+          verification_required: "Confirm that the remote operation has ended without effects and describe how you verified it."

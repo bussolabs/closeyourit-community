@@ -1,0 +1,11 @@
+<%= form_with url: verify_member_coworker_proposal_path(puck, proposal), authenticity_token: false, class: "mt-2 flex flex-col gap-2", data: { test: "coworkers-action-verify" } do |form| %>
+  <%= form.hidden_field :execution_token, value: proposal.execution_token %>
+  <p><%= t("member.coworkers.actions.verification_help") %></p>
+  <%= form.label :evidence, t("member.coworkers.actions.evidence"), for: "evidence_#{proposal.id}" %>
+  <%= form.text_area :evidence, id: "evidence_#{proposal.id}", required: true, maxlength: 2000 %>
+  <label>
+    <%= form.check_box :acknowledged, { required: true }, "1", "0" %>
+    <%= t("member.coworkers.actions.acknowledged") %>
+  </label>
+  <%= render Ui::ButtonComponent.new(label: t("member.coworkers.actions.verify"), type: :submit, size: :sm) %>
+<% end %>

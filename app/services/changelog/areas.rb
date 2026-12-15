@@ -50,6 +50,7 @@ module Changelog
       # non sta nel menu ma nel titolo con cui il prodotto la chiama.
       "changelog" => [ "shared.changelog.page_title", %w[/member/changelog] ],
       "conversations" => [ "member.nav.conversations", %w[/member/chat] ],
+      "coworkers" => [ "member.coworkers.puckies", %w[/member/coworkers] ],
       "crons" => [ "member.nav.crons", %w[/member/monitoring/cron] ],
       # CYRA-1112 — the services' numbers, a «Prodotti» menu entry of their own.
       "dashboards" => [ "member.nav.dashboards", %w[/member/dashboards] ],

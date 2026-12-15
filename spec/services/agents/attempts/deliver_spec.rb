@@ -3,6 +3,8 @@
 require "rails_helper"
 
 RSpec.describe Agents::Attempts::Deliver do
+  include ActiveJob::TestHelper
+
   # Scope di consegna: tentativo con le colonne profilo immutabili (host, service account, fase, skill) e
   # lease pinnato su execution_phase + profile_digest. L'host ha un service account che vede il progetto e
   # coincide con quello snapshottato sul tentativo (attribuzione host-first). Unico scope rimasto: il ramo
@@ -160,11 +162,22 @@ RSpec.describe Agents::Attempts::Deliver do
     expect(giro.questions.map(&:body)).to eq([ "Quale risultato ti aspetti?" ])
   end
 
-  it "avvisa chi deve rispondere: una domanda che non arriva a nessuno resta senza risposta" do
-    described_class.call(organization:, host:, attempt:, payload:)
+  it "notifies watchers once per clarification round without exposing the internal questions" do
+    watcher = create(:account)
+    create(:membership, account: watcher, organization:, role: :member)
+    create(:project_membership, account: watcher, project:)
+    Ticketing::Subscription.ensure_for(ticket:, account: watcher, source: :manual)
+    questions = [ "Which users need access?", "Which page should open?" ]
 
-    expect(Ticketing::CommentNotifyJob)
-      .to have_been_enqueued.with(comment_id: ticket.comments.sole.id, mentioned_ids: [])
+    perform_enqueued_jobs(only: Ticketing::CommentNotifyJob) do
+      described_class.call(organization:, host:, attempt:, payload: payload.deep_merge(result: { questions: }))
+    end
+
+    notices = Alerting::Notification.where(account: watcher)
+    expect(notices.map(&:via)).to contain_exactly("in_app", "email")
+    expect(notices.map(&:event_type).uniq).to eq([ "ticket_question_asked" ])
+    expect(notices.map(&:body).uniq).to eq([ ticket.comments.sole.body ])
+    questions.each { |question| expect(ticket.comments.sole.body).not_to include(question) }
   end
 
   it "fallisce chiuso senza review corretta e non produce effetti" do
@@ -1700,6 +1713,10 @@ RSpec.describe Agents::Attempts::Deliver do
       consegna_pr("https://github.com/bussolabs/closeyourit-rails/pull/9")
 
       expect(Agents::DeliveryCandidate.sole.repository).to eq(repository)
+      expect(Agents::PullRequestOperation.sole).to have_attributes(
+        ticket:, repository:, number: 9, origin_attempt_id: Agents::DeliveryCandidate.sole.attempt_id,
+        desired_state: "open", pending: false
+      )
     end
 
     # Finché il controllo non è acceso le consegne si accumulano nel registro e restano lì: non si

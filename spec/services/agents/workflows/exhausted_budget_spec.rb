@@ -103,6 +103,20 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
                             .items.find { |item| item.key == "agent_plan:#{workflow.id}" }
     end
 
+    it "tracks the proposal through a hold and a restart without cancelling the workflow" do
+      attempt = attempt_on("codex")
+      repository = create(:github_repository, project:)
+      candidate = create(:agent_delivery_candidate, workflow:, attempt:, repository:, repository_full_name: repository.full_name)
+      operation = Agents::PullRequestOperation.record!(candidate)
+      stop!
+
+      expect(described_class.call(workflow:).value).to eq(:set_aside)
+      expect(workflow.reload.cancelled_at).to be_nil
+      expect(operation.reload).to have_attributes(desired_state: "closed", pending: true)
+      workflow.update!(**Agents::Workflow.cleared_block)
+      expect(operation.reload).to have_attributes(desired_state: "open", pending: true)
+    end
+
     it "keeps the run open and stopped, marked as set aside" do
       attempt_on("codex")
       stop!

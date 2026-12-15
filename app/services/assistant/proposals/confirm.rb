@@ -3,8 +3,8 @@
 module Assistant
   module Proposals
     # Runs a proposal the user confirmed: re-checks visibility and permission now, then calls the
-    # existing domain service (CYRA-907). Lock, effect and outcome share one transaction, so a crash
-    # cannot leave an applied action marked as still running (CYRA-1017).
+    # existing domain service (CYRA-907). Internal effects and outcomes stay atomic; external calls
+    # run only after their reservation commits (CYRA-1263).
     # allowed_project_ids: the frozen scope of a Puck run, a ceiling on top of today's access.
     class Confirm < ApplicationService
       def initialize(proposal:, account:, organization:, true_actor: nil, allowed_project_ids: nil)
@@ -16,11 +16,21 @@ module Assistant
       end
 
       def call
+        # A nested transaction would leave the reservation uncommitted during the remote call.
+        outer_transaction = Assistant::Proposal.current_transaction.open?
         result = Assistant::Proposal.transaction do
           next err("R409-PROPOSAL-001", :not_confirmable) unless claim
 
-          run.tap { |outcome| finish(outcome) }
+          if @proposal.kind_external_tool?
+            next err("R409-PROPOSAL-001", :not_confirmable) if outer_transaction
+
+            @external = ExternalConfirmation.new(@proposal)
+            @external.reserve
+          else
+            run.tap { |outcome| finish(outcome) }
+          end
         end
+        result = @external.execute if @external && result.ok?
         result.ok? ? Result.ok(@proposal) : result
       end
 
@@ -56,7 +66,6 @@ module Assistant
         when "create_todo" then create_todo
         when "create_idea" then create_idea
         when "start_agent_work" then with_ticket("tickets.edit") { |t| start_agent_work(t) }
-        when "external_tool" then external_tool
         end
       end
 
@@ -149,21 +158,6 @@ module Assistant
         copy.rewind
         upload = ActionDispatch::Http::UploadedFile.new(tempfile: copy, filename: video.filename.to_s, type: "video/webm")
         Ticketing::AttachToTicket.call(ticket: ticket, files: [ upload ], actor: @account, true_actor: @true_actor)
-      end
-
-      # The call a Puck prepared in a connected app, made now with the app's stored token (CYRA-1014).
-      def external_tool
-        run = @proposal.coworkers_run
-        connection = run&.puck&.connections&.find_by(id: payload["connection_id"])
-        # A read-only connection runs only the tools it listed as reads.
-        allowed = connection && (connection.write? || connection.tools.any? { |tool| tool["name"] == payload["tool"] && tool["read_only"] })
-        return err("R404-PROPOSAL-001", :not_visible) if !allowed || !Coworkers::Apps.reachable?(run)
-
-        outcome = Coworkers::Mcp.call_tool(connection, payload["tool"], payload["arguments"] || {})
-        @proposal.payload = payload.merge("result" => outcome[:text].to_s.first(2000))
-        outcome[:error] ? err("R502-PROPOSAL-001", :failed_external) : Result.ok(@proposal)
-      rescue Coworkers::Mcp::Error
-        err("R502-PROPOSAL-001", :failed_external)
       end
 
       def finish(result)

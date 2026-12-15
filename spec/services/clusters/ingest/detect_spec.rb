@@ -19,6 +19,13 @@ RSpec.describe Clusters::Ingest::Detect do
     expect(alerted("cluster_up").size).to eq(1)
   end
 
+  # CYRA-1208 — the return carries its instant, so two returns inside the throttle window both alert.
+  it "stamps each return with its own instant" do
+    described_class.call(cluster:, now:, previous_status: "down")
+    described_class.call(cluster:, now: now + 2.minutes, previous_status: "down")
+    expect(alerted("cluster_up").pluck("episode_ms")).to eq([ now.to_i * 1000, (now + 2.minutes).to_i * 1000 ])
+  end
+
   it "stays quiet for a cluster coming up for the first time" do
     described_class.call(cluster:, now:, previous_status: "pending")
     expect(alerted("cluster_up")).to be_empty

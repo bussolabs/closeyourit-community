@@ -2,7 +2,8 @@ it:
   ai:
     # CYRA-916: shown wherever an AI feature runs without a connected service.
     not_configured: "Disponibile con CloseYourIt AI: chi amministra il sistema collega un servizio AI in Impostazioni AI."
-    token_cap_reached: "L'organizzazione ha usato tutti i token AI di questo mese. Il conteggio riparte il primo del mese, oppure chi gestisce l'AI può alzare il tetto."
+    # CYRA-1125: also when what is left this month is less than the most this request may use.
+    token_cap_reached: "L'organizzazione non ha più abbastanza token AI questo mese per questa richiesta. Il conteggio riparte il primo del mese, oppure chi gestisce l'AI può alzare il tetto."
     # CYRA-920: the CloseYourIt AI gateway answered 402.
     limit_reached: "La chiave CloseYourIt AI ha raggiunto il tetto del mese: le funzioni AI ripartono il mese prossimo. Il resto dell'app funziona."
     feature:

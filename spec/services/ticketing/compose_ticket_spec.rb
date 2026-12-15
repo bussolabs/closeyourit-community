@@ -508,6 +508,27 @@ RSpec.describe Ticketing::ComposeTicket do
       expect(description).to include("«Studio Rossi — P.IVA 0123»")
     end
 
+    it "restores a quote dropped with a scenario that has no steps" do
+      draft("description" => "Update the page.", "scenarios" => [ { "title" => quote } ])
+
+      expect(compose(text: "Use «#{quote}»").value.description).to include("«#{quote}»")
+    end
+
+    it "restores a quote cut off by the technical analysis limit" do
+      padding = "a" * Ticketing::Constants::TECHNICAL_ANALYSIS_MAX_CHARS
+      draft("description" => "Update the page.", "technical_analysis" => "#{padding}#{quote}")
+
+      expect(compose(text: "Use «#{quote}»").value.description).to include("«#{quote}»")
+    end
+
+    it "preserves literal greater-than signs and indentation inside fenced and quoted text" do
+      draft("description" => "Update the page.")
+      content = "  First line\n> Second line"
+      text = "Use «> Start» followed by:\n```\n#{content}\n```"
+
+      expect(compose(text:).value.description).to include("«> Start»", "«#{content}»")
+    end
+
     it "keeps the quotes whole when the model description is too long" do
       draft("title" => "x", "kind" => "task", "description" => "a" * 5_000)
 

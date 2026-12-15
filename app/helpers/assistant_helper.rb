@@ -98,12 +98,14 @@ module AssistantHelper
     return tag.span(t("member.assistant.voice.transcribing"), class: "text-gray-500 dark:text-zinc-400 motion-safe:animate-pulse") if
       message.status_transcribing?
 
-    tag.p(t("member.assistant.voice.#{message.error_kind == :not_heard ? 'not_heard' : 'failed'}"), class: "text-red-600 dark:text-red-400")
+    keys = { not_heard: "member.assistant.voice.not_heard", cap_reached: "ai.token_cap_reached" } # CYRA-1125
+    tag.p(t(keys.fetch(message.error_kind, "member.assistant.voice.failed")), class: "text-red-600 dark:text-red-400")
   end
 
   def assistant_failed_html(message)
+    text = message.error_kind == :cap_reached ? t("ai.token_cap_reached") : t("member.assistant.panel.failed.#{message.error_kind}")
     safe_join([
-      tag.p(t("member.assistant.panel.failed.#{message.error_kind}"), class: "text-red-600 dark:text-red-400"),
+      tag.p(text, class: "text-red-600 dark:text-red-400"),
       tag.p(link_to(t("member.assistant.panel.failed.guides"), member_guides_path, class: LINK_CLASS),
             class: "mt-1.5 text-[12.5px]")
     ])

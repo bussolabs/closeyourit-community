@@ -16,6 +16,68 @@ RSpec.describe Crons::RecordCheckIn, "broadcasts", type: :service do
 
   def record(slug: "nightly") = described_class.call(project:, slug:)
 
+  context "stale prepared statements" do
+    self.use_transactional_tests = false
+    include StalePreparedPlan
+
+    after { organization.destroy! }
+
+    it "rolls back partial persistence without duplicating the check-in" do
+      calls = 0
+      allow_any_instance_of(Crons::Monitor).to receive(:update!).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs)
+        calls += 1
+        raise stale_prepared_plan if calls == 1
+      end
+      expect { record }.to have_broadcasted_to(project_stream).once
+      expect(project.cron_monitors.sole.check_ins.count).to eq(1)
+      expect(calls).to eq(2)
+    end
+
+    it "retries preparation before transmitting without recreating the saved event" do
+      calls = 0
+      allow(Crons::Broadcast).to receive(:render).and_wrap_original do |original, *args, **kwargs|
+        calls += 1
+        raise stale_prepared_plan if calls == 3
+
+        original.call(*args, **kwargs)
+      end
+      expect { record }.to have_broadcasted_to(project_stream).once
+      expect(project.cron_monitors.sole.check_ins.count).to eq(1)
+      expect(calls).to eq(6)
+    end
+
+    it "keeps the saved event when preparation fails twice and sends nothing" do
+      expect(Crons::Broadcast).to receive(:prepare).twice.and_raise(stale_prepared_plan)
+      expect(Crons::Broadcast).not_to receive(:deliver)
+      expect { record }.to raise_error(ActiveRecord::PreparedStatementCacheExpired)
+      expect(project.cron_monitors.sole.check_ins.count).to eq(1)
+    end
+
+    it "does not repeat a transmission that fails after the row was sent" do
+      expect(Crons::Broadcast).to receive(:prepare).once.and_call_original
+      expect(Realtime::ThrottledRefresh).to receive(:call).once.and_raise(stale_prepared_plan)
+      expect { record }.to raise_error(ActiveRecord::PreparedStatementCacheExpired)
+      expect(project.cron_monitors.sole.check_ins.count).to eq(1)
+    end
+
+    it "suppresses a superseded snapshot when preparation is retried" do
+      calls = 0
+      allow(Crons::Broadcast).to receive(:prepare) do
+        calls += 1
+        raise stale_prepared_plan
+      end
+      allow(ApplicationRecord.lease_connection).to receive(:clear_cache!).and_wrap_original do |original|
+        original.call
+        project.cron_monitors.sole.update!(last_check_in_at: 1.minute.from_now)
+      end
+      expect(Turbo::StreamsChannel).not_to receive(:broadcast_replace_to)
+      expect(record).to be_ok
+      expect(calls).to eq(1)
+      expect(project.cron_monitors.sole.check_ins.count).to eq(1)
+    end
+  end
+
   describe "list streams" do
     it "replaces the monitor row on the PROJECT stream, with target dom_id(monitor)" do
       record   # the monitor is born at the first check-in
@@ -87,14 +149,12 @@ RSpec.describe Crons::RecordCheckIn, "broadcasts", type: :service do
     newer_at = older_at + 1.minute
     callbacks = []
     allow(ActiveRecord).to receive(:after_all_transactions_commit) { |&callback| callbacks << callback }
-    allow(Crons::Broadcast).to receive_messages(row: nil, stats: nil, labels: nil)
-
     described_class.call(project:, slug: "nightly", at: older_at)
     described_class.call(project:, slug: "nightly", at: newer_at)
 
-    expect(Crons::Broadcast).to receive(:check_in).once.with(
+    expect(Crons::Broadcast).to receive(:prepare).once.with(
       anything, have_attributes(checked_in_at: newer_at)
-    )
+    ).and_call_original
     callbacks.reverse_each(&:call)
   end
 

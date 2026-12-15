@@ -189,6 +189,40 @@ RSpec.describe "Cli::V1::AlertRules", type: :request do
       expect(response).to have_http_status(:no_content)
       expect(Alerting::Rule.exists?(rule.id)).to be(false)
     end
+
+    [ false, true ].each do |reverse|
+      it "deletes overlapping rules and preserves notifications (reverse: #{reverse})" do
+        project = create(:project, organization:)
+        general = create(:alerting_rule, organization:)
+        scoped = create(:alerting_rule, organization:, project:)
+        group = create(:error_group, project:)
+        notifications = [ general, scoped ].map do |rule|
+          create(:alerting_notification, organization:, account:, project:, rule:,
+                                         subject: group,
+                                         dedup_key: "#{account.id}:in_app:error_new:#{group.id}:5666666")
+        end
+        notifications.first.update!(read_at: 1.day.ago)
+        snapshots = notifications.map { _1.attributes.except("rule_id", "dedup_key") }
+
+        rules = [ general, scoped ]
+        rules.reverse! if reverse
+        rules.each do |rule|
+          # Scan each HTTP request separately, including repeated session lookups.
+          Prosopite.finish
+          Prosopite.scan
+          delete "/cli/v1/alert_rules/#{rule.id}", headers: headers
+          expect(response).to have_http_status(:no_content)
+        end
+
+        expect(Alerting::Rule.where(id: [ general.id, scoped.id ])).to be_empty
+        retained = ::Alerting::Notification.where(id: notifications.map(&:id))
+        expect(retained.map { _1.attributes.except("rule_id", "dedup_key") }).to match_array(snapshots)
+        expect(retained.map(&:rule_id)).to all(be_nil)
+        get "/cli/v1/alert_notifications", headers: headers
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body["data"].map { |n| n["id"] }).to include(*notifications.map(&:id))
+      end
+    end
   end
 
   context "membro senza alerts.manage" do

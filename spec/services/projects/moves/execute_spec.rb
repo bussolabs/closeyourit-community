@@ -40,11 +40,51 @@ RSpec.describe Projects::Moves::Execute do
     expect(described_class.call(move:)).to be_ok
   end
 
+  it "moves after an overlapping general rule was deleted and preserves other projects' notifications" do
+    other = create(:project, organization: source)
+    general = create(:alerting_rule, organization: source)
+    scoped = create(:alerting_rule, organization: source, project:)
+    key = "legacy-overlap"
+    detached = create(:alerting_notification, organization: source, account: owner, project: other,
+                                            rule: general, dedup_key: key, read_at: 1.day.ago)
+    general.destroy!
+    # Reproduce a notification detached before this fix was deployed.
+    detached.update_columns(dedup_key: key)
+    kept = create(:alerting_notification, organization: source, account: owner, project: other,
+                                        rule: scoped, dedup_key: key, body: "Historical snapshot")
+    moved = create(:alerting_notification, organization: source, account: owner, project:, rule: scoped)
+    snapshots = [ detached, kept ].map { _1.attributes.except("rule_id", "dedup_key") }
+
+    expect(described_class.call(move:)).to be_ok
+
+    expect(project.reload.organization_id).to eq(destination.id)
+    expect(Alerting::Rule.exists?(scoped.id)).to be(false)
+    expect(Alerting::Notification.exists?(moved.id)).to be(false)
+    expect([ detached, kept ].map { _1.reload.attributes.except("rule_id", "dedup_key") }).to eq(snapshots)
+    expect(Alerting::Notification.where(project: other)).to contain_exactly(detached, kept)
+  end
+
   it "remaps ticket status and priority to the destination lookups" do
     described_class.call(move:)
     ticket.reload
     expect(ticket.status.organization_id).to eq(destination.id)
     expect(ticket.priority.organization_id).to eq(destination.id)
+  end
+
+  it "rolls back notification preparation and deletion when the move fails after detaching" do
+    rule = create(:alerting_rule, organization: source, project:)
+    notification = create(:alerting_notification, organization: source, project:, rule:)
+    snapshot = notification.attributes
+    allow(Projects::Moves::Detach).to receive(:apply!).and_wrap_original do |original, subject|
+      original.call(subject)
+      raise ActiveRecord::StatementInvalid, "after detach"
+    end
+
+    expect(described_class.call(move:)).to be_err
+
+    expect(Alerting::Rule.exists?(rule.id)).to be(true)
+    expect(notification.reload.attributes).to eq(snapshot)
+    expect(project.reload.organization_id).to eq(source.id)
   end
 
   it "reuses a destination status with the same code and creates a missing one" do

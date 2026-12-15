@@ -8,6 +8,7 @@
         <p class="text-[13px] font-semibold"><%= p["title"] || p["ticket_title"] %> <span class="font-normal text-gray-500 dark:text-zinc-400"><%= p["ticket_code"] || p["project_key"] %></span></p>
         <p class="text-[12.5px] text-gray-500 dark:text-zinc-400"><%= proposal_detail(proposal) %></p>
         <p class="mt-1 text-[12px] text-gray-500 dark:text-zinc-400" role="status" data-test="coworkers-action-outcome"><%= t("member.coworkers.actions.#{coworker_action_outcome(proposal)}") %></p>
+        <%= render "member/coworkers/verify_action", proposal: proposal, puck: puck if proposal.status_uncertain? %>
         <% if proposal.confirmable? %>
           <div class="mt-2 flex flex-wrap gap-2">
             <%= render Ui::ButtonComponent.new(label: t("member.coworkers.actions.confirm"), href: confirm_member_coworker_proposal_path(puck, proposal), method: :post, authenticity_token: false, size: :sm, class: "max-md:min-h-11", test_id: "coworkers-action-confirm") %>

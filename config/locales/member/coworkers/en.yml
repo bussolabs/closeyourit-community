@@ -168,6 +168,12 @@
         "cancel": "Cancel",
         "rules_tab": "Rules",
         "actions": {
+          "running": "The connected app is processing this action.",
+          "uncertain": "Outcome uncertain. Do not retry until you have verified the remote operation.",
+          "verify": "Record verification",
+          "evidence": "Evidence from the app or its operator",
+          "acknowledged": "I verified that the remote operation has ended and produced no effects.",
+          "verification_help": "A timeout or an error does not stop the app. An absent result alone is insufficient: use the app's final operation record or confirmation from its operator. If you cannot establish both termination and absence of effects, do not retry.",
           "pending": "Waiting for your confirmation.",
           "confirmed_user": "Done, confirmed by you.",
           "confirmed_rule": "Done by the Puck, as the rules allow.",

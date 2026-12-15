@@ -6,13 +6,16 @@ module Alerting
   # difensiva: subject/project spariti → no-op. The result counts personal deliveries only;
   # queued external attempts are not successful deliveries. CYRA-1227
   class Evaluate < ApplicationService
+    EPISODE_CHANNEL_MEMORY = 1.day.to_i
+
     def self.call(...) = new(...).call
 
     def initialize(event_type:, subject_type:, subject_id:, project_id:,
                    environment: nil, environment_id: nil, level: nil, duration_ms: nil,
                    organization_id: nil, value: nil, handled: nil, actor_id: nil, at: Time.current, rule_id: nil,
-                   metric: nil, breach: nil, above: nil, decision: nil, release: nil)
+                   metric: nil, breach: nil, above: nil, decision: nil, release: nil, episode_ms: nil)
       @rule_id = rule_id
+      @episode_ms = episode_ms
       @release = release                 # released version and first new error, frozen by the watch (CYRA-1196)
       @metric = metric.to_s.presence     # measurement back under threshold (server_threshold_recovered)
       @breach = breach.to_s.presence     # identity of a threshold crossing/return: stands in for the time bucket
@@ -120,7 +123,7 @@ module Alerting
         identity = @event_type == "measurement_threshold" ? "#{rule.id}:#{dedup_subject}" : dedup_subject
         key = "alerting:channel:#{channel.id}:#{@event_type}:#{identity}:#{throttle_bucket(rule)}"
         window_expires_at = rule.throttle_seconds.seconds.from_now
-        token = ChannelReservation.acquire(channel:, key:, expires_in: rule.throttle_seconds)
+        token = ChannelReservation.acquire(channel:, key:, expires_in: channel_memory(rule))
         next 0 unless token
 
         enqueue_channel(rule, channel, subject, content, key, token, window_expires_at) ? 1 : 0
@@ -153,11 +156,17 @@ module Alerting
       "#{account.id}:#{via}:#{@event_type}:#{dedup_subject}:#{throttle_bucket(rule)}"
     end
 
-    # CYRA-1256 — a threshold crossing or return is already a state change remembered on the host:
-    # its own identity stands in for the time window, so a new crossing a minute after a return is
-    # not swallowed by the previous one's bucket, while a retried job still collides with itself.
+    # State changes are distinct even within one window. Retried jobs keep their original identity.
+    # Older jobs have no episode and keep their original throttle bucket. CYRA-1208
     def throttle_bucket(rule)
+      return "e#{@episode_ms}" if @episode_ms
+
       @breach || (@at.to_i / rule.throttle_seconds)
+    end
+
+    # Remember a retry beyond the delivery deadline without extending the deadline itself.
+    def channel_memory(rule)
+      @episode_ms ? [ rule.throttle_seconds, EPISODE_CHANNEL_MEMORY ].max : rule.throttle_seconds
     end
 
     # Chiave stabile del subject per il throttle. Gli errori/uptime/server deduplicano sul subject

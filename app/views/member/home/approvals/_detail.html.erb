@@ -24,8 +24,7 @@
       <% approval_freeze_lines(card.ticket).each do |row| %>
         <p class="mt-0.5 font-mono text-[11px] text-gray-500 dark:text-zinc-400" data-test="approvals-detail-freeze"><%= row %></p>
       <% end %>
-      <%# Manca un pezzo: l'approvazione funziona lo stesso, ma alla fine sarà una persona a dire
-          «fatto». Va detto qui, non scoperto alla porta d'uscita. %>
+      <%# Approval remains available; a missing release rule holds automatic work afterwards. CYRA-1308 %>
       <% if (warning = approval_freeze_warning(card.ticket)) %>
         <p class="mt-1 text-[11.5px] text-red-600 dark:text-red-400" data-test="approvals-detail-freeze-warning"><%= warning %></p>
       <% end %>

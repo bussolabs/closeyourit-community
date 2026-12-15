@@ -49,6 +49,7 @@ module Ticketing
         ApplicationRecord.transaction do
           pull = repository.pull_requests.create!(
             ticket: @ticket, number: response["number"], title: pr_title, state: :open,
+            human_created: true,
             head_ref: head, base_ref: base, html_url: response["html_url"],
             github_id: response["id"], author_login: response.dig("user", "login"),
             # CYRA-600 — il codice che c'è dentro, non solo il nome del ramo che lo indica.

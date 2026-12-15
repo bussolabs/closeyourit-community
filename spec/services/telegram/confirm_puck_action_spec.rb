@@ -44,4 +44,22 @@ RSpec.describe Telegram::ConfirmPuckAction do
     expect(Telegram::Send).to have_received(:api_post).with("answerCallbackQuery", callback_query_id: "cb1", text: result.error.message)
     expect(proposal.reload).to be_status_failed
   end
+
+  %w[running uncertain].each do |status|
+    it "refuses a stale discard when the external action becomes #{status}" do
+      proposal.update!(kind: :external_tool)
+      # Another request reserves the action after Telegram's initial state check.
+      allow_any_instance_of(Assistant::Proposal).to receive(:confirmable?).and_wrap_original do |original|
+        confirmable = original.call
+        if confirmable
+          Assistant::Proposal.where(id: proposal.id).update_all(status: Assistant::Proposal.statuses.fetch(status))
+        end
+        confirmable
+      end
+
+      expect(tap_button("cwp:d:#{proposal.id}").value).to eq(:gone)
+      expect(proposal.reload.status).to eq(status)
+      expect(Telegram::Send).to have_received(:api_post).with("answerCallbackQuery", callback_query_id: "cb1", text: text("action_gone"))
+    end
+  end
 end

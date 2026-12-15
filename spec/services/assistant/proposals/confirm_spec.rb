@@ -99,6 +99,15 @@ RSpec.describe Assistant::Proposals::Confirm do
     expect { confirm(record) }.to change { ticket.comments.count }.by(1)
   end
 
+  it "rolls back the internal effect when saving its outcome is interrupted" do
+    record = proposal(:comment_ticket, "ticket_id" => ticket.id, "body" => "Must roll back")
+    allow_any_instance_of(described_class).to receive(:finish).and_raise(IOError, "interrupted")
+
+    expect { confirm(record) }.to raise_error(IOError)
+    expect(ticket.comments.count).to eq(0)
+    expect(record.reload).to be_status_pending
+  end
+
   it "adds the todo on the person's own list only" do
     list = create(:todo_list, account: account, organization: organization)
     foreign = create(:todo_list, organization: organization)

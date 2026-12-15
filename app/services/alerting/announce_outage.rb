@@ -108,10 +108,11 @@ module Alerting
       when Servers::Host
         Alerting::EvaluateJob.perform_later(
           event_type: "server_down", subject_type: "Servers::Host", subject_id: record.id,
-          project_id: nil, organization_id: record.organization_id
+          project_id: nil, organization_id: record.organization_id,
+          episode_ms: Alerting::EvaluateJob.episode_ms(record.last_push_at)
         )
       when Clusters::Cluster
-        Clusters::Alerts.notify(:cluster_down, subject: record, cluster: record)
+        Clusters::Alerts.notify(:cluster_down, subject: record, cluster: record, episode_at: record.last_snapshot_at)
       when Crons::Monitor
         Alerting::EvaluateJob.perform_later(
           event_type: "cron_missed", subject_type: "Crons::Monitor", subject_id: record.id,

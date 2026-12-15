@@ -33,16 +33,20 @@ module Agents
       end
 
       def call
-        host = @project.organization.agent_hosts.active.find_by!(id: @payload["host_id"])
-        return unsupported_host_result unless host.supported_platform?
+        host = nil
+        authorized = updated = false
+        outcome = ApplicationRecord.recoverable_transaction do
+          authorized = updated = false
+          @errors = {}
+          @project.reload
+          host = @project.organization.agent_hosts.active.find_by!(id: @payload["host_id"])
+          next unsupported_host_result unless host.supported_platform?
 
-        after_host_resolved(host)
-        attributes = normalized_attributes
-        return invalid_result if @errors.any?
+          after_host_resolved(host)
+          attributes = normalized_attributes
+          next invalid_result if @errors.any?
 
-        authorized = false
-        updated = false
-        host.with_lock do
+          host.lock!
           # Il lookup active precedente può essere diventato stantio mentre aspettavamo il lock.
           next if host.revoked? || !authorized_heartbeat_project?(host)
 
@@ -55,6 +59,7 @@ module Agents
             updated = true
           end
         end
+        return outcome if outcome.is_a?(Result)
         return not_found_result unless authorized
 
         # CYRA-823 — chi ha la scheda di questa macchina aperta la vede cambiare senza ricaricarla.

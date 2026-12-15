@@ -50,6 +50,19 @@ RSpec.describe Assistant::TranscribeJob do
     expect(message.audio).not_to be_attached
   end
 
+  # CYRA-1125: voice counts under the organization's monthly cap, and the refusal says so.
+  it "fails with the cap when the organization has not enough tokens left, and starts no reply" do
+    allow(client).to receive(:transcribe)
+      .and_raise(Ai::Llm::Client::Error.new(I18n.t("ai.token_cap_reached"), code: Ai::TokenBudget::EXHAUSTED_CODE))
+
+    expect { perform }.not_to have_enqueued_job(Assistant::ConverseJob)
+
+    message.reload
+    expect(message.error_kind).to eq(:cap_reached)
+    expect(message.audio).not_to be_attached
+    expect(ApplicationController.helpers.send(:assistant_voice_html, message)).to include(ERB::Util.html_escape(I18n.t("ai.token_cap_reached")))
+  end
+
   it "does nothing for a message that is not transcribing anymore" do
     allow(client).to receive(:transcribe)
     message.update!(status: :complete, content: "done")

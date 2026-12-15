@@ -40,6 +40,10 @@
 <% if card.phase == "review_blocked" %>
   <div class="px-4 py-3.5 border-t border-stone-100 dark:border-zinc-800 space-y-2.5" data-test="approvals-detail-attempt">
     <p class="font-mono uppercase text-[9.5px] tracking-[1.2px] text-red-600 dark:text-red-400"><%= t("member.approvals.attempt.title") %></p>
+    <% if (reason = card.workflow&.stop_reason&.reason).present? %>
+      <p class="text-[13px] leading-relaxed text-red-700 dark:text-red-300 break-words"
+         data-test="approvals-detail-stop-reason"><%= reason %></p>
+    <% end %>
     <% if card.attempt %>
       <div class="rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3.5 py-2.5 flex items-center justify-between gap-3">
         <%= render "member/tickets/automation_step_header", attempt: card.attempt,

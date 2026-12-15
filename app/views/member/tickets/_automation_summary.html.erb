@@ -32,7 +32,7 @@
     <% [ [ t("member.tickets.automation.effective_cto"), cto&.name || t("member.tickets.automation.no_cto"), "cto" ],
          [ t("member.tickets.automation.summary.done.label"), summary.done, "done" ],
          [ t("member.tickets.automation.summary.stopped.#{summary.halted? ? "label" : "where_label"}"), summary.stopped, "stopped" ],
-         [ t("member.tickets.automation.summary.needs.label"), summary.needs, "needs" ] ].each do |label, line, key| %>
+         [ t("member.tickets.automation.summary.needs.label"), automation_summary_needs(summary, ticket.project), "needs" ] ].each do |label, line, key| %>
       <% amber = key == "needs" && needs %>
       <div class="px-4 py-2.5 space-y-1 border-t border-stone-200 dark:border-zinc-800 <%= "bg-amber-50 dark:bg-amber-500/10" if amber %>">
         <dt class="font-mono uppercase text-[9.5px] tracking-[1.2px] leading-4 <%= amber ? "text-amber-700 dark:text-amber-300" : "text-gray-500 dark:text-zinc-400" %>"><%= label %></dt>

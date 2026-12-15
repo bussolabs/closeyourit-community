@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -654,6 +654,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
     t.check_constraint "jsonb_typeof(content) = 'object'::text", name: "agents_plans_content_object"
   end
 
+  create_table "agents_pull_request_operations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "ticket_id", null: false
+    t.uuid "repository_id", null: false
+    t.integer "number", null: false
+    t.uuid "origin_workflow_id", null: false
+    t.uuid "origin_attempt_id", null: false
+    t.datetime "origin_started_at", null: false
+    t.datetime "recorded_at", null: false
+    t.string "desired_state", default: "open", null: false
+    t.uuid "operation_key", null: false
+    t.uuid "workflow_id", null: false
+    t.boolean "pending", default: false, null: false
+    t.string "closed_at_remote"
+    t.bigint "closed_event_id"
+    t.string "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["pending"], name: "index_agents_pull_request_operations_on_pending", where: "(pending = true)"
+    t.index ["repository_id", "number"], name: "idx_on_repository_id_number_950a35a939", unique: true
+    t.index ["repository_id"], name: "index_agents_pull_request_operations_on_repository_id"
+    t.index ["ticket_id"], name: "index_agents_pull_request_operations_on_ticket_id"
+  end
+
   create_table "agents_release_assignments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "baseline_tag"
     t.datetime "created_at", null: false
@@ -929,6 +952,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
     t.bigint "tokens_output", default: 0, null: false
     t.integer "transcriptions", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.bigint "tokens_reserved", default: 0, null: false
     t.index ["key_id", "month"], name: "index_ai_gateway_usages_on_key_id_and_month", unique: true
     t.index ["key_id"], name: "index_ai_gateway_usages_on_key_id"
   end
@@ -949,12 +973,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
     t.index ["organization_id"], name: "index_ai_requests_on_organization_id"
   end
 
+  create_table "ai_token_reservations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "counter_table", null: false
+    t.uuid "counter_id", null: false
+    t.bigint "tokens", null: false
+    t.datetime "heartbeat_at", null: false
+    t.datetime "created_at", null: false
+    t.index ["heartbeat_at"], name: "index_ai_token_reservations_on_heartbeat_at"
+    t.check_constraint "tokens > 0", name: "ai_token_reservations_tokens_positive"
+  end
+
   create_table "ai_usage_months", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.date "month", null: false
     t.uuid "organization_id", null: false
     t.bigint "tokens", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.bigint "tokens_reserved", default: 0, null: false
     t.index ["organization_id", "month"], name: "index_ai_usage_months_on_organization_id_and_month", unique: true
   end
 
@@ -1396,9 +1431,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
     t.string "result_type"
     t.integer "status", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.datetime "execution_started_at"
+    t.uuid "execution_token"
     t.index ["account_id"], name: "index_assistant_proposals_on_account_id"
     t.index ["coworkers_rule_id"], name: "index_assistant_proposals_on_coworkers_rule_id"
     t.index ["coworkers_run_id"], name: "index_assistant_proposals_on_coworkers_run_id"
+    t.index ["execution_started_at"], name: "index_assistant_proposals_on_execution_started_at", where: "((kind = 8) AND (status = 1))"
     t.index ["message_id"], name: "index_assistant_proposals_on_message_id"
     t.index ["organization_id"], name: "index_assistant_proposals_on_organization_id"
     t.check_constraint "num_nonnulls(message_id, coworkers_run_id) = 1", name: "assistant_proposals_one_parent"
@@ -2488,6 +2526,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
     t.uuid "ticket_id"
     t.string "title", null: false
     t.datetime "updated_at", null: false
+    t.boolean "human_created", default: false, null: false
     t.index ["repository_id", "number"], name: "index_github_pull_requests_on_repository_id_and_number", unique: true
     t.index ["repository_id"], name: "index_github_pull_requests_on_repository_id"
     t.index ["ticket_id"], name: "index_github_pull_requests_on_ticket_id"
@@ -5089,6 +5128,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
   add_foreign_key "agents_plans", "accounts", column: "approved_by_id", on_delete: :nullify
   add_foreign_key "agents_plans", "agents_attempts", column: "attempt_id", on_delete: :restrict
   add_foreign_key "agents_plans", "agents_workflows", column: "workflow_id", on_delete: :cascade
+  add_foreign_key "agents_pull_request_operations", "github_repositories", column: "repository_id", on_delete: :cascade
+  add_foreign_key "agents_pull_request_operations", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "agents_release_assignments", "agents_workflows", column: "workflow_id", on_delete: :nullify
   add_foreign_key "agents_release_assignments", "github_repositories"
   add_foreign_key "agents_release_assignments", "ticketing_tickets", column: "ticket_id", on_delete: :nullify

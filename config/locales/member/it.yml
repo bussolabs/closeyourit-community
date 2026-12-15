@@ -906,7 +906,8 @@ it:
           probe_publish: "Sarà «fatto» quando il pacchetto comparirà sul registro pubblico"
           probe_merge: "Sarà «fatto» quando il codice sarà unito"
           missing_repository: "Questo progetto non è collegato a nessun archivio di codice: approvando, alla fine sarà una persona a dire «fatto»."
-          missing_probe: "Nessuno ha ancora detto come si prova il rilascio di questo progetto: approvando, alla fine sarà una persona a dire «fatto»."
+          missing_probe: "Manca la regola di rilascio del progetto: dopo l'approvazione del piano il lavoro automatico resterà fermo. Impostala nella scheda GitHub del progetto."
+          missing_probe_short: "Senza regola di rilascio, il lavoro resterà fermo dopo l'approvazione"
           missing_short: Manca come si prova «fatto»
       filters:
         all: Tutte
@@ -2331,6 +2332,7 @@ it:
             review_delivery: Rileggi il lavoro consegnato e decidi in cima al ticket.
             set_aside: "Portalo avanti a mano. Per ridarlo alla macchina rimetti il ticket in revisione e scegli «Rimanda all'agente»."
             set_release_probe: "Imposta sul progetto, nella scheda GitHub, come si capisce che un rilascio è riuscito: poi riparte da sola."
+            ask_release_probe_manager: "Chiedi a chi può gestire GitHub del progetto di impostare la regola di rilascio: poi il lavoro riparte da solo."
             unblock: Fai ripartire la lavorazione, oppure fermala.
             nothing: "Niente: la lavorazione va avanti da sola."
             finished: "Niente: la lavorazione è finita."

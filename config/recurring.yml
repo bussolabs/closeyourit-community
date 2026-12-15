@@ -22,6 +22,14 @@
 # sbaglio su `maintenance` rimette in fila tutti i controlli che arrivano dopo di lui: la coda serve
 # in ordine di arrivo, non di urgenza. spec/config/queue_yml_spec.rb tiene la regola.
 production: &schedule
+  reap_external_proposals:
+    class: Assistant::ReapExternalProposalsJob
+    queue: maintenance
+    schedule: every minute
+  agents_pull_request_operations:
+    class: Agents::PullRequestOperationJob
+    queue: maintenance
+    schedule: every 5 minutes
   expire_transcription_reservations:
     class: AiGateway::ExpireReservationsJob
     queue: maintenance
@@ -309,6 +317,12 @@ production: &schedule
     class: Ai::CheckLlmHealthJob
     queue: maintenance
     schedule: every 15 minutes
+  # CYRA-1125 — tokens left reserved by a process killed mid-call go back to the monthly cap. One
+  # update on two small tables: seconds, so the lane of the checks.
+  release_stale_ai_reservations:
+    class: Ai::ReleaseStaleReservationsJob
+    queue: maintenance
+    schedule: every minute
   # Il mittente di TUTTE le email è ancora abilitato a spedire? (CYRA-233) Il dominio da cui partivano
   # avvisi, riepiloghi, inviti e reimpostazione password non aveva alcuna configurazione di spedizione, e
   # il fornitore rifiutava ogni invio: siccome l'invio vive dentro un job, il rifiuto non si vedeva da

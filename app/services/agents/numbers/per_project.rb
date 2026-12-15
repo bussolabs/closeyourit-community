@@ -14,7 +14,7 @@ module Agents
       PERSON_SIGNATURES = %i[approved_by_id autopilot_approved_by_id closer_production_approved_by_id].freeze
       PROJECT = "ticketing_tickets.project_id"
 
-      Row = Data.define(:completed, :hands_off, :attempts, :first_pass, :plans_judged, :plans_approved,
+      Row = Data.define(:completed, :hands_off, :attempts, :first_pass, :plans_judged, :plans_approved, :resumed_after_answer,
                         :lead_seconds, :cost, :releases, :failed_releases) do
         def hands_off_rate = percent(hands_off, completed)
         def first_pass_rate = percent(first_pass, completed)
@@ -42,6 +42,7 @@ module Agents
           Row.new(completed: completed_counts[id].to_i, hands_off: hands_off[id].to_i, attempts: attempts[id].to_i,
                   first_pass: first_pass[id].to_i, plans_judged: plans.values_at([ id, APPROVED ], [ id, :other ]).sum(&:to_i),
                   plans_approved: plans[[ id, APPROVED ]].to_i, lead_seconds: lead[id], cost: cost[id],
+                  resumed_after_answer: resumed[id].to_i,
                   releases: releases[id].to_i, failed_releases: failed_releases[id].to_i)
         end
       end
@@ -85,6 +86,19 @@ module Agents
                                             .each_with_object(Hash.new(0)) do |((project, outcome), count), sums|
           sums[[ project, outcome == APPROVED ? APPROVED : :other ]] += count
         end
+      end
+
+      # A written answer alone does not establish that work resumed. Count a workflow
+      # once, only when another attempt actually started after the supporter replied.
+      def resumed
+        decision = Agents::SupporterDecision.arel_table
+        attempt = Agents::Attempt.arel_table
+        later = Agents::Attempt.where(attempt[:workflow_id].eq(decision[:workflow_id]))
+                               .where(attempt[:started_at].gt(decision[:created_at]))
+        @resumed ||= Agents::SupporterDecision.joins(workflow: :ticket)
+                                               .where(ticketing_tickets: { project_id: @project_ids })
+                                               .where(target_type: "question", outcome: "answered", created_at: @since..)
+                                               .where(later.arel.exists).group(PROJECT).distinct.count(:workflow_id)
       end
 
       def production_releases

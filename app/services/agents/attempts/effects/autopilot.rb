@@ -64,6 +64,7 @@ module Agents
             candidate.state = :pending
             candidate.next_check_at = Time.current
           end
+          Agents::PullRequestOperation.record!(@candidate)
           # CYRA-1074 — a rejected row of the same pull request is checked again, not reused as it was.
           return if @candidate.state.in?(Agents::DeliveryCandidate::RETRYABLE_STATES)
 

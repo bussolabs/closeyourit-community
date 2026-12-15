@@ -792,6 +792,40 @@ RSpec.describe Agents::Workflows::AutoApprove do
       expect(Ticketing::Event.find_by(ticket:, action: "review_rejected").data["mode"]).to eq("rework")
     end
 
+    [ "Grazie mille!", "Thanks!", "Quando sarà disponibile?", "Can I see the demo?", "Grazie! Quando va online?",
+      "When will this be live?", "Come funziona? Grazie!", "Quanto manca?" ].each do |body|
+      it "keeps the approved work for a non-actionable comment: #{body}" do
+        create(:ticket_comment, ticket:, author: customer, organization:, created_at: attempt.started_at + 1.second, body:)
+        expect(auto_approve).to be_ok
+        expect(workflow.reload.autopilot_approved_at).to be_present
+      end
+    end
+
+    [ "Grazie, puoi cambiare il testo?", "Can you fix the title?", "Come mai manca il totale?", "Grazie! Non funziona.",
+      "When will you delete my account?", "Quando sarà rimosso quel bottone?" ].each do |body|
+      it "returns the work for an actionable or ambiguous comment: #{body}" do
+        create(:ticket_comment, ticket:, author: customer, organization:, created_at: attempt.started_at + 1.second, body:)
+        expect(auto_approve).to be_ok
+        expect(workflow.reload.ready_execution_phase).to eq("autopilot")
+      end
+    end
+
+    it "returns LBWB-114 for rework when feedback arrives while GitHub checks the head" do
+      client = client_su(candidate.head_sha)
+      allow(client).to receive(:pull_request_state) do
+        create(:ticket_comment, ticket:, author: customer, organization:, created_at: Time.current,
+                                body: "Sono uguali, rimanda ai dati studio del gestionale")
+        { head_sha: candidate.head_sha }
+      end
+
+      expect(auto_approve(client:)).to be_ok
+      expect(workflow.reload.ready_execution_phase).to eq("autopilot")
+      expect(workflow.autopilot_approved_at).to be_nil
+      findings = AgentTicketCandidateSerializer.rework_for(workflow).fetch(:findings)
+      expect(findings.pluck(:detail).join).to include("rimanda ai dati studio del gestionale")
+      expect(Ticketing::Event.where(ticket:, action: "autopilot_auto_approved")).to be_empty
+    end
+
     it "still approves when the comment came before the work started" do
       comment!(author: customer, at: attempt.started_at - 1.minute)
 

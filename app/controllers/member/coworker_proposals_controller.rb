@@ -15,7 +15,14 @@ module Member
     end
 
     def discard
-      @proposal.update!(status: :discarded) if @proposal.confirmable?
+      flash[:alert] = t("member.assistant.proposals.errors.not_confirmable") unless @proposal.discard_safely!
+      back
+    end
+
+    def verify
+      verified = @proposal.verify_external_absence!(account: Current.account, token: params[:execution_token],
+                                                    acknowledged: params[:acknowledged], evidence: params[:evidence])
+      flash[:alert] = t("member.assistant.proposals.errors.verification_required") unless verified
       back
     end
 
@@ -31,7 +38,6 @@ module Member
     end
 
     def back
-      @proposal.coworkers_run.publish
       redirect_to member_coworker_path(@puck, anchor: "coworker_run_#{@proposal.coworkers_run_id}"), status: :see_other
     end
   end

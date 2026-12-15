@@ -47,6 +47,7 @@
             <%= render Ui::TableComponent::HeaderComponent.new(label: t(".col_first_pass"), sort: "first_pass", initial: :desc, align: :right) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t(".col_attempts"), sort: "attempts", initial: :desc, align: :right) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t(".col_plans"), sort: "plans", initial: :desc, align: :right) %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t(".col_resumed"), sort: "resumed", initial: :desc, align: :right) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t(".col_lead"), sort: "lead", initial: :desc, align: :right) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t(".col_cost"), sort: "cost", initial: :desc, align: :right) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t(".col_failures"), sort: "failures", initial: :desc, align: :right) %>
@@ -72,6 +73,9 @@
               <% end %>
               <%= render(Ui::TableComponent::CellComponent.new(label: t(".col_plans"), mono: true, align: :right)) do %>
                 <span data-test="automation-numbers-plans"><%= percent.call(numbers.plans_approved_rate) %></span>
+              <% end %>
+              <%= render(Ui::TableComponent::CellComponent.new(label: t(".col_resumed"), mono: true, align: :right)) do %>
+                <span data-test="automation-numbers-resumed"><%= numbers.resumed_after_answer %></span>
               <% end %>
               <%= render(Ui::TableComponent::CellComponent.new(label: t(".col_lead"), mono: true, align: :right)) do %>
                 <span data-test="automation-numbers-lead"><%= numbers.lead_hours.nil? ? dash : t(".hours", value: number_with_precision(numbers.lead_hours, precision: 1)) %></span>

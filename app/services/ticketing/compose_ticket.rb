@@ -303,17 +303,18 @@ module Ticketing
       return unreadable if description.blank?
 
       kind = KINDS.include?(args["kind"].to_s) ? args["kind"].to_s : "bug"
+      scenarios = self.class.parse_scenarios(args["scenarios"])
+      conditions = self.class.parse_conditions(args["conditions"])
+      technical_analysis = args["technical_analysis"].to_s.strip.presence
+                                                    &.truncate(Ticketing::Constants::TECHNICAL_ANALYSIS_MAX_CHARS)
 
       # Tutti troncati ai tetti del ticket: un modello che sfora non deve produrre una bozza che il
       # form rifiuta e l'utente deve tagliare a mano (stessa scelta di Ideas::SynthesizeTicket).
       Result.ok(Draft.new(
                   title: (args["title"].to_s.strip.presence || @text).truncate(TITLE_LIMIT),
                   kind:,
-                  description: with_missing_quotes(description, args),
-                  technical_analysis: args["technical_analysis"].to_s.strip.presence
-                                          &.truncate(Ticketing::Constants::TECHNICAL_ANALYSIS_MAX_CHARS),
-                  scenarios: self.class.parse_scenarios(args["scenarios"]),
-                  conditions: self.class.parse_conditions(args["conditions"]),
+                  description: with_missing_quotes(description, scenarios, conditions, technical_analysis),
+                  technical_analysis:, scenarios:, conditions:,
                   knowledge: @knowledge_pages.map { |page| { id: page.id, title: page.title } }
                 ))
     end
@@ -333,11 +334,12 @@ module Ticketing
 
     # The model may still paraphrase: any quote missing from the draft is appended unchanged,
     # and the model text is the part that gets cut when space runs out (CYRA-1351).
-    def with_missing_quotes(description, args)
+    def with_missing_quotes(description, scenarios, conditions, technical_analysis)
       limit = Ticketing::Constants::DESCRIPTION_MAX_CHARS
-      scenario_text = Array(args["scenarios"]).grep(Hash).flat_map(&:values)
-      drafted = [ description, *Array(args["conditions"]), *scenario_text, args["technical_analysis"] ].join("\n")
-      appended = description + verbatim_block(quoted_texts.reject { |quote| drafted.include?(quote) })
+      # Only a complete quote inside one field that survives normalization counts.
+      fields = [ description, *conditions, *scenarios.flat_map(&:values), technical_analysis ].compact
+      missing = quoted_texts.reject { |quote| fields.any? { |field| field.include?(quote) } }
+      appended = description + verbatim_block(missing)
       return appended if appended.length <= limit
 
       # Cutting may hit a quote the model wrote: then every quote goes in the block, which is never cut
@@ -355,13 +357,16 @@ module Ticketing
 
     def quoted_texts
       @quoted_texts ||= "#{@text}\n#{@correction}".scan(QUOTE_PATTERN)
-                                                  .map { |groups| unquote(groups.compact.first) }
+                                                  .map { |groups| unquote(groups) }
                                                   .reject(&:blank?).uniq
     end
 
     # A "> " block loses its markers: the content is what gets copied, not the way it was marked.
-    def unquote(raw)
-      raw.lines.map { |line| line.sub(/\A> ?/, "") }.join.strip
+    def unquote(groups)
+      fenced, guillemets, curly, straight, block = groups
+      return block.lines.map { |line| line.sub(/\A> ?/, "") }.join.chomp if block
+
+      fenced&.chomp || guillemets || curly || straight
     end
 
     def verbatim_too_long

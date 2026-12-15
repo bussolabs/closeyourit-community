@@ -32,6 +32,9 @@ module Assistant
     # A spoken message Whisper found empty: the user should speak again, not wait. CYRA-908
     NOT_HEARD_ERROR_CODES = [ Assistant::Constants::NOT_HEARD_CODE ].freeze
 
+    # The organization's monthly token cap (CYRA-1125): retrying soon will not help, raising the cap will.
+    CAP_REACHED_ERROR_CODES = [ Ai::TokenBudget::EXHAUSTED_CODE ].freeze
+
     # Un messaggio completo (l'utente ha scritto, o l'assistente ha finito) DEVE avere del testo. Mentre
     # l'assistente sta scrivendo (streaming) o se ha fallito (failed) il content resta legittimamente
     # vuoto — il testo si accumula durante lo stream, l'errore si rende da error_code/i18n.
@@ -47,6 +50,7 @@ module Assistant
       return unless status_failed?
       return :not_connected if NOT_CONNECTED_ERROR_CODES.include?(error_code)
       return :not_heard if NOT_HEARD_ERROR_CODES.include?(error_code)
+      return :cap_reached if CAP_REACHED_ERROR_CODES.include?(error_code)
 
       NO_ANSWER_ERROR_CODES.include?(error_code) ? :no_answer : :unavailable
     end

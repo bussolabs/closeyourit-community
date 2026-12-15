@@ -395,7 +395,8 @@ RSpec.describe Ai::Llm::Client do
 
   describe "#transcribe" do
     let(:transcriptions) { "https://llm.test/v1/audio/transcriptions" }
-    let(:audio) { StringIO.new("RIFF....WAVEfmt ") }
+    # A readable WAV header: its seconds are reserved under the organization's cap (CYRA-1125).
+    let(:audio) { StringIO.new(wav_bytes) }
 
     def transcribe = client.transcribe(audio: audio, filename: "voice.wav")
 

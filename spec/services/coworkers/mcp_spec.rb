@@ -95,6 +95,13 @@ RSpec.describe Coworkers::Mcp do
   end
 
   describe "network failures (CYRA-1126)" do
+    it "refuses malformed call results instead of reporting a successful action" do
+      [ {}, [], { "content" => "broken" }, { "content" => [ "broken" ] }, { "content" => [], "isError" => "false" } ].each do |result|
+        stub_method("tools/call", body: { result: result }.to_json)
+        expect { described_class.call_tool(connection, "write", {}) }.to raise_error(described_class::Error, "invalid_response")
+      end
+    end
+
     it "stops reading an answer over the byte cap" do
       stub_method("tools/list", body: "x" * (described_class::MAX_BYTES + 1))
 

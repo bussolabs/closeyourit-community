@@ -38,28 +38,16 @@ module Servers
       def call
         normalized = Normalize.call(payload: @payload)
 
-        was_down = @host.status_down?
-        previous_security_updates = @host.security_updates_available
-        previous_failed = Array(@host.failed_services)
-        previous_smart = @host.smart_data.is_a?(Hash) ? @host.smart_data : {}
-        previous_db_up = database_reachable(@host.database_snapshot)
-        previous_replication_outage = replication_outage(@host)
-        previous_container_restart_outage = container_restart_outage(@host)
-        # Container: lo stato per la transizione sono i nomi attesi (finestra di memoria su
-        # Servers::ContainerSample, esclusi idle-managed ed effimeri) più l'outage già segnato
-        # sull'host. Catturati PRIMA della transazione, come gli altri previous_* (insert_containers
-        # aggiungerebbe già il nuovo set, falsando il confronto).
-        previous_container_outage = container_outage(@host)
-        # Finestra ancorata al recorded_at del push, non all'orologio: un agent che recupera un
-        # arretrato manderebbe campioni vecchi e con Time.current la memoria risulterebbe già scaduta.
-        expected_container_names = Servers::ContainerSample.expected_names_for(@host, now: normalized.recorded_at)
-        new_container_outage = compute_container_outage(normalized, expected_container_names)
-        new_replication_outage = compute_replication_outage(normalized, previous_replication_outage)
-        new_container_restart_outage = compute_container_restart_outage(normalized, previous_container_restart_outage)
-
         inserted = false
+        transitions = nil
         ApplicationRecord.transaction do
-          update_host!(normalized, new_container_outage, new_replication_outage, new_container_restart_outage)
+          # CYRA-1208 — the previous state is read under the host row lock: two pushes processed
+          # together, or a push racing CheckStaleJob, see each transition once, so one return or one
+          # fall is one episode with one instant.
+          @host.lock!
+          transitions = capture_transitions(normalized)
+          update_host!(normalized, transitions[:new_container_outage], transitions[:new_replication_outage],
+                       transitions[:new_container_restart_outage])
           inserted = insert_sample(normalized)
           insert_containers(normalized) if inserted
         end
@@ -69,16 +57,33 @@ module Servers
         # entries — hanno idempotenza propria su [host, cursor].
         persist_journal(normalized)
 
-        notify_alerts(normalized, was_down:, previous_security_updates:,
-                      previous_failed:, previous_smart:, previous_db_up:,
-                      previous_container_outage:, new_container_outage:,
-                      previous_replication_outage:, new_replication_outage:,
-                      previous_container_restart_outage:, new_container_restart_outage:)
+        notify_alerts(normalized, **transitions)
         broadcast_realtime
         Result.ok(@host)
       end
 
       private
+
+      # Compare against the locked host before inserting samples for the current push.
+      def capture_transitions(normalized)
+        previous_replication_outage = replication_outage(@host)
+        previous_container_restart_outage = container_restart_outage(@host)
+        # Anchor the expected set to the sample time so backfills retain their original window.
+        expected_container_names = Servers::ContainerSample.expected_names_for(@host, now: normalized.recorded_at)
+        {
+          was_down: @host.status_down?,
+          previous_security_updates: @host.security_updates_available,
+          previous_failed: Array(@host.failed_services),
+          previous_smart: @host.smart_data.is_a?(Hash) ? @host.smart_data : {},
+          previous_db_up: database_reachable(@host.database_snapshot),
+          previous_container_outage: container_outage(@host),
+          new_container_outage: compute_container_outage(normalized, expected_container_names),
+          previous_replication_outage:,
+          new_replication_outage: compute_replication_outage(normalized, previous_replication_outage),
+          previous_container_restart_outage:,
+          new_container_restart_outage: compute_container_restart_outage(normalized, previous_container_restart_outage)
+        }
+      end
 
       # Broadcast Turbo (sempre dopo il commit): replace riga fleet + pill header + page-refresh della show.
       # Anche su sample duplicato (retry agent): update_host! ha comunque rinfrescato lo snapshot.
@@ -242,13 +247,13 @@ module Servers
                         previous_container_restart_outage:, new_container_restart_outage:)
         return if @host.status_paused?
 
-        enqueue_alert("server_up") if was_down
+        enqueue_alert("server_up", episode_at: normalized.recorded_at) if was_down
         notify_security_updates(normalized, previous_security_updates)
         notify_failed_services(normalized, previous_failed)
         notify_smart(normalized, previous_smart)
         notify_database(normalized, previous_db_up)
         notify_containers(normalized, previous_container_outage, new_container_outage)
-        notify_replication(previous_replication_outage, new_replication_outage)
+        notify_replication(normalized, previous_replication_outage, new_replication_outage)
         notify_container_restarts(previous_container_restart_outage, new_container_restart_outage)
         notify_thresholds(normalized)
       end
@@ -260,13 +265,17 @@ module Servers
       #
       def notify_containers(normalized, previous_outage, new_outage)
         if container_outage_alarming?(new_outage)
-          enqueue_alert("server_container_down") unless new_outage == previous_outage
+          unless new_outage == previous_outage
+            enqueue_alert("server_container_down", episode_at: normalized.recorded_at)
+          end
           return
         end
 
         return unless container_outage_alarming?(previous_outage)
 
-        enqueue_alert("server_container_up") if containers_returned?(normalized, previous_outage)
+        if containers_returned?(normalized, previous_outage)
+          enqueue_alert("server_container_up", episode_at: normalized.recorded_at)
+        end
       end
 
       # Il rientro si annuncia SOLO se è successo davvero qualcosa di buono: il motore è tornato, o
@@ -373,11 +382,11 @@ module Servers
           "expected" => expected, "streaming" => streaming }
       end
 
-      def notify_replication(previous_outage, new_outage)
+      def notify_replication(normalized, previous_outage, new_outage)
         if new_outage.present?
-          enqueue_alert("server_replication_down") if previous_outage.empty?
+          enqueue_alert("server_replication_down", episode_at: normalized.recorded_at) if previous_outage.empty?
         elsif previous_outage.present?
-          enqueue_alert("server_replication_up")
+          enqueue_alert("server_replication_up", episode_at: normalized.recorded_at)
         end
       end
 
@@ -422,7 +431,9 @@ module Servers
       def notify_database(normalized, previous_db_up)
         return unless normalized.database_present
 
-        enqueue_alert("server_db_down") if normalized.database_snapshot["reachable"] == false && previous_db_up != false
+        return unless normalized.database_snapshot["reachable"] == false && previous_db_up != false
+
+        enqueue_alert("server_db_down", episode_at: normalized.recorded_at)
       end
 
       def database_reachable(snapshot)
@@ -517,12 +528,13 @@ module Servers
         host.threshold_breaches.is_a?(Hash) ? host.threshold_breaches : {}
       end
 
-      def enqueue_alert(event_type, value: nil, metric: nil, breach: nil, above: nil)
+      def enqueue_alert(event_type, value: nil, metric: nil, breach: nil, above: nil, episode_at: nil)
         args = { event_type: event_type, subject_type: "Servers::Host", subject_id: @host.id,
                  project_id: nil, organization_id: @host.organization_id, value: value }
         args[:metric] = metric if metric
         args[:breach] = breach if breach
         args[:above] = above if above
+        args[:episode_ms] = Alerting::EvaluateJob.episode_ms(episode_at) if episode_at
         Alerting::EvaluateJob.perform_later(**args)
       end
     end

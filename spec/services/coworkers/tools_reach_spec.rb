@@ -54,6 +54,19 @@ RSpec.describe "Puckies reach the team's tools" do
       expect(Coworkers::Mcp).not_to have_received(:call_tool)
     end
 
+    it "keeps a rule-authorized interrupted call uncertain without repeating it" do
+      puck.rules.create!(action: "external_tool", decision: "allow")
+      allow(Coworkers::Review).to receive(:allow?).and_return(true)
+      allow(Coworkers::Mcp).to receive(:call_tool).and_raise(Coworkers::Mcp::Error, "timeout")
+      run = start
+      result = call(run, "#{mcp.prefix}create_page", { "title" => "Notes" })
+      expect(result[:status]).to eq("uncertain")
+      proposal = run.action_proposals.find(result[:proposal_id])
+      expect(proposal).to have_attributes(origin: "rule", status: "uncertain")
+      expect(Assistant::Proposals::Confirm.call(proposal: proposal, account: account, organization: organization)).to be_err
+      expect(Coworkers::Mcp).to have_received(:call_tool).once
+    end
+
     it "stops using an app once the requester leaves the organization" do
       run = start
       allow(Coworkers::Mcp).to receive(:call_tool)

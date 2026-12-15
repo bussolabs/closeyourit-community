@@ -5,6 +5,15 @@ module Member
   # ha detto chi l'ha revisionata e cosa ha dichiarato di aver fatto. Il nil è sempre un gate: dove non
   # c'è un'ora l'attesa non è mai cominciata, e non si promette un avvio (CYRA-742).
   module AutomationWorkflowHelper
+    def automation_summary_needs(summary, project)
+      return summary.needs unless summary.needs_release_probe?
+      unless can?("github.manage", scope: project) && visible.projects.exists?(id: project.id)
+        return t("member.tickets.automation.summary.needs.ask_release_probe_manager")
+      end
+
+      link_to summary.needs, member_project_github_path(project), class: "underline"
+    end
+
     # Timestamp d'ingresso in coda di ogni fase in attesa (CYRA-410). La colonna è sempre il marcatore
     # che HA MESSO in coda quella fase — quello che #phase legge per dichiararla `*_queued`: la
     # richiesta di valutazione per il triage, l'approvazione del piano per l'autopilot, e così via.

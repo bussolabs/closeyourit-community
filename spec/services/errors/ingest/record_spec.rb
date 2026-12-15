@@ -307,6 +307,22 @@ RSpec.describe Errors::Ingest::Record, type: :service do
   describe "trigger alerting" do
     include ActiveJob::TestHelper
 
+    it "queues the new error once even when artifact reconciliation fails and ingestion retries" do
+      event = payload(event_id: "artifact-retry")
+      interrupt = TracePoint.new(:call) do |trace|
+        raise "reconciliation interrupted" if trace.method_id == :reconcile_artifacts && trace.self.is_a?(described_class)
+      end
+
+      expect do
+        expect { interrupt.enable(target_thread: Thread.current) { record(event) } }
+          .to raise_error(RuntimeError, "reconciliation interrupted")
+
+        expect(record(event)).to be_ok
+        expect(record(event.merge("event_id" => "later"))).to be_ok
+      end.to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "error_new")).exactly(:once)
+      expect(project.error_groups.sole.events_count).to eq(2)
+    end
+
     it "primo evento (gruppo nuovo) → accoda EvaluateJob error_new col livello" do
       expect { record(payload(event_id: "e1", level: "error")) }
         .to have_enqueued_job(Alerting::EvaluateJob)

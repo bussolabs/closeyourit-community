@@ -2,6 +2,37 @@
 
 ## [Unreleased]
 
+## [0.285.0] - 2026-12-15
+
+### Added
+
+- Nei [numeri dell’automazione](/member/automation/numbers) vedi quante lavorazioni sono ripartite dopo una risposta dell’agente negli ultimi 30 giorni. Ogni lavorazione conta una volta, solo se è iniziato un nuovo tentativo (CYRA-1197).
+
+### Fixed
+
+- Quando confermi un’azione di un Puck, l’attesa dell’app esterna non blocca le altre conferme. Se manca un esito certo, controlla prima se l’azione è già avvenuta. Un secondo clic non la ripete (CYRA-1263).
+- Dopo un rilascio, se PostgreSQL segnala che un piano di esecuzione è scaduto, il server riprova una sola volta i controlli dei siti, i segnali periodici e gli aggiornamenti delle macchine. Gli invii già iniziati non si ripetono (CYRA-1282).
+- Se un server o un cluster torna disponibile e si ferma di nuovo entro cinque minuti, ricevi anche il secondo avviso. Lo stesso vale per container, database e repliche (CYRA-1208).
+- Dopo una pausa della coda, i controlli dello stesso sito ripartono distanziati. Le richieste arretrate non contano come guasti consecutivi e un sito lento non ritarda gli altri (CYRA-1226).
+- L’avviso per un errore nuovo parte anche se si interrompe il controllo degli allegati o della versione. La riconsegna dello stesso errore non invia un secondo avviso (CYRA-1215).
+- **Regole di avviso sovrapposte**. Puoi eliminare entrambe le [regole di avviso](/member/alerting/rules) che ti hanno segnalato lo stesso evento. Le notifiche restano leggibili e conservano lo stato di lettura.
+- **Cambio stato simultaneo**. Se due richieste spostano lo stesso ticket nello stesso stato, la cronologia registra il cambio una volta sola e parte un solo avviso (CYRA-1266).
+
+- **Motivo del fermo**. Le [approvazioni](/member/home/approvals) mostrano il motivo in elenco e nella scheda anche quando manca la revisione (CYRA-1224).
+- **Menu a tendina**. Tornando alla pagina con il pulsante Indietro del browser trovi un solo menu e conservi il valore selezionato (CYUI-4).
+
+- **Commenti durante la revisione**: una correzione arrivata durante il controllo finale rimanda il lavoro alla macchina. Un semplice grazie o una domanda sui tempi del rilascio lasciano proseguire la consegna. [Ticket](/member/tickets)
+- **Regola di rilascio mancante**: prima di approvare il piano vedi se il lavoro automatico resterà fermo. Dalla scheda Automazione puoi aprire le impostazioni GitHub del progetto o sapere a chi chiedere. [Ticket](/member/tickets)
+
+- **Testi da copiare nei ticket**: «Scrivi per me» conserva anche le citazioni che finivano in una parte scartata della bozza. Nei blocchi di testo mantiene i rientri e il segno >. [Ticket](/member/tickets)
+- **Domande delle macchine**: quando serve una risposta, ricevi un avviso secondo le preferenze che hai scelto per le domande. I semplici aggiornamenti restano nell'app. [Ticket](/member/tickets)
+
+### Changed
+
+- **Proposte delle macchine**: quando un lavoro viene annullato o messo da parte, la macchina chiude la sua proposta con un commento e conserva il ramo. Alla ripartenza può riaprirla solo se l’aveva chiusa lei. [Ticket](/member/tickets)
+- Le richieste AI simultanee prenotano token prima di partire. A risposta ricevuta si conta il consumo e si libera il resto. Una richiesta troppo grande si ferma prima di raggiungere il modello (CYRA-1125).
+- Voce e dettatura contano nel tetto dei token in base alla durata. Il limite sul numero delle trascrizioni resta facoltativo. Audio WAV illeggibile e contenuti di costo non stimabile vengono rifiutati (CYRA-1125).
+
 ## [0.284.0] - 2026-12-15
 
 ### Security

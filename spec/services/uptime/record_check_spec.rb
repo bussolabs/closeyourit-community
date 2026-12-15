@@ -5,6 +5,50 @@ require "rails_helper"
 RSpec.describe Uptime::RecordCheck, type: :service do
   let(:monitor) { create(:uptime_monitor, current_status: :unknown) }
 
+  context "stale prepared statements" do
+    self.use_transactional_tests = false
+    include StalePreparedPlan
+
+    after { monitor.project.organization.destroy! }
+
+    it "rolls back a check and incident and emits one alert with the original result" do
+      monitor.update!(failure_threshold: 1)
+      calls = 0
+      allow(monitor).to receive(:update!).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs)
+        calls += 1
+        raise stale_prepared_plan if calls == 1
+      end
+      at = Time.utc(2026, 11, 20, 12)
+      travel_to(at) do
+        expect { described_class.call(monitor:, result: result(up: false, code: 503, ms: 42)) }
+          .to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "uptime_down")).once
+      end
+      expect(monitor.checks.sole).to have_attributes(status_code: 503, response_time_ms: 42, checked_at: at)
+      expect(monitor.incidents.count).to eq(1)
+      expect(monitor.reload.consecutive_failures).to eq(1)
+    end
+
+    it "discards a provisional transition when the next attempt sees a different state" do
+      monitor.update!(failure_threshold: 1)
+      calls = 0
+      allow(monitor).to receive(:update!).and_wrap_original do |original, *args, **kwargs|
+        original.call(*args, **kwargs)
+        calls += 1
+        raise stale_prepared_plan if calls == 1
+      end
+      allow(ApplicationRecord.lease_connection).to receive(:clear_cache!).and_wrap_original do |original|
+        original.call
+        Uptime::Monitor.where(id: monitor.id).update_all(failure_threshold: 3)
+      end
+      expect { described_class.call(monitor:, result: result(up: false)) }
+        .not_to have_enqueued_job(Alerting::EvaluateJob)
+      expect(monitor.reload).to be_status_unknown
+      expect(monitor.incidents.count).to eq(0)
+      expect(monitor.consecutive_failures).to eq(1)
+    end
+  end
+
   def result(up:, code: 200, ms: 120, error: nil)
     Uptime::Ping::Result.new(up:, status_code: code, response_time_ms: ms, error:)
   end

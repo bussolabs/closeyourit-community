@@ -1,7 +1,7 @@
 module CoworkersHelper
   # What happened to an action a Puck proposed, as the key of its one-line outcome (CYRA-1017).
   def coworker_action_outcome(proposal)
-    return "pending" if proposal.status_pending? || proposal.status_running?
+    return proposal.status if proposal.status_pending? || proposal.status_running? || proposal.status_uncertain?
     return "failed" if proposal.status_failed?
 
     origin = proposal.origin == "rule" || proposal.error_code == "R403-COWORKERS-002" ? "rule" : "user"

@@ -85,6 +85,31 @@ RSpec.describe Agents::Numbers::PerProject do
     expect(numbers).to have_attributes(plans_judged: 2, plans_approved: 1, plans_approved_rate: 50)
   end
 
+  it "counts each workflow with a new attempt after a supporter answer once" do
+    answered = finished(project:)
+    idle = finished(project:)
+    escalated = finished(project:)
+    old = finished(project:)
+    support = lambda do |flow, outcome, at|
+      Agents::SupporterDecision.create!(organization:, workflow: flow, target_type: "question", outcome:,
+                                        target_id: SecureRandom.uuid, target_digest: SecureRandom.hex,
+                                        engine: "claude", risk_score: 2, created_at: at)
+    end
+    2.times { support.call(answered, "answered", 2.days.ago) }
+    support.call(idle, "answered", 2.days.ago)
+    support.call(escalated, "escalated", 2.days.ago)
+    support.call(old, "answered", 40.days.ago)
+    create(:agent_attempt, organization:, workflow: idle, started_at: 3.days.ago)
+    [ answered, answered, escalated, old ].each { |flow| attempt(flow) }
+
+    expect(numbers.resumed_after_answer).to eq(1)
+    expect(numbers(other).resumed_after_answer).to eq(0)
+    another = finished(project:)
+    support.call(another, "answered", 2.days.ago)
+    attempt(another)
+    expect(numbers.resumed_after_answer).to eq(2)
+  end
+
   it "averages the hours from the start of the round to its end" do
     finished(project:, completed_at: 1.day.ago, created_at: 1.day.ago - 4.hours)
     finished(project:, completed_at: 2.days.ago, created_at: 2.days.ago - 8.hours)

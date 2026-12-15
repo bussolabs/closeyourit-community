@@ -33,7 +33,8 @@ module Telegram
     end
 
     def discard(proposal)
-      proposal.update!(status: :discarded)
+      return answer(t("puck.action_gone")) && Result.ok(:gone) unless proposal.discard_safely!
+
       answer(t("puck.discarded"))
       Result.ok(:discarded)
     end

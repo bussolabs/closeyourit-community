@@ -28,6 +28,45 @@ RSpec.describe Projects::Moves::Detach do
     expect(Alerting::Rule.exists?(kept.id)).to be(true)
   end
 
+  it "prepares overlapping notifications from all moved rules in a single batch" do
+    other = create(:project, organization: source)
+    account = create(:account)
+    notifications = create_list(:alerting_rule, 3, organization: source, project:).map do |rule|
+      create(:alerting_notification, organization: source, project: other, account:, rule:, dedup_key: "shared")
+    end
+
+    expect(Alerting::Notification).to receive(:prepare_detachment!).once.and_call_original
+    described_class.apply!(subject_)
+
+    expect(notifications.map { _1.reload.rule_id }).to all(be_nil)
+    expect(notifications.map(&:dedup_key).uniq.size).to eq(3)
+  end
+
+  # CYRA-1213 — a general rule already deleted left its notification detached with the same key the project
+  # rule wrote. Deleting the rules first made the database detach the project one too, and the two collided.
+  it "deletes the moved project's notifications and keeps the other projects' ones" do
+    account = create(:account)
+    other_project = create(:project, organization: source)
+    key = "#{account.id}:in_app:error_new:same-group:5666666"
+    notify = ->(**attrs) { create(:alerting_notification, organization: source, account:, dedup_key: key, **attrs) }
+    project_rule = create(:alerting_rule, organization: source, project:)
+    kept_rule = create(:alerting_rule, organization: source)
+    detached = notify.call(project: other_project, rule: nil)
+    kept = notify.call(project: other_project, rule: kept_rule)
+    crossing = create(:alerting_notification, organization: source, account:, project: other_project,
+                                             rule: project_rule, dedup_key: key)
+    snapshots = [ detached, kept, crossing ].map { _1.attributes.except("rule_id", "dedup_key") }
+    moved = [ create(:alerting_notification, organization: source, project:, rule: project_rule),
+              create(:alerting_notification, organization: source, project:) ]
+
+    expect { described_class.apply!(subject_) }.not_to raise_error
+
+    expect(Alerting::Rule.exists?(project_rule.id)).to be(false)
+    expect(Alerting::Notification.where(id: moved.map(&:id))).to be_empty
+    expect(Alerting::Notification.where(project: other_project)).to contain_exactly(detached, kept, crossing)
+    expect([ detached, kept, crossing ].map { _1.reload.attributes.except("rule_id", "dedup_key") }).to eq(snapshots)
+  end
+
   it "sets the nullified links to NULL and leaves other rows alone" do
     host = create(:agent_host, organization: source)
     host.update_columns(heartbeat_project_id: project.id)

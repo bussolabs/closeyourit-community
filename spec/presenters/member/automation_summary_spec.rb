@@ -286,6 +286,14 @@ RSpec.describe Member::AutomationSummary do
 
       expect(summary.needs).to eq(I18n.t("member.tickets.automation.summary.needs.set_release_probe"))
       expect(summary.needs_person?).to be(true)
+      expect(summary.needs_release_probe?).to be(true)
+    end
+
+    it "keeps open questions ahead of the missing release rule and its link" do
+      piano_approvato(congelato: false)
+
+      expect(summary(pending_questions: 1).needs_release_probe?).to be(false)
+      expect(summary(pending_questions: 1).needs).to eq(I18n.t("member.tickets.automation.summary.needs.answer_questions", count: 1))
     end
 
     it "lo dice, invece di far credere che stia aspettando il suo turno" do
@@ -303,6 +311,7 @@ RSpec.describe Member::AutomationSummary do
       piano_approvato(congelato: true)
 
       expect(summary.stopped).not_to include("non dichiara come si capisce")
+      expect(summary.needs_release_probe?).to be(false)
     end
 
     # Le fasi che leggono non hanno un vincolo da rispettare: la frase lì sarebbe una bugia.

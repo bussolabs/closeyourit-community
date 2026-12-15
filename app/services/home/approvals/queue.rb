@@ -336,7 +336,7 @@ module Home
             ticket_status: ticket_status_badge(ticket),
             # CYRA-610 — solo su un piano DA approvare: sulle altre fasi la decisione è già stata
             # presa (o congelata), e un avviso su qualcosa che non si sta più decidendo è rumore.
-            freeze_warning: (plan_freeze_warning(ticket) if phase == "awaiting_approval"),
+            **(phase == "awaiting_approval" ? plan_freeze_warnings(ticket) : {}),
             plan_version: plan_versions[workflow.id],
             plan_split: (split_sizes[workflow.id] if phase == "awaiting_approval"),
             stop_reason: stop_reason || hand_overs[workflow.id]
@@ -593,11 +593,13 @@ module Home
       # CYRA-610 — lo stesso avviso del dettaglio, composto qui perché la riga della plancia lo mostra
       # senza aprire niente. Legge solo le colonne del collegamento progetto↔archivio, già precaricate
       # con i candidati: nessuna chiamata a GitHub e nessuna query per riga.
-      def plan_freeze_warning(ticket)
+      def plan_freeze_warnings(ticket)
         missing = Agents::Plan.decision_for(ticket).missing
-        return if missing.nil?
+        return {} unless missing
 
-        I18n.t("member.approvals.board.freeze.missing_#{missing}")
+        short = missing == :probe ? "missing_probe_short" : "missing_short"
+        { freeze_warning: I18n.t("member.approvals.board.freeze.missing_#{missing}"),
+          freeze_warning_short: I18n.t("member.approvals.board.freeze.#{short}") }
       end
 
       # Stato del ticket per la riga (CYRA-316): label + color dello status, pronti per il badge accanto

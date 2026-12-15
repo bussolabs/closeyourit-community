@@ -53,6 +53,17 @@ RSpec.describe "Member assistant dictation", type: :request do
     expect(response.body).to eq(I18n.t("member.assistant.voice.failed"))
   end
 
+  # CYRA-1125: dictation counts under the organization's monthly cap; a refusal is the cap, not an outage.
+  it "tells the monthly cap plainly when the organization has not enough tokens left" do
+    allow(client).to receive(:transcribe)
+      .and_raise(Ai::Llm::Client::Error.new(I18n.t("ai.token_cap_reached"), code: Ai::TokenBudget::EXHAUSTED_CODE))
+
+    post member_assistant_dictation_path, params: { audio: wav_upload }
+
+    expect(response).to have_http_status(:payment_required)
+    expect(response.body).to eq(I18n.t("ai.token_cap_reached"))
+  end
+
   it "requires a login" do
     delete logout_path
 

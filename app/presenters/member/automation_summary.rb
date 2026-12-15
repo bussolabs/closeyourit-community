@@ -141,7 +141,7 @@ module Member
       return t("needs.answer_questions", count: @pending_questions) if @pending_questions.positive?
       # CYRA-1308 — the phase says «queued», so the map below answers «nothing»: but the work never starts
       # until someone declares the release rule on the project.
-      return t("needs.set_release_probe") if missing_release_probe?
+      return t("needs.set_release_probe") if needs_release_probe?
       return t("needs.set_aside") if @set_aside
 
       key = NEEDS_KEYS[@workflow.phase]
@@ -151,6 +151,9 @@ module Member
 
       t("needs.no_decider")
     end
+
+    # Share the needs row's precedence with its settings link. CYRA-1308
+    def needs_release_probe? = @pending_questions.zero? && missing_release_probe?
 
     # Halted for real: the row keeps «Perché si è fermata». Otherwise it reads «A che punto è».
     def halted?

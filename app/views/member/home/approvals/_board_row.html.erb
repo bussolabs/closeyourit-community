@@ -30,6 +30,10 @@
         <span class="text-[12.5px] text-zinc-900 dark:text-zinc-100 truncate max-w-[30rem]"><%= row.item.code.present? ? row.item.subtitle : row.item.title %></span>
       <% end %>
     </div>
+    <% if row.state == "review_blocked" && (reason = row.item.stop_reason&.reason).present? %>
+      <p class="mt-1 text-[12px] leading-relaxed text-red-700 dark:text-red-300 break-words whitespace-normal"
+         data-test="approvals-board-stop-reason"><%= reason %></p>
+    <% end %>
     <% if row.stuck? %>
       <span class="sr-only"><%= t("member.approvals.board.stuck") %></span>
     <% end %>
@@ -47,7 +51,7 @@
       <span class="mt-0.5 flex items-center gap-1 text-[11px] text-red-600 dark:text-red-400" data-test="approvals-board-freeze-warning"
             title="<%= row.item.freeze_warning %>">
         <%= render Ui::IconComponent.new(name: "triangle-alert", class: "text-[10px]") %>
-        <%= t("member.approvals.board.freeze.missing_short") %>
+        <%= row.item.freeze_warning_short %>
       </span>
     <% end %>
     <%# Revisione senza lavoro consegnato (CYRA-863): selected in bulk from the group header (CYRA-904),

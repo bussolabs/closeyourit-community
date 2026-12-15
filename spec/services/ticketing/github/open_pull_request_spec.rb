@@ -26,6 +26,7 @@ RSpec.describe Ticketing::Github::OpenPullRequest do
     expect(result).to be_ok
     pull = result.value
     expect(pull.number).to eq(7)
+    expect(pull).to be_human_created
     expect(pull.ticket).to eq(ticket)
     expect(pull.head_ref).to eq(branch.name)
     expect(ticket.events.where(action: "pull_request_opened")).to exist

@@ -4166,7 +4166,7 @@
       "level": 3,
       "parent": "tkt_flow_comments",
       "kind": "step",
-      "summary": "In coda: chi è menzionato riceve «sei stato citato», gli altri iscritti «nuovo commento». Mai l'autore, e solo a chi vede il progetto in quel momento. Rispetta preferenze e ore di silenzio. I commenti delle macchine restano solo nell'app, tranne le menzioni.",
+      "summary": "In coda: chi è menzionato riceve «sei stato citato», gli altri iscritti «nuovo commento». Mai l'autore, e solo a chi vede il progetto in quel momento. Rispetta preferenze e ore di silenzio. Gli aggiornamenti delle macchine restano nell'app. Le menzioni e le richieste di chiarimento usano i rispettivi canali di avviso.",
       "files": [
         "app/jobs/ticketing/comment_notify_job.rb",
         "app/services/ticketing/notifications/dispatch_comment.rb",
@@ -6265,9 +6265,14 @@
       "level": 3,
       "parent": "agt_flow_deliver",
       "kind": "step",
-      "summary": "Un rapporto bocciato dalla revisione conta come tentativo andato male: dopo due la fase si ferma. Una sessione persa, un risultato mai consegnato o un guasto della macchina non consumano quei tentativi: hanno un tetto loro, di quattro, così una fase che non consegna mai si ferma comunque. Una revisione che non si è potuta fare per un guasto tecnico non consuma tentativi, e solo se si ripete troppe volte di fila la lavorazione si ferma dicendo che è stato un guasto. Se una macchina ha già scritto il codice e la revisione si interrompe, un’altra può riprenderla entro sette giorni. Ricontrolla ticket, piano e proposta su GitHub. Se sono cambiate le richieste, si torna a scrivere. Finiti i tentativi la lavorazione riparte da zero con un altro motore, una volta sola; se finiscono di nuovo si mette da parte: resta aperta e ferma con il motivo dell'ultimo tentativo, compare tra le richieste, e il ticket resta consentito agli agenti. Una modifica al ticket, una versione più recente sulle macchine, o un rilascio nuovo del progetto se si era fermata dopo il piano, la fa ripartire da capo dallo smistamento, con tentativi nuovi, al massimo due volte per ticket. Le lavorazioni messe da parte prima di questa regola erano chiuse: ripartono come prima quando il ticket viene consentito di nuovo. Una lavorazione annullata da una persona non riparte mai così, e la scheda del ticket dice sempre perché un lavoro consentito è fermo. Se nel frattempo una persona ha ripreso quel lavoro, o ha approvato il piano, non si tocca niente. Sulle fasi di rilascio no: lì il lavoro è già approvato e il codice è fuori, quindi i tentativi finiti restano a una persona.",
+      "summary": "Un rapporto bocciato dalla revisione conta come tentativo andato male: dopo due la fase si ferma. Una sessione persa, un risultato mai consegnato o un guasto della macchina non consumano quei tentativi: hanno un tetto loro, di quattro, così una fase che non consegna mai si ferma comunque. Una revisione che non si è potuta fare per un guasto tecnico non consuma tentativi, e solo se si ripete troppe volte di fila la lavorazione si ferma dicendo che è stato un guasto. Se una macchina ha già scritto il codice e la revisione si interrompe, un’altra può riprenderla entro sette giorni. Ricontrolla ticket, piano e proposta su GitHub. Se sono cambiate le richieste, si torna a scrivere. Finiti i tentativi la lavorazione riparte da zero con un altro motore, una volta sola; se finiscono di nuovo si mette da parte: resta aperta e ferma con il motivo dell'ultimo tentativo, compare tra le richieste, e il ticket resta consentito agli agenti. Una modifica al ticket, una versione più recente sulle macchine, o un rilascio nuovo del progetto se si era fermata dopo il piano, la fa ripartire da capo dallo smistamento, con tentativi nuovi, al massimo due volte per ticket. Le lavorazioni messe da parte prima di questa regola erano chiuse: ripartono come prima quando il ticket viene consentito di nuovo. Quando un lavoro viene annullato o messo da parte, la macchina commenta e chiude solo le proprie proposte registrate, conservando il ramo. Se il lavoro riparte, può riaprire solo quelle di cui ha conferma della propria chiusura. Una lavorazione annullata da una persona non riparte mai così, e la scheda del ticket dice sempre perché un lavoro consentito è fermo. Se nel frattempo una persona ha ripreso quel lavoro, o ha approvato il piano, non si tocca niente. Sulle fasi di rilascio no: lì il lavoro è già approvato e il codice è fuori, quindi i tentativi finiti restano a una persona.",
       "files": [
         "app/services/agents/workflows/block_exhausted_phase.rb",
+        "app/models/agents/pull_request_operation.rb",
+        "app/services/agents/pull_requests/reconcile.rb",
+        "app/jobs/agents/pull_request_operation_job.rb",
+        "app/services/agents/workflows/restart.rb",
+        "db/migrate/20261215140000_create_agents_pull_request_operations.rb",
         "app/services/agents/workflows/exhausted_budget.rb",
         "app/services/agents/workflows/resume_set_aside.rb",
         "app/services/agents/workflows/resume_set_aside_after_release.rb",
@@ -6408,9 +6413,10 @@
       "level": 3,
       "parent": "agt_flow_phases",
       "kind": "step",
-      "summary": "Con controlli verdi, rilettura accettata e proposta invariata la consegna passa da sola. Al primo controllo rosso il lavoro torna all'agente; al secondo decide una persona. Se il progetto ha acceso il controllo sulle modifiche consegnate, il server legge da GitHub i file cambiati davvero: una modifica ai dati, o un file delicato che il piano non nominava, lascia la decisione a una persona. Lo stesso vale per una prova del «fatto quando» mancante o parziale e per test falliti o non eseguiti. Lo stesso vale per un lavoro riletto dallo stesso motore che lo ha scritto. Un piano piccolo e a basso rischio può passare dalla corsia veloce senza che nessuno lo approvi: alla consegna la perde se le modifiche vere superano 3 file o 60 righe, o escono dal piano. I test tolti dalle modifiche vengono annotati nella storia del ticket. Se una persona ha scritto un commento dopo l'inizio del lavoro, la consegna non passa: il lavoro torna alla macchina, che legge il commento.",
+      "summary": "Con controlli verdi, rilettura accettata e proposta invariata la consegna passa da sola. Al primo controllo rosso il lavoro torna all'agente; al secondo decide una persona. Se il progetto ha acceso il controllo sulle modifiche consegnate, il server legge da GitHub i file cambiati davvero: una modifica ai dati, o un file delicato che il piano non nominava, lascia la decisione a una persona. Lo stesso vale per una prova del «fatto quando» mancante o parziale e per test falliti o non eseguiti. Lo stesso vale per un lavoro riletto dallo stesso motore che lo ha scritto. Un piano piccolo e a basso rischio può passare dalla corsia veloce senza che nessuno lo approvi: alla consegna la perde se le modifiche vere superano 3 file o 60 righe, o escono dal piano. I test tolti dalle modifiche vengono annotati nella storia del ticket. Prima del via libera automatico il server ricontrolla i commenti umani anche dopo la verifica su GitHub. Una modifica o un dubbio rimanda il lavoro alla macchina con il testo della correzione tra i rilievi da verificare. Un semplice grazie o una chiara domanda informativa lascia proseguire la consegna.",
       "files": [
         "app/services/agents/workflows/auto_approve.rb",
+        "app/services/agents/workflows/review_feedback.rb",
         "app/services/agents/candidates/delivery_gate.rb",
         "app/services/agents/candidates/scope_gate.rb",
         "app/services/agents/candidates/scope_check.rb",
@@ -6548,7 +6554,7 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
+      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, lavorazioni ripartite dopo una risposta dell’agente, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
       "files": [
         "app/controllers/member/automation_numbers_controller.rb",
         "app/views/member/automation_numbers/**",
@@ -6616,7 +6622,7 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "La coda di ciò che aspetta una persona e l'elenco di tutto il lavoro in corso. Le consegne respinte escono dalle decisioni e una nuova consegna appare una sola volta anche a chi è sia revisore sia decisore. Si approva, si riprova, si rivaluta, si ferma o si annulla, anche dal terminale con cyi approvals. Chi fa ripartire una lavorazione ferma resta scritto nella storia del ticket. Ogni riga ferma dice che tipo di fermo è e perché, in parole semplici. Anche un piano che l'agente dei piani ha passato a una persona dice il motivo e il rischio. Dalla scheda Automazione chi gestisce gli agenti mette in pausa, riprende o ferma la macchina che tiene il ticket. Respingere una consegna in revisione la lascia a una persona. Fuori revisione, se la consegna attende ancora una decisione, Respingi la rimanda alla macchina con il motivo. In quel caso non compaiono né Approva né la casella per approvare più richieste insieme. Il filtro per i progetti in pausa vale anche per i contatori.",
+      "summary": "La coda di ciò che aspetta una persona e l'elenco di tutto il lavoro in corso. Le consegne respinte escono dalle decisioni e una nuova consegna appare una sola volta anche a chi è sia revisore sia decisore. Si approva, si riprova, si rivaluta, si ferma o si annulla, anche dal terminale con cyi approvals. Chi fa ripartire una lavorazione ferma resta scritto nella storia del ticket. Ogni riga ferma dice che tipo di fermo è e perché, in parole semplici. Anche un piano che l'agente dei piani ha passato a una persona dice il motivo e il rischio. Dalla scheda Automazione chi gestisce gli agenti mette in pausa, riprende o ferma la macchina che tiene il ticket. Respingere una consegna in revisione la lascia a una persona. Fuori revisione, se la consegna attende ancora una decisione, Respingi la rimanda alla macchina con il motivo. In quel caso non compaiono né Approva né la casella per approvare più richieste insieme. Il filtro per i progetti in pausa vale anche per i contatori. Prima di approvare il piano si vede se manca la regola di rilascio. Dopo, chi può gestire GitHub trova il collegamento per impostarla, se non ci sono domande aperte.",
       "files": [
         "app/controllers/member/tickets/automation/**",
         "app/views/member/tickets/_automation_steering.html.erb",
@@ -6631,6 +6637,9 @@
         "app/presenters/agents/stop_reason.rb",
         "app/services/home/approvals/**",
         "app/views/member/home/approvals/**",
+        "app/presenters/member/automation_summary.rb",
+        "app/helpers/member/automation_workflow_helper.rb",
+        "app/views/member/tickets/_automation_summary.html.erb",
         "app/services/agents/workflows/in_flight.rb",
         "app/services/agents/workflows/unblock.rb",
         "app/services/agents/workflows/reassess.rb",
@@ -7453,7 +7462,7 @@
       "level": 3,
       "parent": "ast_flow_voice",
       "kind": "step",
-      "summary": "In background l'audio diventa testo e poi si cancella comunque vada.",
+      "summary": "In background l'audio diventa testo e poi si cancella comunque vada. La sua durata conta nel tetto mensile dell'organizzazione: se non ci sta, si mostra il messaggio del tetto.",
       "files": [
         "app/jobs/assistant/transcribe_job.rb"
       ]
@@ -8090,9 +8099,10 @@
       "level": 3,
       "parent": "ai_flow_llm",
       "kind": "step",
-      "summary": "Prima di ogni chiamata si guarda il tetto mensile dell'organizzazione, dopo si contano i token usati.",
+      "summary": "Prima di ogni chiamata, voce compresa, si mette da parte il massimo che può costare: se non sta nel tetto del mese, non parte. Dopo la riserva diventa il consumo vero, o torna libera se la chiamata fallisce.",
       "files": [
         "app/services/ai/token_budget.rb",
+        "app/services/ai/token_estimate.rb",
         "app/models/ai/usage_month.rb"
       ]
     },
@@ -8293,10 +8303,11 @@
       "level": 3,
       "parent": "ai_flow_gateway",
       "kind": "step",
-      "summary": "Si guarda il peso (10 MB per il testo, 25 MB per l'audio), poi chiave e limite del mese, poi la richiesta va al nostro server AI: testo, vettori, riordino o trascrizione.",
+      "summary": "Si guarda il peso (10 MB per il testo, 25 MB per l'audio), poi chiave e limite del mese. Si stima il massimo che la richiesta può costare e lo si mette da parte: se non sta nel limite, non parte. Video, audio illeggibile o incoerente e limiti di risposta non positivi si rifiutano sempre; senza limite, al server AI si manda quello riservato. Poi va al nostro server AI: testo, vettori, riordino o trascrizione.",
       "files": [
         "app/controllers/ai_gateway/proxy_controller.rb",
-        "app/controllers/concerns/request_body_limit.rb"
+        "app/controllers/concerns/request_body_limit.rb",
+        "app/services/ai/token_estimate.rb"
       ]
     },
     {
@@ -8305,8 +8316,9 @@
       "level": 3,
       "parent": "ai_flow_gateway",
       "kind": "step",
-      "summary": "Ogni audio prenota un posto per chiave e mese di partenza. Solo una risposta riuscita entro la scadenza conta una trascrizione, anche in testo semplice. Il tetto facoltativo include i posti occupati. Gli errori li liberano subito e le prenotazioni scadute si eliminano ogni minuto e prima di prenotare. Se un riordino o un embedding riuscito arriva senza il conteggio del server, i token si stimano dal testo inviato: circa uno ogni 4 caratteri.",
+      "summary": "Ogni richiesta prenota token nel mese di partenza. Le risposte usano il consumo dichiarato o stimato, gli errori liberano la riserva. Il controllo ogni minuto libera le riserve inattive da oltre sei minuti. Ogni audio prenota anche un posto per chiave nel limite facoltativo delle trascrizioni. Solo un successo entro la scadenza conta una trascrizione. Senza conteggio del modello si usa la durata arrotondata per eccesso.",
       "files": [
+        "app/services/ai_gateway/reservation.rb",
         "app/services/ai_gateway/record_usage.rb",
         "app/models/ai_gateway/transcription_reservation.rb",
         "app/jobs/ai_gateway/expire_reservations_job.rb",
@@ -8404,7 +8416,7 @@
       "level": 3,
       "parent": "ai_data",
       "kind": "data",
-      "summary": "I token usati da un'organizzazione in un mese, per il suo tetto.",
+      "summary": "I token usati da un'organizzazione in un mese, per il suo tetto, e a parte quelli messi da parte dalle chiamate in corso.",
       "files": [
         "app/models/ai/usage_month.rb"
       ]
@@ -8415,7 +8427,7 @@
       "level": 3,
       "parent": "ai_data",
       "kind": "data",
-      "summary": "Una chiave data a un'installazione esterna, salvata solo come impronta, con richieste e token di ogni mese.",
+      "summary": "Una chiave data a un'installazione esterna, salvata solo come impronta, con richieste e token di ogni mese e, a parte, quelli messi da parte dalle richieste in corso.",
       "files": [
         "app/models/ai_gateway/key.rb",
         "app/models/ai_gateway/usage.rb"

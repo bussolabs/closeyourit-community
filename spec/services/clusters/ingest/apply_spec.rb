@@ -25,6 +25,18 @@ RSpec.describe Clusters::Ingest::Apply do
     expect(Clusters::Ingest::Detect).to have_received(:call).with(cluster:, now:, previous_status: "pending")
   end
 
+  # CYRA-1208 — two snapshots that both loaded the cluster while down: only the first sees the return.
+  it "reads the previous status under the lock, so one return is announced once" do
+    cluster.update!(status: :down)
+    rival_copy = Clusters::Cluster.find(cluster.id) # loaded by the second worker while still down
+
+    described_class.call(cluster:, payload: fixture, now:)
+    described_class.call(cluster: rival_copy, payload: fixture, now: now + 1.second)
+
+    expect(Clusters::Ingest::Detect).to have_received(:call).with(cluster:, now:, previous_status: "down")
+    expect(Clusters::Ingest::Detect).to have_received(:call).with(cluster: rival_copy, now: now + 1.second, previous_status: "up")
+  end
+
   it "marks what disappeared as gone and brings it back when it returns" do
     described_class.call(cluster:, payload: fixture, now:)
     without = fixture.merge("nodes" => fixture["nodes"].first(1), "workloads" => [])

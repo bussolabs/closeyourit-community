@@ -9,8 +9,9 @@ module Ticketing
     class DispatchComment < ApplicationService
       def self.call(...) = new(...).call
 
-      def initialize(comment:, mentioned_ids: [], at: Time.current)
+      def initialize(comment:, mentioned_ids: [], at: Time.current, clarification: false)
         @comment = comment
+        @clarification = clarification
         @mentioned_ids = Array(mentioned_ids).map(&:to_s).to_set
         @at = at
       end
@@ -25,13 +26,18 @@ module Ticketing
         Audience.call(ticket: ticket, accounts: ticket.subscribers.to_a).each do |account|
           next if account.id == @comment.author_id
 
-          event_type = @mentioned_ids.include?(account.id.to_s) ? :ticket_mentioned : :ticket_commented
-          delivered += deliver_to(account, ticket, organization, event_type)
+          delivered += deliver_to(account, ticket, organization, event_for(account))
         end
         Result.ok(delivered)
       end
 
       private
+
+      def event_for(account)
+        return :ticket_question_asked if @clarification
+
+        @mentioned_ids.include?(account.id.to_s) ? :ticket_mentioned : :ticket_commented
+      end
 
       def deliver_to(account, ticket, organization, event_type)
         pref = Alerting::Preference.for(account: account, organization: organization)
@@ -89,7 +95,7 @@ module Ticketing
       # Il titolo dipende dal destinatario (menzionato vs semplice watcher); il corpo è l'estratto
       # del commento. Riusa la struct Ticketing::Notifications::Content.
       def content_for(event_type, ticket)
-        key = event_type == :ticket_mentioned ? "mentioned" : "commented"
+        key = event_type.to_s.delete_prefix("ticket_")
         Content.new(
           title: I18n.t("ticketing.notifications.content.#{key}", code: ticket.code, name: @comment.author&.name),
           body: @comment.body.to_s.truncate(140),

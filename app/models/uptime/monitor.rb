@@ -270,8 +270,16 @@ module Uptime
     # `now` come bind (Time.current) → testabile con travel_to; l'intervallo è per-riga (Postgres).
     # `+ DISPATCH_GRACE` anticipa di mezza cadenza la maturità per evitare il drift a 2× intervallo.
     scope :due, lambda { |now = Time.current|
-      active.where("last_checked_at IS NULL OR last_checked_at + (interval_seconds * interval '1 second') <= ?", now + DISPATCH_GRACE)
+      active.where("last_checked_at IS NULL OR last_checked_at + (GREATEST(interval_seconds, ?) * interval '1 second') <= ?",
+                   DISPATCH_CADENCE, now + DISPATCH_GRACE)
     }
+
+    # Due at last_checked_at + max(interval_seconds, 60) - 30 seconds, inclusive.
+    # The 30-second floor prevents bursts for short intervals while retaining dispatch grace. CYRA-1226
+    def check_due?(now = Time.current)
+      active? && (last_checked_at.nil? || last_checked_at + [ interval_seconds, DISPATCH_CADENCE ].max <= now + DISPATCH_GRACE)
+    end
+
     # Istante di SCADENZA del dato: `last_checked_at + N intervalli effettivi`. L'intervallo effettivo è
     # per-riga (`GREATEST(interval_seconds, cadenza)`, così un interval piccolo non scende sotto la cadenza
     # del dispatcher). Stessa forma additiva di `due` (l'interval sta col last_checked_at, `?` a destra →

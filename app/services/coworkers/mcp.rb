@@ -29,13 +29,23 @@ module Coworkers
     def self.call_tool(connection, name, arguments)
       result = converse do |deadline|
         session = start(connection, deadline)
-        request(connection, "tools/call", { name: name, arguments: arguments }, session, deadline)&.dig("result")
+        response = request(connection, "tools/call", { name: name, arguments: arguments }, session, deadline)
+        response["result"] if response.is_a?(Hash)
       end
       raise Error, "empty_result" if result.nil?
+      raise Error, "invalid_response" unless valid_call_result?(result)
 
       text = Array(result["content"]).filter_map { |part| part["text"] if part["type"] == "text" }.join("\n").first(8000)
       { error: result["isError"] == true, text: text }
     end
+
+    # A transport success without an interpretable tool result is not proof of success (CYRA-1263).
+    def self.valid_call_result?(result)
+      result.is_a?(Hash) && result["content"].is_a?(Array) &&
+        (!result.key?("isError") || [ true, false ].include?(result["isError"])) &&
+        result["content"].all? { |part| part.is_a?(Hash) && part["type"].is_a?(String) && (part["type"] != "text" || part["text"].is_a?(String)) }
+    end
+    private_class_method :valid_call_result?
 
     # Timeout, oversized answer and unreachable server each become a distinct readable error.
     # The outer timeout also interrupts what BoundedHttp does not cover, such as a DNS lookup that hangs.

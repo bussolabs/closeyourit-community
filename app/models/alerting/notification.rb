@@ -219,6 +219,12 @@ module Alerting
     validates :title, presence: true
     validates :dedup_key, presence: true, uniqueness: { scope: :rule_id }
 
+    # Called with the parent rule locked, inside its deletion transaction. CYRA-1213.
+    # Each retained row gets its own identity; active rules keep their throttle keys.
+    def self.prepare_detachment!(relation)
+      relation.update_all("dedup_key = 'detached-notification:' || id::text")
+    end
+
     scope :unread, -> { where(read_at: nil) }
     scope :recent, -> { order(created_at: :desc) }
 
