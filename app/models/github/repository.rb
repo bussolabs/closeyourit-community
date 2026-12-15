@@ -113,6 +113,11 @@ module Github
     validate :installation_matches_project_organization
     validate :environments_declared_by_project
 
+    # CYRA-1424 — the repository has a staging channel: a staging environment is linked to it.
+    scope :with_staging_channel, -> { where.not(staging_environment_id: nil) }
+
+    def staging_channel? = staging_environment_id.present?
+
     # URL pubblico del repo su GitHub, derivato da full_name (owner/repo). A differenza di
     # Github::Branch/PullRequest, il repository non persiste html_url: è sempre su github.com.
     def html_url = "https://github.com/#{full_name}"

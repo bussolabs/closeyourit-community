@@ -80,6 +80,8 @@ it:
       staging_deploy:
         failed: "Il rilascio di prova è fallito o è stato annullato: la produzione non parte."
         missing: "Il rilascio di prova non è mai arrivato: la produzione non parte."
+        late: "Il rilascio di prova è arrivato oltre il limite di 90 minuti. La produzione resta ferma."
+        unreadable: "Impossibile verificare l’orario del rilascio di prova. La produzione resta ferma."
       # CYRA-1382 — il piano messo da parte dal server: le correzioni sono finite due volte.
       revisions_exhausted: "Le correzioni del piano sono finite due volte e il piano non va ancora bene: non riprova più da sola."
       held_by_person: "L'ha fermata %{name} prima del rilascio sul sito vero."

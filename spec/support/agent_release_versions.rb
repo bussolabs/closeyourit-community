@@ -20,7 +20,7 @@ module AgentReleaseVersions
   # non si assegna e la fase non parte (R409-WORKFLOW-010). Sta nel result del tentativo di staging,
   # che è audit immutabile — non nel ramo, che si muove.
   def commit_verificato!(workflow, sha: "a" * 40)
-    create(:agent_attempt, organization: workflow.organization, workflow:, phase: "closer_staging",
+    create(:agent_attempt, organization: workflow.organization, workflow:, phase: "closer_staging", status: :approved,
                            result: { "state" => "staging-released", "commit" => sha })
     workflow.update!(closer_staging_verified_at: workflow.closer_staging_verified_at || Time.current)
     sha

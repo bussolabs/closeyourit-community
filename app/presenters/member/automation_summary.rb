@@ -95,6 +95,9 @@ module Member
       # riuscito. Senza questa riga il ticket sparirebbe dalla coda in silenzio e la scheda
       # continuerebbe a raccontarlo come «aspetta una macchina libera», che è falso: non partirà mai.
       return missing_release_probe_line if missing_release_probe?
+      if @workflow.phase == "verifying_staging" && ::Agents::Staging::VerifyMerge.waiting_for_deploy?(@workflow)
+        return t("stopped.production_staging_deploy")
+      end
       return production_queue_line if @workflow.phase == "closer_production_queued"
 
       # CYRA-626 — `fetch` senza ripiego: una fase nuova senza riga propria fa rosso qui invece di
@@ -226,6 +229,8 @@ module Member
         return t("stopped.production_soak", at: I18n.l(hold[:until], format: :short))
       end
       return t("stopped.production_approval") if hold[:reason] == ::Agents::Workflows::RequestProductionApproval::KIND
+      # CYRA-1424 — with a staging channel the wait has not started: the trial release has not gone through yet.
+      return t("stopped.production_staging_deploy") if hold[:reason] == ::Agents::Workflows::ProductionHold::STAGING_DEPLOY
 
       # CYRA-1295 — a staging error or one born in the live release: same sentence shape, another place.
       key = hold[:reason] == "production_errors" ? "production_live_error" : "production_staging_error"

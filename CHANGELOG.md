@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.282.2] - 2026-12-15
+
+### Changed
+
+- **Attesa prima della produzione**: nei progetti con ambiente di prova, l’attesa parte dal rilascio di prova riuscito. Anche con zero ore serve la conferma. Se il rilascio fallisce o manca dopo 90 minuti, il lavoro si ferma e la scheda spiega perché. [Ticket](/member/tickets)
+
 ## [0.282.1] - 2026-12-14
 
 ### Fixed

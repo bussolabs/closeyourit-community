@@ -76,6 +76,8 @@ en:
       staging_deploy:
         failed: "The trial release failed or was cancelled: production does not start."
         missing: "The trial release never came: production does not start."
+        late: "The trial release arrived after the 90-minute deadline. Production remains on hold."
+        unreadable: "The trial release time could not be verified. Production is on hold."
       # CYRA-1382 — a plan the server set aside: its revisions ran out twice.
       revisions_exhausted: "The plan revisions ran out twice and the plan is still not right: it will not retry on its own."
       held_by_person: "%{name} held it before the live site release."

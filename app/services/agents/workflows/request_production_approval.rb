@@ -24,6 +24,7 @@ module Agents
 
       def call
         return false unless self.class.pending?(@workflow)
+        return false if @workflow.closer_staging_deployed_at.nil? && ProductionHold.deploy_gated?(@workflow.ticket.project)
 
         Block.call(workflow: @workflow, phase: PHASE, kind: KIND, reason: KIND)
         # CYRA-1375 — now a person can accept it: the ticket goes to review.

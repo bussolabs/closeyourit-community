@@ -88,6 +88,7 @@ module Agents
           [ :blocking_question, ->(scope) { scope.where.not(blocking_questions.arel.exists) } ],
           [ :prerequisite, ->(scope) { scope.where(prerequisites_met_sql) } ],
           [ :production_slot, ->(scope) { scope.where(production_slot_free_sql) } ],
+          [ :staging_deploy, ->(scope) { deploy_gated? ? scope.where(staging_deployed_sql) : scope } ],
           [ :staging_soak, ->(scope) { scope.where(production_hold_released_sql) } ],
           [ :file_overlap, ->(scope) { scope.where(OverlapHold.sql(project: @project, now: @now)) } ]
         ]
@@ -217,9 +218,21 @@ module Agents
           OR (#{Agents::Workflows::ProductionHold.released_sql(
             now: @now, window:, approval_required: @project.production_approval_required_active?,
             production_watch: @project.production_watch?,
-            browser_proof: @host.nil? || Agents::Workflows::BrowserProof.go_ahead_for?(@project, @host)
+            browser_proof: @host.nil? || Agents::Workflows::BrowserProof.go_ahead_for?(@project, @host),
+            deploy_gated: deploy_gated?
           )})
         SQL
+      end
+
+      # CYRA-1424 — with a staging channel production first waits for the trial release, named apart for the page.
+      def staging_deployed_sql
+        "(#{ready_phase_sql}) <> 'closer_production' OR agents_workflows.closer_staging_deployed_at IS NOT NULL"
+      end
+
+      def deploy_gated?
+        return @deploy_gated if defined?(@deploy_gated)
+
+        @deploy_gated = Agents::Workflows::ProductionHold.deploy_gated?(@project)
       end
 
       def production_already_running

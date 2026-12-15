@@ -335,10 +335,10 @@ module Agents
     }.freeze
 
     # CYRA-1030 — the proof that staging passed (Staging::VerifyMerge): kept, production would be proposed
-    # before staging is redone.
+    # before staging is redone. CYRA-1424 — the trial release's time goes with it.
     STAGING_PROOF_CLEARED = {
-      closer_staging_verified_at: nil, closer_staging_next_check_at: nil,
-      closer_staging_last_error_code: nil, closer_staging_checks_count: 0
+      closer_staging_verified_at: nil, closer_staging_deployed_at: nil, closer_staging_next_check_at: nil,
+      closer_staging_last_error_code: nil, closer_staging_checks_count: 0, staging_deploy_retried_at: nil
     }.freeze
 
     # CYRA-1377 — a person sends approved work back to be redone: #autopilot_rework, plus every mark of the

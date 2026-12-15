@@ -260,8 +260,6 @@ RSpec.describe Ticketing::RejectReview do
                        closer_staging_by_host_id: create(:agent_host, organization: org).id,
                        closer_staging_checks_count: 2, closer_staging_next_check_at: now + 5.minutes)
       commit_verificato!(workflow)
-      # The staging run is over: its attempt was accepted, nobody is releasing now.
-      workflow.attempts.where(phase: "closer_staging").find_each { |attempt| attempt.update!(status: :approved) }
       assigned_version(workflow, "closer_staging", version: "v0.89.0-beta.1")
       Agents::Workflows::Block.call(workflow:, phase: Agents::Workflows::RequestProductionApproval::PHASE,
                                     kind: Agents::Workflows::RequestProductionApproval::KIND,

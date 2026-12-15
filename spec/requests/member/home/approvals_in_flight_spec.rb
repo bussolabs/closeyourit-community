@@ -79,6 +79,25 @@ RSpec.describe "Member::Home::Approvals — ciò che va avanti da solo", type: :
       expect(response.body).to include('data-test="approvals-in-flight-production-hold"')
     end
 
+    # CYRA-1424 AC-5 — with a staging channel: waiting for the trial release, then the end counted from it.
+    it "says it waits for the trial release, then the end of the wait counted from it" do
+      staging = create(:environment, organization: org, code: "staging")
+      project.environments << staging
+      repository.update!(staging_environment: staging)
+      in_attesa_della_produzione(verificato_da: 3.hours.ago)
+      deployed = in_attesa_della_produzione(verificato_da: 3.hours.ago)
+      deployed.update!(closer_staging_deployed_at: 20.minutes.ago)
+      sign_in(owner)
+
+      get in_flight_path
+
+      at = I18n.l(deployed.reload.closer_staging_deployed_at + Agents::Workflows::ProductionHold::DEFAULT_HOURS.hours,
+                  format: :short)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include(CGI.escapeHTML(I18n.t("member.approvals.in_flight.production_staging_deploy")))
+      expect(response.body).to include(CGI.escapeHTML(I18n.t("member.approvals.in_flight.production_soak", at:)))
+    end
+
     it "names a new staging error with a 0-hour wait" do
       project.update!(production_hold_hours: 0)
       in_attesa_della_produzione(verificato_da: 1.minute.ago)

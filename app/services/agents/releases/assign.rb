@@ -152,10 +152,7 @@ module Agents
       def verified_commit
         return nil unless @workflow.closer_staging_verified_at?
 
-        @workflow.attempts.where(phase: "closer_staging")
-                 .where("result ->> 'state' = ?", "staging-released")
-                 .order(created_at: :desc)
-                 .pick(Arel.sql("result ->> 'commit'"))
+        Staging::VerifyMerge.declared_commit(@workflow)
       end
 
       def missing_commit

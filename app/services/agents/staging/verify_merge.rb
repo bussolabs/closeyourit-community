@@ -27,20 +27,44 @@ module Agents
       DEPLOY_GRACE_WINDOW = 90.minutes
       # CYRA-1366 — a trial release that failed or never came is told as such, not as a proposal check.
       DEPLOY_STOP_KIND = "staging_deploy"
-      DEPLOY_STOP_CODES = %w[staging_run_failed staging_not_deployed].freeze
+      LATE_CODE = "staging_deploy_late"
+      # CYRA-1424 — the release went through but GitHub did not say when: asked again, never guessed.
+      UNTIMED_CODE = "staging_deploy_untimed"
 
-      # Which trial-release stop it is, for the sentence: it failed (or was cancelled), or it never came.
+      DEPLOY_STOP_CODES = [ "staging_run_failed", "staging_not_deployed", "staging_deploy_unreadable", UNTIMED_CODE, LATE_CODE ].freeze
+
       def self.deploy_stop_key(workflow)
+        return "late" if workflow.blocked_reason.to_s.end_with?(LATE_CODE)
+        return "unreadable" if workflow.blocked_reason.to_s.end_with?("staging_deploy_unreadable", UNTIMED_CODE)
+
         workflow.blocked_reason.to_s.end_with?("staging_not_deployed") ? "missing" : "failed"
       end
 
       # The commit the closer declares it prepared. It sits in the attempt's result, an immutable audit:
       # it is never taken from the branch, which moves.
       def self.declared_commit(workflow)
-        workflow.attempts.where(phase: "closer_staging")
+        workflow.attempts.where(phase: "closer_staging", status: :approved)
                 .where("result ->> 'state' = ?", "staging-released")
                 .order(created_at: :desc)
                 .pick(Arel.sql("result ->> 'commit'"))
+      end
+
+      def self.waiting_for_deploy?(workflow)
+        workflow.closer_staging_last_error_code == "staging_run_pending" || previous_read_failed?(workflow)
+      end
+
+      def self.previous_read_failed?(workflow)
+        %w[staging_deploy_unreadable staging_deploy_untimed].include?(workflow.closer_staging_last_error_code)
+      end
+
+      def self.deploy_deadline(workflow)
+        (workflow.staging_deploy_retried_at || workflow.closer_staging_completed_at) + DEPLOY_GRACE_WINDOW
+      end
+
+      def self.matching_repository?(workflow, candidate)
+        repo = candidate&.repository
+        repo && repo.project_id == workflow.ticket.project_id && repo.full_name.casecmp?(candidate.repository_full_name) &&
+          (repo.staging_channel? || !Workflows::ProductionHold.deploy_gated?(workflow.ticket.project))
       end
 
       def initialize(workflow:, client: nil, now: Time.current)
@@ -53,19 +77,42 @@ module Agents
         return Result.ok(@workflow) if @workflow.closer_staging_verified_at?
         return Result.ok(@workflow) unless @workflow.closer_staging_completed_at?
 
+        return Result.ok(@workflow) if inactive?
+
+        @completed = @workflow.closer_staging_completed_at
+        @deadline = self.class.deploy_deadline(@workflow)
+        @candidate_id = @workflow.review_candidate_id
+        @declared = declared_commit
         already = AlreadyInProduction.declared(@workflow)
         return already_in_production(already) if already
 
         candidate = @workflow.review_candidate
-        declared = declared_commit
-        return escalate_to_human("staging_evidence_missing") if candidate.nil? || declared.blank?
+        return escalate_to_human("staging_evidence_missing") if candidate.nil? || @declared.blank?
 
-        landed?(candidate, declared) ? after_merge(candidate, declared) : not_yet(candidate)
+        landed?(candidate, @declared) ? after_merge(candidate, @declared) : not_yet(candidate)
       rescue Github::Client::Error => e
         e.transient? ? retry_later(e.code) : escalate_to_human("staging_unreadable")
       end
 
       private
+
+      def inactive?
+        @workflow.terminal? || @workflow.blocked_at? || @workflow.closer_production_started_at? ||
+          @workflow.closer_production_completed_at?
+      end
+
+      # Recheck the delivery under lock after GitHub I/O, including negative and retry responses.
+      def current!
+        @workflow.with_lock do
+          next if inactive? || @workflow.closer_staging_verified_at?
+          next unless @workflow.closer_staging_completed_at == @completed && @workflow.review_candidate_id == @candidate_id
+          next unless self.class.deploy_deadline(@workflow) == @deadline
+          next unless declared_commit == @declared
+
+          yield
+        end
+        Result.ok(@workflow)
+      end
 
       def client = @client ||= Github::Client.new
 
@@ -94,15 +141,42 @@ module Agents
       # CYRA-1294 — where the project asks for it, the merge is not enough: the trial release must have gone
       # through. A failed one calls a person at once; one that never shows up, past the window.
       # CYRA-1366 — with the rule off the merge is enough, and the trial release is watched until production.
+      # CYRA-1424 — with a staging channel the watch also records when it went through: the wait counts from there.
       def after_merge(candidate, declared)
         return verified!(watch_deploy: candidate.repository.present?) unless deploy_proof_required?(candidate)
 
-        case DeployRun.outcome(client:, installation: candidate.repository.github_installation_id,
-                               repository: candidate.repository_full_name, commit: declared)
-        when DeployRun::RELEASED then verified!
+        return escalate_to_human("staging_evidence_missing") unless self.class.matching_repository?(@workflow, candidate)
+
+        reading = DeployRun.read(client:, installation: candidate.repository.github_installation_id,
+                                 repository: candidate.repository_full_name, commit: declared)
+        case reading.outcome
+        when DeployRun::RELEASED then released(reading.released_at)
         when DeployRun::FAILED then escalate_to_human("staging_run_failed")
         else deploy_overdue? ? escalate_to_human("staging_not_deployed") : retry_later("staging_run_pending", every: DEPLOY_RETRY_EVERY)
         end
+      rescue Github::Client::Error
+        raise unless candidate.repository.staging_channel?
+
+        unproven("staging_deploy_unreadable")
+      end
+
+      # CYRA-1424 — with a staging channel the wait counts from GitHub's time of the release, never the check's:
+      # a release without its time is asked again (and past the window, at the second such answer, a person is
+      # called); one that went through only past the window came too late. One read late but finished in time
+      # counts. Without a staging channel the time does not start any wait, and the release is enough.
+      def released(at)
+        return verified!(deployed_at: at) unless Workflows::ProductionHold.deploy_gated?(@workflow.ticket.project)
+
+        return unproven(UNTIMED_CODE) if at.nil?
+        return escalate_to_human(LATE_CODE) if at > @deadline
+
+        verified!(deployed_at: at)
+      end
+
+      def unproven(code)
+        return escalate_to_human(code) if deploy_overdue? && self.class.previous_read_failed?(@workflow)
+
+        retry_later(code, every: DEPLOY_RETRY_EVERY)
       end
 
       # CYRA-1366 — every piece of work goes to production (CYRA-1193), whatever its proof of done: all wait.
@@ -110,19 +184,21 @@ module Agents
         @workflow.ticket.project.staging_deploy_proof? && candidate.repository.present?
       end
 
-      def deploy_overdue? = @workflow.closer_staging_completed_at < @now - DEPLOY_GRACE_WINDOW
+      def deploy_overdue? = @deadline <= @now
 
       # `watch_deploy`: the next check belongs to Agents::Staging::WatchDeploy, until production starts.
-      def verified!(watch_deploy: false)
-        @workflow.update!(closer_staging_verified_at: @now, closer_staging_last_error_code: nil,
-                          closer_staging_next_check_at: (@now + DEPLOY_RETRY_EVERY if watch_deploy))
-        # CYRA-1050 — a missing review status does not stop the release: the merge was seen anyway.
-        # CYRA-1193 — production always follows, even when the merge is the proof of done: a beta tag
-        # is not a release, and closing the work here left the stable release undone.
-        Agents::Workflows::StatusProjection.call(workflow: @workflow)
-        # CYRA-1278 — where the project asks for it, production now waits for a person.
-        Agents::Workflows::RequestProductionApproval.call(workflow: @workflow)
-        Result.ok(@workflow)
+      def verified!(watch_deploy: false, deployed_at: nil)
+        current! do
+          @workflow.update!(closer_staging_verified_at: @now, closer_staging_deployed_at: deployed_at,
+                            closer_staging_last_error_code: nil,
+                            closer_staging_next_check_at: (@now + DEPLOY_RETRY_EVERY if watch_deploy))
+          # CYRA-1050 — a missing review status does not stop the release: the merge was seen anyway.
+          # CYRA-1193 — production always follows, even when the merge is the proof of done: a beta tag
+          # is not a release, and closing the work here left the stable release undone.
+          Agents::Workflows::StatusProjection.call(workflow: @workflow)
+          # CYRA-1278 — where the project asks for it, production now waits for a person.
+          Agents::Workflows::RequestProductionApproval.call(workflow: @workflow)
+        end
       end
 
       # «Non ancora» finché la finestra di grazia dalla consegna non è passata: fra la spedizione e la
@@ -141,20 +217,22 @@ module Agents
       # Il servizio non risponde: si aspetta e si riprova da soli. Non si chiede niente a nessuno e la
       # lavorazione non risulta ferma — «non ho potuto guardare» non è «non è arrivato».
       def retry_later(code, every: RETRY_EVERY)
-        @workflow.update!(closer_staging_next_check_at: @now + every,
-                          closer_staging_last_error_code: code,
-                          closer_staging_checks_count: @workflow.closer_staging_checks_count + 1)
-        Result.ok(@workflow)
+        current! do
+          @workflow.update!(closer_staging_next_check_at: @now + every,
+                            closer_staging_last_error_code: code,
+                            closer_staging_checks_count: @workflow.closer_staging_checks_count + 1)
+        end
       end
 
       def escalate_to_human(code, detail: nil)
-        @workflow.update!(closer_staging_next_check_at: nil, closer_staging_last_error_code: code)
-        Agents::Workflows::BlockExhaustedPhase.call(
-          workflow: @workflow, phase: "closer_staging", source: "staging_proof",
-          reason: [ code, detail.presence ].compact.join(" on "),
-          kind: DEPLOY_STOP_CODES.include?(code) ? DEPLOY_STOP_KIND : "candidate_check"
-        )
-        Result.ok(@workflow)
+        current! do
+          @workflow.update!(closer_staging_next_check_at: nil, closer_staging_last_error_code: code)
+          Agents::Workflows::BlockExhaustedPhase.call(
+            workflow: @workflow, phase: "closer_staging", source: "staging_proof",
+            reason: [ code, detail.presence ].compact.join(" on "),
+            kind: DEPLOY_STOP_CODES.include?(code) ? DEPLOY_STOP_KIND : "candidate_check"
+          )
+        end
       end
     end
   end

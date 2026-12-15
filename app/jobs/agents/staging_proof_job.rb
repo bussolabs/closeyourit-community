@@ -40,13 +40,20 @@ module Agents
       end
     end
 
+    # CYRA-1424 — plus, where the project has a staging channel, the ones still without the time of their trial
+    # release and no check armed (verified before this rule, or unblocked): each read arms, records or stops them.
     def deploy_watch_records
-      Agents::Workflow.where.not(closer_staging_verified_at: nil)
-                      .where(blocked_at: nil, cancelled_at: nil, completed_at: nil,
-                             closer_production_started_at: nil, closer_production_completed_at: nil)
-                      .where(closer_staging_next_check_at: ..Time.current)
-                      .order(:closer_staging_next_check_at)
-                      .limit(BATCH)
+      waiting = Agents::Workflow.where.not(closer_staging_verified_at: nil)
+                                .where(blocked_at: nil, cancelled_at: nil, completed_at: nil, closer_staging_deployed_at: nil,
+                                       closer_production_started_at: nil, closer_production_completed_at: nil)
+      unarmed = waiting.where(closer_staging_next_check_at: nil)
+                       .where(ticket_id: Ticketing::Ticket.where(project_id: Github::Repository.with_staging_channel
+                                                                             .select(:project_id)).select(:id))
+      # Give due checks priority, reserving one slot for recovery even under sustained load.
+      due = waiting.where(closer_staging_next_check_at: ..Time.current)
+                   .order(:closer_staging_next_check_at, :id).limit(BATCH).to_a
+      recovery = unarmed.order(:closer_staging_verified_at, :id).limit([ BATCH - due.size, 1 ].max).to_a
+      due.take(BATCH - recovery.size) + recovery
     end
 
     # CYRA-1278 — a switch turned on after the staging check still stops the releases already waiting.
@@ -62,7 +69,8 @@ module Agents
 
     def due_records
       Agents::Workflow.where.not(closer_staging_completed_at: nil)
-                      .where(closer_staging_verified_at: nil, cancelled_at: nil)
+                      .where(closer_staging_verified_at: nil, cancelled_at: nil, completed_at: nil, blocked_at: nil,
+                             closer_production_started_at: nil, closer_production_completed_at: nil)
                       .where(closer_staging_next_check_at: ..Time.current)
                       .order(:closer_staging_next_check_at)
                       .limit(BATCH)

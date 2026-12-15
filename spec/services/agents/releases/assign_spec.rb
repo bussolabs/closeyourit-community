@@ -23,6 +23,15 @@ RSpec.describe Agents::Releases::Assign do
                                      "tag" => "v1.4.3-beta.1", "commit" => commit })
   end
 
+  it "uses the same approved staging commit for verification and production despite a newer failed review" do
+    approved = staging_verificato!
+    create(:agent_attempt, workflow:, organization:, phase: "closer_staging", status: :review_failed,
+                           created_at: approved.created_at + 1.second, result: approved.result.merge("commit" => "b" * 40))
+
+    expect(Agents::Staging::VerifyMerge.declared_commit(workflow)).to eq("a" * 40)
+    expect(assign("closer_production").value.sha).to eq("a" * 40)
+  end
+
   it "la prova porta il suffisso, e la definitiva lo stesso numero senza" do
     prova = assign("closer_staging").value
     expect(prova.version).to eq("v1.4.3-beta.1")

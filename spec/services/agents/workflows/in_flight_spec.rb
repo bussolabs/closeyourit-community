@@ -237,6 +237,19 @@ RSpec.describe Agents::Workflows::InFlight do
                                         until: workflow.closer_staging_verified_at + Agents::Workflows::ProductionHold::DEFAULT_HOURS.hours)
     end
 
+    it "switches from awaiting staging to the deadline based on the confirmed release" do
+      staging = create(:environment, organization:, code: "staging")
+      project.environments << staging
+      repository.update!(staging_environment: staging)
+      workflow = in_attesa_della_produzione(verificato_da: 3.hours.ago)
+      hold = -> { board.page.records.find { |row| row.workflow == workflow }.production_hold }
+      expect(hold.call).to eq(reason: "staging_deploy")
+
+      at = 15.minutes.ago.change(usec: 0)
+      workflow.update!(closer_staging_deployed_at: at)
+      expect(hold.call).to eq(reason: "staging_soak", until: at + 2.hours)
+    end
+
     # CYRA-1000 — the time shown is the project's own wait, from the same resolver as the queue.
     it "uses each project's wait, not the fallback" do
       project.update!(production_hold_hours: 5)

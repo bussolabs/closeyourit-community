@@ -1,0 +1,179 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# CYRA-1424 — where the project has a staging channel, the wait before production counts from the trial
+# release that went through on staging, not from the merge. Without one recorded production does not start,
+# even at 0 hours. The queue and the claim read the same rule; projects without a channel are unchanged.
+RSpec.describe "CYRA-1424 — the wait counts from the trial release" do
+  let(:organization) { create(:organization) }
+  let(:project) { create(:project, organization:, key: "CYAU") }
+  let!(:repository) { create(:github_repository, project:) }
+  let(:host) { host_ready_for(project) }
+
+  before { versioni_uscite("v1.0.0") }
+
+  def host_ready_for(target)
+    service_account = Accounts::Service::Create.call(organization:, name: "Host SA #{SecureRandom.hex(3)}",
+                                                     project_ids: [ target.id ]).value
+    create(:agent_host, organization:, service_account:, last_heartbeat_at: Time.current,
+                        repositories: [ target.key ], runtimes: [ { "name" => "claude", "present" => true } ])
+  end
+
+  def link_staging_channel!
+    staging = create(:environment, organization:, code: "staging")
+    project.environments << staging
+    repository.update!(staging_environment: staging)
+    # The test account rule (CYRA-1304) is not under test here.
+    project.update!(test_access_not_needed: "1")
+  end
+
+  # Merged and tagged: the staging check is written, the beta tag declared.
+  def merged(verified_at:, deployed_at: nil)
+    ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    pronta_per!(ticket.agent_workflow, "closer_production")
+    ticket.agent_workflow.update!(closer_staging_verified_at: verified_at, closer_staging_deployed_at: deployed_at)
+    create(:agent_attempt, workflow: ticket.agent_workflow, organization:, phase: "closer_staging",
+                           status: :approved,
+                           result: { "code" => ticket.code, "state" => "staging-released",
+                                     "tag" => "v1.0.0-beta.1", "commit" => "a" * 40 })
+    ticket
+  end
+
+  def queue_head(now: Agents::Leases::Clock.current) = Agents::TicketQueues::Candidates.new(project:, host:, now:).head_id
+
+  def reason(ticket, now:) = Agents::Workflows::ProductionHold.reason(ticket.agent_workflow.reload, now:)
+
+  def claim(ticket)
+    token = Agents::TicketQueues::Selection.issue(ticket:, host:)
+    Agents::TicketQueues::Claim.call(organization:, host:, selection_token: token,
+                                     params: { host_id: host.id, run_id: "run-1", ttl_seconds: 3600 })
+  end
+
+  context "with a staging channel" do
+    before { link_staging_channel! }
+
+    # AC-1 — a two-hour wait and a trial release at 17:43:17: production not before 19:43:17.
+    it "holds production until exactly two hours after the trial release" do
+      deployed = Time.zone.parse("2026-12-14 17:43:17")
+      ticket = merged(verified_at: deployed - 5.minutes, deployed_at: deployed)
+      just_before = Time.zone.parse("2026-12-14 19:43:16")
+      on_time = Time.zone.parse("2026-12-14 19:43:17")
+
+      expect(queue_head(now: just_before)).to be_nil
+      expect(reason(ticket, now: just_before)).to eq(reason: "staging_soak", until: on_time)
+      allow(Agents::Leases::Clock).to receive(:current).and_return(just_before)
+      expect(claim(ticket)).to be_err
+      allow(Agents::Leases::Clock).to receive(:current).and_return(on_time)
+      expect(queue_head(now: on_time)).to eq(ticket.id)
+      expect(reason(ticket, now: on_time)).to be_nil
+      expect(claim(ticket)).to be_ok
+    end
+
+    # The merge is older than the window: only the trial release counts.
+    it "does not count the wait from the merge" do
+      ticket = merged(verified_at: 3.hours.ago, deployed_at: 30.minutes.ago)
+
+      expect(queue_head).to be_nil
+      expect(reason(ticket, now: Time.current)).to include(reason: "staging_soak")
+    end
+
+    # AC-2 — merged and tagged, with no trial release gone through: the wait does not start.
+    it "does not start the wait on a merge and a tag without a trial release" do
+      ticket = merged(verified_at: 5.hours.ago)
+
+      expect(queue_head).to be_nil
+      expect(Agents::TicketQueues::HoldReason.call(ticket:)).to eq(:staging_deploy)
+      outcome = claim(ticket)
+      expect(outcome).to be_err
+      expect(outcome.error.code).to eq("R409-QUEUE-007")
+      expect(outcome.error.details).to eq(reason: Agents::Workflows::ProductionHold::STAGING_DEPLOY)
+      expect(Agents::Lease.where(ticket:)).not_to exist
+    end
+
+    # AC-4 — 0 hours: production still waits for the trial release, then starts at once.
+    it "waits for the trial release even with a 0-hour wait" do
+      project.update!(production_hold_hours: 0)
+      ticket = merged(verified_at: 1.minute.ago)
+
+      expect(queue_head).to be_nil
+      expect(claim(ticket)).to be_err
+
+      ticket.agent_workflow.update!(closer_staging_deployed_at: 10.seconds.ago)
+
+      expect(queue_head).to eq(ticket.id)
+      expect(claim(ticket)).to be_ok
+    end
+
+    it "lets the other phases go on while production waits for the trial release" do
+      merged(verified_at: 5.hours.ago)
+      to_triage = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+
+      expect(queue_head).to eq(to_triage.id)
+    end
+
+    it "still holds on a new staging error after the wait" do
+      ticket = merged(verified_at: 4.hours.ago, deployed_at: 3.hours.ago)
+      group = create(:error_group, project:, first_seen_at: 1.hour.ago)
+      create(:error_event, group:, environment: "staging", occurred_at: 1.hour.ago)
+
+      expect(queue_head).to be_nil
+      expect(reason(ticket, now: Time.current)).to eq(reason: "staging_errors", error_group_id: group.id)
+    end
+
+    it "claims as usual once the wait after the trial release is over" do
+      ticket = merged(verified_at: 4.hours.ago, deployed_at: 3.hours.ago)
+
+      expect(queue_head).to eq(ticket.id)
+      expect(claim(ticket)).to be_ok
+    end
+  end
+
+  # AC-2 — a project without a staging channel keeps counting from the merge, with no trial release needed.
+  context "without a staging channel" do
+    it "counts the wait from the merge, as before" do
+      ticket = merged(verified_at: 3.hours.ago)
+
+      expect(Agents::Workflows::ProductionHold.deploy_gated?(project)).to be(false)
+      expect(queue_head).to eq(ticket.id)
+      expect(claim(ticket)).to be_ok
+    end
+
+    it "starts a 0-hour release right after the merge" do
+      project.update!(production_hold_hours: 0)
+      ticket = merged(verified_at: 1.minute.ago)
+
+      expect(queue_head).to eq(ticket.id)
+    end
+  end
+end
+
+# CYRA-1424 AC-5 — the ticket card says production waits for the trial release, then the end counted from it.
+RSpec.describe Member::AutomationSummary, "the wait for the trial release" do
+  let(:organization) { create(:organization) }
+  let(:project) { create(:project, organization:) }
+  let!(:repository) { create(:github_repository, :with_env_mapping, project:) }
+
+  def merged(deployed_at: nil)
+    ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    pronta_per!(ticket.agent_workflow, "closer_production")
+    ticket.agent_workflow.update!(closer_staging_verified_at: 3.hours.ago, closer_staging_deployed_at: deployed_at)
+    ticket
+  end
+
+  def line(ticket) = described_class.new(workflow: ticket.agent_workflow.reload, attempts: [], decides: true).stopped
+
+  def text(key, **values) = I18n.t("member.tickets.automation.summary.stopped.#{key}", **values)
+
+  it "says it waits for the trial release while none went through" do
+    expect(line(merged)).to eq(text("production_staging_deploy"))
+  end
+
+  it "says the end of the wait counted from the trial release" do
+    ticket = merged(deployed_at: 30.minutes.ago)
+
+    deployed = ticket.agent_workflow.reload.closer_staging_deployed_at
+    at = I18n.l(deployed + Agents::Workflows::ProductionHold::DEFAULT_HOURS.hours, format: :short)
+    expect(line(ticket)).to eq(text("production_soak", at:))
+  end
+end

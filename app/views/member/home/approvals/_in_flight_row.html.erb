@@ -47,7 +47,11 @@
               code: row.retry_hint.code, at: l(row.retry_hint.at, format: :short)) %>
       </p>
     <% end %>
-    <% if row.production_hold || row.phase == "closer_production_queued" %>
+    <% if row.phase == "verifying_staging" && ::Agents::Staging::VerifyMerge.waiting_for_deploy?(row.workflow) %>
+      <p class="mt-1 text-[11.5px] text-gray-500 dark:text-zinc-400">
+        <%= t("member.approvals.in_flight.production_staging_deploy") %>
+      </p>
+    <% elsif row.production_hold || row.phase == "closer_production_queued" %>
       <%= render "member/home/approvals/in_flight_production_hold", row: row %>
     <% end %>
   <% end %>

@@ -227,12 +227,16 @@ module Agents
         windows = waiting.map { |workflow| workflow.ticket.project }.uniq.to_h do |project|
           [ project.id, ProductionHold.window(project, organization: @organization, global:) ]
         end
-        soaking, past = waiting.partition do |workflow|
-          ProductionHold.soaking?(workflow.closer_staging_verified_at, now:, window: windows[workflow.ticket.project_id])
+        # CYRA-1424 — with a staging channel the wait counts from the trial release, and waits for it first.
+        gated = ::Github::Repository.with_staging_channel.where(project_id: windows.keys).pluck(:project_id).to_set
+        start = ->(workflow) { ProductionHold.soak_start(workflow, gated: gated.include?(workflow.ticket.project_id)) }
+        awaiting, started = waiting.partition { |workflow| start.call(workflow).nil? }
+        holds = awaiting.to_h { |workflow| [ workflow.id, { reason: ProductionHold::STAGING_DEPLOY } ] }
+        soaking, past = started.partition do |workflow|
+          ProductionHold.soaking?(start.call(workflow), now:, window: windows[workflow.ticket.project_id])
         end
-        holds = soaking.to_h do |workflow|
-          [ workflow.id, { reason: "staging_soak",
-                           until: workflow.closer_staging_verified_at + windows[workflow.ticket.project_id] } ]
+        soaking.each do |workflow|
+          holds[workflow.id] = { reason: "staging_soak", until: start.call(workflow) + windows[workflow.ticket.project_id] }
         end
         return holds if past.empty?
 

@@ -16,6 +16,8 @@ module Agents
       HOURS_RANGE = 0..72
       STAGING = "staging"
       PRODUCTION = "production"
+      # CYRA-1424 — the reason while the trial release of a project with a staging channel is awaited.
+      STAGING_DEPLOY = "staging_deploy"
 
       # The project's wait in hours: nil inherits, 0 is a choice. Callers rendering many rows pass the
       # organization and the platform settings already loaded.
@@ -28,6 +30,15 @@ module Agents
 
       def self.window(...) = hours(...).hours
 
+      # CYRA-1424 — with a staging channel the wait counts from the trial release that went through, and
+      # without one recorded production does not start, even at 0 hours. Other projects count from the merge.
+      def self.deploy_gated?(project) = Github::Repository.with_staging_channel.exists?(project_id: project.id)
+
+      # When the wait started, or nil while the trial release is awaited.
+      def self.soak_start(workflow, gated:)
+        gated ? workflow.closer_staging_deployed_at : workflow.closer_staging_verified_at
+      end
+
       # True when the hold is released, for the outer agents_workflows + ticketing_tickets row.
       # `window` is the project's: the queue runs on one project at a time.
       # `approval_required` is the project's too: with it on, the go-ahead of a person is also needed (CYRA-1278).
@@ -35,12 +46,16 @@ module Agents
       # the next one (CYRA-1295).
       # `browser_proof` is the project's too: with it on, only a plan that declares a proof in a browser needs
       # that go-ahead (CYRA-1302).
-      def self.released_sql(now:, window:, approval_required: false, production_watch: false, browser_proof: false)
+      # `deploy_gated` is the project's too: the wait counts from the trial release (CYRA-1424).
+      def self.released_sql(now:, window:, approval_required: false, production_watch: false, browser_proof: false,
+                            deploy_gated: false)
+        start = deploy_gated ? "agents_workflows.closer_staging_deployed_at" : "agents_workflows.closer_staging_verified_at"
         verified = if window.positive?
-          ActiveRecord::Base.sanitize_sql_array([ "agents_workflows.closer_staging_verified_at <= ?", now - window ])
+          ActiveRecord::Base.sanitize_sql_array([ "#{start} <= ?", now - window ])
         else
-          "agents_workflows.closer_staging_verified_at IS NOT NULL"
+          "#{start} IS NOT NULL"
         end
+        verified = "agents_workflows.closer_staging_verified_at IS NOT NULL AND #{verified}" if deploy_gated
         approved = if approval_required
           " AND agents_workflows.closer_production_approved_at IS NOT NULL"
         elsif browser_proof
@@ -69,8 +84,11 @@ module Agents
         verified_at = workflow.closer_staging_verified_at
         return if verified_at.nil?
 
+        started_at = soak_start(workflow, gated: deploy_gated?(workflow.ticket.project))
+        return { reason: STAGING_DEPLOY } if started_at.nil?
+
         wait = window(workflow.ticket.project)
-        return { reason: "staging_soak", until: verified_at + wait } if soaking?(verified_at, now:, window: wait)
+        return { reason: "staging_soak", until: started_at + wait } if soaking?(started_at, now:, window: wait)
 
         group_id = new_staging_errors(project: workflow.ticket.project_id, since: verified_at)
                    .order(:first_seen_at).pick(:id)

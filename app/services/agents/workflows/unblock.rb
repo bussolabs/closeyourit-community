@@ -48,6 +48,7 @@ module Agents
           go_ahead = @workflow.blocked_kind == RequestProductionApproval::KIND
           @left_review = StatusProjection::GO_AHEAD_KINDS.include?(@workflow.blocked_kind)
           recheck_staging = staging_stop?
+          retry_deploy = gated_deploy_stop?
           # CYRA-1367 — a release stop looks at the release again, for a full hour: a rerun on GitHub can close it.
           recheck_release = @workflow.blocked_kind == "release_probe"
           # Non è un errore sbloccare ciò che non è bloccato: due click ravvicinati sono la stessa
@@ -61,7 +62,7 @@ module Agents
           # fa il recovery degli orfani — è la stessa fase interrotta, con un'altra causa.
           @workflow.reload if stalled && @workflow.reopen_execution_phase!(stalled)
           rearm_candidate! if rearm
-          @workflow.update!(closer_staging_next_check_at: Time.current) if recheck_staging
+          rearm_staging!(retry_deploy) if recheck_staging
           @workflow.probes.live.find_each(&:rearm!) if recheck_release
           settle_production_approval(go_ahead)
         end
@@ -84,8 +85,22 @@ module Agents
       # CYRA-1388 — the staging check stops with `candidate_check` too: on closer_staging it is the staging
       # check that looks again, never the delivery proposal.
       def staging_stop?
+        return true if @workflow.blocked_phase == "closer_production" && gated_deploy_stop?
+
         @workflow.blocked_phase == "closer_staging" &&
           [ Staging::VerifyMerge::DEPLOY_STOP_KIND, "candidate_check" ].include?(@workflow.blocked_kind)
+      end
+
+      # A retry starts a fresh window without changing the delivery or attesting a release. CYRA-1424
+      def rearm_staging!(retry_deploy)
+        now = Time.current
+        @workflow.assign_attributes(staging_deploy_retried_at: now, closer_staging_last_error_code: nil) if retry_deploy
+        @workflow.update!(closer_staging_next_check_at: now)
+      end
+
+      def gated_deploy_stop?
+        @workflow.blocked_kind == Staging::VerifyMerge::DEPLOY_STOP_KIND &&
+          ProductionHold.deploy_gated?(@workflow.ticket.project)
       end
 
       # CYRA-1278 — lifting the wait for production IS the go-ahead: who and when stay on the workflow.

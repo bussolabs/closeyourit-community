@@ -28,7 +28,8 @@ RSpec.describe Agents::Workflows::SendBackToStaging do
     sha = commit_verificato!(workflow)
     assigned_version(workflow, "closer_staging", version: staging)
     assigned_version(workflow, "closer_production", version: production, sha:)
-    workflow.update!(closer_staging_checks_count: 2, closer_production_started_at: Time.current)
+    workflow.update!(closer_staging_deployed_at: 3.hours.ago, staging_deploy_retried_at: 4.hours.ago,
+                     closer_staging_checks_count: 2, closer_production_started_at: Time.current)
     Agents::Workflows::Block.call(workflow:, phase: "closer_production", kind: "agent_blocked",
                                   reason: "agent_blocked: il rilascio non parte")
     workflow.reload
@@ -48,7 +49,8 @@ RSpec.describe Agents::Workflows::SendBackToStaging do
       closer_production_started_at: nil, closer_production_completed_at: nil,
       closer_production_by_host_id: nil, closer_production_by_service_account_id: nil,
       closer_staging_started_at: nil, closer_staging_completed_at: nil,
-      closer_staging_verified_at: nil, closer_staging_next_check_at: nil, closer_staging_checks_count: 0
+      closer_staging_verified_at: nil, closer_staging_deployed_at: nil, staging_deploy_retried_at: nil,
+      closer_staging_next_check_at: nil, closer_staging_checks_count: 0
     )
     expect(workflow.ready_execution_phase).to eq("closer_staging")
     expect(workflow.phase).to eq("closer_staging_queued")

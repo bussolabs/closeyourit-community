@@ -220,7 +220,7 @@ RSpec.describe Agents::Staging::VerifyMerge do
 
     def client_with_run(conclusion, jobs)
       client_che_risponde(true, true).tap do |client|
-        allow(client).to receive(:workflow_runs).and_return(conclusion ? [ { "id" => 1, "conclusion" => conclusion } ] : [])
+        allow(client).to receive(:workflow_runs).and_return(conclusion ? [ { "head_sha" => "b" * 40, "id" => 1, "conclusion" => conclusion } ] : [])
         allow(client).to receive(:workflow_run_jobs).and_return(jobs)
       end
     end
@@ -252,6 +252,25 @@ RSpec.describe Agents::Staging::VerifyMerge do
       expect(workflow.ready_execution_phase).to eq("closer_production")
     end
 
+    # CYRA-1424 AC-2 — with a staging channel and the rule off, the merge and the tag do not start the wait.
+    context "when the project has a staging channel and the rule is off" do
+      before do
+        staging = create(:environment, organization:, code: "staging")
+        project.environments << staging
+        repository.update!(staging_environment: staging)
+      end
+
+      it "verifies the merge, keeps watching and holds production until the trial release" do
+        described_class.call(workflow:, client: client_with_run(nil, []))
+
+        expect(workflow.reload).to have_attributes(closer_staging_verified_at: be_present,
+                                                   closer_staging_deployed_at: nil,
+                                                   closer_staging_next_check_at: be_present)
+        expect(Agents::Workflows::ProductionHold.reason(workflow, now: 5.hours.from_now))
+          .to eq(reason: Agents::Workflows::ProductionHold::STAGING_DEPLOY)
+      end
+    end
+
     context "when the project switched the rule on" do
       before { project.update!(staging_deploy_proof: "1") }
 
@@ -260,6 +279,106 @@ RSpec.describe Agents::Staging::VerifyMerge do
 
         expect(workflow.reload.closer_staging_verified_at).to be_present
         expect(workflow.closer_staging_next_check_at).to be_nil
+      end
+
+      # CYRA-1424 — the time of the trial release is GitHub's, the end of its smoke check, not the check's own.
+      it "records when the smoke check of the trial release finished" do
+        jobs = [ job("ci / deploy-staging", "success").merge("completed_at" => "2026-12-14T16:40:02Z"),
+                 job("ci / smoke-staging", "success").merge("completed_at" => "2026-12-14T16:43:17Z") ]
+
+        described_class.call(workflow:, client: client_with_run("success", jobs))
+
+        expect(workflow.reload.closer_staging_deployed_at).to eq(Time.zone.parse("2026-12-14T16:43:17Z"))
+      end
+
+      # CYRA-1424 — with a staging channel too: only GitHub's time counts, and only within the window.
+      context "with a staging channel" do
+        before do
+          staging = create(:environment, organization:, code: "staging")
+          project.environments << staging
+          repository.update!(staging_environment: staging)
+        end
+
+        def released_jobs(finished)
+          [ job("ci / deploy-staging", "success").merge("completed_at" => (finished - 1.minute).iso8601),
+            job("ci / smoke-staging", "success").merge("completed_at" => finished.iso8601) ]
+        end
+
+        it "distinguishes an unreadable release from an absent one" do
+          client = client_with_run(nil, [])
+          allow(client).to receive(:commit_contained?).and_return(true)
+          allow(client).to receive(:workflow_runs).and_raise(Github::Client::Error.new("timeout", code: "github_timeout"))
+          workflow.update!(closer_staging_completed_at: 91.minutes.ago, closer_staging_last_error_code: "staging_run_pending")
+          described_class.call(workflow:, client:)
+
+          expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_last_error_code: "staging_deploy_unreadable")
+          described_class.call(workflow:, client:)
+          expect(workflow.reload.blocked_reason).to include("staging_deploy_unreadable")
+          expect(described_class.deploy_stop_key(workflow)).to eq("unreadable")
+        end
+
+        it "ignores a failure read concurrently with a stored success" do
+          client = client_with_run("failure", [ job("deploy-staging", "failure") ])
+          at = 10.seconds.ago.change(usec: 0)
+          allow(client).to receive(:workflow_runs) do
+            Agents::Workflow.find(workflow.id).update!(closer_staging_verified_at: at, closer_staging_deployed_at: at)
+            [ { "head_sha" => "b" * 40, "id" => 1, "conclusion" => "failure" } ]
+          end
+
+          described_class.call(workflow:, client:)
+
+          expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_deployed_at: at)
+        end
+
+        it "asks again when GitHub does not say when the release finished, never taking the check's time" do
+          described_class.call(workflow:, client: client_with_run("success", green_jobs))
+
+          expect(workflow.reload).to have_attributes(closer_staging_verified_at: nil, closer_staging_deployed_at: nil,
+                                                     blocked_at: nil,
+                                                     closer_staging_last_error_code: "staging_deploy_untimed")
+          expect(workflow.closer_staging_next_check_at).to be_within(5.seconds).of(3.minutes.from_now)
+        end
+
+        it "calls a person when the release is still without its time at the second answer past the window" do
+          workflow.update!(closer_staging_completed_at: 2.hours.ago, closer_staging_last_error_code: "staging_run_pending")
+          client = client_with_run("success", green_jobs)
+          allow(client).to receive(:commit_contained?).and_return(true)
+
+          described_class.call(workflow:, client:)
+          expect(workflow.reload.blocked_at).to be_nil
+
+          described_class.call(workflow:, client:)
+          expect(workflow.reload).to have_attributes(closer_staging_verified_at: nil, blocked_kind: "staging_deploy",
+                                                     closer_staging_deployed_at: nil)
+          expect(workflow.blocked_reason).to include("staging_deploy_untimed")
+        end
+
+        it "verifies a release finished within the window even when read after it" do
+          completed = 100.minutes.ago.utc.change(usec: 0)
+          workflow.update!(closer_staging_completed_at: completed)
+
+          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 89.minutes)))
+
+          expect(workflow.reload).to have_attributes(closer_staging_verified_at: be_present, blocked_at: nil,
+                                                     closer_staging_deployed_at: completed + 89.minutes)
+        end
+
+        it "calls a person when the release went through only past the window" do
+          completed = 100.minutes.ago.utc.change(usec: 0)
+          workflow.update!(closer_staging_completed_at: completed)
+
+          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 91.minutes)))
+
+          expect(workflow.reload).to have_attributes(closer_staging_verified_at: nil, closer_staging_deployed_at: nil,
+                                                     blocked_kind: "staging_deploy")
+          expect(workflow.blocked_reason).to include("staging_deploy_late")
+          expect(described_class.deploy_stop_key(workflow)).to eq("late")
+
+          Agents::Workflows::Unblock.call(workflow:, actor: nil, by_supporter: true)
+          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 91.minutes)))
+          expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_completed_at: completed,
+                                                     closer_staging_deployed_at: completed + 91.minutes)
+        end
       end
 
       # CYRA-1366 AC-1 — a cancelled trial release keeps production shut, and the card says why in words.
@@ -283,10 +402,10 @@ RSpec.describe Agents::Staging::VerifyMerge do
       it "opens production when a later run on the same commit went fine after a cancelled one" do
         client = client_che_risponde(true, true)
         allow(client).to receive(:workflow_runs)
-          .and_return([ { "id" => 1, "conclusion" => "cancelled" }, { "id" => 2, "conclusion" => "success" } ])
-        allow(client).to receive(:workflow_run_jobs).with(anything, anything, 1)
+          .and_return([ { "head_sha" => "b" * 40, "id" => 1, "conclusion" => "cancelled" }, { "head_sha" => "b" * 40, "id" => 2, "conclusion" => "success" } ])
+        allow(client).to receive(:workflow_run_jobs).with(anything, anything, 1, filter: "all")
           .and_return([ job("ci / deploy-staging", "cancelled"), job("ci / smoke-staging", "skipped") ])
-        allow(client).to receive(:workflow_run_jobs).with(anything, anything, 2).and_return(green_jobs)
+        allow(client).to receive(:workflow_run_jobs).with(anything, anything, 2, filter: "all").and_return(green_jobs)
 
         described_class.call(workflow:, client:)
 

@@ -2114,6 +2114,7 @@ en:
           blocking_question: "Machines do not take it: a blocking question has no answer."
           prerequisite: "Machines do not take it: it waits for another ticket to finish first."
           production_slot: "It waits for its turn: another production release of the same project is under way."
+          staging_deploy: "It waits for the trial release on staging: the wait before production starts from there."
           staging_soak: "It is in staging: it goes to production when the wait ends with no new errors."
           file_overlap: "It waits: another run under way touches the same files."
           no_machine: "Machines do not take it: no machine works on this project."
@@ -2214,6 +2215,8 @@ en:
             staging_deploy:
               failed: "The trial release failed or was cancelled: production does not start. A person decides how to go on."
               missing: "The trial release never came: production does not start. A person decides how to go on."
+              late: "The trial release arrived after the 90-minute deadline. Production remains on hold."
+              unreadable: "The trial release time could not be verified. Production is on hold."
             held_by_person: "Held before production: %{name} stopped it. No release of this repository goes to production until it resumes."
             work_stopped_person: "%{name} stopped it while a machine was working on it. It does not restart on its own."
             work_stopped_pause_limit: "It stayed paused for over an hour and the system stopped it (pause asked by %{name}). It does not restart on its own."
@@ -2241,6 +2244,7 @@ en:
             production_busy: "Waiting for the release of %{code} to finish. One release at a time per repository, so production never goes backwards."
             production_busy_anonymous: "Waiting for another release on this repository to finish. One at a time, so production never goes backwards."
             production_soak: "The code is being tried on staging. If no new errors show up, it goes to production from %{at}."
+            production_staging_deploy: "Waiting for the trial release on staging to go through: the wait before production starts from there."
             production_staging_error: "Held before production: a new error showed up on staging, “%{title}”. Resolve or ignore it and the release resumes on its own."
             production_staging_error_anonymous: "Held before production: a new error showed up on staging. The release resumes once it is resolved or ignored."
             production_live_error: "Held before production: the live release brought a new error, “%{title}”. Resolve or ignore it and the release resumes on its own."
@@ -2310,6 +2314,8 @@ en:
           body_staging_deploy:
             failed: "The trial release failed or was cancelled, and no other run on the same code went through. Production does not start and the work will not retry on its own."
             missing: "The trial release never came. Production does not start and the work will not retry on its own."
+            late: "The trial release arrived after the 90-minute deadline. Production remains on hold."
+            unreadable: "The trial release time could not be verified. Production is on hold."
           body_held: "%{name} stopped the release before production. The code is already on main: while it stays stopped, no release of this repository goes to production."
           body_work_stopped_person: "%{name} stopped the machine's work. The work does not restart on its own: restart it from here when you want."
           body_work_stopped_pause_limit: "The machine's work stayed paused for over an hour and the system stopped it (pause asked by %{name}). The work does not restart on its own: restart it from here when you want."
