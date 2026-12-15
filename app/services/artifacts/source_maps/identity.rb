@@ -23,8 +23,8 @@ module Artifacts
         uri = URI.parse(value)
         raise Rejected, "generated_file_userinfo" if uri.userinfo
         uri.query = uri.fragment = nil
-        canonical = uri.to_s
-        # Match the same scrubbed path retained on error frames; never guess a basename.
+        # Normalize the home path as on error frames. Reject other changes.
+        canonical = ::Ingest::PiiScrubbing.scrub_home_paths(uri.to_s)
         cleaned = Errors::Ingest::Scrub.call(payload: canonical)
         raise Rejected, "unsafe_generated_file" unless cleaned == canonical
         canonical

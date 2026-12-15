@@ -13,6 +13,24 @@ RSpec.describe Ingest::PiiScrubbing, type: :service do
   # Un mixin si prova sul suo contratto, non attraverso le classi che lo includono.
   let(:scrubber) { Class.new { include Ingest::PiiScrubbing }.new }
 
+  it "discards oversized text entirely, including credentials across and beyond the scan boundary" do
+    limit = described_class::SECRET_SCAN_MAX_BYTES
+    [ "x" * (limit + 1), "x" * (limit - 10) + " ghp_" + "0" * 36,
+      "é" * limit + " private suffix", "-----BEGIN PRIVATE KEY-----\n" * limit ].each do |text|
+      expect(scrubber.scrub_message(text)).to eq("[FILTERED:scan_limit]")
+      expect(scrubber.scrub_secrets(text)).to eq("[FILTERED:scan_limit]")
+    end
+    expect(scrubber.scrub_message("x" * limit)).to eq("x" * limit)
+    expect(scrubber.scrub_message("[FILTERED:scan_limit]")).to eq("[FILTERED:scan_limit]")
+  end
+
+  it "checks the shared fixture bytes against the distribution manifest" do
+    manifest = JSON.parse(Rails.root.join("spec/fixtures/ingest/secret_scrubbing_manifest.json").read)
+    fixture = Rails.root.join(manifest.fetch("path"))
+    expect(Digest::SHA256.file(fixture).hexdigest).to eq(manifest.fetch("sha256"))
+    expect(JSON.parse(fixture.read).fetch("cases").size).to eq(manifest.fetch("case_count"))
+  end
+
   it "protects every exact header name after collision numbering" do
     Ingest::PiiScrubbing::SENSITIVE_HEADER_NAMES.each do |name|
       [ "_2", "_3", "_10", "_2_3" ].each do |suffix|
@@ -212,7 +230,7 @@ RSpec.describe Ingest::PiiScrubbing, type: :service do
     it "un blocco oltre il tetto di lettura redige il testo fino alla fine" do
       enorme = %({"token":{"v":"#{"x" * (described_class::QUOTED_VALUE_SCAN_MAX_BYTES + 10)}"},"user":"mario"})
 
-      expect(scrubber.scrub_message(enorme)).to eq('{"token":"[FILTERED]"')
+      expect(scrubber.scrub_message(enorme)).to eq("[FILTERED:scan_limit]")
     end
 
     it "la lettura a byte non sposta il testo non ASCII intorno al valore redatto" do
@@ -419,6 +437,112 @@ RSpec.describe Ingest::PiiScrubbing, type: :service do
         expect(log.occurred_at).to eq(Time.current)
         expect(server.recorded_at).to eq(Time.current)
       end
+    end
+  end
+
+  # Shared examples use fragments to avoid embedding credential-shaped strings.
+  describe "typed redaction and home paths (CYRA-1142)" do
+    cases = JSON.parse(Rails.root.join("spec/fixtures/ingest/secret_scrubbing_cases.json").read).fetch("cases")
+                .map { |sample| sample.merge("input" => sample.fetch("input").join) }
+
+    cases.each do |sample|
+      it "#{sample.fetch("name")}: matches the common text contract" do
+        expect(scrubber.scrub_message(sample.fetch("input"))).to eq(sample.fetch("expected"))
+      end
+
+      it "#{sample.fetch("name")}: matches the error channel" do
+        expect(Errors::Ingest::Scrub.call(payload: sample.fetch("input"))).to eq(sample.fetch("expected"))
+      end
+
+      # Repeated scrubbing must preserve the label.
+      it "#{sample.fetch("name")}: is idempotent" do
+        once = scrubber.scrub_message(sample.fetch("input"))
+
+        expect(scrubber.scrub_message(once)).to eq(once)
+      end
+    end
+
+    it "includes sensitive and ordinary text" do
+      expect(cases).to include(satisfy { |sample| sample["input"] != sample["expected"] })
+      expect(cases).to include(satisfy { |sample| sample["input"] == sample["expected"] })
+    end
+
+    it "covers each recognized type" do
+      kinds = described_class::SECRET_SHAPES.keys + [ described_class::URL_PASSWORD_KIND ]
+      expected = cases.map { |sample| sample.fetch("expected") }.join("\n")
+
+      kinds.each { |kind| expect(expected).to include(described_class.placeholder_for(kind)) }
+    end
+
+    # Check every stored field.
+    it "removes GitHub credentials from every stored error field" do
+      key = "ghp_#{"0" * 32}FAKE"
+      error = Errors::Ingest::Normalize.call(
+        payload: { "message" => "push refused with #{key}",
+                   "exception" => [ { "type" => "AuthError", "value" => "token #{key} non valido" } ] }
+      )
+
+      expect(error.payload.to_json).not_to include(key)
+      expect(error.payload.to_json).to include("[FILTERED:github_token]")
+      expect(error.title).not_to include(key)
+    end
+
+    # Keep the rest of the log readable.
+    it "keeps log text around Slack credentials readable" do
+      log = Logs::Ingest::Normalize.call(payload: { "message" => "send failed with xoxb-#{"0" * 10}-FAKEFAKEFAKEFAKE, retry in 5 minutes" })
+
+      expect(log.message).to eq("send failed with [FILTERED:slack_token], retry in 5 minutes")
+    end
+
+    # Assemble synthetic identifiers only at runtime.
+    it "filters recognized values in system logs" do
+      key = "AKIA" + "Z" * 16
+      expect(key).to match(/\A(?:AKIA|ASIA)[A-Z0-9]{16}\z/)
+      server = Servers::Ingest::Normalize.call(
+        payload: { "journal" => { "entries" => [ { "c" => "cur", "t" => 1, "p" => 3, "m" => "aws #{key} refused" } ] } }
+      )
+
+      expect(server.journal_entries.first[:message]).to eq("aws [FILTERED:aws_access_key] refused")
+      expect(server.journal_entries.to_s).not_to include(key)
+    end
+
+    it "filters recognized values and home directories in performance data" do
+      key = "ASIA" + "7" * 16
+      expect(key).to match(/\A(?:AKIA|ASIA)[A-Z0-9]{16}\z/)
+      # Use the actual metrics normalizer.
+      expect_any_instance_of(Metrics::Ingest::Scrub).to receive(:scrub_message).at_least(:once).and_call_original
+      metric = Metrics::Ingest::Normalize.call(
+        payload: { "kind" => "slow_method", "label" => "Sync#run", "duration_ms" => 1200,
+                   "extra" => { "note" => "called with #{key} from /Users/mario/app/sync.rb" } }
+      )
+
+      expect(metric.payload.dig("extra", "note")).to eq("called with [FILTERED:aws_access_key] from ~/app/sync.rb")
+      expect(metric.payload.to_json).not_to include(key, "mario")
+    end
+
+    # Keep the path relative to the home folder.
+    it "removes the username from a home path in a trace" do
+      error = Errors::Ingest::Normalize.call(
+        payload: { "exception" => { "values" => [ {
+          "type" => "Boom", "value" => "x",
+          "stacktrace" => { "frames" => [ { "filename" => "/Users/mario/progetti/app/src/main.js",
+                                            "abs_path" => "/Users/mario/progetti/app/src/main.js", "in_app" => true } ] }
+        } ] } }
+      )
+
+      frame = error.payload.dig("exception", "values", 0, "stacktrace", "frames", 0)
+      expect(frame).to include("filename" => "~/progetti/app/src/main.js", "abs_path" => "~/progetti/app/src/main.js")
+      expect(error.payload.to_json).not_to include("mario")
+    end
+
+    it "groups matching errors from different home directories" do
+      payload = ->(home) do
+        { "exception" => { "values" => [ { "type" => "Boom", "value" => "x",
+          "stacktrace" => { "frames" => [ { "filename" => "#{home}/app/main.js", "function" => "run", "in_app" => true } ] } } ] } }
+      end
+
+      expect(Errors::Fingerprint.call(payload: payload.call("/Users/mario")))
+        .to eq(Errors::Fingerprint.call(payload: payload.call("/home/luigi")))
     end
   end
 end

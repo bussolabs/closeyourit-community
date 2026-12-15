@@ -112,6 +112,10 @@ RSpec.describe "OTLP log persistence", type: :request do
     log[:body] = { stringValue: "x" * (1024 * 1024) }
     post path, params: payload.to_json, headers: headers
     expect(response).to have_http_status(:ok)
+    entry = project.logs_entries.sole
+    expect(entry.otlp_payload.to_json).to include("[FILTERED:scan_limit]")
+    # Restore a historical row to exercise the independent response limit.
+    entry.update_column(:otlp_payload, entry.otlp_payload.merge("body" => log.fetch(:body)))
     get "/api/v1/log_entries", headers: headers
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.parsed_body.dig("error", "code")).to eq("R422-OTLP-001")

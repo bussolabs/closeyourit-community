@@ -62,6 +62,8 @@ it:
         stalled_epic: "L'epic %{code} è fermo: nessun ticket avanza"
         stalled_epic_line: "%{code}: %{what}, tocca a %{name}"
         stalled_epic_nobody: "nessuno indicato"
+        team_hold_hit: "%{code}: il cliente aspetta, ma la lavorazione tiene fermo il ticket"
+        team_hold_hit_body: "%{name} ha provato a chiudere la revisione e non può: la lavorazione automatica ha ancora in mano il ticket. Sbloccala o concludila tu."
         stalled_epic_waits:
           awaiting_approval: "approvare il piano"
           awaiting_autopilot_approval: "approvare il lavoro consegnato"

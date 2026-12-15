@@ -130,4 +130,25 @@ RSpec.describe Agents::TicketQueues::HoldReason, type: :service do
 
     expect(reason(ticket)).to be_nil
   end
+
+  it "matches the first queue filter and the refined waiting reason without counting offered tickets" do
+    ready_ticket
+    ticket = ready_ticket
+    Ticketing::Question.create!(ticket:, author:, body: "Which way?", blocking: true)
+    create(:ticket_dependency, ticket:, blocker: ready_ticket, created_by: author)
+    waiting = ready_ticket("planner")
+    waiting.agent_workflow.update!(planned_at: Time.current)
+    asking_ticket
+    create(:ticket, :agent_workable, organization:, project:)
+    expected = project.tickets.filter_map { |item| reason(item) }.tally
+    expect(expected.keys).to include(:no_run, :blocking_question, :plan_awaiting_approval, :awaiting_answer)
+    expect(described_class.counts(projects: [ project ])).to eq(expected)
+  end
+
+  it "counts a project-wide test account hold before any ticket-level reason" do
+    project.environments << create(:environment, organization:, code: "staging", label: "Staging")
+    ready_ticket
+    create(:ticket, :agent_workable, organization:, project:)
+    expect(described_class.counts(projects: [ project ])).to eq(test_account: 2)
+  end
 end

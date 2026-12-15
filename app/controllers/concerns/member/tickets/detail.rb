@@ -135,6 +135,10 @@ module Member
         # Su quale scheda vive DAVVERO il racconto del lavoro consegnato (CYRA-557). Nil = da nessuna
         # parte, e il banner della revisione non offre una decisione da prendere alla cieca.
         @review_evidence_tab = review_evidence_tab if @ticket.status.review_gate?
+        # A customer whose review the team still holds reads who is working on it. CYRA-1310
+        @team_holds_review = @ticket.status.review_gate? && !(@ticket.agent_eligibility_blocked? && @ticket.agent_eligibility_source_human?) &&
+                             ::Ticketing::TeamHolds::Guard.held?(@workflow) &&
+                             ::Connections::Membership.customer?(account: Current.account, organization: Current.organization)
         # Log collegati manualmente (Logs::Link, CYRA-163): backlink di sola lettura, stesso cap delle
         # altre liste di log correlati (related_logs in Member::Monitoring::LogEntriesController).
         @linked_log_entries = @ticket.linked_log_entries.recent.limit(50)

@@ -16,6 +16,15 @@ RSpec.describe "Private trace read budgets", type: :request do
     end
     payload = { "resourceSpans" => [ { "scopeSpans" => [ { "spans" => spans } ] } ] }
     expect(Traces::Ingest::Record.call(project:, payload:).rejected).to eq(0)
+    return if name_size <= Ingest::PiiScrubbing::SECRET_SCAN_MAX_BYTES
+
+    # Exercise read limits on historical spans stored before the ingest scan limit.
+    project.trace_spans.each do |span|
+      expect(span.name).to eq("[FILTERED:scan_limit]")
+      expect(span.payload.fetch("name")).to eq("[FILTERED:scan_limit]")
+      name = "x" * name_size
+      span.update_columns(name:, payload: span.payload.merge("name" => name))
+    end
   end
 
   it "rejects a single response above one MiB without truncating the stored span" do

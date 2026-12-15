@@ -69,6 +69,19 @@ module Agents
         nil
       end
 
+      # Evaluate each predicate once per row. SQL NULL also excludes a row in WHERE.
+      def held_ids(ids)
+        decision = Arel::Nodes::Case.new
+        filters.each do |name, filter|
+          scope = filter.call(Ticketing::Ticket.unscoped)
+          next if scope.where_clause.empty?
+
+          condition = Arel::Nodes::Grouping.new(scope.where_clause.ast)
+          decision.when(condition.is_distinct_from(true)).then(name.to_s)
+        end
+        base.where(id: ids).pluck(:id, decision).to_h.compact.transform_values(&:to_sym)
+      end
+
       # The open allowed tickets of the project. The run is a LEFT join so a ticket with none can be named.
       def base
         @project.tickets

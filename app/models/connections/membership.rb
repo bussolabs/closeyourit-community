@@ -37,6 +37,14 @@ module Connections
       where(account_id: account.id, organization_id: organization.id).where.not(role: :customer).exists?
     end
 
+    # Missing membership does not establish a customer relationship.
+    def self.customer?(account:, organization:)
+      return false unless account.is_a?(Accounts::Account) && organization
+      return false if account.god?
+
+      where(account_id: account.id, organization_id: organization.id, role: :customer).exists?
+    end
+
     # Vero se l'account può toccare i secret dell'environment `code`: nessuna restrizione (lista vuota)
     # → sempre; altrimenti solo i code elencati.
     def secret_environment_allowed?(code)

@@ -56,4 +56,36 @@ RSpec.describe "Member ticket review notice", type: :request do
     expect(html.css("[data-test='ticket-review-approve']")).to be_empty
     expect(html.css("[data-test='automation-approve']").size).to eq(1)
   end
+
+  # CYRA-1310 — while the release holds the review, a customer who could edit the ticket reads that the
+  # team is on it instead of an Approve that would be refused. The team keeps the button.
+  describe "while the release holds the review" do
+    let(:customer) { create(:account) }
+
+    before do
+      workflow.update!(triage_started_at: 5.hours.ago, autopilot_completed_at: 2.hours.ago,
+                       candidate_verified_at: 2.hours.ago, autopilot_approved_at: 1.hour.ago)
+      create(:membership, organization:, account: customer, role: :customer)
+      create(:project_membership, project:, account: customer)
+      create(:account_permission, organization:, account: customer, permission_key: "tickets.edit")
+    end
+
+    it "hides Approve from the customer and says the team is working on it" do
+      delete logout_path
+      post login_path, params: { email: customer.email, password: "Secret123!" }
+
+      html = page_html
+
+      expect(html.css("[data-test='ticket-review-approve']")).to be_empty
+      expect(html.at_css("[data-test='ticket-decision-team-holds']").text)
+        .to include(I18n.t("member.tickets.review.team_holds_body"))
+    end
+
+    it "keeps Approve for the team" do
+      html = page_html
+
+      expect(html.at_css("[data-test='ticket-review-approve']")).to be_present
+      expect(html.at_css("[data-test='ticket-decision-team-holds']")).to be_nil
+    end
+  end
 end

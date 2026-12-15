@@ -204,7 +204,8 @@ module Alerting
       release_error_new: 86,
       # CYRA-1257: a scheduled job that ran and failed (subject = Crons::Monitor), through its alerting
       # rule like cron_missed. Value APPENDED (86 is release_error_new).
-      cron_failed: 87
+      cron_failed: 87,
+      ticket_team_hold_hit: 88
     }, prefix: :event
     # Valori APPESI (mai riordinare): queued (4) = email/telegram trattenuta per il digest (cadenza
     # daily/weekly), raccolta e marcata :sent dal job digest (digest_bucket dice a quale ciclo appartiene).

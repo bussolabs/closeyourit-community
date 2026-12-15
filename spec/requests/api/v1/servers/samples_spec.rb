@@ -12,6 +12,42 @@ RSpec.describe "Api::V1::Servers::Samples (ingest agent)", type: :request do
   let(:headers) { { "Authorization" => "Bearer #{secret}", "CONTENT_TYPE" => "application/json" } }
   let(:payload) { JSON.parse(Rails.root.join("spec/fixtures/servers/agent_payload.json").read) }
 
+  it "keeps recognizable secrets out of server queues, storage and diagnostics across replay" do
+    key = "ghp_#{'0' * 32}FAKE"
+    body = payload.deep_dup
+    body["journal"]["entries"].each { |entry| entry["m"] = "failure #{key} at /home/private-user/app.rb:12" }
+    body["journal"]["snapshots"].each_value { |snapshot| snapshot["lines"] = [ key ] }
+    output = StringIO.new
+    logger = ActiveSupport::Logger.new(output)
+    logger.level = Logger::DEBUG
+    Rails.logger.broadcast_to(logger)
+    begin
+      post "/api/v1/servers/samples", params: body.to_json, headers: headers
+      expect(response).to have_http_status(:accepted)
+      queued = enqueued_jobs.find { |item| item[:job] == Servers::IngestJob }
+      expect(queued.to_json).not_to include(key, "private-user")
+      expect(queued.to_json).to include("[FILTERED:github_token]", "~/app.rb:12")
+      allow(Servers::Ingest::Record).to receive(:call).and_raise(ActiveRecord::Deadlocked, "temporary storage failure")
+      Servers::IngestJob.deserialize(queued.deep_dup).perform_now
+      retried = enqueued_jobs.select { |item| item[:job] == Servers::IngestJob }.last
+      expect(retried["executions"]).to eq(1)
+      expect(retried.to_json).not_to include(key, "private-user")
+      expect(retried.to_json).to include("[FILTERED:github_token]")
+      allow(Servers::Ingest::Record).to receive(:call).and_call_original
+      Servers::IngestJob.deserialize(queued.deep_dup).perform_now
+      # Only the deliberate replay repeats the entire job outside the first scan.
+      allow_n_plus_one { Servers::IngestJob.deserialize(queued.deep_dup).perform_now }
+      host = Servers::Host.last
+      expect(host.journal_entries.count).to eq(body["journal"]["entries"].size)
+      stored = [ host.journal_entries.pluck(:message), host.journal_snapshots ].to_json
+      expect(stored).not_to include(key, "private-user")
+      expect(stored).to include("[FILTERED:github_token]")
+      expect(output.string).not_to include(key, "private-user")
+    ensure
+      Rails.logger.stop_broadcasting_to(logger)
+    end
+  end
+
   describe "POST /api/v1/servers/samples" do
     it "bearer valido → 202, auto-registra l'host e accoda l'IngestJob" do
       expect do

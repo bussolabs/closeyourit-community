@@ -67,8 +67,24 @@ RSpec.describe "Api::V1::Metrics (ingest bearer)", type: :request do
   it_behaves_like "private ingest boundary", "metrics", Metrics::IngestJob, Metrics::Ingest::Record, :call_batch do
     let(:privacy_payload) do
       sample("sql" => "SELECT * FROM users WHERE email = '#{privacy_email}' AND token = '#{privacy_token}'",
-             "context" => { "note" => privacy_marker, "nested" => [ privacy_email ] })
+             "context" => { "note" => privacy_marker, "nested" => [ privacy_email, privacy_token ] })
     end
+  end
+
+  it "persists typed secrets only as placeholders after a serialized batch is replayed" do
+    key = "ghp_#{'0' * 32}FAKE"
+    body = [ sample("sql" => "SELECT 1 /* #{key} */", "context" => { "nested" => [ key ] }) ]
+    post "/api/v1/projects/#{project.id}/metrics", params: body.to_json, headers: headers
+    expect(response).to have_http_status(:accepted)
+    queued = enqueued_jobs.find { |item| item[:job] == Metrics::IngestJob }
+    expect(queued.to_json).not_to include(key, "0" * 32)
+    expect(queued.to_json).to include("[FILTERED:github_token]")
+    Metrics::IngestJob.deserialize(queued.deep_dup).perform_now
+    # Only the deliberate replay repeats the entire job outside the first scan.
+    allow_n_plus_one { Metrics::IngestJob.deserialize(queued.deep_dup).perform_now }
+    expect(project.metric_samples.count).to eq(1)
+    expect(project.metric_samples.sole.payload.to_json).not_to include(key, "0" * 32)
+    expect(project.metric_samples.sole.payload.to_json).to include("[FILTERED:github_token]")
   end
 
   it "keeps grouping, duplicates and trace links after queue scrubbing" do

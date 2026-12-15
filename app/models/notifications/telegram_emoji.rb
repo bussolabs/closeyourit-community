@@ -21,6 +21,7 @@ module Notifications
       "ticket_question_answered" => "💬",
       "ticket_review_rejected" => "❌",
       "ticket_epic_stalled" => "⏸️",
+      "ticket_team_hold_hit" => "⏳",
       # chat
       "chat_message" => "💬",
       "chat_mentioned" => "📣",

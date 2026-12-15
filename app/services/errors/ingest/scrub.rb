@@ -8,8 +8,8 @@ module Errors
     class Scrub < ApplicationService
       include ::Ingest::PiiScrubbing
 
-      NATIVE_TOKEN = /\bcyi_[A-Za-z0-9]{40}\b/
-      BEARER = /\bBearer\s+[^\s,;]+/i
+      # Preserve an existing typed placeholder after Bearer.
+      BEARER = /\bBearer\s+(?!\[FILTERED:[a-z0-9_]+\](?![^\s,;]))[^\s,;]+/i
       URL = %r{https?://[^\s<>"']+}i
       TRACE_KEYS = %w[span_id parent_span_id].freeze
 
@@ -33,7 +33,8 @@ module Errors
         when String
           # Parse userinfo before email redaction can destroy URL boundaries.
           text = value.gsub(URL) { |url| safe_url(url) }
-          scrub_message(text).gsub(NATIVE_TOKEN, REDACTED).gsub(BEARER, REDACTED)
+          # The common scrubber handles recognizable values across channels.
+          scrub_message(text).gsub(BEARER, REDACTED)
         else value
         end
       end

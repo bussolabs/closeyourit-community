@@ -5,7 +5,7 @@
 RSpec.shared_examples "private ingest boundary" do |channel, job_class, recorder, record_method, scrubbed_queue = true|
   let(:privacy_scrubbed_queue) { scrubbed_queue }
   let(:privacy_email) { "private-recipient-1210@example.test" }
-  let(:privacy_token) { "private-token-1210" }
+  let(:privacy_token) { "ghp_#{'0' * 32}FAKE" }
   let(:privacy_marker) { "received-content-1210" }
   let(:privacy_path) { "/api/v1/projects/#{project.id}/#{channel}" }
 

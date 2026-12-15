@@ -3,6 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Ticketing::ApproveReview do
+  include ActiveJob::TestHelper
   let(:org) { create(:organization) }
   let(:project) { create(:project, organization: org) }
   let(:in_review) { create(:ticket_status, :in_review, organization: org, position: 2) }
@@ -11,7 +12,9 @@ RSpec.describe Ticketing::ApproveReview do
   let(:actor) { ticket.reporter }
 
   def approve(**overrides)
-    described_class.call(**{ organization: org, ticket: ticket, actor: actor }.merge(overrides))
+    result = described_class.call(**{ organization: org, ticket: ticket, actor: actor }.merge(overrides))
+    perform_enqueued_jobs(only: Ticketing::TeamHolds::NotifyJob)
+    result
   end
 
   it "porta il ticket sul primo status done (Result.ok)" do
@@ -127,6 +130,19 @@ RSpec.describe Ticketing::ApproveReview do
     it "still resolves the ticket where no machine can release it" do
       expect(approve).to be_ok
       expect(ticket.reload.status).to eq(resolved)
+    end
+
+    it "lets a customer resume an interrupted release without sending a hold notice" do
+      configure_closer_pipeline
+      customer = create(:account)
+      create(:membership, account: customer, organization: org, role: :customer)
+
+      expect { expect(approve(actor: customer)).to be_ok }
+        .not_to have_enqueued_job(Ticketing::TeamHolds::NotifyJob)
+
+      expect(ticket.reload.status).to eq(in_review)
+      expect(ticket.agent_workflow.reload.phase).to eq("closer_production_queued")
+      expect(Ticketing::Event.where(ticket:, action: "review_approved")).to be_empty
     end
   end
 
@@ -374,6 +390,97 @@ RSpec.describe Ticketing::ApproveReview do
         expect(ticket.agent_workflow.reload.blocked_at).to be_present
       end
     end
+
+    # CYRA-1310 — a customer can neither take the ticket over nor cancel the run: same refusal, plain words,
+    # and the team hears about it once per hold.
+    describe "when a customer approves" do
+      let(:customer) { create(:account).tap { |account| create(:membership, account:, organization: org, role: :customer) } }
+      let(:assignee) { create(:account).tap { |account| create(:membership, account:, organization: org) } }
+      let(:reviewer) { create(:account).tap { |account| create(:membership, account:, organization: org, role: :admin) } }
+
+      before do
+        ticket.update!(assignee:, reviewer:)
+        create(:project_membership, account: assignee, project:)
+        create(:project_membership, account: reviewer, project:)
+      end
+
+      def notices(account)
+        Alerting::Notification.where(account:, event_type: :ticket_team_hold_hit, via: :in_app)
+      end
+
+      it "allows a customer to approve work already taken over by hand" do
+        ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human,
+                       agent_eligibility_reason: "Handled by the team")
+        expect(approve(actor: customer)).to be_ok
+        expect(ticket.reload.status).to eq(resolved)
+        expect(notices(assignee)).to be_empty
+      end
+
+      it "keeps the refusal and tells the customer the team is on it, with nothing to do" do
+        result = nil
+        expect { result = approve(actor: customer) }.to not_change { ticket.reload.status_id }
+
+        expect(result.error.code).to eq("R409-TICKET-022")
+        expect(result.error.message).to eq(I18n.t("member.tickets.errors.team_holds_ticket"))
+        %w[it en].each do |locale|
+          text = I18n.t("member.tickets.errors.team_holds_ticket", locale:).downcase
+          expect(text).not_to include("carico", "annull", "take", "cancel")
+        end
+      end
+
+      it "notifies the assignee and current administrator once across repeated attempts" do
+        approve(actor: customer)
+        approve(actor: customer)
+
+        expect(notices(assignee).count).to eq(1)
+        expect(notices(reviewer).count).to eq(1)
+        expect(notices(assignee).sole.subject).to eq(ticket)
+        expect(notices(customer)).to be_empty
+      end
+
+      it "notifies again when a new hold starts" do
+        approve(actor: customer)
+        ticket.agent_workflow.update!(autopilot_approved_at: 5.minutes.ago)
+
+        expect { approve(actor: customer) }.to change { notices(assignee).count }.by(1)
+      end
+
+      it "leaves out an assignee who is no longer in the organization" do
+        Connections::Membership.find_by(account: assignee, organization: org).destroy!
+
+        approve(actor: customer)
+
+        expect(notices(assignee)).to be_empty
+        expect(notices(reviewer).count).to eq(1)
+      end
+
+      it "falls back to the organization's owner when nobody on the ticket is in the team" do
+        owner = create(:account).tap { |account| create(:membership, account:, organization: org, role: :owner) }
+        ticket.update!(assignee: nil, reviewer: nil)
+
+        approve(actor: customer)
+
+        expect(notices(owner).count).to eq(1)
+      end
+    end
+
+    it "shows a team member the same message as before and notifies nobody" do
+      member = create(:account).tap { |account| create(:membership, account:, organization: org) }
+
+      result = nil
+      expect { result = approve(actor: member) }
+        .not_to change { Alerting::Notification.where(event_type: :ticket_team_hold_hit).count }
+
+      expect(result.error.message).to eq(I18n.t("member.tickets.errors.closing_run_owns_review"))
+    end
+  end
+
+  it "lets a customer approve a ticket without a run, as before (CYRA-1310)" do
+    ticket
+    customer = create(:account).tap { |account| create(:membership, account:, organization: org, role: :customer) }
+
+    expect(approve(actor: customer)).to be_ok
+    expect(ticket.reload.status).to eq(resolved)
   end
 
   it "un ticket review-gate il cui workflow NON è post-autopilot va a resolved come prima" do

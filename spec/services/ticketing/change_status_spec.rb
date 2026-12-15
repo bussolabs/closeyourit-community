@@ -3,6 +3,7 @@
 require "rails_helper"
 
 RSpec.describe Ticketing::ChangeStatus do
+  include ActiveJob::TestHelper
   let(:org) { create(:organization) }
   let(:project) { create(:project, organization: org) }
   let(:status) { create(:ticket_status, organization: org) }
@@ -308,6 +309,57 @@ RSpec.describe Ticketing::ChangeStatus do
                                     actor: persona)
 
       expect(result.error.code).to eq("R409-TICKET-020")
+    end
+
+    describe "a customer moving a ticket to Done" do
+      let(:done_status) { create(:ticket_status, :done, organization: org) }
+      let(:customer) { create(:account).tap { |a| create(:membership, account: a, organization: org, role: :customer) } }
+      let(:assignee) { create(:account).tap { |a| create(:membership, account: a, organization: org) } }
+
+      def notices(account)
+        Alerting::Notification.where(account:, event_type: :ticket_team_hold_hit, via: :in_app)
+      end
+
+      def move_to_done(actor)
+        result = described_class.call(channel: :web, organization: org, ticket:, status_id: done_status.id, actor:)
+        perform_enqueued_jobs(only: Ticketing::TeamHolds::NotifyJob)
+        result
+      end
+
+      before do
+        in_corso!
+        ticket.update!(assignee: assignee)
+        create(:project_membership, account: assignee, project:)
+      end
+
+      it "explains the team hold while retaining the conflict code and status" do
+        result = move_to_done(customer)
+
+        expect(result.error.code).to eq("R409-TICKET-020")
+        expect(result.error.message).to eq(I18n.t("member.tickets.errors.team_holds_ticket"))
+        expect(ticket.reload.status).to eq(status)
+      end
+
+      it "notifies the team once across retries" do
+        move_to_done(customer)
+        move_to_done(customer)
+
+        expect(notices(assignee).count).to eq(1)
+      end
+
+      it "does not report a review attempt for unrelated status changes" do
+        expect do
+          described_class.call(channel: :web, organization: org, ticket:, status_id: altro.id, actor: customer)
+        end.not_to have_enqueued_job(Ticketing::TeamHolds::NotifyJob)
+      end
+
+      it "keeps the existing message for team members without a notification" do
+        result = nil
+        expect { result = move_to_done(persona) }
+          .not_to change { Alerting::Notification.where(event_type: :ticket_team_hold_hit).count }
+
+        expect(result.error.message).to eq(I18n.t("member.tickets.errors.workflow_owns_status"))
+      end
     end
 
     # `Lease#human?` è vero anche per un account di servizio, cioè per la macchina che passa dal

@@ -13,6 +13,20 @@
     <% end %>
   <% end %>
 
+  <% if @holds.present? %>
+    <section aria-labelledby="queue-holds" class="space-y-2">
+      <h2 id="queue-holds" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100"><%= t(".holds") %></h2>
+      <dl class="divide-y divide-stone-200 dark:divide-zinc-800">
+        <% @holds.sort_by { |reason, count| [-count, reason.to_s] }.each do |reason, count| %>
+          <div class="flex items-baseline justify-between gap-4 py-2 text-sm" data-test="queue-hold" data-reason="<%= reason %>">
+            <dt class="text-gray-700 dark:text-zinc-300"><%= t("member.tickets.agent_eligibility.queue_hold.#{reason}") %></dt>
+            <dd class="font-semibold tabular-nums text-zinc-900 dark:text-zinc-100"><%= count %></dd>
+          </div>
+        <% end %>
+      </dl>
+    </section>
+  <% end %>
+
   <% if !@any_project %>
     <%= render Ui::EmptyStateComponent.new(title: t(".empty"), body: t(".empty_body"), example: t(".empty_example"),
           icon: "chart-column", framed: true, test_id: "automation-numbers-empty") %>

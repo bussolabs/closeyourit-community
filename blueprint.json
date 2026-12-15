@@ -403,10 +403,13 @@
       "level": 3,
       "parent": "ing_flow_cleaning",
       "kind": "step",
-      "summary": "Password, token, email, telefoni, carte e cookie vengono sostituiti da [FILTERED], anche dentro i testi. Lo fa il server anche se l'app l'ha già fatto, e per log, metriche e visite già prima della coda.",
+      "summary": "Password, token, email, telefoni, carte e cookie vengono sostituiti da [FILTERED], anche dentro i testi. Le chiavi riconoscibili dalla forma (GitHub, Slack, Amazon, Google, Anthropic, OpenAI, CloseYourIt, gettoni firmati, chiavi private, password negli indirizzi) diventano un segnaposto col tipo, come [FILTERED:github_token]. Nei percorsi la cartella personale diventa ~. Lo fa il server anche se l'app l'ha già fatto, e per log, metriche, server e visite già prima della coda. Oltre 64 KiB il testo intero viene nascosto; il contratto documenta esempi condivisi e checksum.",
       "files": [
         "app/services/ingest/pii_scrubbing.rb",
-        "app/services/ingest/queue_scrubbing.rb"
+        "app/services/ingest/queue_scrubbing.rb",
+        "app/services/servers/ingest/scrub.rb",
+        "docs/contracts/secret-scrubbing.md",
+        "spec/fixtures/ingest/secret_scrubbing_manifest.json"
       ]
     },
     {
@@ -2909,7 +2912,7 @@
       "level": 3,
       "parent": "srv_flow_push",
       "kind": "step",
-      "summary": "Segna subito l'ora di arrivo, che dice se la macchina è viva, poi mette in coda il lavoro pesante.",
+      "summary": "Segna subito l'ora di arrivo, che dice se la macchina è viva, poi mette in coda il lavoro pesante. Le chiavi riconoscibili e le cartelle personali sono già nascoste; la diagnostica non stampa il contenuto ricevuto.",
       "files": [
         "app/controllers/api/v1/servers/samples_controller.rb",
         "app/jobs/servers/ingest_job.rb"
@@ -3997,9 +4000,12 @@
       "level": 3,
       "parent": "tkt_flow_status",
       "kind": "step",
-      "summary": "Se una macchina sta lavorando il ticket, lo stato non si sposta dai canali automatici. Dal web lo sposta solo la persona che l'ha preso in carico.",
+      "summary": "Se una macchina sta lavorando il ticket, lo stato non si sposta dai canali automatici. Dal web lo sposta solo la persona che l'ha preso in carico. Se la cliente prova a concluderlo mentre il team ci lavora, riceve una spiegazione e il team viene avvisato una volta per fermo.",
       "files": [
-        "app/services/ticketing/change_status.rb"
+        "app/services/ticketing/change_status.rb",
+        "app/services/ticketing/team_holds/guard.rb",
+        "app/services/ticketing/team_holds/notify.rb",
+        "app/jobs/ticketing/team_holds/notify_job.rb"
       ]
     },
     {
@@ -4060,7 +4066,7 @@
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "La firma la mette solo una persona, mai una macchina. Porta il ticket al primo stato concluso, salvo prerequisiti aperti. Se il lavoro l'ha consegnato il pilota automatico, passa ai rilasci. Se il rilascio aspetta una persona prima della produzione, la firma del CTO è il suo via libera. Se una persona ha rifatto il lavoro a mano e ha bloccato le macchine, la firma chiude il ticket e annulla la vecchia lavorazione rimasta aperta.",
+      "summary": "La firma la mette solo una persona, mai una macchina. Porta il ticket al primo stato concluso, salvo prerequisiti aperti. Se il lavoro l'ha consegnato il pilota automatico, passa ai rilasci. Se il rilascio aspetta una persona prima della produzione, la firma del CTO è il suo via libera. Se una persona ha rifatto il lavoro a mano e ha bloccato le macchine, la firma chiude il ticket e annulla la vecchia lavorazione rimasta aperta. Se invece la revisione è ferma e tocca al team, la cliente vede chi sta lavorando al ticket.",
       "files": [
         "app/services/ticketing/approve_review.rb",
         "app/controllers/member/tickets/review/approvals_controller.rb",
@@ -6079,7 +6085,7 @@
       "level": 3,
       "parent": "agt_flow_claim",
       "kind": "step",
-      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola. Un progetto in pausa non assegna ticket, anche se la selezione precede la pausa.",
+      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola. Un progetto in pausa non assegna ticket, anche se la selezione precede la pausa. La pagina Numeri usa gli stessi filtri per contare i ticket in attesa.",
       "files": [
         "app/controllers/api/v1/agents/ticket_queue_next_claims_controller.rb",
         "app/controllers/api/v1/agents/ticket_queues_controller.rb",
@@ -6542,7 +6548,7 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Dove manca il dato compare un trattino.",
+      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
       "files": [
         "app/controllers/member/automation_numbers_controller.rb",
         "app/views/member/automation_numbers/**",

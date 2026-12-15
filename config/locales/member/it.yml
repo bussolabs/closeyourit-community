@@ -1846,6 +1846,8 @@ it:
         # offrire due pulsanti di decisione su cui si può solo tirare a indovinare.
         nothing_title: "Non c'è ancora niente da approvare"
         nothing_body: "Il ticket è in revisione ma nessuno ha ancora raccontato cosa è stato fatto. Quando arriva il resoconto, qui potrai decidere."
+        team_holds_title: "Il team ci sta lavorando"
+        team_holds_body: "Il team sta lavorando a questo ticket: non devi fare nulla."
         approve_confirm: Approvare la revisione? Il ticket passa allo stato di completamento.
         reject: Respingi la revisione
         reject_title: Respingi la revisione
@@ -1882,6 +1884,7 @@ it:
         workflow_owns_status: Lo stato di questo ticket lo decide la lavorazione automatica finché non è conclusa. Per spostarlo a mano prendi in carico il ticket dalla sua pagina; se una macchina ci sta lavorando, annulla prima la lavorazione.
         closing_run_awaits_go_ahead: "La macchina sta ancora provando il rilascio in staging. Poi la produzione aspetta il via libera di una persona: da lì «Accetta» lo dà, e il ticket si risolve quando il rilascio è in piedi in produzione."
         closing_run_owns_review: "La macchina sta ancora rilasciando questo ticket: si risolve da solo quando il rilascio è in piedi in produzione."
+        team_holds_ticket: "Il team sta lavorando a questo ticket: non devi fare nulla. Lo abbiamo avvisato che lo stai aspettando."
         release_not_interrupted: "Questo rilascio non è fermo: non c'è niente da riprendere."
         invalid_milestone: Milestone non valida.
         not_in_review: Il ticket non è in revisione.

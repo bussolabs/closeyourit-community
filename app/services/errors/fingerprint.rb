@@ -62,8 +62,8 @@ module Errors
       values.last
     end
 
-    # Culprit = "modulo/file . funzione" del frame in-app più vicino al crash (frame line-agnostic:
-    # nessun numero di riga → stabile a ogni shift di codice).
+    # Group by the nearest in-app frame without line numbers.
+    # Home paths are normalized so the same crash groups across users.
     def culprit_for(exc)
       frames = exc.dig("stacktrace", "frames")
       return nil unless frames.is_a?(Array) && frames.any?

@@ -29,7 +29,8 @@ module Member
       projects = visible.projects.reorder(:name)
       @any_project = projects.exists?
       projects = projects.where("projects.name ILIKE ?", "%#{::Projects::Project.sanitize_sql_like(search_q)}%") if search_q.present?
-      projects = projects.to_a
+      projects = projects.preload(:github_repository, :organization, :group).to_a
+      @holds = ::Agents::TicketQueues::HoldReason.counts(projects:)
       numbers = ::Agents::Numbers::PerProject.call(project_ids: projects.map(&:id), since: WINDOW.ago)
       rows = projects.map { |project| Row.new(project:, numbers: numbers.fetch(project.id)) }
       @completed = rows.sum { |row| row.numbers.completed }

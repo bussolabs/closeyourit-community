@@ -79,4 +79,43 @@ RSpec.describe "Member::AutomationNumbers", type: :request do
     get member_automation_numbers_path, params: { locale: "en" }
     expect(response).to have_http_status(:ok)
   end
+
+  def holds
+    doc.css("[data-test='queue-hold']").to_h { |row| [ row["data-reason"], row.at_css("dd").text.strip.to_i ] }
+  end
+
+  it "counts each open allowed ticket once, respecting search, visibility and paused projects" do
+    create(:account_permission, account: member, organization: org, permission_key: "agents.view", effect: :allow)
+    create(:project_membership, project: alpha, account: member)
+    paused = create(:project, organization: org, paused: true)
+    allow_n_plus_one do
+      [ alpha, alpha, beta, paused ].each { |project| create(:ticket, :agent_workable, organization: org, project:) }
+      create(:ticket, :agent_blocked, organization: org, project: alpha)
+      done = create(:ticket_status, organization: org, category: :done)
+      create(:ticket, :agent_workable, organization: org, project: alpha, status: done)
+    end
+    sign_in(member)
+    get member_automation_numbers_path
+    expect(holds).to eq("no_machine" => 2)
+    sign_in(owner)
+    get member_automation_numbers_path
+    expect(holds).to eq("no_machine" => 3)
+    owner.update!(locale: "it")
+    get member_automation_numbers_path, params: { q: "Beta" }
+    expect(holds).to eq("no_machine" => 1)
+    expect(doc.at_css("[data-test='queue-hold'] dt").text).to include(I18n.t("member.tickets.agent_eligibility.queue_hold.no_machine", locale: :it))
+    get member_automation_numbers_path, params: { q: "Nothing matches" }
+    expect(holds).to be_empty
+  end
+
+  it "uses queue filters on a served project and ignores a ticket ready to start" do
+    create(:github_repository, project: alpha)
+    account = Accounts::Service::Create.call(organization: org, name: "Host SA", project_ids: [ alpha.id ]).value
+    create(:agent_host, organization: org, service_account: account)
+    create(:ticket, :agent_workable, organization: org, project: alpha)
+    create(:ticket, :agent_workable, organization: org, project: alpha, with_agent_workflow: true)
+    sign_in(owner)
+    get member_automation_numbers_path
+    expect(holds).to eq("no_run" => 1)
+  end
 end

@@ -13,6 +13,9 @@ module Ingest
   # Denylist canonica condivisa con gli SDK: closeyourit-docs/decisions/2026-07-09-pii-scrub-parity.md.
   module PiiScrubbing
     REDACTED = "[FILTERED]"
+    # Never retain an unscanned suffix or a credential split at the scan boundary. CYRA-1142
+    SECRET_SCAN_MAX_BYTES = 64 * 1024
+    SCAN_LIMIT_REDACTED = "[FILTERED:scan_limit]"
 
     # Chiavi il cui valore va redatto (autorità PII backend). La decisione è una sola, #sensitive_name?,
     # e legge due elenchi.
@@ -52,9 +55,7 @@ module Ingest
     # Chiavi il cui valore è l'indirizzo di una pagina: strippane la query (può contenere token/email).
     URL_KEY = /\A(url|uri|href|location|referer|referrer)\z/i
 
-    # Le quattro forme in cui un dato personale finisce dentro un testo libero. Tutte redigono il solo
-    # valore e lasciano in piedi la frase: il testo resta leggibile e un messaggio non diventa mai
-    # vuoto per effetto dello scrub.
+    # Free-text rules preserve the surrounding message.
 
     # 1. "chiave=valore". Il valore si ferma al punto interrogativo oltre che a spazio, & e #:
     # `url=https://x/a?token=SECRET` è una chiave innocua che si porta dietro una query sensibile, e
@@ -65,7 +66,7 @@ module Ingest
     # valore si prende fino a fine RIGA, non fino al primo spazio: uno schema di autenticazione è
     # fatto di due parole e un cookie di più coppie separate da punto e virgola — fermarsi prima
     # lascerebbe in chiaro proprio il segreto.
-    HEADER_IN_TEXT = /\b(#{Regexp.union(SENSITIVE_HEADER_NAMES).source}):([ \t]*)[^\r\n]*/i
+    HEADER_IN_TEXT = /\b(#{Regexp.union(SENSITIVE_HEADER_NAMES).source}):([ \t]*)([^\r\n]*)/i
 
     # 3. Dato strutturato citato dentro il testo (il corpo di una richiesta finito nel log):
     # `"password": "hunter2"`. Qui si riconosce solo la chiave; il valore lo legge #quoted_value_end,
@@ -93,6 +94,40 @@ module Ingest
     # dev'essere alfabetico, così `root@10.0.0.9` resta leggibile: è una macchina, non una persona.
     SYSTEMD_UNIT_SUFFIX = /(?:service|socket|mount|timer|target|device|swap|path|slice|scope|automount)/
     EMAIL_IN_TEXT = /\b[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)*\.(?!#{SYSTEMD_UNIT_SUFFIX}\b)[a-z]{2,24}\b/i
+
+    # 5. Match specific formats. Remove incomplete private key blocks through the end of the string.
+    SECRET_SHAPES = {
+      "private_key" => /-----BEGIN ((?:[A-Z0-9]+ )*)PRIVATE KEY-----.*?(?:-----END \1PRIVATE KEY-----|\z)/m,
+      "github_token" => /\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{22,255})\b/,
+      "slack_token" => /\bxox[abposr]-[A-Za-z0-9][A-Za-z0-9-]{8,}[A-Za-z0-9]/,
+      "slack_webhook" => %r{\bhttps://hooks\.slack\.com/services/[A-Za-z0-9]+/[A-Za-z0-9]+/[A-Za-z0-9]+},
+      "aws_access_key" => /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/,
+      "google_api_key" => /\bAIza[A-Za-z0-9_\-]{35}(?![A-Za-z0-9_\-])/,
+      "anthropic_key" => /\bsk-ant-[A-Za-z0-9_\-]{20,}/,
+      "openai_key" => /\bsk-(?:(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{20,}|[A-Za-z0-9]{32,}\b)/,
+      # CloseYourIt keys may include a type before the random suffix.
+      "closeyourit_token" => /\bcyi_(?:[a-z]{1,2}_)?[A-Za-z0-9]{40}\b/,
+      "jwt" => /\beyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}/
+    }.freeze
+
+    # 6. Scrub URL passwords before email matching to preserve the host.
+    URL_PASSWORD = %r{\b([a-z][a-z0-9+.\-]*://[^\s/:@]*:)[^\s/@]+(?=@)}i
+    URL_PASSWORD_KIND = "url_password"
+
+    # 7. Match home directories at path boundaries, excluding shared folders and web routes.
+    HOME_PATH = %r{(?:(?<=file://)|(?<![\w.~/\-]))/(?:Users|home)/(?!Shared/)[^/\s"'<>:()\[\]{},;]+(?=/)}
+    HOME = "~"
+
+    # Typed placeholders survive subsequent passes.
+    TYPED_PLACEHOLDER = /\A\[FILTERED:[a-z0-9_]+\]\z/
+    # Keep only headers already fully redacted, with an optional authentication scheme.
+    TYPED_HEADER_VALUE = /\A(?:(?i:Bearer|Token|Basic|Bot)[ \t]+)?\[FILTERED:[a-z0-9_]+\][ \t]*\z/
+
+    # A typed label keeps the type available to the viewer.
+    def self.placeholder_for(kind) = "[FILTERED:#{kind}]"
+
+    # Source maps use the same normalized paths as error frames.
+    def self.scrub_home_paths(text) = text.gsub(HOME_PATH, HOME)
 
     # Applica lo scrub a qualsiasi valore: Hash → chiave per chiave, Array → ricorsione, scalari
     # invariati (il testo libero si redige con #scrub_message, che è una scelta del chiamante).
@@ -165,19 +200,33 @@ module Ingest
       url.split("?", 2).first
     end
 
-    # Redige i dati personali dentro un testo libero, nelle quattro forme in cui ci finiscono. L'ordine
-    # conta: l'intestazione si prende tutta la riga, quindi va prima delle forme più strette, che
-    # altrimenti redigerebbero un pezzo solo lasciando in chiaro il resto del valore.
+    # Scan recognizable values first, then whole headers before individual fields.
     def scrub_message(message)
       return message unless message.is_a?(String)
 
-      redacted = message.gsub(HEADER_IN_TEXT) { "#{Regexp.last_match(1)}:#{Regexp.last_match(2)}#{REDACTED}" }
+      redacted = scrub_secrets(message)
+      redacted = redacted.gsub(HEADER_IN_TEXT) do
+        name, space, value = Regexp.last_match.captures
+        TYPED_HEADER_VALUE.match?(value) ? Regexp.last_match(0) : "#{name}:#{space}#{REDACTED}"
+      end
       redacted = scrub_quoted_values(redacted)
       redacted = redacted.gsub(INLINE_ASSIGNMENT) do
-        key = Regexp.last_match(1)
-        sensitive_key?(key) ? "#{key}=#{REDACTED}" : Regexp.last_match(0)
+        key, value = Regexp.last_match.captures
+        sensitive_key?(key) && !TYPED_PLACEHOLDER.match?(value) ? "#{key}=#{REDACTED}" : Regexp.last_match(0)
       end
       redacted.gsub(EMAIL_IN_TEXT, REDACTED)
+    end
+
+    # These rules also apply where the structured field policy differs, including metrics.
+    def scrub_secrets(text)
+      return text unless text.is_a?(String)
+      return SCAN_LIMIT_REDACTED if text.bytesize > SECRET_SCAN_MAX_BYTES
+
+      redacted = SECRET_SHAPES.reduce(text) do |current, (kind, shape)|
+        current.gsub(shape, PiiScrubbing.placeholder_for(kind))
+      end
+      redacted = redacted.gsub(URL_PASSWORD) { "#{Regexp.last_match(1)}#{PiiScrubbing.placeholder_for(URL_PASSWORD_KIND)}" }
+      PiiScrubbing.scrub_home_paths(redacted)
     end
 
     private
@@ -201,10 +250,18 @@ module Ingest
         next unless value_end
 
         quote = %(#{match[1]}")
+        # Preserve the type across repeated filtering.
+        next if typed_quoted_value?(text.byteslice(position, value_end - position), quote)
+
         out << quote << REDACTED << quote
         position = value_end
       end
       out << text.byteslice(position, text.bytesize - position)
+    end
+
+    def typed_quoted_value?(value, quote)
+      value.bytesize > 2 * quote.bytesize && value.start_with?(quote) && value.end_with?(quote) &&
+        TYPED_PLACEHOLDER.match?(value.byteslice(quote.bytesize, value.bytesize - 2 * quote.bytesize))
     end
 
     # Il nome della chiave come lo legge chi decodifica il dato. Una sequenza di escape si decodifica

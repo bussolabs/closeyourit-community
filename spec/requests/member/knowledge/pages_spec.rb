@@ -35,16 +35,19 @@ RSpec.describe "Member::Knowledge::Pages", type: :request do
       expect(page.project_id).to eq(project.id)
     end
 
-    it "un titolo lungo va a capo su due righe invece di essere mozzato, e nessuna scritta dice «KB»" do
+    it "wraps long titles and spells out the knowledge base in visible text" do
       long_title = "LegalBloom — la rinuncia a un importo già fatturato passa da una nota di credito dell'avvocato"
       create(:knowledge_page, organization: org, project: project, title: long_title)
       sign_in(member)
 
       get member_knowledge_pages_path
-      link = Nokogiri::HTML(response.body).at_css("[data-test='knowledge-row'] a")
+      document = Nokogiri::HTML(response.body)
+      link = document.at_css("[data-test='knowledge-row'] a")
+      # An attribute may contain the abbreviation even when no label does.
+      link["data-regression"] = "KB"
       expect(link["class"]).to include("line-clamp-2")
       expect(link["class"]).not_to include("truncate")
-      expect(response.body).not_to match(/\bKB\b/)
+      expect(Capybara.string(document.to_html).find("body").text(:visible)).not_to match(/\bKB\b/)
     end
 
     it "rende i risultati in un turbo-frame col pulsante Cerca e il selettore di modalità (CYRA-417)" do

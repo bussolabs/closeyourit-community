@@ -115,8 +115,14 @@ RSpec.describe Logs::Ingest::Normalize do
   describe "cap sulla dimensione serializzata degli attributes" do
     let(:cap) { Logs::Ingest::Normalize::DATA_MAX_BYTES }
 
-    it "scarta gli attributes oltre il cap e li rimpiazza con un marker (dimensione originale preservata)" do
+    it "discards unscanned text before measuring the persisted attributes" do
       n = normalize("message" => "x", "attributes" => { "blob" => "a" * 200_000 })
+      expect(n.data).to eq("blob" => "[FILTERED:scan_limit]")
+    end
+
+    it "replaces oversized attributes with a marker retaining the serialized size" do
+      attributes = 4.times.to_h { |i| [ "blob#{i}", "a" * 50_000 ] }
+      n = normalize("message" => "x", "attributes" => attributes)
       expect(n.data["_truncated"]).to be(true)
       expect(n.data["_original_bytes"]).to be > cap
       expect(n.data.to_json.bytesize).to be <= cap

@@ -30,7 +30,7 @@ module Metrics
       # Comments are scrubbed, not dropped: query log tags (controller, action) stay part of the
       # signature, so samples keep grouping with the ones stored before the queue scrub.
       def scrub_sql(value)
-        templated = templatize(value.gsub(::Ingest::PiiScrubbing::EMAIL_IN_TEXT, ::Ingest::PiiScrubbing::REDACTED))
+        templated = templatize(scrub_secrets(value).gsub(::Ingest::PiiScrubbing::EMAIL_IN_TEXT, ::Ingest::PiiScrubbing::REDACTED))
         templated.gsub(%r{/\*.*?\*/}m) { |comment| scrub_message(comment) }
                  .gsub(/--[^\r\n]*/) { |comment| scrub_message(comment) }
       end

@@ -61,7 +61,7 @@ RSpec.describe Logs::Otlp::Decode do
     expect(body.to_json).not_to include("private-card")
     values = body.fetch("kvlistValue").fetch("values").to_h { |entry| [ entry["key"], entry["value"] ] }
     expect(values["count"]).to eq("intValue" => "9223372036854775807")
-    expect(Base64.strict_decode64(values["note"]["bytesValue"])).to eq("[FILTERED]")
+    expect(Base64.strict_decode64(values["note"]["bytesValue"])).to eq("[FILTERED:closeyourit_token]")
   end
   it "accepts an empty batch and both severity endpoints while rejecting an undefined severity" do
     expect(described_class.call(payload: export).records).to eq([])

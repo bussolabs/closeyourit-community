@@ -47,6 +47,15 @@ module Ticketing
         )
       end
 
+      # CYRA-1310 — a customer is waiting on a review the team's run still holds.
+      def self.team_hold_hit(ticket:, customer:)
+        new(
+          title: I18n.t("ticketing.notifications.content.team_hold_hit", code: ticket.code),
+          body: I18n.t("ticketing.notifications.content.team_hold_hit_body", name: customer.name),
+          url: Rails.application.routes.url_helpers.member_ticket_path(ticket)
+        )
+      end
+
       # CYRA-1155 — an epic whose children all wait: one line per wait, who acts and on what.
       def self.stalled_epic(stall:)
         lines = stall.waits.map do |wait|

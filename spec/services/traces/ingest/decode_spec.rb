@@ -78,7 +78,7 @@ RSpec.describe Traces::Ingest::Decode do
                            { "key" => "credit_card", "value" => { "stringValue" => "private-card" } } ]
     result = decode(span).spans.sole[:payload]
     expect(result["attributes"].first.dig("value", "stringValue")).to eq("[FILTERED]")
-    expect(Base64.strict_decode64(result["attributes"].last.dig("value", "bytesValue"))).to eq("[FILTERED]")
+    expect(Base64.strict_decode64(result["attributes"].last.dig("value", "bytesValue"))).to eq("[FILTERED:closeyourit_token]")
     expect(decode(span.merge("name" => "invalid\u0000name")).rejected).to eq(1)
     span["attributes"] = [ { "key" => "binary", "value" => { "bytesValue" => Base64.strict_encode64("\xFF".b) } } ]
     expect(decode(span).rejected).to eq(1)

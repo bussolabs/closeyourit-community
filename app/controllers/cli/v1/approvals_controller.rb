@@ -19,6 +19,12 @@ module Cli
                   meta: { total: batch.total, totals: batch.totals, deferred_count: deferrals.size })
       end
 
+      def summary
+        batch = ::Home::Approvals::Queue.call(**scope_args)
+        render_ok({ awaiting: batch.awaiting_viewer, stalled: batch.totals["review_blocked"].to_i,
+                    last_finished: last_finished, generated_at: Time.current.utc.iso8601 })
+      end
+
       def show
         render_ok(ApprovalCardSerializer.new(@card).serializable_hash)
       end
@@ -41,6 +47,16 @@ module Cli
       end
 
       private
+
+      def last_finished
+        workflows = ::Agents::Workflow.where(ticket_id: visible_tickets.operational.select(:id))
+        attempt = ::Agents::Attempt.status_approved.where(organization: Current.organization, workflow: workflows)
+                                  .where.not(finished_at: nil).order(finished_at: :desc, id: :desc).first
+        return unless attempt
+
+        ticket = attempt.workflow.ticket
+        { ticket: { id: ticket.id, code: ticket.code, title: ticket.title }, finished_at: attempt.finished_at.utc.iso8601 }
+      end
 
       def set_card
         @card = ::Home::Approvals::Detail.call(**scope_args, key: card_key)

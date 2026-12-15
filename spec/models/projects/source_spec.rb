@@ -280,7 +280,7 @@ RSpec.describe Projects::Source, type: :model do
 
   describe ".placeholder_code?" do
     it "riconosce i placeholder degli scrubber SDK (case e parentesi insensibili)" do
-      [ "FILTERED", "[FILTERED]", "[Filtered]", "filtered", "REDACTED", "[REDACTED]" ].each do |code|
+      [ "FILTERED", "[FILTERED]", "[Filtered]", "filtered", "REDACTED", "[REDACTED]", "[FILTERED:github_token]" ].each do |code|
         expect(described_class.placeholder_code?(code)).to be(true), "#{code} dovrebbe essere un placeholder"
       end
     end

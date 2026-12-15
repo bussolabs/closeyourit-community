@@ -69,7 +69,11 @@ RSpec.describe "OTLP generic metrics", type: :request do
     metric["name"] = "x" * (1024 * 1024 + 1)
     post path, params: payload.to_json, headers: headers
     expect(response).to have_http_status(:ok)
-    get "/api/v1/measurement_series/#{project.measurement_series.sole.id}", headers: headers
+    series = project.measurement_series.sole
+    expect(series.name).to eq("[FILTERED:scan_limit]")
+    # Restore a historical row to exercise the independent response limit.
+    series.update_column(:name, metric.fetch("name"))
+    get "/api/v1/measurement_series/#{series.id}", headers: headers
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.parsed_body.dig("error", "code")).to eq("R422-OTLP-001")
   end

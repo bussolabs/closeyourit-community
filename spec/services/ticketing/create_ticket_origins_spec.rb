@@ -9,6 +9,7 @@ RSpec.describe "Origins declared by the ticket creation paths" do
     "app/controllers/member/tickets_controller.rb" => %w[form],
     "app/services/ticketing/resolve_duplicate.rb" => %w[form form],
     "app/controllers/cli/v1/tickets_controller.rb" => %w[cli],
+    "app/controllers/cli/v1/submissions_controller.rb" => %w[cli],
     "app/services/telegram/create_ticket_from_message.rb" => %w[telegram],
     "app/services/helpdesk/promote_to_ticket.rb" => %w[helpdesk],
     "app/services/agents/council/settle.rb" => %w[council],

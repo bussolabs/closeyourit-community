@@ -7,6 +7,7 @@ module Cli
     class WhoamiController < Cli::V1::BaseController
       def show
         render_ok({
+          capabilities: [ "outbox.idempotent_submissions" ],
           account: AccountSerializer.new(Current.account).as_json,
           organization: {
             id: Current.organization.id,

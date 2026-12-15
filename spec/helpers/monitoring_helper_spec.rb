@@ -184,6 +184,13 @@ RSpec.describe MonitoringHelper, type: :helper do
       expect(helper.error_scrubbed?("REDACTED")).to be(true)
     end
 
+    # Recognize typed placeholders.
+    it("recognizes a typed placeholder") do
+      expect(helper.error_scrubbed?("[FILTERED:github_token]")).to be(true)
+      expect(helper.error_scrubbed?("FILTERED:aws_access_key")).to be(true)
+      expect(helper.error_scrubbed?("[FILTERED:]")).to be(false)
+    end
+
     it("un valore reale (path, nome) → false") do
       expect(helper.error_scrubbed?("/app/app/views/events/show.html.erb")).to be(false)
       expect(helper.error_scrubbed?("web-1")).to be(false)
@@ -204,6 +211,19 @@ RSpec.describe MonitoringHelper, type: :helper do
     end
 
     it("valore reale → invariato") { expect(helper.error_value("web-1")).to eq("web-1") }
+
+    # Display the type and the privacy hint.
+    it("renders an embedded type and the privacy hint") do
+      html = helper.error_value("push refused: [FILTERED:github_token] invalid")
+      fragment = Nokogiri::HTML.fragment(html)
+      expect(fragment.text).to include("push refused: ", " invalid", "github_token")
+      expect(fragment.at_css("[data-test='scrubbed-value']")["title"]).to eq(I18n.t("member.monitoring.value_scrubbed_title"))
+      expect(html).not_to include("[FILTERED:github_token]")
+      expect(helper.any_scrubbed?([ { "message" => "key [FILTERED:jwt]" } ])).to be(true)
+      expect(helper.error_deep_text({ "k" => "a [FILTERED:jwt] b" })).to eq({ "k" => "a #{I18n.t("member.monitoring.value_scrubbed")} (jwt) b" })
+      expect(helper.error_value("[FILTERED:aws_access_key]")).to include("aws_access_key")
+      expect(helper.error_culprit_text("[FILTERED:jwt]")).to include("jwt")
+    end
   end
 
   describe "#error_culprit (CYRA-379)" do

@@ -137,6 +137,9 @@ module Ticketing
     # in staging only, the yes sends it to production instead of resolving. Nil when neither. CYRA-1285
     def release_in_charge(workflow)
       return if workflow.nil? || taken_over_by_hand?
+      if TeamHolds::Guard.held?(workflow) && TeamHolds::Guard.customer?(ticket: @ticket, actor: @actor)
+        return TeamHolds::Guard.refuse(ticket: @ticket, workflow:, actor: @actor, code: "R409-TICKET-022")
+      end
       return give_go_ahead(workflow) if workflow.closing? && Agents::Workflows::StatusProjection::GO_AHEAD_KINDS.include?(workflow.blocked_kind)
       return closing_run if workflow.closing?
 

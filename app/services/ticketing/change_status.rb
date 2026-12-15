@@ -64,9 +64,9 @@ module Ticketing
         # il rilascio partisse, perché quella parola smettesse di dire a che punto è il lavoro: la coda
         # non pescava più il ticket, la lavorazione restava appesa, e nessuno veniva avvisato.
         #
-        # DENTRO la transazione e prima del guard dipendenze: se rifiuta, rollback e non resta niente —
-        # nessun update, nessun evento in timeline, nessuna notifica.
-        guard = workflow_guard
+        # Refusal rolls back ticket changes. The customer hold notice uses the separate queue so
+        # even an enclosing rollback cannot erase it. CYRA-1310
+        guard = workflow_guard(status)
         raise ActiveRecord::Rollback if guard.err?
 
         # Gate dipendenze DENTRO la transazione (CYRA-81): il guard prende il lock su ticket + blocker e
@@ -122,15 +122,26 @@ module Ticketing
 
     # Sui ticket che nessuna macchina ha mai preso in mano non cambia niente: si spostano come sempre,
     # da ogni parte. Il blocco riguarda solo i lavori davvero in corso.
-    def workflow_guard
+    def workflow_guard(status)
       workflow = @ticket.agent_workflow
-      return Result.ok(@ticket) unless workflow&.work_in_progress?
       return Result.ok(@ticket) if @channel == :workflow
+
+      held = status.category_done? && TeamHolds::Guard.held?(workflow)
+      return Result.ok(@ticket) unless held || workflow&.work_in_progress?
+      return team_holds_ticket(workflow) if status.category_done? && @channel == :web && customer?
       return Result.ok(@ticket) if @channel == :web && human_holder?(workflow)
 
       Result.err(AppError.new(I18n.t("member.tickets.errors.workflow_owns_status"),
                               code: "R409-TICKET-020", status: :conflict))
     end
+
+    # The customer cannot unblock the run: preserve the refusal, explain who acts, notify the team.
+    # CYRA-1310
+    def team_holds_ticket(workflow)
+      TeamHolds::Guard.refuse(ticket: @ticket, workflow:, actor: @actor, code: "R409-TICKET-020")
+    end
+
+    def customer? = TeamHolds::Guard.customer?(ticket: @ticket, actor: @actor)
 
     # Dalla pagina lo sposti tu, a mano, a una condizione: aver preso in carico il ticket. È un clic, e
     # serve a rendere la mossa TUA — visibile a tutti — invece di un ripensamento anonimo.

@@ -6,6 +6,16 @@ RSpec.describe "Ingest queue scrubbing" do
   let(:email) { "customer-1210@example.test" }
   let(:secret) { "private-secret-1210" }
 
+  it "removes entire recognizable SQL credentials before numeric templating" do
+    key = "ghp_#{'0' * 32}FAKE"
+    raw = { "kind" => "slow_query", "sql" => "SELECT 1 /* #{key} */ -- #{key}",
+            "context" => { "nested" => [ "seen #{key}" ] } }
+    cleaned = Metrics::Ingest::Scrub.call(payload: raw)
+    expect(cleaned["sql"]).to eq("SELECT <n> /* [FILTERED:github_token] */ -- [FILTERED:github_token]")
+    expect(cleaned.to_json).not_to include(key, "FAKE")
+    expect(Metrics::Ingest::Scrub.call(payload: cleaned)).to eq(cleaned)
+  end
+
   it "preserves log linkage and normalization while discarding unused fields" do
     trace = SecureRandom.uuid
     raw = { "event_id" => "log-id", "timestamp" => 1_790_000_000_000,

@@ -26,7 +26,11 @@ module Knowledge
       # la coppia `nome = valore` solo fuori dal formato «accessi di test», dove le password ci
       # DEVONO stare (regola A03).
       CREDENTIALS_URL = %r{\b[a-z][a-z0-9+.-]*://[^\s/:@]+:[^\s@]+@}i
-      KNOWN_KEY_PREFIXES = /\b(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|AKIA[A-Z0-9]{12,}|xox[abp]-[A-Za-z0-9-]{8,})\b|-----BEGIN [A-Z ]*PRIVATE KEY-----/
+      # Check partial prefixes too. Keep expressions separate so backreferences remain local.
+      KNOWN_KEY_PREFIXES = [
+        /\b(sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|AKIA[A-Z0-9]{12,}|xox[abp]-[A-Za-z0-9-]{8,})\b|-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+        *::Ingest::PiiScrubbing::SECRET_SHAPES.values
+      ].freeze
       KEY_VALUE = /\b(api[_-]?key|secret|token|password|passwd)\b\s*[:=]\s*["'`]?[^\s"'`]{8,}/i
       PRODUCTION_ENVIRONMENT = /^\s*Ambiente:\s*(production|produzione|prod)\b/i
       ENVIRONMENT_LINE = /^\s*Ambiente:\s*(staging|development|dev|sviluppo|prova|test)\b/i
@@ -110,7 +114,7 @@ module Knowledge
           add(violations, "A01") if text.match?(PRODUCTION_ENVIRONMENT)
           add(violations, "A01_missing") unless text.match?(PRODUCTION_ENVIRONMENT) || text.match?(ENVIRONMENT_LINE)
         else
-          add(violations, "K08_key") if everything.match?(KNOWN_KEY_PREFIXES) || everything.match?(KEY_VALUE)
+          add(violations, "K08_key") if KNOWN_KEY_PREFIXES.any? { |shape| everything.match?(shape) } || everything.match?(KEY_VALUE)
         end
       end
 

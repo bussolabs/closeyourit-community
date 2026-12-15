@@ -56,6 +56,8 @@ en:
         stalled_epic: "Epic %{code} is stalled: no ticket moves"
         stalled_epic_line: "%{code}: %{what}, up to %{name}"
         stalled_epic_nobody: "nobody named"
+        team_hold_hit: "%{code}: the customer is waiting, but the automated run holds the ticket"
+        team_hold_hit_body: "%{name} tried to close the review and cannot: the automated run still holds the ticket. Unblock it or finish it yourself."
         stalled_epic_waits:
           awaiting_approval: "approve the plan"
           awaiting_autopilot_approval: "approve the delivered work"

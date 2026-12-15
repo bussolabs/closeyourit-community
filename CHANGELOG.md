@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [0.284.0] - 2026-12-15
+
+### Security
+
+- Le nuove segnalazioni nascondono chiavi riconoscibili e percorsi personali anche nel testo libero. Oltre 65.536 byte viene oscurata tutta la stringa. Il filtro copre anche i log delle richieste di ingestione (CYRA-1142).
+
+### Added
+
+- In Automazione, la pagina Numeri raggruppa i ticket autorizzati per motivo di attesa. I conteggi seguono la ricerca e i permessi ed escludono i progetti in pausa (CYRA-1391).
+
+- Il widget iPhone può leggere quante decisioni ti aspettano, quanti lavori sono fermi e qual è l’ultimo lavoro approvato. Restano esclusi i progetti in pausa e quelli a cui non hai accesso (CYRA-1434).
+
+- Ticket e commenti scritti senza rete possono essere inviati più volte con lo stesso codice senza creare doppioni. Il server ricontrolla l’accesso anche sui tentativi successivi (CYRA-1433).
+
+- Le app iPhone e Mac possono controllare la versione minima supportata. Il server per ora consente tutte le versioni. Una configurazione errata lascia invariato il controllo precedente (CYRA-1432).
+
+### Fixed
+
+- Se una revisione aspetta il team, chi è cliente vede che non deve intervenire. Un tentativo di approvazione o chiusura avvisa nell’app i responsabili con accesso al progetto, una sola volta per fermo (CYRA-1310).
+
 ## [0.283.1] - 2026-12-15
 
 ### Fixed

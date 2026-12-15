@@ -2,11 +2,7 @@
 
 # Mappa il tipo di evento alerting a icona + tono colore (palette Tailwind nativa) per le notifiche.
 module AlertingHelper
-  # CYRA-480 — UN nome solo per ogni evento. Le regole e le impostazioni personali avevano due cataloghi
-  # sovrapposti con parole diverse per la stessa cosa («Cron mancato» / «Job schedulato mancato», «Uptime up» /
-  # «Uptime ripristinato», «CPU server oltre soglia» / «CPU alta»): chi leggeva le due pagine non poteva sapere
-  # che parlavano dello stesso evento. La fonte unica è Notifications::Catalog, che ha anche le descrizioni —
-  # il miglior glossario del dominio. Il fallback serve solo a un event_type fuori catalogo: non deve mai far esplodere una pagina.
+  # CYRA-480: share catalog labels across alert rules and preferences. Unknown events still need a fallback.
   def alerting_event_label(event_type)
     ::Notifications::Catalog.entry(event_type)&.title ||
       t("member.alerting.event_types.#{event_type}", default: event_type.to_s.humanize)
@@ -36,6 +32,7 @@ module AlertingHelper
     "ticket_question_answered" => { icon: "reply", bg: "bg-sky-50 dark:bg-sky-500/15", fg: "text-sky-700 dark:text-sky-300" },
     "ticket_review_requested" => { icon: "clipboard-check", bg: "bg-indigo-50 dark:bg-indigo-500/15", fg: "text-indigo-600 dark:text-indigo-400" },
     "ticket_epic_stalled" => { icon: "hourglass", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
+    "ticket_team_hold_hit" => { icon: "clock", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
     "metric_threshold" => { icon: "gauge", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
     "log_alert" => { icon: "file-text", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     "uptime_ssl_expiring" => { icon: "lock", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },

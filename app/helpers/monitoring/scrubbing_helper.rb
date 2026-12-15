@@ -11,13 +11,16 @@ module Monitoring
     # Projects::Source::PLACEHOLDER_CODES (bracket/case-insensitive: "[FILTERED]", "FILTERED", "REDACTED").
     SCRUBBED_CODES = %w[filtered redacted].freeze
 
+    # Typed placeholders identify the type without exposing the original value.
+    SCRUBBED_KIND = /:[a-z0-9_]+\z/
+
     # Token oscurato EMBEDDED in una stringa composita (culprit "[FILTERED] in #deserialize", sdk
     # "[FILTERED] 1.0"): i bracket delimitano il solo token, il resto resta leggibile.
-    SCRUBBED_TOKEN = /\[(?:filtered|redacted)\]/i
+    SCRUBBED_TOKEN = /\[(?:filtered|redacted)(?::[a-z0-9_]+)?\]/i
 
     # `true` se il valore È un placeholder di scrubbing (non un dato mancante). Bracket/case-insensitive.
     def error_scrubbed?(value)
-      bare = value.to_s.strip.downcase.delete("[]").strip
+      bare = value.to_s.strip.downcase.delete("[]").strip.sub(SCRUBBED_KIND, "")
       bare.present? && SCRUBBED_CODES.include?(bare)
     end
 
@@ -27,10 +30,12 @@ module Monitoring
     #   - qualsiasi altro valore (o non-stringa) → invariato (escape a carico della view).
     def error_value(value)
       return value unless value.is_a?(String)
-      return error_scrubbed_tag if error_scrubbed?(value)
+      return error_scrubbed_tag(value) if error_scrubbed?(value)
       return value unless value.match?(SCRUBBED_TOKEN)
 
-      safe_join(value.split(SCRUBBED_TOKEN, -1), error_scrubbed_tag)
+      safe_join(value.split(/(#{SCRUBBED_TOKEN.source})/i, -1).map do |part|
+        error_scrubbed?(part) ? error_scrubbed_tag(part) : part
+      end)
     end
 
     # Come #error_value ma sicuro per i valori COMPOSITI (params/context/extra possono annidare Hash/Array):
@@ -48,7 +53,7 @@ module Monitoring
     # per la serializzazione JSON dei valori compositi (testo piano: questi blocchi sono resi raw in mono).
     def error_deep_text(value)
       case value
-      when String then error_scrubbed?(value) ? t("member.monitoring.value_scrubbed") : value.gsub(SCRUBBED_TOKEN, t("member.monitoring.value_scrubbed"))
+      when String then error_culprit_text(value)
       when Array  then value.map { |element| error_deep_text(element) }
       when Hash   then value.transform_values { |v| error_deep_text(v) }
       else value
@@ -66,17 +71,23 @@ module Monitoring
     # un token embedded viene sostituito; il resto resta invariato. Blank → invariato.
     def error_culprit_text(culprit)
       return culprit if culprit.blank?
-      return t("member.monitoring.value_scrubbed") if error_scrubbed?(culprit)
+      return scrubbed_label(culprit) if error_scrubbed?(culprit)
 
-      culprit.gsub(SCRUBBED_TOKEN, t("member.monitoring.value_scrubbed"))
+      culprit.gsub(SCRUBBED_TOKEN) { |token| scrubbed_label(token) }
     end
 
     # Dicitura del valore oscurato: lucchetto + "Nascosto", spiegazione nel title nativo. Muted e corsivo
     # per non confondersi con un dato reale. Il messaggio esteso + link alla config vive in _scrubbed_hint.
-    def error_scrubbed_tag
+    def scrubbed_label(value)
+      kind = value.to_s.downcase.delete("[]").strip[SCRUBBED_KIND]&.delete_prefix(":")
+      label = t("member.monitoring.value_scrubbed")
+      kind ? "#{label} (#{kind})" : label
+    end
+
+    def error_scrubbed_tag(value = nil)
       tag.span(
         safe_join([ render(Ui::IconComponent.new(name: "lock", class: "text-[10px]")),
-                    t("member.monitoring.value_scrubbed") ]),
+                    scrubbed_label(value) ]),
         class: "inline-flex items-center gap-1 italic text-gray-400 dark:text-zinc-500",
         title: t("member.monitoring.value_scrubbed_title"),
         data: { test: "scrubbed-value" }

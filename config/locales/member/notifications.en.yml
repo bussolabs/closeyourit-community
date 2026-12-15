@@ -160,6 +160,9 @@ en:
         ticket_epic_stalled:
           title: Epic stalled
           description: No ticket of an epic moves and all of them wait for someone. It tells you who has to decide and on what.
+        ticket_team_hold_hit:
+          title: Customer waiting
+          description: A customer tries to close the review of one of your tickets, but the automated run still holds it.
         chat_message:
           title: New chat message
           description: A new message is posted in a conversation you take part in.

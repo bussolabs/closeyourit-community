@@ -160,6 +160,9 @@ it:
         ticket_epic_stalled:
           title: Epic fermo
           description: Nessun ticket di un epic avanza e tutti aspettano qualcuno. Ti dice chi deve decidere e su cosa.
+        ticket_team_hold_hit:
+          title: Cliente in attesa
+          description: Un cliente prova a chiudere la revisione di un tuo ticket, ma la lavorazione automatica lo tiene ancora fermo.
         chat_message:
           title: Nuovo messaggio in chat
           description: Viene inviato un nuovo messaggio in una conversazione a cui partecipi.

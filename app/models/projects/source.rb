@@ -15,6 +15,8 @@ module Projects
     # `sdk` e spediscono il nome già redatto (es. "[FILTERED]"). Non è un tool reale → si scarta lato
     # server (guard in `track!`) e non lo si mostra nel presenter Projects::ToolsOverview (dati storici).
     PLACEHOLDER_CODES = %w[filtered redacted].freeze
+    # Keep recognized types consistent with the monitoring helper.
+    PLACEHOLDER_KIND = /:[a-z0-9_]+\z/
 
     belongs_to :project, class_name: "Projects::Project", inverse_of: :sources
     # Cronologia versioni: una riga per ogni versione vista del tool (optin → optout). Popolata da track!.
@@ -131,7 +133,7 @@ module Projects
     # `true` se il code è un valore redatto da uno scrubber SDK (non un tool reale) → da scartare.
     # Parentesi e maiuscole insensibili: "[FILTERED]", "FILTERED", "REDACTED" ricadono tutti qui.
     def self.placeholder_code?(value)
-      bare = value.to_s.strip.downcase.delete("[]").strip
+      bare = value.to_s.strip.downcase.delete("[]").strip.sub(PLACEHOLDER_KIND, "")
       bare.present? && PLACEHOLDER_CODES.include?(bare)
     end
 

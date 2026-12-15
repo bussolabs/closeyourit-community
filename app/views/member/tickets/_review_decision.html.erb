@@ -2,7 +2,13 @@
 <%# A floating notice, not a band: when the automation waits for its plan, the plan card is where the
     decision is taken, so the notice only points there and never offers a second pair of buttons. %>
 <% content_for :floating_notice do %>
-  <% if @review_evidence_tab && @automation_summary&.decision == :plan %>
+  <%# CYRA-1310 — a customer cannot unblock a review the release holds: no Approva, just what is going on. %>
+  <% if @team_holds_review %>
+    <%= render Ui::FloatingNoticeComponent.new(key: "ticket_review:#{@ticket.id}",
+          title: t("member.tickets.review.team_holds_title"), test_id: "ticket-decision-team-holds") do %>
+      <%= t("member.tickets.review.team_holds_body") %>
+    <% end %>
+  <% elsif @review_evidence_tab && @automation_summary&.decision == :plan %>
     <%= render Ui::FloatingNoticeComponent.new(key: "ticket_review:#{@ticket.id}", tone: :success,
           title: t("member.tickets.review.banner_title"), test_id: "ticket-decision-banner") do %>
       <p><%= t("member.tickets.review.plan_first") %></p>

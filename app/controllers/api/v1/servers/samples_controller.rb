@@ -141,7 +141,7 @@ module Api
           return :too_large if data.bytesize > ::Servers::Constants::MAX_PAYLOAD_BYTES
 
           parsed = JSON.parse(data)
-          parsed.is_a?(Hash) ? parsed : nil
+          parsed.is_a?(Hash) ? ::Servers::Ingest::Scrub.call(payload: parsed) : nil
         rescue JSON::ParserError, Zlib::Error
           nil
         end

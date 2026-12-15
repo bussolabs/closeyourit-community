@@ -2,6 +2,8 @@
 
 # --- CLI (token utente, device-flow) — tutto sotto /cli/* (modulo Cli::). Vedi CLAUDE.md. ---
 namespace :cli do
+  get "app/version", to: "app_versions#show"
+
   # Bootstrap device-flow (RFC 8628) — NON autenticato.
   post "device/authorize", to: "device#authorize"
   post "device/token",     to: "device#token"
@@ -14,10 +16,13 @@ namespace :cli do
   # API dati (bearer token utente). Override voluto di rules/rails/api.md (API normalmente /api/v1).
   namespace :v1 do
     get "whoami", to: "whoami#show"
+    put "submissions/comments/:uuid", to: "submissions#comments"
+    put "submissions/tickets/:uuid", to: "submissions#tickets"
 
     # The approvals queue from the terminal (`cyi approvals`, CYRA-1184): same queue and decisions as
     # /member/home/approvals. `:kind/:id` is the card key split on its colon.
     get  "approvals",                    to: "approvals#index"
+    get  "approvals/summary",            to: "approvals#summary"
     get  "approvals/:kind/:id",          to: "approvals#show",   as: :approval
     post "approvals/:kind/:id/decision", to: "approvals#decide", as: :approval_decision
     post "approvals/:kind/:id/deferral", to: "approvals#defer",  as: :approval_deferral

@@ -63,6 +63,16 @@ RSpec.describe Errors::Symbolication::Resolve do
     expect(entry.attributes).to eq(original)
   end
 
+  # CYRA-1142: a desktop app uploads its map under a home-folder path, while the frame arrives with
+  # the same path already scrubbed to `~`. Both sides keep the scrubbed path, so the frame maps.
+  it "maps a frame whose home-folder path was scrubbed on ingest" do
+    home_path = "file:///Users/mario/App.app/Contents/Resources/app/main.js"
+    artifact = upload(generated_file: home_path)
+    scrubbed = Errors::Ingest::Scrub.call(payload: frame.merge("filename" => home_path))
+    expect(artifact.generated_file).to eq("file://~/App.app/Contents/Resources/app/main.js")
+    expect(described_class.call(event: event(frames: [ scrubbed ]))["frames"].first).to include("status" => "mapped", "artifact_id" => artifact.id)
+  end
+
   it "keeps positions without a segment unmapped" do
     upload
     result = described_class.call(event: event(frames: [ frame.merge("lineno" => 100_000) ]))

@@ -36,6 +36,42 @@ RSpec.describe "Api::V1::Events (ingest bearer custom)", type: :request do
 
   def event = { "event_id" => "feedface", "level" => "error", "message" => "ci signal" }
 
+  it "keeps a recognizable key out of staging, retries, stored events and diagnostics" do
+    key = "ghp_#{'0' * 32}FAKE"
+    message = "Failed with #{key}"
+    hidden = "Failed with [FILTERED:github_token]"
+    output = StringIO.new
+    logger = ActiveSupport::Logger.new(output)
+    logger.level = Logger::DEBUG
+    Rails.logger.broadcast_to(logger)
+
+    post "/api/v1/projects/#{project.id}/events",
+         params: event.merge("message" => message, "extra" => { "details" => [ message ] }).to_json, headers: headers
+    expect(response).to have_http_status(:accepted)
+    staged = Errors::IngestPayload.sole
+    expect(staged.payload.fetch("message")).to eq(hidden)
+    expect(staged.payload.dig("extra", "details")).to eq([ hidden ])
+    expect(staged.attributes.to_json).not_to include(key)
+    job = Errors::IngestJob.deserialize(enqueued_jobs.find { |item| item[:job] == Errors::IngestJob })
+    allow(Errors::Ingest::Record).to receive(:call).and_raise(Ingest::EventLock::Busy)
+    job.perform_now
+    retried = enqueued_jobs.select { |item| item[:job] == Errors::IngestJob }.last
+    expect(retried["executions"]).to eq(1)
+    expect(enqueued_jobs.to_json).not_to include(key)
+    expect(staged.reload.payload.fetch("message")).to eq(hidden)
+
+    allow(Errors::Ingest::Record).to receive(:call).and_call_original
+    Errors::IngestJob.deserialize(retried).perform_now
+    stored = project.error_events.sole
+    expect(stored.payload.fetch("message")).to eq(hidden)
+    expect([ stored.attributes, stored.group.attributes ].to_json).not_to include(key)
+    expect(Errors::IngestPayload.exists?(staged.id)).to be(false)
+    expect(output.string).to include("Parameters:", "Retrying")
+    expect(output.string).not_to include(key)
+  ensure
+    Rails.logger.stop_broadcasting_to(logger) if logger
+  end
+
   it "bearer valido + project del token → 202 { data: { id } } e accoda l'IngestJob" do
     expect do
       post "/api/v1/projects/#{project.id}/events", params: event.to_json, headers: headers

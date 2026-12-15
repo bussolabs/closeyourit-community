@@ -348,4 +348,62 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
     expect(response.body).to include("Deferred rollout")
     expect(response.parsed_body.fetch("meta")).to include("total" => 1, "deferred_count" => 1)
   end
+
+  describe "GET /cli/v1/approvals/summary" do
+    def finished(project, at:, status: :approved)
+      ticket = create(:ticket, project:, organization:)
+      workflow = create(:agent_workflow, ticket:)
+      create(:agent_attempt, organization:, workflow:, status:, started_at: at - 5.minutes, finished_at: at)
+      ticket
+    end
+
+    it "requires a valid device session" do
+      get "/cli/v1/approvals/summary"
+      expect(response).to have_http_status(:unauthorized)
+    end
+
+    it "reports zero counts without inventing a delivery" do
+      get "/cli/v1/approvals/summary", headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(data).to include("awaiting" => 0, "stalled" => 0, "last_finished" => nil)
+      expect(Time.iso8601(data.fetch("generated_at"))).to be_within(2.seconds).of(Time.current)
+    end
+
+    it "counts decisions and stopped reviews without returning the cards" do
+      blocked_workflow
+      planned_workflow
+      get "/cli/v1/approvals/summary", headers: headers
+      expect(data).to include("awaiting" => 2, "stalled" => 1)
+      expect(data.keys).to contain_exactly("awaiting", "stalled", "last_finished", "generated_at")
+    end
+
+    it "excludes a decision waiting for someone else to answer" do
+      ticket = blocked_workflow.ticket
+      comment = ticket.comments.create!(body: "Please clarify", author: owner)
+      Ticketing::Event.create!(organization:, ticket:, actor: owner, actor_name: owner.name,
+                               action: Home::Approvals::Decide::ASK_ACTION, data: { "comment_id" => comment.id })
+
+      get "/cli/v1/approvals/summary", headers: headers
+      expect(data).to include("awaiting" => 0, "stalled" => 0)
+    end
+
+    it "only reports the last approved attempt from a visible active project" do
+      member = create(:account)
+      create(:membership, account: member, organization:, role: :member)
+      create(:project_membership, account: member, project:)
+      at = 1.hour.ago
+      ticket = finished(project, at:)
+      finished(project, at: 15.minutes.ago, status: :failed)
+      finished(create(:project, organization:), at: 10.minutes.ago)
+      paused = create(:project, organization:, paused: true)
+      create(:project_membership, account: member, project: paused)
+      finished(paused, at: 5.minutes.ago)
+
+      get "/cli/v1/approvals/summary", headers: { "Authorization" => "Bearer #{token_for(member)}" }
+      expect(data.fetch("last_finished")).to eq(
+        "ticket" => { "id" => ticket.id, "code" => ticket.code, "title" => ticket.title },
+        "finished_at" => at.utc.iso8601
+      )
+    end
+  end
 end

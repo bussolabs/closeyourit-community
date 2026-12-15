@@ -1794,6 +1794,8 @@ en:
         plan_first_link: "Go to the plan"
         nothing_title: "There is nothing to approve yet"
         nothing_body: "The ticket is in review but nobody has told what was done yet. Once the work report arrives, you will decide here."
+        team_holds_title: "The team is working on it"
+        team_holds_body: "The team is working on this ticket: there is nothing you need to do."
         approve_confirm: Approve the review? The ticket moves to the done status.
         reject: Reject review
         reject_title: Reject the review
@@ -1828,6 +1830,7 @@ en:
         workflow_owns_status: The automated run owns this ticket's status until it finishes. To move it by hand, take the ticket over from its page; if a machine is working on it, cancel the run first.
         closing_run_awaits_go_ahead: "The machine is still trying the release on staging. Then production waits for a person's go-ahead: from there «Accept» gives it, and the ticket resolves once the release is up in production."
         closing_run_owns_review: "The machine is still releasing this ticket: it resolves itself once the release is up in production."
+        team_holds_ticket: "The team is working on this ticket: there is nothing you need to do. We let them know you are waiting for it."
         release_not_interrupted: "This release is not on hold: there is nothing to resume."
         invalid_milestone: Invalid milestone.
         not_in_review: The ticket is not in review.

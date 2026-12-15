@@ -38,7 +38,7 @@ RSpec.describe "Filtro dei parametri sensibili nei log" do
     expect(stack.index(Ingest::PrivateRequest)).to be < stack.index(Rails::Rack::Logger)
   end
 
-  %w[logs metrics pageviews replays].each do |channel|
+  %w[events logs metrics pageviews replays web_vitals otlp/traces otlp/logs otlp/metrics].each do |channel|
     it "filters the entire #{channel} body and query without changing parsed input" do
       body = { "arbitrary" => { "nested" => "private-1210@example.test" } }
       env = Rack::MockRequest.env_for("/api/v1/projects/project-id/#{channel}?arbitrary=private-query",
@@ -70,7 +70,7 @@ RSpec.describe "Filtro dei parametri sensibili nei log" do
 
   it "leaves parameter filtering on other endpoints unchanged" do
     filters = Rails.application.config.filter_parameters
-    env = Rack::MockRequest.env_for("/api/v1/projects/project-id/events")
+    env = Rack::MockRequest.env_for("/api/v1/projects/project-id/analytics")
     env["action_dispatch.parameter_filter"] = filters
     app = ->(request_env) { expect(request_env["action_dispatch.parameter_filter"]).to equal(filters) }
     Ingest::PrivateRequest.new(app).call(env)

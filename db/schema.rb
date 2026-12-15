@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_101500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_113000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -4365,6 +4365,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_101500) do
     t.check_constraint "start_line > 0", name: "ticketing_review_notes_start_line_positive"
   end
 
+  create_table "ticketing_submissions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "organization_id", null: false
+    t.uuid "account_id", null: false
+    t.uuid "request_id", null: false
+    t.uuid "resource_id", null: false
+    t.string "fingerprint", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_ticketing_submissions_on_account_id"
+    t.index ["organization_id", "account_id", "request_id"], name: "unique_ticketing_submission", unique: true
+    t.index ["organization_id"], name: "index_ticketing_submissions_on_organization_id"
+  end
+
   create_table "ticketing_subscriptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id", null: false
     t.datetime "created_at", null: false
@@ -5555,6 +5568,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_101500) do
   add_foreign_key "ticketing_review_notes", "accounts", column: "author_id", on_delete: :cascade
   add_foreign_key "ticketing_review_notes", "ticketing_events", column: "sent_event_id", on_delete: :nullify
   add_foreign_key "ticketing_review_notes", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
+  add_foreign_key "ticketing_submissions", "accounts", on_delete: :cascade
+  add_foreign_key "ticketing_submissions", "organizations", on_delete: :cascade
   add_foreign_key "ticketing_subscriptions", "accounts", on_delete: :cascade
   add_foreign_key "ticketing_subscriptions", "organizations", on_delete: :cascade
   add_foreign_key "ticketing_subscriptions", "ticketing_tickets", column: "ticket_id", on_delete: :cascade

@@ -5,6 +5,7 @@ en:
     automation_numbers:
       index:
         title: Numbers
+        holds: Why allowed tickets are unavailable right now
         subtitle: How the automatic round is doing, per project, over the last 30 days.
         stat_completed:
           one: ticket closed
