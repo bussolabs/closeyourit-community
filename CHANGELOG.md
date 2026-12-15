@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.282.1] - 2026-12-14
+
+### Fixed
+
+- **Consegne respinte**: in [Approvazioni](/member/home/approvals) ogni nuova consegna compare una sola volta e quelle respinte non chiedono un’altra decisione. Le correzioni richieste rimaste ferme ripartono se la cronologia le conferma. Le sospensioni restano attive.
+
 ## [0.282.0] - 2026-12-14
 
 ### Added

@@ -79,6 +79,8 @@ module Ticketing
       event = nil
       guard = Result.ok(@ticket)
       ApplicationRecord.transaction do
+        return stale_delivery if autopilot_pending && !current_delivery?(workflow)
+
         # Gate dipendenze col target RISOLTO (CYRA-81): approvare porta il ticket a done (gated), quindi
         # un blocker riaperto lo trattiene in review. Ricontrollo sotto lock nella stessa transazione:
         # su blocco → rollback, nessuna mutazione e (fuori) nessun NotifyJob né broadcast.
@@ -105,6 +107,18 @@ module Ticketing
     end
 
     private
+
+    def current_delivery?(workflow)
+      expected = workflow.review_candidate_id
+      @ticket.lock!
+      workflow.lock!
+      @ticket.status&.review_gate? && !concluded_ticket? && workflow.review_candidate_id == expected &&
+        workflow.phase == Agents::Workflows::RejectedDelivery::PHASE && !Agents::Workflows::RejectedDelivery.rejected?(workflow)
+    end
+
+    def stale_delivery
+      Result.err(AppError.new(I18n.t("member.tickets.errors.not_in_review"), code: "R422-TICKET-006"))
+    end
 
     # The autopilot delivery goes on to the closers when the organization has them. Nil when it does not apply.
     def advance_to_closers(workflow, autopilot_pending)

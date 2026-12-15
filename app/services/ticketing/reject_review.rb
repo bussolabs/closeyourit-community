@@ -67,22 +67,40 @@ module Ticketing
       approved = approved_workflow if @mode == :rework
       return rework_approved_work(approved, target) if approved
 
+      reject_pending_work(target)
+    end
+
+    private
+
+    def reject_pending_work(target)
       from_status = @ticket.status
       event = nil
+      workflow = @ticket.agent_workflow
+      expected = workflow&.review_candidate_id
       ApplicationRecord.transaction do
+        @ticket.lock!
+        workflow&.lock!
+        return concluded_ticket if concluded_ticket?
+        return not_in_review unless @ticket.status&.review_gate?
+        return work_moved if workflow&.review_candidate_id != expected || already_rejected?(workflow)
+
+        delivery = Agents::Workflows::RejectedDelivery.snapshot(workflow)
         @ticket.update!(status: target)
-        requeued = requeue_agent_phase! if @mode == :rework
+        requeued = requeue_agent_phase!(workflow) if @mode == :rework
         event = RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
                                     action: "review_rejected",
                                     data: { status: { from: from_status.label, to: target.label },
-                                            reason: @reason, mode: @mode.to_s })
+                                            reason: @reason, mode: @mode.to_s, **delivery })
         # CYRA-1135 — the notes leave with this rejection. A hold sends nothing to a machine: its notes wait.
         ReviewNote.mark_sent!(ticket: @ticket, event:) if requeued
       end
       after_rejection(event)
     end
 
-    private
+    def already_rejected?(workflow)
+      workflow&.candidate_verified_at? && workflow.phase == Agents::Workflows::RejectedDelivery::PHASE &&
+        Agents::Workflows::RejectedDelivery.rejected?(workflow)
+    end
 
     # Post-commit: notifiche (ping assignee + watcher), motivo pubblicato, board realtime.
     def after_rejection(event)
@@ -125,6 +143,7 @@ module Ticketing
         error = changed_meanwhile(workflow)
         raise ActiveRecord::Rollback if error
 
+        delivery = Agents::Workflows::RejectedDelivery.snapshot(workflow)
         landed_at = (workflow.closer_staging_verified_at || now) if workflow.closer_staging_completed_at?
         workflow.update!(**Agents::Workflow.approved_work_rework(now))
         unless rewind.release_numbers!(landed_at)
@@ -137,7 +156,7 @@ module Ticketing
         event = RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
                                     action: "review_rejected",
                                     data: { status: { from: from_status.label, to: target.label },
-                                            reason: @reason, mode: @mode.to_s, approval_withdrawn: true })
+                                            reason: @reason, mode: @mode.to_s, approval_withdrawn: true, **delivery })
         ReviewNote.mark_sent!(ticket: @ticket, event:)
       end
       return error if error
@@ -201,8 +220,7 @@ module Ticketing
     # con il conteggio già a uno concederebbe un solo tentativo invece dei due dichiarati. È la stessa
     # scrittura che fa Agents::Workflows::Unblock, e sta nella stessa transazione del cambio di stato:
     # o vale tutto, o niente. Vero quando la fase è davvero tornata in coda (CYRA-1135: le note partono solo allora).
-    def requeue_agent_phase!
-      workflow = @ticket.agent_workflow
+    def requeue_agent_phase!(workflow)
       return false if workflow.nil? || workflow.terminal?
 
       phase = Agents::Workflow::PHASE_START_COLUMNS.keys.reverse.find do |candidate|
@@ -213,7 +231,6 @@ module Ticketing
 
       workflow.update!(**Agents::Workflow.cleared_block)
       workflow.send_phase_back_to_work!(phase)
-      true
     end
 
     # Destinazione risolta per semantica (category), MAI per code hardcoded: gli status sono

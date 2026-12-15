@@ -15,8 +15,10 @@ module Home
                   .transform_values { |pairs| pairs.map(&:last).compact }
         @tickets = review_tickets(visible_tickets, ids.fetch("review", []))
         @workflows = open_workflows(visible_tickets, ids.fetch("agent_plan", []))
-        workflow_ids = @workflows.keys + @tickets.values.filter_map { |ticket| ticket.agent_workflow&.id }
-        load_workflow_facts(workflow_ids)
+        workflows = @workflows.values + @tickets.values.filter_map(&:agent_workflow)
+        load_workflow_facts(workflows.map(&:id))
+        # CYRA-1422 — the deliveries a person already rejected, one query for the whole selection.
+        @rejected = Agents::Workflows::RejectedDelivery.rejected_ids(workflows)
         @account = account
         @organization = organization
         @resolver = Authorization::Resolver.new(account: account, organization: organization)
@@ -30,6 +32,7 @@ module Home
       def delivery_attempt(workflow) = @deliveries[workflow.id]
       def latest_plan(workflow) = @plans[workflow.id]
       def last_review_failure(workflow) = @review_failures[workflow.id]
+      def rejected?(workflow) = @rejected.include?(workflow.id)
 
       def role
         return @role if defined?(@role)

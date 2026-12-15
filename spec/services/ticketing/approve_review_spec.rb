@@ -48,6 +48,20 @@ RSpec.describe Ticketing::ApproveReview do
   end
 
   describe "guard" do
+    it "refuses the same rejected delivery after a status-only return to review" do
+      workflow = ticket.agent_workflow
+      candidate = create(:agent_delivery_candidate, :verified_passing, workflow:, organization: org)
+      workflow.update!(autopilot_completed_at: Time.current, review_candidate: candidate, candidate_verified_at: candidate.verified_at)
+      create(:ticket_status, :in_progress, organization: org)
+      expect(Ticketing::RejectReview.call(organization: org, ticket:, actor:, reason: "Missing test", mode: :hold)).to be_ok
+      ticket.update!(status: in_review)
+
+      expect(approve.error.code).to eq("R422-TICKET-006")
+      expect(ticket.reload.status).to eq(in_review)
+      expect(workflow.reload.autopilot_approved_at).to be_nil
+      expect(ticket.events.where(action: "review_approved")).to be_empty
+    end
+
     it "ticket non in review → err R422-TICKET-006, nessuna mutazione" do
       working = create(:ticket_status, :in_progress, organization: org)
       ticket.update!(status: working)

@@ -2718,6 +2718,7 @@ en:
         workflow_resumed: "The ticket was allowed to the agents again: the work that was set aside starts over from triage, with fresh attempts"
         workflow_resumed_automatically: "The ticket changed and the supporter allowed it to the agents again: the work that was set aside starts over from triage, with fresh attempts"
         workflow_unblocked: "A person restarted the stopped work: it picks up from the phase where it stopped"
+        review_rework_recovered: "The system sent the stalled correction request back to the agent"
         agent_safety_stopped: "Work stopped for safety: an agent tried to skip the checks or to touch production. It resumes only when a person releases it: the reason is in the Automation tab."
         delivery_scope_stopped: "The delivered work waits for a person: the changes touch %{files}"
         delivery_scope_would_stop: "Check in dry run: this delivery would have stopped, because the changes touch %{files}"

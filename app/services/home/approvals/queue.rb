@@ -272,12 +272,19 @@ module Home
         # CYRA-1066 — a ticket whose approved run is still closing is not a review to decide: the
         # closers resolve it once production is up, and Approve here would resolve it first.
         base = base.where.not(id: ::Agents::Workflow.closing.select(:ticket_id))
+        # CYRA-1422 — a delivery a person already rejected does not ask for a second decision, under
+        # either key: the same rule as the workflow rows and as Detail#review_card.
+        base = base.where.not(id: ::Agents::Workflows::RejectedDelivery.awaiting_ticket_ids)
         # Perimetro pieno per le scelte, poi il filtro progetto; una review non porta il nome di una
         # macchina, quindi col filtro agente acceso la famiglia esce intera. CYRA-790
         project_ids = base.distinct.pluck(:project_id)
         return EMPTY_SOURCE.merge(project_ids: project_ids) if agent_filter
 
         base = base.where(project_id: project_filter.id) if project_filter
+        # CYRA-1422 — a reviewer who also decides the automated work met the same delivery twice: here
+        # and as the workflow's row. The workflow's row stays (it names the agent and the plan); this one
+        # leaves before the count and the limit, so neither the chips nor the total count it twice.
+        base = base.where.not(id: delivery_ticket_ids)
         # Ordine ASC (più in review da tempo = più urgenti in cima): coerente col merge FIFO e con le
         # altre sorgenti — pre-tagliare i più recenti nasconderebbe i ticket fermi da più tempo.
         rows = base.order(:updated_at).limit(@limit).includes(:project, :status)
@@ -375,6 +382,13 @@ module Home
 
       def in_queue(gated) = gated.reject { |_, _, state| state == RETRYING_STATE }
 
+      # CYRA-1422 — the tickets whose delivery this account already meets as a workflow row, on the same
+      # perimeter the review rows are read on (the project filter; the agent filter empties them anyway).
+      def delivery_ticket_ids
+        gated_agent_workflows(project: project_filter, agent: nil)
+          .filter_map { |workflow, phase, *| workflow.ticket_id if phase == ::Agents::Workflows::RejectedDelivery::PHASE }
+      end
+
       # Il contorno delle sole righe che finiscono in pagina. Precaricato QUI e non con i candidati,
       # che servono anche a comporre i menu: tirarsi dietro quattro associazioni per righe che
       # nessuno mostrerà era il motivo per cui esisteva un tetto stretto. CYRA-790
@@ -403,12 +417,17 @@ module Home
         # CYRA-317 — le fasi con un tentativo ancora in volo, precaricate come le respinte: servono a
         # dire, senza una query per riga, se una lavorazione respinta è ferma o sta già riprovando.
         open = open_phases_by_workflow(candidates.map(&:id))
+        # CYRA-1422 — the deliveries a person already rejected, one query for the whole perimeter.
+        rejected = ::Agents::Workflows::RejectedDelivery.rejected_ids(candidates)
         # Fase e stato si risolvono UNA volta per workflow e viaggiano accanto al suo: la fase decide
         # cosa si può fare (le azioni, il titolo), lo stato dove finisce la riga (coda o elenco
         # separato) e sotto quale conteggio.
         candidates.filter_map do |workflow|
           phase = resolved_phase(workflow, failed[workflow.id])
           next unless HUMAN_GATED_PHASES.include?(phase)
+          # CYRA-1422 — rejected by a person: no second decision on the same revision. The workflow keeps
+          # its phase and its hold; a newer delivery carries a later check and comes back once.
+          next if phase == ::Agents::Workflows::RejectedDelivery::PHASE && rejected.include?(workflow.id)
           # Il raffinamento dell'attribuzione gira sull'intero perimetro, non su un suo taglio: una
           # macchina che ha sfiorato molte lavorazioni poi passate ad altri nascondeva l'unica che è
           # davvero sua. CYRA-790

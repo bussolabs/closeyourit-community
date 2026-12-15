@@ -42,7 +42,7 @@ module Ticketing
       agent_work_paused agent_work_resumed agent_work_stopped
       workflow_supporter_retried agent_safety_stopped release_resumed
       workflow_restarted_other_engine workflow_set_aside workflow_resumed workflow_resumed_automatically
-      workflow_unblocked
+      workflow_unblocked review_rework_recovered
       delivery_scope_stopped delivery_scope_would_stop delivery_scope_outside_plan
       delivery_scope_tests_removed delivery_evidence_stopped delivery_evidence_would_stop
       delivery_checks_stopped delivery_checks_would_stop

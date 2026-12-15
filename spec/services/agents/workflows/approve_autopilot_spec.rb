@@ -18,6 +18,12 @@ RSpec.describe Agents::Workflows::ApproveAutopilot do
                      candidate_verified_at: 1.minute.ago)
   end
 
+  it "refuses an approval when a rejection arrived after the card was loaded" do
+    Ticketing::Event.create!(organization:, ticket:, action: "review_rejected", data: { mode: "hold" })
+    expect(described_class.call(workflow:, actor:)).to be_err
+    expect(workflow.reload.autopilot_approved_at).to be_nil
+  end
+
   it "timbra l'approvazione e sposta il ticket su in_progress non-gate (phase closer_staging_queued)" do
     result = described_class.call(workflow:, actor:)
 

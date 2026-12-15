@@ -84,6 +84,56 @@ RSpec.describe Ticketing::RejectReview do
                        autopilot_started_at: now, autopilot_completed_at: now)
     end
 
+    %i[hold rework].each do |mode|
+      it "records the verified delivery before #{mode}" do
+        candidate = create(:agent_delivery_candidate, :verified_passing, workflow:, organization: org)
+        workflow.update!(review_candidate: candidate, candidate_verified_at: candidate.verified_at)
+        expect(reject(mode:)).to be_ok
+        event = Ticketing::Event.find_by!(ticket:, action: "review_rejected")
+        expect(event.data["delivery"]).to eq("candidate_id" => candidate.id, "head_sha" => candidate.head_sha,
+                                             "attempt_id" => candidate.attempt_id)
+      end
+    end
+
+    it "rejects a stale ticket that was closed before locking" do
+      ticket.status
+      Ticketing::Ticket.find(ticket.id).update!(status: create(:ticket_status, :done, organization: org))
+      expect(reject.error.code).to eq("R409-WORKFLOW-013")
+      expect(ticket.events.where(action: "review_rejected")).to be_empty
+    end
+
+    it "rejects a stale ticket that left review before locking" do
+      ticket.status
+      Ticketing::Ticket.find(ticket.id).update!(status: in_progress)
+      expect(reject.error.code).to eq("R422-TICKET-006")
+      expect(ticket.events.where(action: "review_rejected")).to be_empty
+    end
+
+    it "leaves a delivery replaced before locking untouched" do
+      candidate = create(:agent_delivery_candidate, :verified_passing, workflow:, organization: org)
+      Agents::Workflow.find(workflow.id).update!(review_candidate: candidate, candidate_verified_at: candidate.verified_at)
+      expect(reject(mode: :rework).error.code).to eq("R409-WORKFLOW-021")
+      expect(workflow.reload.review_candidate).to eq(candidate)
+      expect(ticket.events.where(action: "review_rejected")).to be_empty
+    end
+
+    it "keeps the original hold after a status-only return to review" do
+      candidate = create(:agent_delivery_candidate, :verified_passing, workflow:, organization: org)
+      workflow.update!(review_candidate: candidate, candidate_verified_at: candidate.verified_at)
+      expect(reject(mode: :hold)).to be_ok
+      ticket.update!(status: in_review)
+      expect(reject(mode: :rework).error.code).to eq("R409-WORKFLOW-021")
+      expect(ticket.events.where(action: "review_rejected").sole.data["mode"]).to eq("hold")
+      expect(workflow.reload.review_candidate).to eq(candidate)
+    end
+
+    it "keeps notes unsent when the phase did not restart" do
+      note = create(:ticket_review_note, ticket:)
+      expect(workflow).to receive(:send_phase_back_to_work!).with("autopilot").and_return(false)
+      expect(reject(mode: :rework)).to be_ok
+      expect(note.reload).not_to be_sent
+    end
+
     it "rework: la fase torna in coda" do
       expect(workflow.ready_execution_phase).to be_nil
 

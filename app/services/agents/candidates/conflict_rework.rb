@@ -11,12 +11,6 @@ module Agents
     class ConflictRework < ApplicationService
       SOURCE = "candidate_check"
 
-      # A person who looked at this delivery and said no keeps the last word: nothing moves it by itself.
-      def self.held_by_person?(workflow)
-        Ticketing::Event.where(ticket_id: workflow.ticket_id, action: "review_rejected")
-                        .exists?([ "created_at >= ?", workflow.candidate_verified_at ])
-      end
-
       # `round_used:` lets the caller say what the workflow mark cannot: the mark is cleared at every delivery,
       # so a delivery born from a resolution round looks like a fresh one.
       def initialize(workflow:, candidate:, now: Time.current, round_used: nil, detail: nil)

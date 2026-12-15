@@ -72,8 +72,13 @@ module Home
       # è mia" — ed è esattamente ciò che si vuole (anti-BOLA).
       # One read per family for the whole selection, not one per key. CYRA-1048
       def resolve_all
-        Detail.call_many(account: @account, organization: @organization, visible_projects: @visible_projects,
-                         visible_tickets: @visible_tickets, keys: @keys)
+        cards = Detail.call_many(account: @account, organization: @organization, visible_projects: @visible_projects,
+                                 visible_tickets: @visible_tickets, keys: @keys)
+        # A saved selection can still contain both keys for one decision. CYRA-1422
+        deliveries = cards.values.compact.filter_map do |card|
+          card.ticket.id if card.phase == Agents::Workflows::RejectedDelivery::PHASE && card.bulk_approvable?
+        end.to_set
+        cards.reject { |_, card| card&.kind == "review" && deliveries.include?(card.ticket.id) }
       end
 
       # Best-effort vuol dire anche questo: un service di dominio che SOLLEVA conta come una card

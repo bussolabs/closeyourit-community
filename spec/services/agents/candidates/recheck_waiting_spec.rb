@@ -67,6 +67,85 @@ RSpec.describe Agents::Candidates::RecheckWaiting do
                                                blocked_at: nil)
   end
 
+  describe "a stranded rework request" do
+    let!(:note) { create(:ticket_review_note, ticket:) }
+    let!(:event) do
+      ticket.update!(status: in_progress)
+      Ticketing::Event.create!(organization:, ticket:, action: "review_rejected", data: { mode: "rework" })
+    end
+
+    it "recovers once even during the GitHub cooldown, without approving" do
+      memory_store.write("agents:candidates:recheck:#{candidate.id}", true)
+      expect(Agents::Workflows::AutoApprove).not_to receive(:call)
+      restarts = ticket.events.where(action: "review_rework_recovered")
+      expect { described_class.call }.to change(restarts, :count).by(1)
+      expect { described_class.call }.not_to change(restarts, :count)
+      expect(restarts.sole).to have_attributes(actor_name: "CloseYourIt", actor_id: nil,
+                                               data: include("rejection_id" => event.id, "candidate_id" => candidate.id))
+      expect(workflow.reload).to have_attributes(autopilot_started_at: nil, autopilot_completed_at: nil,
+                                                 candidate_verified_at: nil, review_candidate_id: nil, autopilot_approved_at: nil)
+      expect(note.reload.sent_event).to eq(event)
+    end
+
+    it "rotates through bounded batches even when the first request stays unresolved" do
+      stub_const("Agents::Candidates::RecheckWaiting::BATCH", 1)
+      other = create(:ticket, organization:, project:, status: in_progress, with_agent_workflow: true)
+      flow = other.agent_workflow
+      delivery = create(:agent_delivery_candidate, :verified_passing, organization:, workflow: flow)
+      flow.update!(autopilot_started_at: 1.day.ago, autopilot_completed_at: 1.day.ago,
+                   review_candidate: delivery, candidate_verified_at: delivery.verified_at)
+      Ticketing::Event.create!(organization:, ticket: other, action: "review_rejected", data: { mode: "rework" })
+      seen = []
+      allow(Agents::Candidates::RecoverRework).to receive(:call) { |workflow:| seen << workflow.id }
+
+      described_class.call
+      expect(seen.size).to eq(1)
+      described_class.call
+      expect(seen).to match_array([ workflow.id, flow.id ])
+    end
+
+    it "does not recover a later delivery that appeared before locking" do
+      replacement = create(:agent_delivery_candidate, :verified_passing, workflow:, organization:, number: candidate.number)
+      allow(Agents::Candidates::RecoverRework).to receive(:call).and_wrap_original do |original, **args|
+        workflow.update!(review_candidate: nil, candidate_verified_at: nil)
+        workflow.update!(review_candidate: replacement, candidate_verified_at: replacement.verified_at)
+        original.call(**args)
+      end
+      expect(Agents::Workflows::AutoApprove).not_to receive(:call)
+      described_class.call
+      expect(workflow.reload.review_candidate).to eq(replacement)
+      expect(note.reload).not_to be_sent
+    end
+
+    it "keeps a later hold even if an earlier event requested rework" do
+      Ticketing::Event.create!(organization:, ticket:, action: "review_rejected", data: { mode: "hold" })
+      expect(Agents::Candidates::RecoverRework).to receive(:call).once.and_call_original
+      2.times { described_class.call }
+      expect(ticket.events.where(action: "review_rework_recovered")).to be_empty
+      expect(workflow.reload.review_candidate).to eq(candidate)
+      expect(note.reload).not_to be_sent
+    end
+
+    it "does not infer rework when the legacy rejection and workflow verification coincide" do
+      workflow.update!(candidate_verified_at: event.created_at)
+      expect(Agents::Workflows::AutoApprove).not_to receive(:call)
+      described_class.call
+      expect(workflow.reload.review_candidate).to eq(candidate)
+      expect(note.reload).not_to be_sent
+    end
+
+    %i[completed_at cancelled_at blocked_at].each do |column|
+      it "preserves #{column}" do
+        block = column == :blocked_at ? { blocked_kind: "held_by_person", blocked_phase: "autopilot", blocked_reason: "Hold" } : {}
+        workflow.update!(column => Time.current, **block)
+        snapshot = workflow.reload.attributes
+        described_class.call
+        expect(workflow.reload.attributes).to eq(snapshot)
+        expect(note.reload).not_to be_sent
+      end
+    end
+  end
+
   it "asks the automatic yes again for a delivery that merges" do
     described_class.call(client: client(mergeable: "MERGEABLE"))
 

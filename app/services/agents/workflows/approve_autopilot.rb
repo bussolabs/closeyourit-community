@@ -35,9 +35,11 @@ module Agents
         return observed if observed.is_a?(Result)
 
         ApplicationRecord.transaction do
+          ticket = @workflow.ticket
+          ticket.lock!
           @workflow.lock!
-          @workflow.ticket.lock!
           return stale unless @workflow.phase == "awaiting_autopilot_approval"
+          return stale if RejectedDelivery.rejected?(@workflow)
           # Sotto lock si ricontrolla che il verbale sia ancora QUELLO: fra la lettura di sopra e qui
           # un altro giro di verifica può averlo sostituito, e allora il confronto appena fatto
           # riguarda una cosa che non è più quella su cui si sta decidendo.

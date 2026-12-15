@@ -86,6 +86,7 @@ module Ticketing
       "workflow_resumed_automatically" => "rotate-cw",
       # A person pressed retry on a stopped run.
       "workflow_unblocked" => "rotate-cw",
+      "review_rework_recovered" => "rotate-cw",
       # The check on the files a delivery really changed (CYRA-1291).
       "delivery_scope_stopped" => "file-warning",
       "delivery_scope_would_stop" => "flask-conical",

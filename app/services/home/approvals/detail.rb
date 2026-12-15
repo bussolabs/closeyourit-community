@@ -123,6 +123,7 @@ module Home
 
         phase = Agents::Workflows::PhaseResolver.phase(workflow, preloaded.failed_phases(workflow))
         return nil unless Queue::HUMAN_GATED_PHASES.include?(phase)
+        return nil if rejected_delivery?(workflow, phase) # CYRA-1422
 
         ticket = workflow.ticket
         return nil if ticket.status.category_done? # CYRA-316: ticket concluso, decisione non più utile
@@ -178,6 +179,12 @@ module Home
         return nil if ticket.blank? || !ticket.status.review_gate? || ticket.reviewer_id != @account.id
         return nil if ticket.status.category_done? # CYRA-316: status finale (config non-default), decisione superata
 
+        workflow = ticket.agent_workflow
+        if workflow && rejected_delivery?(workflow,
+                                          Agents::Workflows::PhaseResolver.phase(workflow, preloaded.failed_phases(workflow)))
+          return nil # CYRA-1422
+        end
+
         # CYRA-557 — il resoconto è il racconto di ciò che è stato consegnato: senza, la card mostrava
         # descrizione, analisi tecnica e criteri di accettazione (tutte cose scritte PRIMA che il
         # lavoro cominciasse) e poi offriva Approva e Respingi. Una query sola, sulla card aperta.
@@ -186,6 +193,13 @@ module Home
         card(kind: "review", record: ticket, ticket: ticket, report: ticket.current_work_report,
              delivery_attempt: latest_delivery_attempt(ticket.agent_workflow),
              decisions: review_decisions(ticket), url: member_ticket_path(ticket))
+      end
+
+      # CYRA-1422 — a delivery a person already rejected does not ask for a second decision, whichever key
+      # reaches it: a saved link to the card answers 404 and Decide never gets to the review services.
+      # The rule is Agents::Workflows::RejectedDelivery, read in bulk with the rest of the selection.
+      def rejected_delivery?(workflow, phase)
+        phase == Agents::Workflows::RejectedDelivery::PHASE && preloaded.rejected?(workflow)
       end
 
       # Essere il revisore designato basta per LEGGERE — la card è ferma su di me e devo poterla aprire

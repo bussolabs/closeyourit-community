@@ -25,7 +25,7 @@ module Agents
     # or the repository may have moved. The repository rules are the push's own (Github::Webhooks::Base).
     def self.skip_reason(workflow, check)
       return "no_longer_waiting" unless waiting_on?(workflow, check)
-      return "held_by_person" if Agents::Candidates::ConflictRework.held_by_person?(workflow)
+      return "held_by_person" if Agents::Workflows::RejectedDelivery.rejected?(workflow)
 
       repository_skip_reason(check.delivery_candidate.repository, workflow)
     end
