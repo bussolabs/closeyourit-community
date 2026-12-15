@@ -55,7 +55,9 @@ module Agents
         else
           "#{start} IS NOT NULL"
         end
-        verified = "agents_workflows.closer_staging_verified_at IS NOT NULL AND #{verified}" if deploy_gated
+        if deploy_gated
+          verified = "agents_workflows.closer_staging_verified_at IS NOT NULL AND #{verified} AND #{history_checked_sql(window)}"
+        end
         approved = if approval_required
           " AND agents_workflows.closer_production_approved_at IS NOT NULL"
         elsif browser_proof
@@ -65,6 +67,20 @@ module Agents
         end
         watched = production_watch ? " AND NOT #{production_errors_sql}" : ""
         "#{verified} AND NOT #{staging_errors_sql}#{approved}#{watched}"
+      end
+
+      # CYRA-1427 — with a staging channel the history of the trial releases must have been rebuilt in full after
+      # the wait ended: a start that no check confirmed since (a check that did not run, GitHub unreadable) never
+      # opens production.
+      def self.history_checked_sql(window)
+        "agents_workflows.closer_staging_last_error_code IS NULL AND agents_workflows.staging_history_checked_at >= " \
+          "agents_workflows.closer_staging_deployed_at + make_interval(secs => #{window.to_i})"
+      end
+
+      # The Ruby side of history_checked_sql, for the claim.
+      def self.history_checked?(workflow, wait_over_at)
+        checked_at = workflow.staging_history_checked_at
+        workflow.closer_staging_last_error_code.nil? && !checked_at.nil? && checked_at >= wait_over_at
       end
 
       # True when a new, still open error was born in the release now live in production (CYRA-1295).
@@ -84,11 +100,14 @@ module Agents
         verified_at = workflow.closer_staging_verified_at
         return if verified_at.nil?
 
-        started_at = soak_start(workflow, gated: deploy_gated?(workflow.ticket.project))
+        gated = deploy_gated?(workflow.ticket.project)
+        started_at = soak_start(workflow, gated:)
         return { reason: STAGING_DEPLOY } if started_at.nil?
 
         wait = window(workflow.ticket.project)
         return { reason: "staging_soak", until: started_at + wait } if soaking?(started_at, now:, window: wait)
+        # CYRA-1427 — the wait is over, but no full check of staging confirmed it yet: the next one decides.
+        return { reason: STAGING_DEPLOY } if gated && !history_checked?(workflow, started_at + wait)
 
         group_id = new_staging_errors(project: workflow.ticket.project_id, since: verified_at)
                    .order(:first_seen_at).pick(:id)

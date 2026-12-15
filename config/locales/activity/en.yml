@@ -42,6 +42,7 @@ en:
       owner_id: project owner
       default_assignee_id: default assignee
       preferences: settings
+      paused: project pause
       quick_bug_report_enabled: quick problem report
       secret_approval_enabled: two-person approval for secrets
       session_replay_enabled: Session replay

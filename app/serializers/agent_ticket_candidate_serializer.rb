@@ -78,6 +78,10 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     end
     rework = AgentTicketCandidateSerializer.rework_for(workflow)
     payload[:rework] = rework if rework
+    if payload[:execution_phase] == "autopilot" && approved && !rework && !payload[:conflict_resolution]
+      pending = Agents::Attempts::PendingReview.for_workflow(workflow)
+      payload[:pending_review] = pending if pending
+    end
     payload
   end
 
@@ -108,6 +112,7 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     # The server keeps a rejected delivery as `review_failed`, and its review_status is not always
     # `changes_requested` (LAB-70 had `unavailable` next to two major findings): what matters is that the
     # attempt was rejected and its review left blocking findings.
+    last = latest_writer_feedback(workflow, last) if phase == "autopilot"
     rejected = last && (last.status == "review_failed" || last.review_status == "changes_requested")
     # Plan advice is context for the implementer. A reviewer confirming it must not create a rejection.
     notes = guidance&.dig(:plan_notes)
@@ -117,6 +122,11 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     return if findings.empty? && !notes
 
     { phase:, attempt_id: last&.id, findings: }.merge(notes ? { plan_notes: notes } : {})
+  end
+
+  def self.latest_writer_feedback(workflow, last)
+    staging = workflow.staging_code_rejection
+    staging && (last.nil? || staging.created_at > last.created_at) ? staging : last
   end
 
   def self.review_findings(last, reserved)

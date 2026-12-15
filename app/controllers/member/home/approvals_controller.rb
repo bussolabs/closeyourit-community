@@ -123,7 +123,7 @@ module Member
       def decide
         result = ::Home::Approvals::Decide.call(
           **scope_args, key: params[:item], decision: params[:decision], text: decision_text,
-          true_actor: Current.true_account
+          true_actor: Current.true_account, reject_mode: params[:reject_mode], delivery_key: params[:delivery_key].to_s
         )
         # CYRA-655 — anche quando la decisione NON passa si torna da dove si era premuto: scaricare
         # sulla plancia chi ha deciso dalla home è esattamente ciò che questa strada evita, e lo
@@ -255,6 +255,7 @@ module Member
       def in_flight
         ::Agents::Workflows::InFlight.call(
           organization: current_organization, account: Current.account,
+          include_paused: params[:include_paused] == "1",
           visible_tickets: visible.tickets, visible_projects: visible.projects,
           autonomous: true,
           page: params[:page] || 1, per: params[:per] || Pagination::DEFAULT_PER,
@@ -281,12 +282,13 @@ module Member
 
         ::Agents::Workflows::InFlight.autonomous_count(
           organization: current_organization, account: Current.account,
+          include_paused: params[:include_paused] == "1",
           visible_tickets: visible.tickets, visible_projects: visible.projects
         )
       end
 
       def queue(limit: nil)
-        ::Home::Approvals::Queue.call(**scope_args, state: state, project: project_key, agent: agent_id,
+        ::Home::Approvals::Queue.call(**scope_args, include_paused: params[:include_paused] == "1", state: state, project: project_key, agent: agent_id,
                                       limit: limit)
       end
 
@@ -307,7 +309,7 @@ module Member
 
       # The whole queue, with the same call and limit as the number next to Approvals in the menu:
       # what the empty filter hides is exactly that number, and two counts would give two numbers.
-      def unfiltered_queue = ::Home::Approvals::Queue.call(**scope_args)
+      def unfiltered_queue = ::Home::Approvals::Queue.call(**scope_args, include_paused: params[:include_paused] == "1")
 
       # CYRA-319 — la sigla del progetto accesa nella riga dei filtri. La validazione contro i progetti
       # che hanno davvero righe in coda vive nella Queue (che li conosce): qui basta portarla avanti

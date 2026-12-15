@@ -61,12 +61,15 @@ module Agents
       end
 
       # nil = la consegna passa; altrimenti il Result.err con cui va respinta.
+      attr_reader :staging_rework
+
       def call
+        @staging_rework = false
         # CYAU-226: the engine named when the work was claimed; its own engine means a new session of it.
         expected_reviewer = @attempt.reviewer
         valid_review = @payload["runtime"] == @attempt.runtime &&
                        @payload["reviewer_runtime"] == expected_reviewer &&
-                       @payload.dig("review", "status") == "accepted" &&
+                       valid_review_verdict? &&
                        @payload.dig("review", "summary").is_a?(String) &&
                        @payload.dig("review", "summary").present? &&
                        valid_review_contract? &&
@@ -77,8 +80,19 @@ module Agents
         return missing_observed_head unless valid_observed_head?
         return invalid_result unless valid_result?
         return wrong_release unless valid_release?
+        if staging_code_objection?
+          @staging_rework = true
+          return review_failed
+        end
 
         nil
+      end
+
+      # Older hosts send a separate stop on their next claim. Only a recorded rejection
+      # of this ticket's actual assigned release can explain a correction after merge.
+      def prior_staging_objection?
+        @payload.dig("review", "status") == "changes_requested" && valid_review_verdict? &&
+          staging_code_objection? && valid_result? && valid_release?
       end
 
       # La review registrata porta la profondità che il SERVER ha preteso, non quella che l'host ha detto:
@@ -87,13 +101,19 @@ module Agents
       # Attempts::Deliver#call): è la prova di ciò che l'host ha dichiarato, e riscriverla col valore dovuto
       # cancellerebbe proprio il motivo del rifiuto.
       def reviewed_review
-        @payload.fetch("review").except("tester").merge("depth" => effective_review_depth).merge(delivered_tester)
+        @payload.fetch("review").except("tester", "staging_rework_source").merge("depth" => effective_review_depth).merge(delivered_tester)
       end
 
       # CYAU-329 — the Tester's outcome rides with the review, only when it has the shape of the contract. A
       # block outside it is dropped, never a reason to refuse the delivery: the gates that ask for the Tester
       # then find none and leave the work to a person. A `tester` key inside the delivered review is not one.
       def delivered_tester = { "tester" => Agents::Tester::Report.parse(@payload["tester"])&.to_h }.compact
+
+      # Recovery never grants a verdict or advances the workflow.
+      def resumable_proposal?
+        @attempt.phase == "autopilot" && @payload["result"].is_a?(Hash) &&
+          @payload["result"]["state"].in?(Effects::Autopilot::ADVANCING_STATES) && valid_result?
+      end
 
       private
 
@@ -306,6 +326,28 @@ module Agents
         return result["contract_version"] if [ 2, 3 ].include?(result["contract_version"])
 
         nil
+      end
+
+      # A rejected release never passes. Only a fully validated staging declaration can
+      # route a code objection to the writer instead of retrying the same release.
+      def valid_review_verdict?
+        status = @payload.dig("review", "status")
+        return false unless status.in?(%w[accepted changes_requested])
+        return status == "accepted" unless RELEASED_STATES.include?(result_state)
+        return false unless REVIEW_VALIDATOR_V2.valid?(@payload["review"])
+        return false if release_blockers.any? { |finding| finding["aspect"] != "diff" }
+
+        status == "accepted" || staging_code_objection? ||
+          (@attempt.phase == "closer_production" && result_state == "production-released" &&
+           release_blockers.any? && @payload.dig("review", "findings").all? { |finding| finding["aspect"] == "diff" })
+      end
+
+      def release_blockers
+        Array(@payload.dig("review", "findings")).select { |finding| finding["severity"].in?(%w[blocker major]) }
+      end
+
+      def staging_code_objection?
+        @attempt.phase == "closer_staging" && result_state == "staging-released" && release_blockers.any?
       end
 
       def valid_review_contract?

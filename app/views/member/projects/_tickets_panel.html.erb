@@ -1,7 +1,7 @@
 <%# CYRA-883 — the counts live next to the list they count. By status CATEGORY (CYRA-358): the sum
     always matches the total; to-do and in-progress open the ticket list filtered on them.
     T1 — title and counts head the list panel: nothing sits outside a panel. %>
-<% count_link = ->(category) { list_member_tickets_path(project_id: [ @project.id ], status_id: @status_ids_by_category.fetch(category, [])) } %>
+<% count_link = ->(category) { list_member_tickets_path(include_paused: ("1" if @project.paused?), project_id: [ @project.id ], status_id: @status_ids_by_category.fetch(category, [])) } %>
 <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="project-tickets-panel">
   <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 border-b border-stone-200 dark:border-zinc-800">
     <h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100" data-test="project-tickets-title"><%= t("member.projects.show.tickets") %></h2>

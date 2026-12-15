@@ -19,7 +19,15 @@ module Agents
 
         result = Agents::Lease.transaction do
           next forbidden_host unless lock_active_holder
+          # Keep the host -> project -> ticket lock order used by queue claims.
+          if @holder.host?
+            # Multiple readers may claim concurrently, while an update to paused must wait.
+            project = @organization.projects.lock("FOR SHARE").find_by(id: @ticket.project_id)
+            next ticket_not_found unless project
+            next Result.err(AppError.new("Project is paused", code: "project_paused", status: :conflict)) if project.paused?
+          end
           next ticket_not_found unless lock_ticket
+          next ticket_not_found if @holder.host? && @ticket.project_id != project.id
           next released_acquisition if tombstoned?
 
           lease, created = find_and_lock_lease

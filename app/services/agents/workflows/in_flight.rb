@@ -77,12 +77,12 @@ module Agents
         def any? = total.positive?
       end
 
-      def initialize(organization:, account:, visible_tickets:, visible_projects:, page: 1,
+      def initialize(include_paused: false, organization:, account:, visible_tickets:, visible_projects:, page: 1,
                      per: Pagination::DEFAULT_PER, state: nil, project: nil, agent: nil,
                      autonomous: false, now: Time.current)
         @organization = organization
         @account = account
-        @visible_tickets = visible_tickets
+        @visible_tickets = include_paused ? visible_tickets : visible_tickets.operational
         @visible_projects = visible_projects
         @page = page
         @per = per
@@ -150,8 +150,8 @@ module Agents
       # accanto al primo a ogni caricamento, e per un numero non servono né i tentativi, né gli host,
       # né le frasi di riprova: sono tre letture in blocco e cinquecento oggetti buttati via subito.
       # Resta il minimo che serve a dire chi aspetta una persona — la fase e le domande aperte.
-      def self.autonomous_count(organization:, account:, visible_tickets:, visible_projects:)
-        new(organization:, account:, visible_tickets:, visible_projects:, autonomous: true).autonomous_count
+      def self.autonomous_count(include_paused: false, organization:, account:, visible_tickets:, visible_projects:)
+        new(organization:, account:, visible_tickets:, visible_projects:, include_paused:, autonomous: true).autonomous_count
       end
 
       def autonomous_count

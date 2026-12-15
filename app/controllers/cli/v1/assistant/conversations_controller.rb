@@ -19,7 +19,7 @@ module Cli
         end
 
         def show
-          conversation = scope.includes(:messages).find(params[:id])
+          conversation = scope.includes(messages: :proposals).find(params[:id])
           render_ok(AssistantConversationSerializer.new(conversation, params: { with_messages: true }))
         end
 

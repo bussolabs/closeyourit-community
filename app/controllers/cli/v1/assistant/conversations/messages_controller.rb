@@ -54,7 +54,7 @@ module Cli
             ::Assistant::ConverseJob.perform_later(
               message_id: reply.id, question_id: question.id,
               project_ids: scope_now.project_ids, group_ids: scope_now.group_ids,
-              full_access: scope_now.full_access, scope_listed: true
+              full_access: scope_now.full_access, scope_listed: true, ticket_proposals: params[:ticket_proposals] == true
             )
             reply
           end

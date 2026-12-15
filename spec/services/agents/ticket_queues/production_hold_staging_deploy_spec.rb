@@ -29,10 +29,12 @@ RSpec.describe "CYRA-1424 — the wait counts from the trial release" do
   end
 
   # Merged and tagged: the staging check is written, the beta tag declared.
-  def merged(verified_at:, deployed_at: nil)
+  # CYRA-1427 — `checked_at`: the last full check of the staging history, by default just now.
+  def merged(verified_at:, deployed_at: nil, checked_at: Time.current)
     ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
     pronta_per!(ticket.agent_workflow, "closer_production")
-    ticket.agent_workflow.update!(closer_staging_verified_at: verified_at, closer_staging_deployed_at: deployed_at)
+    ticket.agent_workflow.update!(closer_staging_verified_at: verified_at, closer_staging_deployed_at: deployed_at,
+                                  staging_history_checked_at: (checked_at if deployed_at))
     create(:agent_attempt, workflow: ticket.agent_workflow, organization:, phase: "closer_staging",
                            status: :approved,
                            result: { "code" => ticket.code, "state" => "staging-released",
@@ -53,10 +55,20 @@ RSpec.describe "CYRA-1424 — the wait counts from the trial release" do
   context "with a staging channel" do
     before { link_staging_channel! }
 
+    it "holds queue and claim after a failed check even if a past check was good" do
+      ticket = merged(verified_at: 4.hours.ago, deployed_at: 3.hours.ago, checked_at: 10.minutes.ago)
+      ticket.agent_workflow.update!(closer_staging_last_error_code: "staging_deploy_unreadable")
+
+      expect(queue_head).to be_nil
+      expect(reason(ticket, now: Time.current)).to eq(reason: Agents::Workflows::ProductionHold::STAGING_DEPLOY)
+      expect(claim(ticket)).to be_err
+    end
+
     # AC-1 — a two-hour wait and a trial release at 17:43:17: production not before 19:43:17.
     it "holds production until exactly two hours after the trial release" do
       deployed = Time.zone.parse("2026-12-14 17:43:17")
-      ticket = merged(verified_at: deployed - 5.minutes, deployed_at: deployed)
+      ticket = merged(verified_at: deployed - 5.minutes, deployed_at: deployed,
+                      checked_at: Time.zone.parse("2026-12-14 19:43:17"))
       just_before = Time.zone.parse("2026-12-14 19:43:16")
       on_time = Time.zone.parse("2026-12-14 19:43:17")
 
@@ -99,7 +111,7 @@ RSpec.describe "CYRA-1424 — the wait counts from the trial release" do
       expect(queue_head).to be_nil
       expect(claim(ticket)).to be_err
 
-      ticket.agent_workflow.update!(closer_staging_deployed_at: 10.seconds.ago)
+      ticket.agent_workflow.update!(closer_staging_deployed_at: 10.seconds.ago, staging_history_checked_at: Time.current)
 
       expect(queue_head).to eq(ticket.id)
       expect(claim(ticket)).to be_ok
@@ -127,6 +139,43 @@ RSpec.describe "CYRA-1424 — the wait counts from the trial release" do
       expect(queue_head).to eq(ticket.id)
       expect(claim(ticket)).to be_ok
     end
+
+    # CYRA-1427 AC-1 — staging no longer holds the work: the start of the wait is cleared, and the queue and
+    # the claim both stay still, with the same reason.
+    it "holds queue and claim while staging does not hold the work" do
+      ticket = merged(verified_at: 4.hours.ago, deployed_at: 3.hours.ago)
+      ticket.agent_workflow.update!(closer_staging_deployed_at: nil, staging_history_checked_at: Time.current)
+
+      expect(queue_head).to be_nil
+      outcome = claim(ticket)
+      expect(outcome).to be_err
+      expect(outcome.error.details).to eq(reason: Agents::Workflows::ProductionHold::STAGING_DEPLOY)
+    end
+
+    # CYRA-1427 R-2 — the wait is over but no full check of staging came after its end: both stay still, until
+    # one does. The SQL of the queue and the Ruby of the claim give the same answer at every step.
+    it "holds queue and claim until a full check of staging came after the end of the wait" do
+      deployed = 3.hours.ago.change(usec: 0)
+      ticket = merged(verified_at: 4.hours.ago, deployed_at: deployed, checked_at: deployed + 2.hours - 1.second)
+
+      expect(queue_head).to be_nil
+      expect(reason(ticket, now: Time.current)).to eq(reason: Agents::Workflows::ProductionHold::STAGING_DEPLOY)
+      expect(claim(ticket)).to be_err
+
+      ticket.agent_workflow.update!(staging_history_checked_at: deployed + 2.hours)
+
+      expect(queue_head).to eq(ticket.id)
+      expect(reason(ticket, now: Time.current)).to be_nil
+      expect(claim(ticket)).to be_ok
+    end
+
+    it "holds queue and claim when no full check of staging ever ran" do
+      ticket = merged(verified_at: 4.hours.ago, deployed_at: 3.hours.ago, checked_at: nil)
+
+      expect(queue_head).to be_nil
+      expect(reason(ticket, now: Time.current)).to eq(reason: Agents::Workflows::ProductionHold::STAGING_DEPLOY)
+      expect(claim(ticket)).to be_err
+    end
   end
 
   # AC-2 — a project without a staging channel keeps counting from the merge, with no trial release needed.
@@ -137,6 +186,14 @@ RSpec.describe "CYRA-1424 — the wait counts from the trial release" do
       expect(Agents::Workflows::ProductionHold.deploy_gated?(project)).to be(false)
       expect(queue_head).to eq(ticket.id)
       expect(claim(ticket)).to be_ok
+    end
+
+    # CYRA-1427 — without a staging channel no check of staging history is ever needed.
+    it "does not ask for a check of staging history" do
+      ticket = merged(verified_at: 3.hours.ago)
+
+      expect(ticket.agent_workflow.reload.staging_history_checked_at).to be_nil
+      expect(reason(ticket, now: Time.current)).to be_nil
     end
 
     it "starts a 0-hour release right after the merge" do

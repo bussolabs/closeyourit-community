@@ -294,4 +294,11 @@ RSpec.describe Agents::Leases::Operation, "il confine condiviso dalle tre porte"
         .to include(kind: :host, id: altro_host.id, name: altro_host.hostname)
     end
   end
+
+  it "CYRA-1426 prevents direct machine acquisition during a pause" do
+    project.update!(paused: true)
+    result = da_ogni_porta(params_validi).fetch(:prendere)
+    expect(result.error.code).to eq("project_paused")
+    expect(Agents::Lease).not_to exist
+  end
 end

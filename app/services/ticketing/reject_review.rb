@@ -23,7 +23,7 @@ module Ticketing
     # (la CLI, un'integrazione) non deve far ripartire lavorazioni senza averlo chiesto.
     MODES = %i[rework hold].freeze
 
-    def initialize(organization:, ticket:, reason:, actor: nil, true_actor: nil, mode: :hold)
+    def initialize(organization:, ticket:, reason:, actor: nil, true_actor: nil, mode: :hold, delivery_key: nil)
       @organization = organization
       @ticket = ticket
       # Fine-riga normalizzati QUI, una volta (CYRA-389): la textarea manda CRLF, il commento e il
@@ -33,6 +33,7 @@ module Ticketing
       @reason = LengthBudget.normalize_newlines(reason).strip
       @actor = actor
       @true_actor = true_actor
+      @delivery_key = delivery_key
       @mode = MODES.include?(mode.to_s.to_sym) ? mode.to_s.to_sym : :hold
     end
 
@@ -42,9 +43,10 @@ module Ticketing
       # respingere» invece di «il ticket è chiuso» — e chi leggeva andava a cercare nel posto sbagliato.
       return concluded_ticket if concluded_ticket?
 
-      unless @ticket.status&.review_gate?
-        return Result.err(AppError.new(I18n.t("member.tickets.errors.not_in_review"), code: "R422-TICKET-006"))
-      end
+      # CYRA-1404 — a delivery set aside for a person has left the review status but still waits on a
+      # decision: sending it back to the machine is the one rejection it can still take.
+      set_aside = set_aside_delivery
+      return not_in_review unless set_aside || (@delivery_key.nil? && @ticket.status&.review_gate?)
       if @reason.blank?
         return Result.err(AppError.new(I18n.t("member.tickets.errors.reason_required"), code: "R422-TICKET-007"))
       end
@@ -63,6 +65,8 @@ module Ticketing
       if target.nil?
         return Result.err(AppError.new(I18n.t("member.tickets.errors.no_target_status"), code: "R422-TICKET-008"))
       end
+
+      return rework_set_aside_delivery(set_aside, target) if set_aside
 
       approved = approved_workflow if @mode == :rework
       return rework_approved_work(approved, target) if approved
@@ -162,6 +166,57 @@ module Ticketing
       return error if error
 
       after_rejection(event)
+    end
+
+    # CYRA-1404 — delivered work a person set aside (CYRA-1308): the ticket is out of review, the workflow
+    # still waits on the delivery. Only a rework applies: holding it again would change nothing.
+    def set_aside_delivery
+      return if @delivery_key.blank? || @mode != :rework || @ticket.status&.review_gate?
+
+      workflow = @ticket.agent_workflow
+      workflow if workflow&.phase == "awaiting_autopilot_approval"
+    end
+
+    # CYRA-1404 — the set-aside delivery goes back to the machine like a rejection in review. Decided again
+    # under the ticket's and the workflow's locks: a second click finds the phase already back in the queue.
+    def rework_set_aside_delivery(workflow, target)
+      event = nil
+      error = nil
+      ApplicationRecord.transaction do
+        @ticket.lock!
+        workflow.lock!
+        error = set_aside_changed_meanwhile(workflow)
+        raise ActiveRecord::Rollback if error
+
+        from_status = @ticket.status
+        delivery = Agents::Workflows::RejectedDelivery.snapshot(workflow)
+        workflow.update!(**Agents::Workflow.cleared_block)
+        unless workflow.send_phase_back_to_work!("autopilot")
+          error = work_moved
+          raise ActiveRecord::Rollback
+        end
+        @ticket.update!(status: target)
+        event = RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
+                                    action: "review_rejected",
+                                    data: { status: { from: from_status.label, to: target.label },
+                                            reason: @reason, mode: @mode.to_s, **delivery })
+        ReviewNote.mark_sent!(ticket: @ticket, event:)
+      end
+      return error if error
+
+      after_rejection(event)
+    end
+
+    # `lock!` reloaded the ticket: a close that landed after the first look is seen here, and a concluded
+    # ticket is never reopened by sending its work back to the machine (CYRA-630).
+    def set_aside_changed_meanwhile(workflow)
+      return concluded_ticket if concluded_ticket?
+      return safety_stopped if workflow.blocked_kind == Agents::Workflows::SafetyStop::KIND
+      return work_moved if workflow.ticket_id != @ticket.id || workflow.delivery_key != @delivery_key
+      return work_moved if @ticket.status&.review_gate? || workflow.phase != "awaiting_autopilot_approval"
+      return work_moved if already_rejected?(workflow)
+
+      nil
     end
 
     # Read again under the locks: a second click, a claim or a stop that landed after the first look.

@@ -37,6 +37,31 @@ RSpec.describe "Api::V1::Agents::AttemptFailures", type: :request do
     expect(workflow.reload.triage_started_at).to be_nil # fase riaperta: ticket di nuovo in coda
   end
 
+  it "makes the verified proposal available to another worker only after a technical failure" do
+    create(:github_repository, project:, full_name: "bussolabs/app", default_branch: "main", release_probe: :merge)
+    workflow.update!(ticket_snapshot_digest: "snapshot", triaged_at: 1.hour.ago, planned_at: 1.hour.ago)
+    plan = Agents::Plan.create!(workflow:, attempt: create(:agent_attempt, organization:, workflow:), technical_analysis: "Plan",
+                                scenarios: [], definition_of_done: [ "RSpec" ], notes: [], ticket_snapshot_digest: "snapshot")
+    cto = create(:account)
+    create(:membership, account: cto, organization:)
+    create(:project_membership, account: cto, project:)
+    organization.update!(cto:)
+    expect(Agents::Workflows::ApprovePlan.call(workflow:, actor: cto)).to be_ok
+    work = create(:agent_attempt, organization:, workflow:, host:, phase: "autopilot")
+    packet = {
+      head_sha: "b" * 40, plan_version: plan.version, snapshot_digest: "snapshot",
+      result: { code: ticket.code, state: "delivered", gate: { passed: true }, review: { verdict: "unavailable" },
+                cycles: 1, security_findings: [],
+                delivery: { prUrl: "https://github.com/bussolabs/app/pull/42", cyiStatus: "in_review", autoMerged: false } }
+    }
+    post api_v1_agent_attempt_failure_path(work),
+         params: { reason: "review not produced by a technical fault (transient), retry", pending_review: packet }, headers:, as: :json
+    expect(response).to have_http_status(:ok)
+    expect(work.reload.result["pending_review"]).to eq(packet.deep_stringify_keys)
+    expect(work).to be_status_failed
+    expect(AgentTicketCandidateSerializer.new(ticket.reload).as_json.dig("workflow", :pending_review)).to eq(packet.deep_stringify_keys)
+  end
+
   it "pretende un motivo" do
     post path, params: { reason: "  " }, headers:, as: :json
 

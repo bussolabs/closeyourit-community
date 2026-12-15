@@ -26,11 +26,12 @@ module Agents
       # machines the cap was written for.
       FAULT_IN_REASON = /\Areview not produced by a technical fault \(([a-z]+)\)/
 
-      def initialize(host:, attempt:, reason:, review_fault: nil)
+      def initialize(host:, attempt:, reason:, review_fault: nil, pending_review: nil)
         @host = host
         @attempt = attempt
         @reason = reason.to_s.strip
         @review_fault = review_fault
+        @pending_review = pending_review
       end
 
       def call
@@ -45,6 +46,8 @@ module Agents
           next Result.ok(@attempt) if @attempt.status_failed?
           next already_concluded unless @attempt.status_running?
 
+          packet = PendingReview.validate(@attempt, @pending_review, declared_fault)
+          @attempt.result = { "pending_review" => packet } if packet
           @attempt.update!(status: :failed, failure_reason: truncated_reason,
                            review_fault: declared_fault, finished_at: Time.current)
           # Recovery della coda (gemello di MarkStale): riapre la fase avviata e mai conclusa così il ticket

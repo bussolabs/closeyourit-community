@@ -473,4 +473,11 @@ RSpec.describe Agents::Supporters::JudgePlan do
 
     expect(result.error.code).to eq("R404-SUPPORTER-004")
   end
+
+  it "CYRA-1426 skips a paused project and accepts it after resumption" do
+    project.update!(paused: true)
+    expect(Agents::Supporters::NextPlan.call(host:).value).to be_nil
+    project.update!(paused: false)
+    expect(Agents::Supporters::NextPlan.call(host:).value).to be_present
+  end
 end

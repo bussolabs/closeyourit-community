@@ -240,6 +240,31 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
   end
 
   describe "POST decision" do
+    it "only restarts the verified delivery shown to the reviewer" do
+      status = create(:ticket_status, :in_progress, organization:)
+      ticket = create(:ticket, organization:, project:, status:)
+      now = Time.current
+      workflow = create(:agent_workflow, ticket:, triage_requested_at: now, triaged_at: now, planned_at: now,
+                                         approved_at: now, autopilot_started_at: now, autopilot_completed_at: now,
+                                         candidate_verified_at: now)
+      path = "/cli/v1/approvals/agent_plan/#{workflow.id}"
+      params = { decision: "reject", text: "Redo", reject_mode: "rework" }
+      get path, headers: headers
+      key = data.fetch("delivery_key")
+
+      post "#{path}/decision", params: params, headers: headers
+      expect(workflow.reload.ready_execution_phase).to be_nil
+
+      workflow.update!(candidate_verified_at: 1.minute.from_now)
+      post "#{path}/decision", params: params.merge(delivery_key: key), headers: headers
+      expect(workflow.reload.ready_execution_phase).to be_nil
+
+      get path, headers: headers
+      post "#{path}/decision", params: params.merge(delivery_key: data.fetch("delivery_key")), headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(workflow.reload.ready_execution_phase).to eq("autopilot")
+    end
+
     it "approves a plan" do
       workflow = planned_workflow
 
@@ -309,5 +334,18 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
       expect(response).to have_http_status(:not_found)
       expect(Home::Deferral.count).to eq(0)
     end
+  end
+
+  it "CYRA-1426 hides paused work unless explicitly requested" do
+    workflow = planned_workflow(title: "Deferred rollout")
+    post "/cli/v1/approvals/agent_plan/#{workflow.id}/deferral", headers: headers
+    expect(response).to have_http_status(:ok)
+    project.update!(paused: true)
+    get "/cli/v1/approvals", headers: headers
+    expect(response.body).not_to include("Deferred rollout")
+    expect(response.parsed_body.fetch("meta")).to include("total" => 0, "deferred_count" => 0)
+    get "/cli/v1/approvals", headers:, params: { include_paused: "1" }
+    expect(response.body).to include("Deferred rollout")
+    expect(response.parsed_body.fetch("meta")).to include("total" => 1, "deferred_count" => 1)
   end
 end

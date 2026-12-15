@@ -69,7 +69,7 @@ module Vulnerabilities
     def expected_step
       return "The dependency is updated to #{@group.fixed_version}." if @group.fixable?
 
-      "The dependency is replaced or removed: no fixed version exists yet."
+      "Verify the installed version against the advisory. Document why it is unaffected or remediate the affected dependency."
     end
 
     def technical_details

@@ -28,6 +28,7 @@ module Agents
         return Result.ok(nil) if repository.nil?
 
         existing = Agents::ReleaseAssignment.find_by(workflow: @workflow, execution_phase: @execution_phase)
+        return renew_rejected_beta(existing, repository) if existing && rejected_beta?(existing)
         return Result.ok(existing) if existing && !overtaken?(existing, repository)
 
         existing&.destroy!
@@ -44,6 +45,28 @@ module Agents
       private
 
       def client = @client ||= Github::Client.new
+
+      def rejected_beta?(existing)
+        @execution_phase == "closer_staging" && @workflow.staging_code_rejection&.result&.dig("tag") == existing.version
+      end
+
+      # Read remote tags when the corrected work is claimed, outside the delivery lock.
+      def renew_rejected_beta(existing, repository)
+        computed = NextVersion.call(repository:, tickets: [ @workflow.ticket ], client:)
+        return computed if computed.err?
+
+        existing.with_lock do
+          if rejected_beta?(existing)
+            base = existing.version.sub(/-beta\.\d+\z/, "")
+            data = computed.value
+            base = settled_version(repository, data) if data[:tags].include?(base)
+            existing.update!(version: version_number(repository, data.merge(version: base)))
+          end
+        end
+        Result.ok(existing)
+      rescue ActiveRecord::RecordNotUnique
+        Result.err(AppError.new("Release number already assigned", code: "R409-WORKFLOW-009", status: :conflict))
+      end
 
       def assign(repository, sha)
         attempt_number = 0

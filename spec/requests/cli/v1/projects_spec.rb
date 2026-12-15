@@ -421,4 +421,31 @@ RSpec.describe "Cli::V1::Projects", type: :request do
       expect(Projects::Project.exists?(project.id)).to be(true)
     end
   end
+
+  [ true, false ].each do |paused|
+    it "CYRA-1426 allows the owner to set paused to #{paused}" do
+      project = create(:project, organization:, paused: !paused)
+      put "/cli/v1/projects/#{project.id}", headers:, params: { paused: }
+      expect(response.parsed_body.dig("data", "paused")).to eq(paused)
+      expect(project.reload.paused?).to eq(paused)
+    end
+  end
+
+  it "CYRA-1426 requires edit permission even on visible projects" do
+    project = create(:project, organization:)
+    member = create(:account)
+    create(:membership, account: member, organization:, role: :member)
+    create(:project_membership, account: member, project:)
+    token = Accounts::ApiTokens::Issue.call(account: member, organization:, name: "CLI").value[:secret]
+    put "/cli/v1/projects/#{project.id}", headers: { "Authorization" => "Bearer #{token}" }, params: { paused: true }
+    expect(response).to have_http_status(:forbidden)
+    expect(project.reload.paused?).to be false
+  end
+
+  it "CYRA-1426 rejects changes outside the organization" do
+    project = create(:project, organization: create(:organization))
+    put "/cli/v1/projects/#{project.id}", headers:, params: { paused: true }
+    expect(response).to have_http_status(:not_found)
+    expect(project.reload.paused?).to be false
+  end
 end

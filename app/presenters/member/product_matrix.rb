@@ -26,7 +26,7 @@ module Member
 
     def cells(id)
       pick = ->(counts) { id ? counts[id] : counts.values.sum }
-      tickets = ->(filter) { yield(->(**scope) { routes.list_member_tickets_path(scope.merge(ft: 1).merge(filter)) }) }
+      tickets = ->(filter) { yield(->(**scope) { routes.list_member_tickets_path(scope.merge(pause_filter).merge(ft: 1).merge(filter)) }) }
       {
         open: count_cell(:open, pick.(open_tickets), tickets.call(status_id: open_statuses)),
         in_progress: count_cell(:in_progress, pick.(in_progress), tickets.call(status_id: working_statuses)),

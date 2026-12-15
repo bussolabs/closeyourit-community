@@ -2,7 +2,7 @@
 
 # Progetto per la CLI. `key` è l'identificatore umano usato dai comandi (--project KEY).
 class ProjectSerializer < ApplicationSerializer
-  attributes :id, :name, :key, :description, :color, :icon, :group_id, :created_at
+  attributes :id, :name, :key, :description, :color, :icon, :group_id, :paused, :created_at
 
   # URL (path-only) dell'icona-immagine caricata; nil se assente (vince comunque sull'icona FA).
   attribute :icon_image_url do |project|

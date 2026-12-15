@@ -40,11 +40,13 @@ module Agents
       end
     end
 
-    # CYRA-1424 — plus, where the project has a staging channel, the ones still without the time of their trial
-    # release and no check armed (verified before this rule, or unblocked): each read arms, records or stops them.
+    # CYRA-1424 — plus, where the project has a staging channel, the ones with no check armed (verified before
+    # this rule, or unblocked): each read arms, records or stops them.
+    # CYRA-1427 — with a staging channel the ones whose trial release is already recorded stay watched too,
+    # until production starts: staging can still replace the work. Without one, a recorded release disarms.
     def deploy_watch_records
       waiting = Agents::Workflow.where.not(closer_staging_verified_at: nil)
-                                .where(blocked_at: nil, cancelled_at: nil, completed_at: nil, closer_staging_deployed_at: nil,
+                                .where(blocked_at: nil, cancelled_at: nil, completed_at: nil,
                                        closer_production_started_at: nil, closer_production_completed_at: nil)
       unarmed = waiting.where(closer_staging_next_check_at: nil)
                        .where(ticket_id: Ticketing::Ticket.where(project_id: Github::Repository.with_staging_channel

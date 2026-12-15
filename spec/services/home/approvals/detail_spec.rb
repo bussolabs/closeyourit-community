@@ -78,6 +78,33 @@ RSpec.describe Home::Approvals::Detail do
       create(:agent_workflow, ticket:, triage_requested_at: 2.days.ago, triaged_at: 1.day.ago, **phase_attributes)
     end
 
+    # CYRA-1404 — AC-2: a delivery set aside for a person (ticket out of review) keeps Reject and the question;
+    # Approve would start a release a person stopped, and the selection checkbox goes with it.
+    describe "on delivered work" do
+      def delivered(status)
+        workflow = workflow_in(planned_at: 3.hours.ago, approved_at: 2.5.hours.ago,
+                               autopilot_started_at: 2.hours.ago, autopilot_completed_at: 1.hour.ago,
+                               candidate_verified_at: 50.minutes.ago)
+        workflow.ticket.update!(status:)
+        workflow
+      end
+
+      it "in review offers approve, reject and the question" do
+        card = detail("agent_plan:#{delivered(review_status).id}")
+
+        expect(card.decisions).to eq(%i[approve reject ask])
+        expect(card.bulk_approvable?).to be(true)
+      end
+
+      it "set aside, with the ticket out of review, offers reject and the question without approve" do
+        card = detail("agent_plan:#{delivered(create(:ticket_status, :in_progress, organization:)).id}")
+
+        expect(card.phase).to eq("awaiting_autopilot_approval")
+        expect(card.decisions).to eq(%i[reject ask])
+        expect(card.bulk_approvable?).to be(false)
+      end
+    end
+
     it "sul piano pronto offre le tre decisioni, più la rivalutazione" do
       workflow = workflow_in(planned_at: Time.current)
 

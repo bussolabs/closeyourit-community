@@ -98,7 +98,7 @@ module Agents
           .where(cancelled_at: nil, completed_at: nil, set_aside_at: nil, blocked_kind: CONSULTABLE_KINDS)
           .where.not(blocked_at: nil)
           .where.not(Ticketing::Ticket.table_name => { status_id: Types::TicketStatus.category_done.select(:id) })
-          .where(projects: { organization_id: @host.organization_id, supporter_enabled: true })
+          .where(projects: { organization_id: @host.organization_id, supporter_enabled: true, paused: false })
           .where(FollowedProjects.condition(@host))
           .includes(ticket: :project).order(:blocked_at, :id)
       end

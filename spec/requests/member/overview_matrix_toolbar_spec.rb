@@ -65,4 +65,12 @@ RSpec.describe "Member — area table bar", type: :request do
 
     expect(response.body).to include('data-test="product-no-match"', 'data-test="product-reset-filters"')
   end
+
+  it "CYRA-1426 applies the pause to product rows and supports an explicit filter" do
+    busy.update!(paused: true)
+    get member_product_path
+    expect(project_rows).to contain_exactly(quiet.id, late.id)
+    get member_product_path, params: { include_paused: "1" }
+    expect(project_rows).to contain_exactly(quiet.id, late.id, busy.id)
+  end
 end

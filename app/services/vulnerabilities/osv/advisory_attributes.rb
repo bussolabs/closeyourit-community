@@ -23,6 +23,7 @@ module Vulnerabilities
           cwe_ids: Array(database_specific["cwe_ids"]).map(&:to_s),
           url: primary_url,
           affected: compact_affected,
+          withdrawn_at: parse_time(@record["withdrawn"]),
           published_at: parse_time(@record["published"]),
           modified_at: parse_time(@record["modified"]),
           refreshed_at: @now
@@ -51,7 +52,13 @@ module Vulnerabilities
               "ecosystem" => entry.dig("package", "ecosystem").to_s
             },
             "ranges" => Array(entry["ranges"]).map do |range|
-              { "events" => Array(range["events"]) }
+              compact = { "events" => Array(range["events"]) }
+              if entry.dig("package", "ecosystem") == "npm"
+                bound = entry.dig("database_specific", "last_known_affected_version_range")
+                compact["upper_bound"] = bound if range["type"] == "SEMVER" && bound.is_a?(String)
+                compact["upper_bound"] ||= nil
+              end
+              compact
             end
           }
         end

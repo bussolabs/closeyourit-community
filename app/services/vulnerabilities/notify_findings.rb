@@ -39,7 +39,8 @@ module Vulnerabilities
     # spento l'automatismo. Il flag esiste perché un progetto con centinaia di dipendenze transitive
     # può volere l'elenco senza il backlog.
     def auto_promote?(finding)
-      finding.promotable? && finding.project.vulnerability_auto_ticket?
+      finding.promotable? && finding.project.vulnerability_auto_ticket? &&
+        !Osv::ExcludedNpmVersion.call(finding: finding)
     end
 
     def promote(finding)

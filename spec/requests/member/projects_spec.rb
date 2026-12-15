@@ -1305,4 +1305,21 @@ RSpec.describe "Member::Projects", type: :request do
       expect(response.body).not_to include('data-test="health-slow-query-suspect"')
     end
   end
+
+  it "CYRA-1426 keeps the paused project and its tickets accessible from its own page" do
+    project = create(:project, organization: org, paused: true)
+    create(:ticket, project:, organization: org, title: "Keep on project page")
+    sign_in(owner)
+    get member_project_path(project)
+    expect(response.body).to include("Keep on project page")
+    link = Capybara.string(response.body).find('[data-test="health-tickets"]')
+    expect(link[:href]).to include("include_paused=1")
+  end
+
+  it "CYRA-1426 saves the pause from project settings" do
+    project = create(:project, organization: org)
+    sign_in(owner)
+    patch member_project_path(project), params: { name: project.name, key: project.key, paused: "1" }
+    expect(project.reload.paused?).to be true
+  end
 end

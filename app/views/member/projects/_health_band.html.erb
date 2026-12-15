@@ -24,7 +24,7 @@
   <%# CYRA-16/CYRA-358: card cliccabile → lista ticket filtrata sugli status NON conclusi (categoria
       da fare + in corso, quindi anche "in revisione"), coerente con Errors/Uptime/Logs. Etichetta,
       numero e link portano allo stesso insieme; gli id status arrivano dal controller. %>
-  <%= link_to list_member_tickets_path(project_id: [ @project.id ], status_id: @unresolved_status_ids), class: "min-w-36 flex-1 basis-36 bg-white dark:bg-zinc-900 px-4 py-3 hover:bg-stone-50 dark:hover:bg-zinc-800", data: { test: "health-tickets" } do %>
+  <%= link_to list_member_tickets_path(include_paused: ("1" if @project.paused?), project_id: [ @project.id ], status_id: @unresolved_status_ids), class: "min-w-36 flex-1 basis-36 bg-white dark:bg-zinc-900 px-4 py-3 hover:bg-stone-50 dark:hover:bg-zinc-800", data: { test: "health-tickets" } do %>
     <p class="font-mono uppercase text-[9.5px] tracking-[1.2px] text-gray-500 dark:text-zinc-400"><%= t("member.projects.health.tickets_unresolved") %></p>
     <p class="mt-1 font-mono text-[20px] font-semibold text-zinc-900 dark:text-zinc-100"><%= @stats.unresolved %></p>
     <p class="mt-1 text-[10.5px] text-gray-500 dark:text-zinc-400"><%= t("member.projects.health.tickets_total", n: @stats.total) %></p>

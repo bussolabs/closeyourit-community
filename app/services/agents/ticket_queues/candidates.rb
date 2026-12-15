@@ -60,7 +60,10 @@ module Agents
         return unless scope.exists?
 
         filters.each do |name, filter|
-          scope = filter.call(scope)
+          filtered = filter.call(scope)
+          next if filtered.equal?(scope)
+
+          scope = filtered
           return name unless scope.exists?
         end
         nil
@@ -78,6 +81,7 @@ module Agents
       # The queue's filters in order, each with the name a held ticket shows (CYRA-1391).
       def filters
         [
+          [ :project_paused, ->(scope) { @project.paused? ? scope.none : scope } ],
           # CYRA-1304 — a project with a staging environment and no test account hands out nothing.
           [ :test_account, ->(scope) { Projects::TestAccess::Requirement.missing?(@project) ? scope.none : scope } ],
           [ :no_run, ->(scope) { scope.where.not(agents_workflows: { id: nil }) } ],

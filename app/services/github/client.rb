@@ -534,13 +534,39 @@ module Github
       Array(data && data["workflow_runs"])
     end
 
+    # CYRA-1427 — the finished runs of a repository created since a time, newest first, at most `pages` pages
+    # of 100. `complete` is false when GitHub has more than that: the caller must not take the list as whole.
+    def repository_workflow_runs(installation_id, repo_full_name, created_since:, pages: 5)
+      created = URI.encode_www_form_component(">=#{created_since.utc.iso8601}")
+      runs = []
+      (1..pages).each do |page|
+        data = token_request(Net::HTTP::Get, installation_id,
+                             "/repos/#{repo_full_name}/actions/runs?status=completed&created=#{created}" \
+                             "&per_page=100&page=#{page}")
+        batch = Array(data && data["workflow_runs"])
+        runs.concat(batch)
+        return { runs:, complete: true } if batch.size < 100 || runs.size >= data["total_count"].to_i
+      end
+      { runs:, complete: false }
+    end
+
     # I passaggi di un giro, con l'esito di ciascuno. Non basta l'esito del GIRO: un giro con i
     # passaggi saltati resta verde, e verde lì dentro vuol dire «non ho fatto niente».
     # CYRA-1367 — `filter: "all"` also returns the jobs of earlier attempts, each with its `run_attempt`.
     def workflow_run_jobs(installation_id, repo_full_name, run_id, filter: "latest")
-      data = token_request(Net::HTTP::Get, installation_id,
-                           "/repos/#{repo_full_name}/actions/runs/#{run_id}/jobs?filter=#{filter}&per_page=100")
-      Array(data && data["jobs"])
+      path = "/repos/#{repo_full_name}/actions/runs/#{run_id}/jobs?filter=#{filter}&per_page=100"
+      jobs = []
+      1.upto(10) do |page|
+        data = token_request(Net::HTTP::Get, installation_id, page == 1 ? path : "#{path}&page=#{page}")
+        break unless data.is_a?(Hash) && data["jobs"].is_a?(Array)
+
+        jobs.concat(data["jobs"])
+        total = data["total_count"]
+        return jobs if total.is_a?(Integer) && jobs.size == total
+        return jobs if total.nil? && data["jobs"].size < 100
+        break if data["jobs"].empty?
+      end
+      raise Error.new("Incomplete GitHub job history", code: "R502-GITHUB-001")
     end
 
     # Crea un ref (branch): ref = "refs/heads/<name>".

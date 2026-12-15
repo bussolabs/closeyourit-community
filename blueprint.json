@@ -3723,7 +3723,7 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "page",
-      "summary": "La bacheca a colonne per stato e la lista con filtri, ricerca per codice o per significato e viste salvate. Il codice che un ticket aveva prima di essere spostato lo trova ancora. C'è anche la pagina per fare domande all'archivio dei ticket.",
+      "summary": "La bacheca a colonne per stato e la lista con filtri, ricerca per codice o per significato e viste salvate. Il codice che un ticket aveva prima di essere spostato lo trova ancora. C'è anche la pagina per fare domande all'archivio dei ticket. Un filtro mostra anche i ticket dei progetti in pausa, di norma nascosti.",
       "files": [
         "app/controllers/member/tickets_controller.rb",
         "app/controllers/concerns/member/tickets/boards.rb",
@@ -4073,7 +4073,7 @@
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "Serve un motivo, anche quando ci sono note sulle righe. Il ticket torna in lavorazione: o rimandato alla macchina per rifarlo, o messo da parte per una persona. La finestra dice quante note sulle righe partono insieme al motivo: rimandando alla macchina risultano inviate nello stesso salvataggio del rifiuto, anche quando si rifà un lavoro già approvato; mettendolo da parte restano da inviare. Se il lavoro era già stato approvato, rifarlo toglie l'approvazione e tutto il rilascio avviato: il lavoro riparte dalla scrittura del codice e torna davanti a una persona prima di qualunque rilascio. Una lavorazione ferma per sicurezza va prima sbloccata da una persona.",
+      "summary": "Serve un motivo, anche quando ci sono note sulle righe. Il ticket torna in lavorazione: o rimandato alla macchina per rifarlo, o messo da parte per una persona. La finestra dice quante note sulle righe partono insieme al motivo: rimandando alla macchina risultano inviate nello stesso salvataggio del rifiuto, anche quando si rifà un lavoro già approvato; mettendolo da parte restano da inviare. Se il lavoro era già stato approvato, rifarlo toglie l'approvazione e tutto il rilascio avviato: il lavoro riparte dalla scrittura del codice e torna davanti a una persona prima di qualunque rilascio. Un lavoro consegnato già messo da parte per una persona, con il ticket fuori revisione, si può ancora respingere per rifarlo: torna alla macchina con il motivo, e un secondo clic insieme al primo non lo rimanda due volte. Una lavorazione ferma per sicurezza va prima sbloccata da una persona.",
       "files": [
         "app/services/ticketing/reject_review.rb",
         "app/services/agents/releases/rewind.rb",
@@ -4534,7 +4534,7 @@
       "level": 2,
       "parent": "area_projects",
       "kind": "page",
-      "summary": "Le card dei progetti con errori aperti, disponibilità e ultimo rilascio. Si creano, modificano e cancellano progetti.",
+      "summary": "Le card dei progetti con errori aperti, disponibilità e ultimo rilascio. Si creano, modificano e cancellano progetti. Chi può modificare il progetto può sospenderlo o riattivarlo senza cambiare i suoi ticket.",
       "files": [
         "app/controllers/member/projects_controller.rb",
         "app/services/projects/save.rb",
@@ -6079,7 +6079,7 @@
       "level": 3,
       "parent": "agt_flow_claim",
       "kind": "step",
-      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola.",
+      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola. Un progetto in pausa non assegna ticket, anche se la selezione precede la pausa.",
       "files": [
         "app/controllers/api/v1/agents/ticket_queue_next_claims_controller.rb",
         "app/controllers/api/v1/agents/ticket_queues_controller.rb",
@@ -6259,7 +6259,7 @@
       "level": 3,
       "parent": "agt_flow_deliver",
       "kind": "step",
-      "summary": "Un rapporto bocciato dalla revisione conta come tentativo andato male: dopo due la fase si ferma. Una sessione persa, un risultato mai consegnato o un guasto della macchina non consumano quei tentativi: hanno un tetto loro, di quattro, così una fase che non consegna mai si ferma comunque. Una revisione che non si è potuta fare per un guasto tecnico non consuma tentativi, e solo se si ripete troppe volte di fila la lavorazione si ferma dicendo che è stato un guasto. Finiti i tentativi la lavorazione riparte da zero con un altro motore, una volta sola; se finiscono di nuovo si mette da parte: resta aperta e ferma con il motivo dell'ultimo tentativo, compare tra le richieste, e il ticket resta consentito agli agenti. Una modifica al ticket, una versione più recente sulle macchine, o un rilascio nuovo del progetto se si era fermata dopo il piano, la fa ripartire da capo dallo smistamento, con tentativi nuovi, al massimo due volte per ticket. Le lavorazioni messe da parte prima di questa regola erano chiuse: ripartono come prima quando il ticket viene consentito di nuovo. Una lavorazione annullata da una persona non riparte mai così, e la scheda del ticket dice sempre perché un lavoro consentito è fermo. Se nel frattempo una persona ha ripreso quel lavoro, o ha approvato il piano, non si tocca niente. Sulle fasi di rilascio no: lì il lavoro è già approvato e il codice è fuori, quindi i tentativi finiti restano a una persona.",
+      "summary": "Un rapporto bocciato dalla revisione conta come tentativo andato male: dopo due la fase si ferma. Una sessione persa, un risultato mai consegnato o un guasto della macchina non consumano quei tentativi: hanno un tetto loro, di quattro, così una fase che non consegna mai si ferma comunque. Una revisione che non si è potuta fare per un guasto tecnico non consuma tentativi, e solo se si ripete troppe volte di fila la lavorazione si ferma dicendo che è stato un guasto. Se una macchina ha già scritto il codice e la revisione si interrompe, un’altra può riprenderla entro sette giorni. Ricontrolla ticket, piano e proposta su GitHub. Se sono cambiate le richieste, si torna a scrivere. Finiti i tentativi la lavorazione riparte da zero con un altro motore, una volta sola; se finiscono di nuovo si mette da parte: resta aperta e ferma con il motivo dell'ultimo tentativo, compare tra le richieste, e il ticket resta consentito agli agenti. Una modifica al ticket, una versione più recente sulle macchine, o un rilascio nuovo del progetto se si era fermata dopo il piano, la fa ripartire da capo dallo smistamento, con tentativi nuovi, al massimo due volte per ticket. Le lavorazioni messe da parte prima di questa regola erano chiuse: ripartono come prima quando il ticket viene consentito di nuovo. Una lavorazione annullata da una persona non riparte mai così, e la scheda del ticket dice sempre perché un lavoro consentito è fermo. Se nel frattempo una persona ha ripreso quel lavoro, o ha approvato il piano, non si tocca niente. Sulle fasi di rilascio no: lì il lavoro è già approvato e il codice è fuori, quindi i tentativi finiti restano a una persona.",
       "files": [
         "app/services/agents/workflows/block_exhausted_phase.rb",
         "app/services/agents/workflows/exhausted_budget.rb",
@@ -6268,7 +6268,9 @@
         "app/jobs/agents/resume_set_aside_after_release_job.rb",
         "app/jobs/agents/exhausted_budget_job.rb",
         "app/controllers/api/v1/agents/attempt_failures_controller.rb",
-        "app/services/agents/attempts/report_failure.rb"
+        "app/services/agents/attempts/report_failure.rb",
+        "app/services/agents/attempts/pending_review.rb",
+        "app/serializers/agent_ticket_candidate_serializer.rb"
       ]
     },
     {
@@ -6350,7 +6352,7 @@
       "level": 3,
       "parent": "agt_flow_phases",
       "kind": "step",
-      "summary": "Nei progetti con il supporter acceso, la macchina giudica il piano e il server decide. Un piano con lacune, o che cambia i file della CI che le macchine non possono consegnare, torna al pianificatore con le osservazioni, una volta sola. Se il supporter chiede di fermare il piano, il lavoro si ferma per una persona solo quando il motivo tocca segreti, soldi o cancellazione di dati; altrimenti il piano torna al pianificatore con il motivo, come una correzione. Poi il piano parte: se ha un motivo che una persona dovrebbe conoscere (rischio sopra 8, tema riservato, correzioni finite, poca sicurezza, richiesta di una persona, voce del ticket senza prova) viene approvato lo stesso, le critiche arrivano come note a chi scrive il codice e il responsabile tecnico riceve un avviso con il rischio e i motivi. Restano a una persona solo il tentativo di aggirare i controlli, il ticket già concluso, la divisione di un epic e i progetti con i tetti stretti accesi. Se il progetto lo accende, il rischio segnato dal triage fa da minimo e diventa anch'esso un avviso. Un piano approvato che propone voci di accettazione nuove le scrive nel ticket da solo, e la cronologia lo dice.",
+      "summary": "Nei progetti con il supporter acceso, la macchina giudica il piano e il server decide. Un piano con lacune, o che cambia i file della CI che le macchine non possono consegnare, torna al pianificatore con le osservazioni, una volta sola. Se il supporter chiede di fermare il piano, il lavoro si ferma per una persona solo quando il motivo tocca segreti, soldi o cancellazione di dati; altrimenti il piano torna al pianificatore con il motivo, come una correzione. Poi il piano parte: se ha un motivo che una persona dovrebbe conoscere (rischio sopra 8, tema riservato, correzioni finite, poca sicurezza, richiesta di una persona, voce del ticket senza prova) viene approvato lo stesso, le critiche arrivano come note a chi scrive il codice e il responsabile tecnico riceve un avviso con il rischio e i motivi. Restano a una persona solo il tentativo di aggirare i controlli, il ticket già concluso, la divisione di un epic e i progetti con i tetti stretti accesi. Se il progetto lo accende, il rischio segnato dal triage fa da minimo e diventa anch'esso un avviso. Un piano approvato che propone voci di accettazione nuove le scrive nel ticket da solo, e la cronologia lo dice. I progetti in pausa non inviano piani o richieste di intervento.",
       "files": [
         "app/controllers/api/v1/agent_host/supporter_plans_controller.rb",
         "app/controllers/api/v1/agent_host/supporter_plan_verdicts_controller.rb",
@@ -6427,7 +6429,7 @@
       "level": 3,
       "parent": "agt_flow_phases",
       "kind": "step",
-      "summary": "La macchina unisce il codice. Il server verifica su GitHub che sia davvero entrato nel ramo principale; solo allora si apre la produzione. Se il progetto lo chiede, aspetta anche che il rilascio di prova e il suo controllo finale siano finiti bene, qualunque sia la prova del piano. Se non lo chiede, il rilascio di prova si guarda ogni tre minuti finché la produzione non parte: se è fallito o annullato, e nessun altro giro sullo stesso codice è riuscito, il lavoro si ferma prima della produzione e la scheda lo dice. Solo nei progetti senza ambiente di prova collegato l’assenza del rilascio lascia proseguire il lavoro. Se il repository ha un ambiente di staging collegato, il server salva l'ora in cui il rilascio di prova del codice dichiarato è finito bene (contano il rilascio e il controllo finale riusciti nello stesso tentativo sullo stesso codice. GitHub fornisce l’ora del primo successo) e l'attesa prima della produzione parte da lì: la scheda distingue il rilascio fallito, quello assente e quello arrivato oltre i 90 minuti. Tutti e tre fermano il lavoro. Il server dà precedenza ai controlli scaduti e riserva spazio per recuperare su GitHub i lavori già verificati senza quell'ora. Tolto il fermo sul rilascio, il server ha altri 90 minuti per confermarlo. L’attesa per la produzione parte sempre dall’ora effettiva del rilascio, anche se è arrivato in ritardo. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Quando il ramo principale cambia, le proposte consegnate in attesa che non si uniscono più tornano all'agente una volta sola, per risolvere il conflitto, con un avviso sulla scheda e i titoli delle modifiche arrivate. Se quel lavoro ha già avuto il suo giro, chiunque l'abbia chiesto e anche dopo la nuova consegna, si ferma col motivo; un rifiuto di una persona resta com'è. Se GitHub non ha ancora la risposta, si riprova con attese che raddoppiano, al massimo cinque letture. Due letture sovrapposte della stessa proposta non si cancellano a vicenda: scrive solo la prima. La macchina può anche dire che il lavoro è già in produzione, nominando un'etichetta stabile: il server legge l'etichetta su GitHub e chiude il ticket come «Fatto» solo se contiene il codice approvato e, quando il progetto prova i rilasci in produzione, se quella versione è stata provata. Altrimenti il lavoro si ferma col motivo; tolto il fermo, la macchina rifà un rilascio di prova normale. Se GitHub non risponde si riprova, senza chiudere niente.",
+      "summary": "La macchina unisce il codice. Il server verifica su GitHub che sia davvero entrato nel ramo principale; solo allora si apre la produzione. Se il progetto lo chiede, aspetta anche che il rilascio di prova e il suo controllo finale siano finiti bene, qualunque sia la prova del piano. Se non lo chiede, il rilascio di prova si guarda ogni tre minuti finché la produzione non parte: se è fallito o annullato, e nessun altro giro sullo stesso codice è riuscito, il lavoro si ferma prima della produzione e la scheda lo dice. Solo nei progetti senza ambiente di prova collegato l’assenza del rilascio lascia proseguire il lavoro. Se il repository ha un ambiente di staging collegato, il server salva l'ora in cui il rilascio di prova del codice dichiarato è finito bene (contano il rilascio e il controllo finale riusciti nello stesso tentativo sullo stesso codice. GitHub fornisce l’ora del primo successo) e l'attesa prima della produzione parte da lì: la scheda distingue il rilascio fallito, quello assente e quello arrivato oltre i 90 minuti. Tutti e tre fermano il lavoro. Il server dà precedenza ai controlli scaduti e riserva spazio per recuperare su GitHub i lavori già verificati senza quell'ora. Tolto il fermo sul rilascio, il server ha altri 90 minuti per confermarlo. L’attesa conta solo il periodo continuo in cui la prova contiene il lavoro. Se una versione lo sostituisce, riparte al suo ritorno. Il server recupera le notifiche mancanti e richiede una verifica completa dopo la fine dell’attesa. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Quando il ramo principale cambia, le proposte consegnate in attesa che non si uniscono più tornano all'agente una volta sola, per risolvere il conflitto, con un avviso sulla scheda e i titoli delle modifiche arrivate. Se quel lavoro ha già avuto il suo giro, chiunque l'abbia chiesto e anche dopo la nuova consegna, si ferma col motivo; un rifiuto di una persona resta com'è. Se GitHub non ha ancora la risposta, si riprova con attese che raddoppiano, al massimo cinque letture. Due letture sovrapposte della stessa proposta non si cancellano a vicenda: scrive solo la prima. La macchina può anche dire che il lavoro è già in produzione, nominando un'etichetta stabile: il server legge l'etichetta su GitHub e chiude il ticket come «Fatto» solo se contiene il codice approvato e, quando il progetto prova i rilasci in produzione, se quella versione è stata provata. Altrimenti il lavoro si ferma col motivo; tolto il fermo, la macchina rifà un rilascio di prova normale. Se GitHub non risponde si riprova, senza chiudere niente. Un difetto del codice in prova torna alla scrittura con le osservazioni e richiede una nuova approvazione, anche se la modifica è già integrata. Un errore nel rilascio resta bloccante.",
       "files": [
         "app/services/agents/attempts/effects/closer_staging.rb",
         "app/services/agents/staging/verify_merge.rb",
@@ -6435,6 +6437,8 @@
         "app/services/agents/staging/deploy_run.rb",
         "app/services/agents/staging/watch_deploy.rb",
         "app/jobs/agents/staging_proof_job.rb",
+        "app/services/agents/staging/deploy_history.rb",
+        "app/jobs/agents/staging_watch_job.rb",
         "app/services/github/webhooks/push.rb",
         "app/services/agents/conflict_checks.rb",
         "app/services/agents/conflict_checks/**",
@@ -6448,7 +6452,7 @@
       "level": 3,
       "parent": "agt_flow_phases",
       "kind": "step",
-      "summary": "La macchina mette l'etichetta di versione. Il ticket è «Fatto» solo quando il server vede il rilascio riuscito e la produzione che risponde con quella versione. Se la prova del piano è l'unione del codice, il ticket è «Fatto» appena l'etichetta stabile è messa. Un rilascio fallito si chiude da solo quando un rilascio successivo, riuscito, contiene già quel codice. Dopo un rilascio fallito, «Riprova» fa guardare di nuovo il rilascio per un'ora: se è stato rilanciato su GitHub e riesce, il ticket è «Fatto»; per ogni passaggio conta l'ultimo tentativo, anche quando si rilanciano solo i passaggi falliti. Senza rilancio si riferma con lo stesso motivo. Rimandato allo staging, un lavoro la cui versione è già uscita prende la versione successiva libera. Lo stesso vale per un lavoro approvato e unito che un rilascio provato porta già in produzione. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Visto il rilascio in piedi, per 30 minuti un giro al minuto cerca errori nuovi in produzione: un errore aperto mai visto prima in produzione fa partire un solo avviso, col ticket e la versione, tramite le regole di avviso, e resta scritto nella cronologia del ticket. I pacchetti e i rilasci superati da uno successivo non sono sorvegliati.",
+      "summary": "La macchina mette l'etichetta di versione. Dopo il rilascio le osservazioni sul solo codice restano registrate mentre il server verifica la versione pubblicata. Il ticket è «Fatto» solo quando il server vede il rilascio riuscito e la produzione che risponde con quella versione. Se la prova del piano è l'unione del codice, il ticket è «Fatto» appena l'etichetta stabile è messa. Un rilascio fallito si chiude da solo quando un rilascio successivo, riuscito, contiene già quel codice. Dopo un rilascio fallito, «Riprova» fa guardare di nuovo il rilascio per un'ora: se è stato rilanciato su GitHub e riesce, il ticket è «Fatto»; per ogni passaggio conta l'ultimo tentativo, anche quando si rilanciano solo i passaggi falliti. Senza rilancio si riferma con lo stesso motivo. Rimandato allo staging, un lavoro la cui versione è già uscita prende la versione successiva libera. Lo stesso vale per un lavoro approvato e unito che un rilascio provato porta già in produzione. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Visto il rilascio in piedi, per 30 minuti un giro al minuto cerca errori nuovi in produzione: un errore aperto mai visto prima in produzione fa partire un solo avviso, col ticket e la versione, tramite le regole di avviso, e resta scritto nella cronologia del ticket. I pacchetti e i rilasci superati da uno successivo non sono sorvegliati.",
       "files": [
         "app/services/agents/attempts/effects/closer_production.rb",
         "app/services/agents/workflows/close_already_released.rb",
@@ -6492,7 +6496,7 @@
       "level": 3,
       "parent": "agt_flow_clarify",
       "kind": "step",
-      "summary": "Il supporter propone risposte, il server decide. Domande rischiose, su temi riservati o senza fonte vanno a una persona; ogni scelta resta scritta.",
+      "summary": "Il supporter propone risposte, il server decide. Domande rischiose, su temi riservati o senza fonte vanno a una persona; ogni scelta resta scritta. Le domande dei progetti sospesi aspettano la ripresa.",
       "files": [
         "app/controllers/api/v1/agent_host/supporter_rounds_controller.rb",
         "app/controllers/api/v1/agent_host/supporter_answers_controller.rb",
@@ -6606,7 +6610,7 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "La coda di ciò che aspetta una persona e l'elenco di tutto il lavoro in corso. Le consegne respinte escono dalle decisioni e una nuova consegna appare una sola volta anche a chi è sia revisore sia decisore. Si approva, si riprova, si rivaluta, si ferma o si annulla, anche dal terminale con cyi approvals. Chi fa ripartire una lavorazione ferma resta scritto nella storia del ticket. Ogni riga ferma dice che tipo di fermo è e perché, in parole semplici. Anche un piano che l'agente dei piani ha passato a una persona dice il motivo e il rischio. Dalla scheda Automazione chi gestisce gli agenti mette in pausa, riprende o ferma la macchina che tiene il ticket.",
+      "summary": "La coda di ciò che aspetta una persona e l'elenco di tutto il lavoro in corso. Le consegne respinte escono dalle decisioni e una nuova consegna appare una sola volta anche a chi è sia revisore sia decisore. Si approva, si riprova, si rivaluta, si ferma o si annulla, anche dal terminale con cyi approvals. Chi fa ripartire una lavorazione ferma resta scritto nella storia del ticket. Ogni riga ferma dice che tipo di fermo è e perché, in parole semplici. Anche un piano che l'agente dei piani ha passato a una persona dice il motivo e il rischio. Dalla scheda Automazione chi gestisce gli agenti mette in pausa, riprende o ferma la macchina che tiene il ticket. Respingere una consegna in revisione la lascia a una persona. Fuori revisione, se la consegna attende ancora una decisione, Respingi la rimanda alla macchina con il motivo. In quel caso non compaiono né Approva né la casella per approvare più richieste insieme. Il filtro per i progetti in pausa vale anche per i contatori.",
       "files": [
         "app/controllers/member/tickets/automation/**",
         "app/views/member/tickets/_automation_steering.html.erb",
@@ -8295,9 +8299,12 @@
       "level": 3,
       "parent": "ai_flow_gateway",
       "kind": "step",
-      "summary": "Richieste e token si sommano al contatore del mese della chiave, senza perdere conteggi. Se un riordino o un embedding riuscito arriva senza il conteggio del server, i token si stimano dal testo inviato: circa uno ogni 4 caratteri.",
+      "summary": "Ogni audio prenota un posto per chiave e mese di partenza. Solo una risposta riuscita entro la scadenza conta una trascrizione, anche in testo semplice. Il tetto facoltativo include i posti occupati. Gli errori li liberano subito e le prenotazioni scadute si eliminano ogni minuto e prima di prenotare. Se un riordino o un embedding riuscito arriva senza il conteggio del server, i token si stimano dal testo inviato: circa uno ogni 4 caratteri.",
       "files": [
         "app/services/ai_gateway/record_usage.rb",
+        "app/models/ai_gateway/transcription_reservation.rb",
+        "app/jobs/ai_gateway/expire_reservations_job.rb",
+        "config/recurring.yml",
         "app/models/ai_gateway/usage.rb",
         "app/models/ai_gateway/stream_meter.rb"
       ]
@@ -10028,7 +10035,7 @@
       "level": 3,
       "parent": "vul_flow_scan",
       "kind": "step",
-      "summary": "Chiede a OSV quali falle colpiscono quelle versioni e scarica solo le schede che mancano o sono vecchie.",
+      "summary": "Chiede a OSV quali falle colpiscono quelle versioni e scarica solo le schede che mancano o sono vecchie. Se la fonte ritira una scheda, la conserva nello storico e la esclude dalle nuove segnalazioni e dai ticket automatici.",
       "files": [
         "app/services/vulnerabilities/osv/**"
       ]
@@ -10050,7 +10057,7 @@
       "level": 3,
       "parent": "vul_flow_scan",
       "kind": "step",
-      "summary": "Ogni falla nuova fa partire un avviso. Se è alta o critica, e il progetto non l'ha spento, si apre anche un ticket.",
+      "summary": "Ogni falla nuova fa partire un avviso. Se è alta o critica, e il progetto non l'ha spento, si apre anche un ticket. Per npm il ticket automatico si evita quando tutti gli intervalli escludono la versione installata. Si propone solo una correzione applicabile.",
       "files": [
         "app/services/vulnerabilities/notify_findings.rb",
         "app/services/vulnerabilities/promote_to_ticket.rb"

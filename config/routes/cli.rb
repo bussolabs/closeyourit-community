@@ -228,6 +228,13 @@ namespace :cli do
     end
 
     namespace :assistant do
+      post "dictation", to: "dictations#create"
+      resources :proposals, only: [] do
+        member do
+          post :confirm
+          post :discard
+        end
+      end
       resources :conversations, only: %i[index show create destroy] do
         resources :messages, only: :create, module: :conversations
       end

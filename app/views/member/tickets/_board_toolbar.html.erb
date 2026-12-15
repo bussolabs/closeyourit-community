@@ -8,6 +8,7 @@
           apply_label: t("member.tickets.apply"),
             search_test_id: "board-search", apply_test_id: "board-filter", test_id: "board-toolbar",
             view_sections: ticket_view_sections("board"))) do |toolbar| %>
+      <%= render "member/shared/paused_filter", toolbar: toolbar %>
       <% toolbar.with_filter(key: "kind", label: t("member.tickets.filter_kind")) do %>
         <div class="w-36"><%= render Ui::SelectComponent.new(name: "kind", multiple: true, summary: true, options: Ticketing::Ticket.kinds.keys.map { |k| [ t("member.tickets.kind.#{k}"), k ] }, selected: params[:kind], placeholder: t("member.tickets.filter_kind"), test_id: "filter-kind") %></div>
       <% end %>

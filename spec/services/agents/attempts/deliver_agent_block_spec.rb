@@ -240,6 +240,74 @@ RSpec.describe Agents::Attempts::Deliver, "il blocco dichiarato dalla macchina" 
                        candidate_verified_at: 40.seconds.ago)
     end
 
+    describe "CYAU-345 staging code review" do
+      let(:note) { { severity: "major", aspect: "diff", title: "Handle missing values", detail: "Check the empty list" } }
+      let(:tag) { "v1.2.3-beta.1" }
+
+      def submit(findings, version: tag, status: "changes_requested")
+        host, attempt, runtime = scope_per("closer_staging")
+        assigned_version(workflow, "closer_staging", version: tag)
+        payload = { runtime:, reviewer_runtime: attempt.reviewer, observed: observed_head,
+                    result: { code: ticket.code, state: "staging-released", tag: version, commit: "a" * 40 },
+                    review: review_for("closer_staging", status:, summary: "Review findings", findings:) }
+        described_class.call(organization:, host:, attempt:, payload:)
+      end
+
+      it "sends merged code to the writer with the feedback and requires a fresh approval" do
+        candidate = create(:agent_delivery_candidate, organization:, workflow:, repository:, number: 24,
+                                                      repository_full_name: repository.full_name)
+        workflow.update!(review_candidate: candidate)
+        create(:github_pull_request, repository:, ticket:, number: 24, state: :merged)
+        expect(submit([ note ])).to be_err
+        expect(workflow.reload.ready_execution_phase).to eq("autopilot")
+        expect(workflow).to have_attributes(autopilot_approved_at: nil, review_candidate_id: nil, blocked_at: nil,
+                                            closer_staging_completed_at: nil, closer_staging_verified_at: nil)
+        attempt = workflow.attempts.find_by!(phase: "closer_staging")
+        expect(attempt).to have_attributes(status: "rejected", review_status: "changes_requested")
+        expect(AgentTicketCandidateSerializer.rework_for(workflow)).to include(
+          phase: "autopilot", attempt_id: attempt.id, findings: [ note.except(:aspect) ]
+        )
+      end
+
+      it "recovers the prior code objection on a merged proposal when another host sends it back" do
+        candidate = create(:agent_delivery_candidate, organization:, workflow:, repository:, number: 24,
+                                                      repository_full_name: repository.full_name)
+        workflow.update!(review_candidate: candidate)
+        create(:github_pull_request, repository:, ticket:, number: 24, state: :merged)
+        assigned_version(workflow, "closer_staging", version: tag)
+        previous = create(:agent_attempt, organization:, workflow:, phase: "closer_staging", status: :review_failed,
+                          created_at: 5.seconds.ago, finished_at: 4.seconds.ago,
+                          result: { code: ticket.code, state: "staging-released", tag:, commit: "a" * 40 },
+                          review: review_for("closer_staging", status: "changes_requested", findings: [ note ]))
+        result = consegna("closer_staging", state: "blocked", tag: nil, reason: "Code correction requested", failure: conflict)
+        expect(result).to be_ok
+        expect(workflow.reload.ready_execution_phase).to eq("autopilot")
+        expect(AgentTicketCandidateSerializer.rework_for(workflow)).to include(
+          phase: "autopilot", attempt_id: previous.id, findings: [ note.except(:aspect) ]
+        )
+      end
+
+      it "keeps a wrong assigned tag out of code rework" do
+        expect(submit([ note ], version: "v1.2.4-beta.1").error.code).to eq("R409-ATTEMPT-005")
+        expect(workflow.reload.ready_execution_phase).to eq("closer_staging")
+      end
+
+      it "keeps mixed objections with the release reviewer" do
+        expect(submit([ note, note.merge(aspect: "requirements") ])).to be_err
+        expect(workflow.reload.ready_execution_phase).to eq("closer_staging")
+      end
+
+      it "does not accept an invalid declaration even if the reviewer says yes" do
+        expect(submit([ note.merge(aspect: "requirements") ], status: "accepted")).to be_err
+        expect(workflow.reload.closer_staging_completed_at).to be_nil
+      end
+
+      it "does not promote a missing verdict to a code rejection" do
+        expect(submit([ note ], status: "unavailable")).to be_err
+        expect(workflow.reload.ready_execution_phase).to eq("closer_staging")
+      end
+    end
+
     let(:conflict) do
       { category: "merge_conflict", summary: "PR #24 conflicts with main.", retryable: false,
         human_action: "Bring main into the ticket branch." }

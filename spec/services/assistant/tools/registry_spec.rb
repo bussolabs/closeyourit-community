@@ -21,6 +21,12 @@ RSpec.describe Assistant::Tools::Registry do
 
   def names(declarations) = declarations.first[:functionDeclarations].map { |d| d[:name] }
 
+  it "only exposes ticket proposals to an opted-in mobile client" do
+    mobile = context(reply_message_id: SecureRandom.uuid).with(ticket_only: true)
+    expect(names(described_class.declarations(mobile)).grep(/^propose_/)).to eq([ "propose_ticket" ])
+    expect(described_class.run(name: "propose_test", args: {}, context: mobile)[:error]).to be_present
+  end
+
   it "declares only read tools without a reply" do
     expect(names(described_class.declarations(context))).not_to include("propose_test")
   end

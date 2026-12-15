@@ -101,12 +101,12 @@ module Home
       # Il solo numero di Batch#awaiting_viewer, per chi non mostra le righe. CYRA-1173
       def self.awaiting_count(...) = call(...).awaiting_viewer
 
-      def initialize(account:, organization:, visible_projects:, visible_tickets:, limit: nil, state: nil,
+      def initialize(include_paused: false, account:, organization:, visible_projects:, visible_tickets:, limit: nil, state: nil,
                      project: nil, agent: nil)
         @account = account
         @organization = organization
         @visible_projects = visible_projects
-        @visible_tickets = visible_tickets
+        @visible_tickets = include_paused ? visible_tickets : visible_tickets.operational
         @limit = limit || PAGE_LIMIT
         # Solo uno stato del vocabolario: una query string inventata torna a "Tutte" invece di far
         # esplodere (o svuotare) una pagina di sola lettura.
@@ -554,7 +554,8 @@ module Home
       def plan_bulk_approvable?(phase, ticket)
         case phase
         when "awaiting_approval" then true
-        when "awaiting_autopilot_approval" then can_manage_ticket?(ticket.project)
+        # CYRA-1404 — a delivery set aside for a person (ticket out of review) cannot be approved.
+        when "awaiting_autopilot_approval" then ticket.status.review_gate? && can_manage_ticket?(ticket.project)
         else false
         end
       end

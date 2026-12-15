@@ -29,6 +29,12 @@ RSpec.describe Assistant::Tools::SystemPrompt do
     expect(prompt).to include(described_class::CATALOG_RULE.strip)
   end
 
+  it "limits mobile actions to confirmed ticket creation" do
+    prompt = described_class.call(proposals: true, ticket_only: true)
+    expect(prompt).to include("propose_ticket", "explicit confirmation")
+    expect(prompt).not_to include(described_class::PROPOSAL_RULE.strip)
+  end
+
   it "adds the proposal rule only when proposals are on" do
     expect(described_class.call).not_to include(described_class::PROPOSAL_RULE.strip)
     expect(described_class.call(proposals: true)).to include(described_class::PROPOSAL_RULE.strip)

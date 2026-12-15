@@ -1363,6 +1363,8 @@ it:
         icon_image: Oppure carica un'immagine
         icon_image_hint: "PNG, JPG o WEBP · max 1 MB"
         description: Descrizione
+        paused: Progetto in pausa
+        paused_hint: Nasconde i ticket dagli elenchi generali e ferma le nuove assegnazioni alle macchine.
         quick_bug_report_enabled: Segnalazione rapida di un problema
         quick_bug_report_enabled_hint: Mostra l'assistente AI che trasforma testo libero in una segnalazione strutturata.
         secret_approval_enabled: Richiedi approvazione in due per i secret
@@ -1642,6 +1644,7 @@ it:
         col_assignee: Assegnatario
         rollup_note: Completamento = punti dei ticket chiusi ÷ punti totali. I ticket senza peso contano 1 punto.
     tickets:
+      include_paused: Includi progetti in pausa
       connections:
         title: Collegamenti
       context:
@@ -2160,6 +2163,7 @@ it:
         manual_reason: "Decisione presa a mano da %{name}."
         # CYRA-1391 — allowed but not offered: the queue filter that holds it.
         queue_hold:
+          project_paused: Il progetto è in pausa.
           test_account: "Le macchine non lo prendono: il progetto ha un ambiente di prova ma non un account di prova. Va aggiunto nelle impostazioni del progetto."
           no_run: "Le macchine non lo prendono: il ticket non ha ancora una lavorazione."
           machine_working: "Una macchina ci sta lavorando adesso."

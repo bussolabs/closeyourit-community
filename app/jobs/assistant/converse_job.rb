@@ -27,7 +27,7 @@ module Assistant
     }
 
     def perform(message_id:, question_id:, project_ids:, group_ids: [], full_access: false,
-                scope_listed: false, with_catalog: false)
+                scope_listed: false, with_catalog: false, ticket_proposals: false)
       message = Assistant::Message.find_by(id: message_id)
       # Già risposto (consegna at-least-once di Solid Queue, o retry): non si ripaga il giro di
       # attrezzi per sovrascrivere una risposta che chi ha chiesto sta già leggendo.
@@ -41,7 +41,7 @@ module Assistant
         answer(message, conversation, question_id,
                Authorization::ScopeSnapshot.frozen(project_ids: project_ids, group_ids: group_ids,
                                                    full_access: full_access, listed: scope_listed),
-               with_catalog: with_catalog)
+               with_catalog: with_catalog, ticket_proposals: ticket_proposals)
       end
     ensure
       Current.reset
@@ -49,13 +49,15 @@ module Assistant
 
     private
 
-    def answer(message, conversation, question_id, ceiling, with_catalog:)
+    def answer(message, conversation, question_id, ceiling, with_catalog:, ticket_proposals:)
       # La domanda potrebbe non esserci più (conversazione ripulita fra l'invio e l'esecuzione):
       # senza questo la risposta resterebbe "in lavorazione" per sempre.
       question = conversation.messages.find_by(id: question_id)
       return fail_message(message, code: "R422-ASSISTANT-001", reason: "domanda sparita") if question.nil?
 
-      context = context_for(conversation, ceiling, reply_message_id: (message.id if with_catalog))
+      mobile = ticket_proposals && conversation.kind_tools? && !with_catalog
+      context = context_for(conversation, ceiling, reply_message_id: (message.id if with_catalog || mobile))
+      context = context.with(ticket_only: true) if mobile
       result = Converse.call(
         context: context, question: question.content.to_s,
         history: ConverseHistory.call(conversation: conversation, question: question),

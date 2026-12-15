@@ -1,0 +1,21 @@
+{
+  "id": "GHSA-fc5q-39xc-vjpf",
+  "aliases": [
+    "CVE-2026-112366"
+  ],
+  "withdrawn": "2026-11-18T15:38:56Z",
+  "modified": "2026-11-19T16:15:03.414400251Z",
+  "published": "2026-10-19T18:32:12Z",
+  "affected": [
+    {
+      "package": {
+        "name": "picomatch",
+        "ecosystem": "npm",
+        "purl": "pkg:npm/picomatch"
+      }
+    }
+  ],
+  "database_specific": {
+    "severity": "HIGH"
+  }
+}

@@ -26,9 +26,9 @@ module Member
 
     def project_cells(project)
       id = project.id
-      tickets = ->(state) { routes.list_member_tickets_path(ft: 1, project_id: [ id ], workflow: state) }
+      tickets = ->(state) { routes.list_member_tickets_path(**pause_filter, ft: 1, project_id: [ id ], workflow: state) }
       {
-        decisions: count_cell(:decisions, decisions[project.key], routes.member_home_approvals_path(project: project.key),
+        decisions: count_cell(:decisions, decisions[project.key], routes.member_home_approvals_path(**pause_filter, project: project.key),
                               alert: true),
         active: count_cell(:active, active[id], tickets.call("active")),
         blocked: count_cell(:blocked, blocked[id], tickets.call("blocked"), alert: true),
@@ -43,9 +43,9 @@ module Member
 
     def total_cells
       {
-        decisions: count_cell(:decisions, queue.total, routes.member_home_approvals_path, alert: true),
-        active: count_cell(:active, active.values.sum, routes.list_member_tickets_path(ft: 1, workflow: "active")),
-        blocked: count_cell(:blocked, blocked.values.sum, routes.list_member_tickets_path(ft: 1, workflow: "blocked"), alert: true),
+        decisions: count_cell(:decisions, queue.total, routes.member_home_approvals_path(**pause_filter), alert: true),
+        active: count_cell(:active, active.values.sum, routes.list_member_tickets_path(**pause_filter, ft: 1, workflow: "active")),
+        blocked: count_cell(:blocked, blocked.values.sum, routes.list_member_tickets_path(**pause_filter, ft: 1, workflow: "blocked"), alert: true),
         alone: alone_cell(alone.values.sum, finished.values.sum),
         datasets: count_cell(:datasets, datasets.values.sum, routes.member_datasets_path)
       }
@@ -56,7 +56,7 @@ module Member
     def queue
       @queue ||= ::Home::Approvals::Queue.call(
         account: @account, organization: @organization, visible_projects: @visible_projects,
-        visible_tickets: ::Ticketing::Ticket.where(project_id: project_ids), limit: QUEUE_LIMIT
+        visible_tickets: ::Ticketing::Ticket.where(project_id: project_ids), include_paused: @include_paused, limit: QUEUE_LIMIT
       )
     end
 

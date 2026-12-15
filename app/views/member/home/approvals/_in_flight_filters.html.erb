@@ -15,6 +15,7 @@
 <%= render(Ui::TableToolbarComponent.new(url: member_home_approvals_path, framed: true,
       hidden: { view: Agents::Workflows::InFlight::VIEW },
       apply_test_id: "approvals-in-flight-filters-apply", test_id: "approvals-in-flight-filters")) do |toolbar| %>
+  <%= render "member/shared/paused_filter", toolbar: toolbar %>
   <% toolbar.with_filter(key: "state", label: t("member.approvals.filters.state")) do %>
     <div class="w-48">
       <%= render Ui::SelectComponent.new(name: "state", options: state_options, selected: board.state,

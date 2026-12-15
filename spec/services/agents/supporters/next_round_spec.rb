@@ -71,4 +71,11 @@ RSpec.describe Agents::Supporters::NextRound do
     round.update!(answered_at: Time.current)
     expect(described_class.call(host:).value).to be_nil
   end
+
+  it "CYRA-1426 skips a paused project and accepts it after resumption" do
+    project.update!(paused: true)
+    expect(described_class.call(host:).value).to be_nil
+    project.update!(paused: false)
+    expect(described_class.call(host:).value).to be_present
+  end
 end

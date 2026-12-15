@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_101500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -863,6 +863,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
     t.string "set_aside_automator_version"
     t.datetime "closer_staging_deployed_at"
     t.datetime "staging_deploy_retried_at"
+    t.datetime "staging_history_checked_at"
     t.index ["approved_by_id"], name: "index_agents_workflows_on_approved_by_id"
     t.index ["autopilot_approved_by_id"], name: "index_agents_workflows_on_autopilot_approved_by_id"
     t.index ["autopilot_by_agent_id"], name: "index_agents_workflows_on_autopilot_by_agent_id"
@@ -900,6 +901,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
     t.uuid "created_by_id"
     t.datetime "last_used_at"
     t.bigint "monthly_token_limit", null: false
+    t.integer "monthly_transcription_limit"
     t.string "name", null: false
     t.datetime "revoked_at"
     t.datetime "suspended_at"
@@ -910,6 +912,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
     t.index ["token_digest"], name: "index_ai_gateway_keys_on_token_digest", unique: true
   end
 
+  create_table "ai_gateway_transcription_reservations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "key_id", null: false
+    t.date "month", null: false
+    t.datetime "expires_at", null: false
+    t.index ["expires_at"], name: "index_ai_gateway_transcription_reservations_on_expires_at"
+    t.index ["key_id", "month"], name: "idx_on_key_id_month_7aa6f8620d"
+  end
+
   create_table "ai_gateway_usages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.uuid "key_id", null: false
@@ -917,6 +927,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
     t.integer "requests", default: 0, null: false
     t.bigint "tokens_input", default: 0, null: false
     t.bigint "tokens_output", default: 0, null: false
+    t.integer "transcriptions", default: 0, null: false
     t.datetime "updated_at", null: false
     t.index ["key_id", "month"], name: "index_ai_gateway_usages_on_key_id_and_month", unique: true
     t.index ["key_id"], name: "index_ai_gateway_usages_on_key_id"
@@ -3070,6 +3081,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
     t.boolean "production_approval_required", default: false, null: false
     t.boolean "auto_go_ahead_enabled", default: true, null: false
     t.boolean "reviewer_can_decide", default: false, null: false
+    t.boolean "paused", default: false, null: false
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
     t.index ["cto_id"], name: "index_projects_on_cto_id"
     t.index ["default_assignee_id"], name: "index_projects_on_default_assignee_id"
@@ -4813,6 +4825,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
     t.string "summary"
     t.datetime "updated_at", null: false
     t.string "url"
+    t.datetime "withdrawn_at"
     t.index ["aliases"], name: "index_vulnerabilities_advisories_on_aliases", using: :gin
     t.index ["osv_id"], name: "index_vulnerabilities_advisories_on_osv_id", unique: true
     t.index ["severity"], name: "index_vulnerabilities_advisories_on_severity"
@@ -5096,6 +5109,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100002) do
   add_foreign_key "agents_workflows", "agents_plans", column: "frozen_plan_id"
   add_foreign_key "agents_workflows", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "ai_gateway_keys", "accounts", column: "created_by_id"
+  add_foreign_key "ai_gateway_transcription_reservations", "ai_gateway_keys", column: "key_id", on_delete: :cascade
   add_foreign_key "ai_gateway_usages", "ai_gateway_keys", column: "key_id"
   add_foreign_key "ai_requests", "accounts", on_delete: :cascade
   add_foreign_key "ai_requests", "organizations", on_delete: :cascade

@@ -95,7 +95,7 @@ module Assistant
     # il modello lo dica a chi ha chiesto invece di rispondere con quel che resta e basta.
     def system_prompt
       @system_prompt ||= Tools::SystemPrompt.call(scope_reduced: @context.scope_reduced, catalog: @catalog,
-                                                  proposals: @context.proposals?, focus: @focus)
+                                                  proposals: @context.proposals?, focus: @focus, ticket_only: @context.ticket_only)
     end
 
     def blank_question_error

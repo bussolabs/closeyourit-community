@@ -5,6 +5,9 @@
   <%= render "overview_header", project: @project, stats: @stats, active_tab: "overview" %>
 
   <%# Fascia salute a colpo d'occhio: numeri aggregati dai domini monitoraggio (link alle rispettive liste). %>
+  <% if @project.paused? %>
+    <p role="status"><strong><%= t("member.projects.form.paused") %></strong> <%= t("member.projects.form.paused_hint") %></p>
+  <% end %>
   <%= render "member/projects/health_band" %>
 
   <%# CYRA-361 — Il passo successivo, non solo il numero. La panoramica diceva "12 errori aperti,

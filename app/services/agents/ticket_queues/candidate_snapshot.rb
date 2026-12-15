@@ -43,7 +43,7 @@ module Agents
       # drift). Lo scope è la sola visibilità del service account dell'host (ProjectScope), non più il comando.
       def eligible?(context, selection)
         ready_phase = context.workflow&.ready_execution_phase
-        ready_phase.present? &&
+        !context.project.paused? && ready_phase.present? &&
           ready_phase == selection[:execution_phase] &&
           # Gate di eleggibilità agenti (CYRA-184) ri-letto SOTTO LOCK. Non è ridondante rispetto al
           # filtro in Next: fra l'emissione del token e il claim c'è la finestra di Selection::

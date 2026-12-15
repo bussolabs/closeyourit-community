@@ -1319,6 +1319,8 @@ en:
         icon_image: Or upload an image
         icon_image_hint: "PNG, JPG or WEBP · max 1 MB"
         description: Description
+        paused: Project paused
+        paused_hint: Hide tickets from shared lists and stop new machine assignments.
         quick_bug_report_enabled: Quick problem report
         quick_bug_report_enabled_hint: Shows the AI assistant that turns free text into a structured report.
         secret_approval_enabled: Require two-person approval for secrets
@@ -1593,6 +1595,7 @@ en:
         col_assignee: Assignee
         rollup_note: Completion = points of closed tickets ÷ total points. Tickets without a weight count as 1 point.
     tickets:
+      include_paused: Include paused projects
       connections:
         title: Connections
       context:
@@ -2100,6 +2103,7 @@ en:
         manual_reason: "Decision made manually by %{name}."
         # CYRA-1391 — allowed but not offered: the queue filter that holds it.
         queue_hold:
+          project_paused: The project is paused.
           test_account: "Machines do not take it: the project has a test environment but no test account. Add one in the project settings."
           no_run: "Machines do not take it: the ticket has no run yet."
           machine_working: "A machine is working on it now."

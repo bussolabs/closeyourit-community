@@ -19,7 +19,7 @@ module Member
       # destinazione: la landing non è più l'elenco dei link che si vedono già nel menu di fianco.
       @counts = ::Member::GroupOverview.new(
         group: @group, organization: current_organization,
-        visible_projects: visible.projects, visible_tickets: visible.tickets,
+        visible_projects: visible.projects, visible_tickets: include_paused? ? visible.tickets : visible.tickets.operational,
         visible_ideas: visible.ideas,
         visible_seo_issues: visible.seo_issues, visible_seo_sites: visible.seo_sites
       ).counts
@@ -39,10 +39,14 @@ module Member
       "seo" => "Member::SeoMatrix"
     }.freeze
 
+    def include_paused? = params[:include_paused] == "1"
+
     def area_matrix
       klass = MATRICES[@group.id]&.constantize or return
 
-      @matrix = klass.new(visible_projects: visible.projects, account: Current.account,
+      projects = visible.projects
+      projects = projects.operational if %w[product automation].include?(@group.id) && !include_paused?
+      @matrix = klass.new(visible_projects: projects, account: Current.account, include_paused: include_paused?,
                           organization: current_organization, can: ->(key) { can?(key) },
                           visible_paths: helpers.group_leaf_items(@group).map(&:path))
       @matrix_pagination = paginate(@matrix.listed_scope(query: search_q, problems: params[:health] == "problems",

@@ -350,6 +350,15 @@ RSpec.describe Assistant::ConverseJob do
     end
   end
 
+  it "allows only ticket proposals on an opted-in tools reply without enabling the web catalog" do
+    answers(text: "Ready")
+    question, reply = ask("Report an issue")
+    described_class.perform_now(message_id: reply.id, question_id: question.id, project_ids: [ project.id ],
+                                scope_listed: true, ticket_proposals: true)
+    expect(Assistant::Converse).to have_received(:call)
+      .with(hash_including(catalog: nil, context: have_attributes(reply_message_id: reply.id, ticket_only: true)))
+  end
+
   it "sends no catalog on the CLI channel" do
     answers(text: "ok")
 

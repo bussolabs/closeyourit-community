@@ -10,10 +10,11 @@ module Cli
       before_action :set_card, only: %i[show defer]
 
       def index
-        batch = ::Home::Approvals::Queue.call(**scope_args, state: params[:state], project: params[:project],
+        batch = ::Home::Approvals::Queue.call(**scope_args, include_paused: params[:include_paused] == "1",
+                                                            state: params[:state], project: params[:project],
                                                             agent: params[:agent_id],
                                                             limit: Member::Home::ApprovalsController::BOARD_LIMIT)
-        deferrals = live_deferrals
+        deferrals = live_deferrals.slice(*batch.items.map(&:key))
         render_ok(ApprovalRowSerializer.new(batch.items, params: { deferrals: deferrals }).serializable_hash,
                   meta: { total: batch.total, totals: batch.totals, deferred_count: deferrals.size })
       end
@@ -24,7 +25,8 @@ module Cli
 
       def decide
         result = ::Home::Approvals::Decide.call(**scope_args, key: card_key, decision: params[:decision],
-                                                              text: decision_text, true_actor: Current.account)
+                                                              text: decision_text, true_actor: Current.account,
+                                                              reject_mode: params[:reject_mode], delivery_key: params[:delivery_key])
         return render_result_error(result) if result.err?
 
         render_ok({ key: card_key, decision: params[:decision].to_s })

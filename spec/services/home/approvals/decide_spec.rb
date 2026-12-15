@@ -13,9 +13,9 @@ RSpec.describe Home::Approvals::Decide do
 
   before { organization.update_column(:cto_id, account.id) }
 
-  def decide(key:, decision:, text: nil)
+  def decide(key:, decision:, text: nil, reject_mode: nil, delivery_key: nil)
     described_class.call(account:, organization:, visible_projects:, visible_tickets:,
-                         key:, decision:, text:)
+                         key:, decision:, text:, reject_mode:, delivery_key:)
   end
 
   def create_ticket(**attributes)
@@ -111,6 +111,97 @@ RSpec.describe Home::Approvals::Decide do
       expect(decide(key: "agent_plan:#{workflow.id}", decision: :reject, text: "Manca la migrazione").ok?).to be(true)
       expect(workflow.reload.planned_at).to be_nil
       expect(workflow.plans.order(version: :desc).first.change_request).to eq("Manca la migrazione")
+    end
+
+    # CYRA-1404 — the machine's delivery: rejected in review it is set aside for a person, as before (AC-3);
+    # rejected once already set aside, with the ticket out of review, it goes back to the machine (AC-1).
+    describe "on work delivered by the machine" do
+      let!(:in_progress) { create(:ticket_status, :in_progress, organization:) }
+
+      def delivered_workflow(status:)
+        now = Time.current
+        create(:agent_workflow, ticket: create_ticket(status:), triage_requested_at: now, triage_started_at: now,
+                                triaged_at: now, planned_at: now, approved_at: now, autopilot_started_at: now,
+                                autopilot_completed_at: now, candidate_verified_at: now)
+      end
+
+      it "in review: the ticket goes back to work and the delivery stays set aside for a person" do
+        workflow = delivered_workflow(status: review_status)
+
+        expect(decide(key: "agent_plan:#{workflow.id}", decision: :reject, text: "Not like this").ok?).to be(true)
+
+        expect(workflow.ticket.reload.status).to eq(in_progress)
+        expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
+        expect(workflow.ready_execution_phase).to be_nil
+        expect(Ticketing::Event.where(ticket: workflow.ticket, action: "review_rejected").last.data["mode"]).to eq("hold")
+      end
+
+      it "already set aside: the delivery goes back to the machine with the reason" do
+        workflow = delivered_workflow(status: in_progress)
+
+        result = decide(key: "agent_plan:#{workflow.id}", decision: :reject, text: "Redo the empty state",
+                        reject_mode: "rework", delivery_key: workflow.delivery_key)
+
+        expect(result.ok?).to be(true)
+        expect(workflow.reload.ready_execution_phase).to eq("autopilot")
+        expect(workflow.ticket.comments.pluck(:body)).to include("Redo the empty state")
+        expect(Ticketing::Event.where(ticket: workflow.ticket, action: "review_rejected").last.data)
+          .to include("mode" => "rework", "reason" => "Redo the empty state")
+        expect(Home::Approvals::Detail.call(account:, organization:, visible_projects:, visible_tickets:,
+                                            key: "agent_plan:#{workflow.id}")).to be_nil
+      end
+
+      # The same hold submitted twice: the second finds the ticket out of review, and must not read that
+      # as a set-aside delivery to send back to the machine.
+      it "in review, submitted twice: the second submit is refused and the delivery stays set aside" do
+        workflow = delivered_workflow(status: review_status)
+        key = "agent_plan:#{workflow.id}"
+
+        expect(decide(key:, decision: :reject, text: "Not like this").ok?).to be(true)
+        second = decide(key:, decision: :reject, text: "Not like this")
+
+        expect(second.error.code).to eq("R404-APPROVAL-001")
+        expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
+        expect(workflow.ready_execution_phase).to be_nil
+        expect(Ticketing::Event.where(ticket: workflow.ticket, action: "review_rejected").pluck(:data).map { _1["mode"] })
+          .to eq(%w[hold])
+      end
+
+      it "already set aside, without the form's rework: nothing is sent back" do
+        workflow = delivered_workflow(status: in_progress)
+
+        expect(decide(key: "agent_plan:#{workflow.id}", decision: :reject, text: "Redo").error.code)
+          .to eq("R422-TICKET-006")
+        expect(workflow.reload.ready_execution_phase).to be_nil
+      end
+
+      it "rejects a stale rework request in review" do
+        workflow = delivered_workflow(status: review_status)
+        result = decide(key: "agent_plan:#{workflow.id}", decision: :reject, text: "Redo", reject_mode: "rework")
+
+        expect(result).to be_err
+        expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
+        expect(workflow.ticket.reload.status).to eq(review_status)
+      end
+
+      it "records a single restart for two consecutive rejections outside review" do
+        workflow = delivered_workflow(status: in_progress)
+        key = "agent_plan:#{workflow.id}"
+        args = { key:, decision: :reject, text: "Redo", reject_mode: "rework", delivery_key: workflow.delivery_key }
+
+        expect(decide(**args)).to be_ok
+        expect(decide(**args)).to be_err
+        expect(workflow.reload.ready_execution_phase).to eq("autopilot")
+        events = Ticketing::Event.where(ticket: workflow.ticket, action: "review_rejected")
+        expect(events.sole.data["mode"]).to eq("rework")
+      end
+
+      it "already set aside: approving is not offered" do
+        workflow = delivered_workflow(status: in_progress)
+
+        expect(decide(key: "agent_plan:#{workflow.id}", decision: :approve).error.code).to eq("R403-APPROVAL-001")
+        expect(workflow.reload.autopilot_approved_at).to be_nil
+      end
     end
 
     it "riporta in lavorazione un ticket in review" do

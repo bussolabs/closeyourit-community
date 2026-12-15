@@ -25,6 +25,11 @@
           <%= hidden_field_tag :item, card.key %>
         <%= hidden_field_tag :from_card, "1" if from_card %>
           <%= hidden_field_tag :decision, "reject" %>
+          <%# CYRA-1404 — the rejection the person is looking at: a second submit of a hold must not turn into a rework. %>
+          <% if card.set_aside_delivery? %>
+            <%= hidden_field_tag :reject_mode, "rework" %>
+            <%= hidden_field_tag :delivery_key, card.record.delivery_key %>
+          <% end %>
           <%= text_area_tag :text, nil, required: true, rows: 3,
                 placeholder: t("member.approvals.reject_placeholder"),
                 class: "w-full px-3 py-2 rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[12.5px] text-zinc-900 dark:text-zinc-100 leading-relaxed placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-red-500 focus-visible:ring-2 focus-visible:ring-red-300 dark:focus-visible:ring-red-500/50",

@@ -1,0 +1,7 @@
+<%# locals: (toolbar:) %>
+<% toolbar.with_filter(key: "include_paused", label: t("member.tickets.include_paused")) do %>
+  <label class="inline-flex items-center gap-2">
+    <%= check_box_tag :include_paused, "1", params[:include_paused] == "1" %>
+    <%= t("member.tickets.include_paused") %>
+  </label>
+<% end %>

@@ -42,6 +42,7 @@ it:
       owner_id: referente del progetto
       default_assignee_id: assegnatario di default
       preferences: impostazioni
+      paused: pausa del progetto
       quick_bug_report_enabled: segnalazione rapida di un problema
       secret_approval_enabled: approvazione in due per i secret
       session_replay_enabled: Session replay

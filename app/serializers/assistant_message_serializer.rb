@@ -9,6 +9,10 @@
 class AssistantMessageSerializer < ApplicationSerializer
   attributes :id, :content, :error_code, :created_at
 
+  attribute :proposals do |message|
+    (params[:cards] || AssistantTicketProposalSerializer.cards([ message ])).fetch(message.id, [])
+  end
+
   attribute(:role) { |message| message.role }
   attribute(:status) { |message| message.status }
   attribute(:tools_used) { |message| Array(message.tools_used) }

@@ -26,7 +26,12 @@ module Member
       # Filtri multi (param array) condivisi dalle pagine-elenco (#list, #index).
       # Ogni where scatta solo se il param è presente: la board non espone il chip status e
       # semplicemente non invia quel param → il where corrispondente è saltato.
+      def operational_tickets(scope = visible.tickets)
+        params[:include_paused] == "1" ? scope : scope.operational
+      end
+
       def apply_ticket_filters(scope)
+        scope = operational_tickets(scope)
         if %w[active blocked].include?(params[:workflow])
           workflows = ::Agents::Workflow.where(completed_at: nil, cancelled_at: nil)
           workflows = workflows.where.not(blocked_at: nil) if params[:workflow] == "blocked"
@@ -81,7 +86,7 @@ module Member
 
       # Il numero del contatore: i ticket che vedo con domande aperte, FUORI da filtri e ricerca, come
       # il gemello «Aspettano te» — cliccarlo deve aprire un elenco lungo quanto il numero letto.
-      def open_questions_count = visible.tickets.where(id: open_questions_ticket_ids).count
+      def open_questions_count = operational_tickets.where(id: open_questions_ticket_ids).count
 
       # ticket_id → numero di domande aperte, fra i ticket già in memoria: UNA query aggregata per
       # l'intera pagina (mai un `questions.open.count` per riga), come per il badge «bloccato».
@@ -96,7 +101,7 @@ module Member
 
       # Le decisioni che aspettano la persona collegata, fra i ticket che vede. Definizione UNICA
       # (Ticketing::Ticket.awaiting_review_by), la stessa della coda delle Approvazioni.
-      def awaiting_review_scope = visible.tickets.awaiting_review_by(Current.account)
+      def awaiting_review_scope = operational_tickets.awaiting_review_by(Current.account)
 
       # Il numero del contatore. Volutamente FUORI da filtri e ricerca: risponde a «quante decisioni
       # aspettano me», non «quante fra quelle che sto guardando». Se scendesse con un filtro di
@@ -157,7 +162,7 @@ module Member
       end
 
       def ticket_filters_present?
-        return true if awaiting_filter? || open_questions_filter?
+        return true if awaiting_filter? || open_questions_filter? || params[:include_paused] == "1"
 
         %i[kind status_id priority_id assignee_id reviewer_id project_id group_id agent_eligibility]
           .any? { |key| filter_ids(key).any? }

@@ -24,6 +24,8 @@ module Agents
 
       def call
         return false unless self.class.pending?(@workflow)
+        # CYRA-1424/CYRA-1427 — with a staging channel, never while staging does not hold the work: the watch
+        # clears the start of the wait when a release without it replaces it, and asks again on the next one.
         return false if @workflow.closer_staging_deployed_at.nil? && ProductionHold.deploy_gated?(@workflow.ticket.project)
 
         Block.call(workflow: @workflow, phase: PHASE, kind: KIND, reason: KIND)

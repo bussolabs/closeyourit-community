@@ -75,6 +75,100 @@ RSpec.describe AgentTicketCandidateSerializer do
       expect(Agents::Workflows::ApprovePlan.call(workflow:, actor: cto)).to be_ok
     end
 
+    describe "review recovery on a different worker" do
+      let(:writer) { create(:agent_host, organization:) }
+      let(:work) { create(:agent_attempt, organization:, workflow:, host: writer, phase: "autopilot") }
+      let(:packet) do
+        {
+          "head_sha" => "a" * 40, "plan_version" => workflow.reload.frozen_plan.version, "snapshot_digest" => "snapshot",
+          "result" => {
+            "code" => ticket.code, "state" => "delivered", "gate" => { "passed" => true },
+            "review" => { "verdict" => "unavailable" }, "cycles" => 1, "security_findings" => [],
+            "delivery" => { "prUrl" => "https://github.com/bussolabs/app/pull/42", "cyiStatus" => "in_review", "autoMerged" => false }
+          }
+        }
+      end
+
+      def interrupt(fault = "transient")
+        expect(Agents::Attempts::ReportFailure.call(host: writer, attempt: work, reason: "Review interrupted",
+                                                   review_fault: fault, pending_review: packet)).to be_ok
+      end
+
+      def pending_review
+        described_class.new(ticket.reload).as_json.dig("workflow", :pending_review)
+      end
+
+      it "carries the exact proposal across claims, without accepting it" do
+        interrupt
+        expect(work.reload).to be_status_failed
+        create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: :running)
+        expect(pending_review).to eq(packet)
+        expect(workflow.reload.review_candidate).to be_nil
+      end
+
+      it "drops the saved proposal after a snapshot change" do
+        interrupt
+        workflow.update!(ticket_snapshot_digest: "new")
+        expect(pending_review).to be_nil
+      end
+
+      it "never replays a rejection on the merits" do
+        interrupt("work")
+        expect(pending_review).to be_nil
+      end
+
+      it "keeps a previously delivered proposal eligible for review" do
+        packet["result"].merge!("state" => "already-delivered", "cycles" => 0, "reason" => "Existing proposal")
+        interrupt
+        expect(pending_review).to eq(packet)
+      end
+
+      it "does not cross tickets" do
+        packet["result"]["code"] = "NOPE-1"
+        interrupt
+        expect(pending_review).to be_nil
+      end
+
+      it "does not cross plan revisions" do
+        packet["plan_version"] += 1
+        interrupt
+        expect(pending_review).to be_nil
+      end
+
+      it "ignores a malformed commit without losing the technical failure" do
+        packet["head_sha"] = "short"
+        interrupt
+        expect(work.reload).to be_status_failed
+        expect(pending_review).to be_nil
+      end
+
+      it "rejects oversized payloads instead of sending them to other workers" do
+        packet["unknown"] = "x" * 129.kilobytes
+        interrupt
+        expect(pending_review).to be_nil
+      end
+
+      it "discards superseded reviews" do
+        interrupt
+        create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: :failed)
+        expect(pending_review).to be_nil
+      end
+
+      it "expires the unreviewed delivery after seven days" do
+        interrupt
+        travel 8.days do
+          expect(pending_review).to be_nil
+        end
+      end
+
+      it "rejects an out-of-scope proposal" do
+        packet["result"]["delivery"]["prUrl"] = "https://github.com/bussolabs/other/pull/42"
+        interrupt
+        expect(pending_review).to be_nil
+        expect(work.reload.result).to be_empty
+      end
+    end
+
     it "still reaches development as approved, with the frozen version and its constraints" do
       json = described_class.new(ticket.reload).as_json
 

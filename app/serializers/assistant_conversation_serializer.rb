@@ -6,6 +6,7 @@ class AssistantConversationSerializer < ApplicationSerializer
   attributes :id, :title, :last_message_at, :created_at
 
   attribute :messages, if: proc { params[:with_messages] } do |conversation|
-    AssistantMessageSerializer.new(conversation.messages.chronological).serializable_hash
+    cards = AssistantTicketProposalSerializer.cards(conversation.messages)
+    AssistantMessageSerializer.new(conversation.messages, params: { cards: cards }).serializable_hash
   end
 end

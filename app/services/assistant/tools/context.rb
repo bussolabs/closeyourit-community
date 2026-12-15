@@ -20,8 +20,8 @@ module Assistant
     # chi ha chiesto, invece di consegnare in silenzio una risposta più povera che si legge come un
     # dato di fatto. Nasce falso perché il perimetro appena fotografato non ha ancora perso niente.
     Context = Data.define(:account, :organization, :project_ids, :group_ids, :full_access, :scope_reduced,
-                          :reply_message_id, :coworkers_run_id) do
-      def initialize(scope_reduced: false, reply_message_id: nil, coworkers_run_id: nil, **) = super
+                          :reply_message_id, :coworkers_run_id, :ticket_only) do
+      def initialize(scope_reduced: false, reply_message_id: nil, coworkers_run_id: nil, ticket_only: false, **) = super
 
       def self.freeze_for(account:, organization:)
         snapshot = Authorization::ScopeSnapshot.capture(account: account, organization: organization)

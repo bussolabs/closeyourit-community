@@ -106,4 +106,15 @@ RSpec.describe Vulnerabilities::Osv::Query do
 
     expect(client).to have_received(:query_batch).with([ hash_including(name: "rails") ])
   end
+
+  it "CYRA-1430 excludes a withdrawn match both on refresh and in the cache" do
+    entry = JSON.parse(Rails.root.join("spec/fixtures/vulnerabilities/ghsa-fc5q-39xc-vjpf.json").read)
+    id = entry.fetch("id")
+    allow(client).to receive(:query_batch).and_return([ [ id ] ])
+    expect(client).to receive(:vulnerability).with(id).once.and_return(entry)
+    2.times do
+      expect(described_class.call(coordinates: [ [ "npm", "picomatch", "4.0.7" ] ], client:)).to be_empty
+    end
+    expect(Vulnerabilities::Advisory.find_by!(osv_id: id).withdrawn_at).to be_present
+  end
 end

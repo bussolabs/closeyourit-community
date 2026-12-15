@@ -20,7 +20,7 @@ module Vulnerabilities
 
     validates :osv_id, presence: true, uniqueness: true
 
-    scope :promotable, -> { where(severity: %i[high critical]) }
+    scope :promotable, -> { where(withdrawn_at: nil, severity: %i[high critical]) }
     scope :by_severity, -> { order(severity: :desc) }
 
     # Scala GHSA → enum. Tutto ciò che non riconosciamo resta `unknown`: una severity inventata è
@@ -34,7 +34,7 @@ module Vulnerabilities
 
     # Solo alta e critica aprono un ticket da sole. `unknown` NON promuove mai: OSV non sempre
     # classifica, e un advisory senza gravità non è un advisory grave.
-    def promotable? = severity_high? || severity_critical?
+    def promotable? = withdrawn_at.nil? && (severity_high? || severity_critical?)
 
     # Il CVE è l'identificatore con cui la gente cerca; l'id OSV è il nostro. Mostriamo il primo se c'è.
     def display_id = aliases.find { |value| value.start_with?("CVE-") } || osv_id
@@ -53,7 +53,23 @@ module Vulnerabilities
     # Un advisory viene rivisto dopo la pubblicazione: oltre questa età lo rileggiamo invece di
     # fidarci della copia (la gravità può essere stata alzata).
     def stale?(now = Time.current)
-      refreshed_at.blank? || refreshed_at < now - Vulnerabilities::Constants::ADVISORY_REFRESH_AFTER
+      # Older cache entries kept the withdrawal notice but lost the structured timestamp.
+      return true if withdrawn_at.nil? && summary.to_s.start_with?("Withdrawn Advisory:")
+
+      refreshed_at.blank? || refreshed_at < now - Vulnerabilities::Constants::ADVISORY_REFRESH_AFTER || legacy_npm_ranges?
+    end
+
+    private
+
+    def legacy_npm_ranges?
+      return false unless osv_id.to_s.start_with?("GHSA-")
+
+      Array(affected).any? do |entry|
+        entry.dig("package", "ecosystem") == "npm" && Array(entry["ranges"]).any? do |range|
+          events = Array(range["events"])
+          events.one? && events.first.is_a?(Hash) && events.first.key?("introduced") && !range.key?("upper_bound")
+        end
+      end
     end
   end
 end

@@ -125,7 +125,7 @@ module Member
         account = Current.account
         return account.board_collapsed_statuses.to_set if account.board_columns_configured?
 
-        Ticketing::BoardDefaults.collapsed_codes(statuses, visible.tickets)
+        Ticketing::BoardDefaults.collapsed_codes(statuses, operational_tickets)
       end
 
       # Path del «mostra altre» di una colonna (CYRA-390) con i filtri correnti della board al seguito

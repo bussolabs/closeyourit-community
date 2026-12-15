@@ -269,6 +269,31 @@ RSpec.describe "Member::Home::Approvals#show", type: :request do
       expect(response.body).to include("Mancano i file modificati e i test eseguiti")
     end
 
+    # CYRA-1404 — AC-2: set aside for a person, the ticket is out of review and approving would fail.
+    it "on delivered work set aside for a person there is no Approve, only Reject and the question" do
+      workflow = delivered_workflow(title: "Set aside", status: create(:ticket_status, :in_progress, organization: org))
+      sign_in(owner)
+
+      show_workflow(workflow)
+
+      expect(response.body).not_to include('data-test="approvals-approve"')
+      expect(response.body).to include('data-test="approvals-reject"')
+      expect(response.body).to include('data-test="approvals-ask"')
+      expect(response.body).to include('name="reject_mode"')
+      expect(response.body).to include(workflow.reload.delivery_key)
+    end
+
+    it "on delivered work in review Approve is still there" do
+      workflow = delivered_workflow(title: "In review", status: create(:ticket_status, :in_review, organization: org))
+      sign_in(owner)
+
+      show_workflow(workflow)
+
+      expect(response.body).to include('data-test="approvals-approve"')
+      expect(response.body).to include('data-test="approvals-reject"')
+      expect(response.body).not_to include('name="reject_mode"')
+    end
+
     # CYRA-675 — sul lavoro già consegnato dalla macchina la domanda non è più «serve?» ma «va
     # bene?»: il codice è scritto, e riaprire la pianificazione butterebbe via del lavoro vero.
     it "sul lavoro consegnato non si può più chiedere se serve" do

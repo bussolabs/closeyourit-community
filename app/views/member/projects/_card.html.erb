@@ -9,6 +9,9 @@
   <% card.with_mark { render Ui::EntityMarkComponent.new(record: project, size: :xs) } %>
   <% card.with_meta { render Ui::GithubStatusComponent.new(connected: project.github_repository.present?, test_id: "project-github-status") } %>
   <% card.with_badges do %>
+    <% if project.paused? %>
+      <%= render Ui::BadgeComponent.new(label: t("member.projects.form.paused"), color: :gray, test_id: "project-paused") %>
+    <% end %>
     <% if errors.positive? %>
       <%= render Ui::BadgeComponent.new(label: t("member.projects.card.errors", count: errors), color: :red, dot: true, test_id: "project-health-errors") %>
     <% else %>

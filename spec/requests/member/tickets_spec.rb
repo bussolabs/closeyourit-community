@@ -1836,4 +1836,19 @@ RSpec.describe "Member::Tickets", type: :request do
       expect(pagina.at_css("[data-test='ticket-report-rejection']")).to be_nil
     end
   end
+
+  it "CYRA-1426 keeps the filter inside the visibility boundary" do
+    sign_in(admin)
+    create(:ticket, organization: org, project:, title: "Active rollout")
+    other = create(:project, organization: org, paused: true)
+    create(:ticket, organization: org, project: other, title: "Deferred rollout")
+    foreign = create(:project, organization: create(:organization), paused: true)
+    create(:ticket, organization: foreign.organization, project: foreign, title: "Private rollout")
+    get list_member_tickets_path
+    expect(response.body).to include("Active rollout")
+    expect(response.body).not_to include("Deferred rollout")
+    get list_member_tickets_path, params: { include_paused: "1" }
+    expect(response.body).to include("Active rollout", "Deferred rollout")
+    expect(response.body).not_to include("Private rollout")
+  end
 end

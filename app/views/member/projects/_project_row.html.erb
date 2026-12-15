@@ -4,6 +4,9 @@
     <%= link_to member_project_path(project), class: "flex items-center gap-2.5", data: { test: "project-row-link-#{project.id}" } do %>
       <%= render Ui::EntityMarkComponent.new(record: project) %>
       <span class="text-[13px] font-medium text-zinc-900 dark:text-zinc-100"><%= project.name %></span>
+      <% if project.paused? %>
+        <%= render Ui::BadgeComponent.new(label: t("member.projects.form.paused"), color: :gray) %>
+      <% end %>
     <% end %>
   <% end %>
   <%= render(Ui::TableComponent::CellComponent.new(label: t("member.projects.col_key"), mono: true, class: "text-gray-500 dark:text-zinc-400")) { project.key } %>

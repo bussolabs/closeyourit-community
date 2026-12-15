@@ -160,6 +160,7 @@
           <span class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-stone-100 dark:bg-zinc-800 text-gray-400 dark:text-zinc-500">
             <%= render Ui::IconComponent.new(name: "circle-check", class: "text-[22px]") %>
           </span>
+          <%= link_to t("member.tickets.include_paused"), member_home_approvals_path(include_paused: "1"), class: "underline" unless params[:include_paused] == "1" %>
           <h2 class="mt-4 font-display text-[16px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.approvals.empty") %></h2>
           <p class="mt-1.5 text-[12.5px] text-gray-500 dark:text-zinc-400 max-w-sm"><%= t("member.approvals.empty_body") %></p>
         </div>

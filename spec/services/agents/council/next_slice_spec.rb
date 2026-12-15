@@ -68,4 +68,11 @@ RSpec.describe Agents::Council::NextSlice do
     expect(item[:signals][:errors].map { |e| e[:title] }).to include("NoMethodError in TicketsController")
     expect(item[:open_tickets].map { |t| t[:title] }).to include("Speed up search")
   end
+
+  it "CYRA-1426 skips a paused project and accepts it after resumption" do
+    project.update!(paused: true)
+    expect(described_class.call(host:).value).to be_nil
+    project.update!(paused: false)
+    expect(described_class.call(host:).value).to be_present
+  end
 end

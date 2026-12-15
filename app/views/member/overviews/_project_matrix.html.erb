@@ -9,6 +9,7 @@
     <%= render(Ui::TableToolbarComponent.new(framed: true, url: toolbar_url, query: params[:q],
           search_placeholder: t("#{shared}.search"), hidden: { sort: params[:sort] },
           search_test_id: "#{prefix}-search", apply_test_id: "#{prefix}-filter", test_id: "#{prefix}-toolbar")) do |toolbar| %>
+      <%= render "member/shared/paused_filter", toolbar: toolbar if %w[product automation].include?(prefix) %>
       <% toolbar.with_filter(key: "health", label: t("#{shared}.filter_health")) do %>
         <div class="w-44"><%= render Ui::SelectComponent.new(name: "health",
           options: [ [ t("#{shared}.health_problems"), "problems" ] ], selected: params[:health], include_blank: true,

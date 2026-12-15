@@ -78,6 +78,13 @@ module Home
         # review-gate, quindi qualcuno (persona o automa) ha dichiarato finito il lavoro.
         def delivered_work? = kind == "review" || DELIVERED_PHASES.include?(phase)
 
+        # CYRA-1404 — delivered work a person set aside: the ticket has left the review status while the
+        # workflow still waits on the delivery. Rejecting it sends it back to the machine, and the form says
+        # so (Decide#reject_plan): the mode follows what the person saw, not a state read after a first submit.
+        def set_aside_delivery?
+          kind == "agent_plan" && DELIVERED_PHASES.include?(phase) && ticket.present? && !ticket.status&.review_gate?
+        end
+
         # CYRA-1152 — the children an epic's plan proposes, where that plan is the one being decided.
         def split
           return unless kind == "agent_plan" && phase == "awaiting_approval" && plan
@@ -144,10 +151,16 @@ module Home
         decisions = case phase
         when "awaiting_approval" then %i[approve reject ask]
         when "awaiting_autopilot_approval"
-                      can_manage?(workflow.ticket.project) ? %i[approve reject ask] : %i[ask]
+                      can_manage?(workflow.ticket.project) ? delivered_decisions(workflow.ticket) : %i[ask]
         else blocked_decisions(workflow)
         end
         askable(workflow, reassessable(workflow, phase, decisions))
+      end
+
+      # CYRA-1404 — a delivery set aside for a person has left the review status: approving it would start a
+      # release a person stopped, and Ticketing::ApproveReview refuses it. Rejecting sends it back to the machine.
+      def delivered_decisions(ticket)
+        ticket.status.review_gate? ? %i[approve reject ask] : %i[reject ask]
       end
 
       # CYRA-675 — «Rivaluta» si offre dove la domanda ha ancora senso, e a dirlo è il dominio

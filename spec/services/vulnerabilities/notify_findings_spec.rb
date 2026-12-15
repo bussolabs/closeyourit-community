@@ -31,6 +31,54 @@ RSpec.describe Vulnerabilities::NotifyFindings do
                            project_id: project.id))
   end
 
+  describe "GitHub advisory ranges for npm" do
+    let(:record) { JSON.parse(Rails.root.join("spec/fixtures/vulnerabilities/ghsa-mp7h-j8pr-w35w.json").read) }
+    let(:attributes) { Vulnerabilities::Osv::AdvisoryAttributes.call(record: record) }
+    let(:advisory) { create(:vulnerability_advisory, **attributes, osv_id: record.fetch("id")) }
+
+    def notify(version)
+      dependency = create(:vulnerability_package, manifest: manifest, ecosystem: "npm", name: "vue-i18n", version: version)
+      finding = create(:vulnerability_finding, project: project, package: dependency, advisory: advisory, fixed_version: nil)
+      described_class.call(findings: [ finding ])
+    end
+
+    it "keeps the alert but skips automatic tickets outside every affected interval" do
+      expect { notify("11.4.27") }.to have_enqueued_job(Alerting::EvaluateJob)
+        .and change(Ticketing::Ticket, :count).by(0)
+    end
+
+    it "respects the first patched stable release" do
+      expect { notify("11.4.14") }.not_to change(Ticketing::Ticket, :count)
+    end
+
+    %w[8.28.2 9.0.0 11.4.13 12.0.0-alpha.4].each do |version|
+      it "still promotes affected version #{version}" do
+        expect { notify(version) }.to change(Ticketing::Ticket, :count).by(1)
+      end
+    end
+
+    it "refreshes an older compact advisory once to recover a missing upper bound" do
+      expect(advisory).not_to be_stale
+      advisory.affected.first.fetch("ranges").first.delete("upper_bound")
+      expect(advisory).to be_stale
+    end
+
+    it "does not repeatedly fetch an advisory whose source has no upper bound" do
+      record["affected"].first.delete("database_specific")
+      expect(advisory).not_to be_stale
+    end
+
+    it "preserves promotion when the source has a malformed event" do
+      record["affected"].first["ranges"].first["events"] = [ nil ]
+      expect { notify("11.4.27") }.to change(Ticketing::Ticket, :count).by(1)
+    end
+
+    it "keeps promotion when an upper bound is missing" do
+      record["affected"].first.delete("database_specific")
+      expect { notify("11.4.27") }.to change(Ticketing::Ticket, :count).by(1)
+    end
+  end
+
   describe "ticket automatico" do
     it "scatta su critica" do
       finding = finding_with(:critical)
@@ -109,5 +157,18 @@ RSpec.describe Vulnerabilities::NotifyFindings do
 
   it "una lista vuota non fa niente" do
     expect { described_class.call(findings: []) }.not_to have_enqueued_job(Alerting::EvaluateJob)
+  end
+
+  it "CYRA-1430 retains a withdrawn advisory but never promotes it" do
+    record = JSON.parse(Rails.root.join("spec/fixtures/vulnerabilities/ghsa-fc5q-39xc-vjpf.json").read)
+    attributes = Vulnerabilities::Osv::AdvisoryAttributes.call(record:)
+    advisory = Vulnerabilities::Advisory.create!(osv_id: record.fetch("id"), **attributes)
+    dependency = create(:vulnerability_package, manifest:, ecosystem: "npm", name: "picomatch", version: "4.0.7")
+    finding = create(:vulnerability_finding, project:, package: dependency, advisory:)
+    expect(advisory.reload).to be_severity_high
+    expect { described_class.call(findings: [ finding ]) }.not_to change(Ticketing::Ticket, :count)
+    expect(advisory.withdrawn_at).to eq(Time.iso8601(record.fetch("withdrawn")))
+    expect(finding.reload).not_to be_promotable
+    expect(Vulnerabilities::Finding.promotable).not_to include(finding)
   end
 end

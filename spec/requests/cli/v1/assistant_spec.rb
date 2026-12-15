@@ -288,4 +288,123 @@ RSpec.describe "Cli::V1::Assistant", type: :request do
       expect(response).to have_http_status(:accepted)
     end
   end
+
+  describe "mobile ticket proposals" do
+    let(:conversation) { Assistant::Conversation.create!(account:, organization:, kind: :tools) }
+    let(:reply) { conversation.messages.create!(organization:, role: :assistant, status: :complete, content: "Ready") }
+    let(:proposal) do
+      reply.proposals.create!(account:, organization:, kind: :create_ticket,
+                              payload: { project_id: project.id, title: "Offline", description: "Retry", ticket_kind: "bug" })
+    end
+    let(:path) { "/cli/v1/assistant/proposals/#{proposal.id}" }
+
+    before do
+      create(:ticket_status, organization:, code: "open", label: "Open")
+      create(:ticket_priority, organization:, code: "medium", label: "Medium")
+    end
+
+    it "enables proposals only when the client explicitly supports confirmation" do
+      post "/cli/v1/assistant/conversations/#{conversation.id}/messages",
+           params: { text: "Report this problem", ticket_proposals: true }, as: :json, headers: headers
+      expect(Assistant::ConverseJob).to have_been_enqueued.with(hash_including(ticket_proposals: true))
+    end
+
+    it "does not leak proposals across replies when rendering a long conversation" do
+      proposal
+      3.times do |index|
+        message = conversation.messages.create!(organization:, role: :assistant, status: :complete, content: "Ready")
+        message.proposals.create!(account:, organization:, kind: :create_ticket,
+                                  payload: proposal.payload.merge("title" => "Ticket #{index}"))
+      end
+      get "/cli/v1/assistant/conversations/#{conversation.id}", headers: headers
+      titles = response.parsed_body.dig("data", "messages").map { |message| message.dig("proposals", 0, "title") }
+      expect(titles).to eq([ "Offline", "Ticket 0", "Ticket 1", "Ticket 2" ])
+    end
+
+    it "hides another channel and refuses its confirmation" do
+      conversation.update!(kind: :help)
+      post "#{path}/confirm", headers: headers
+      expect(response).to have_http_status(:not_found)
+      expect(proposal.reload).to be_status_pending
+    end
+
+    it "rechecks the destination project before showing or confirming a proposal" do
+      proposal.update!(payload: proposal.payload.merge("project_id" => create(:project).id))
+      get "/cli/v1/assistant/messages/#{reply.id}", headers: headers
+      expect(response.parsed_body.dig("data", "proposals")).to eq([])
+      post "#{path}/confirm", headers: headers
+      expect(response).to have_http_status(:not_found)
+      expect(proposal.reload).to be_status_pending
+    end
+
+    it "rejects actions other than ticket creation" do
+      proposal.update!(kind: :comment_ticket)
+      post "#{path}/discard", headers: headers
+      expect(response).to have_http_status(:not_found)
+      expect(proposal.reload).to be_status_pending
+    end
+
+    it "requires authentication before parsing audio or changing a proposal" do
+      [ "/cli/v1/assistant/dictation", "#{path}/confirm", "#{path}/discard" ].each do |url|
+        post url
+        expect(response).to have_http_status(:unauthorized)
+      end
+      expect(proposal.reload).to be_status_pending
+    end
+
+    it "does not show a different account's card in the same organization" do
+      other = create(:account)
+      create(:membership, account: other, organization:, role: :member)
+      proposal.update!(account: other)
+      get "/cli/v1/assistant/messages/#{reply.id}", headers: headers
+      expect(response.parsed_body.dig("data", "proposals")).to eq([])
+      post "#{path}/discard", headers: headers
+      expect(response).to have_http_status(:not_found)
+      expect(proposal.reload).to be_status_pending
+    end
+
+    it "keeps confirmed cards intact when a stale discard arrives" do
+      post "#{path}/confirm", headers: headers
+      expect(proposal.reload).to be_status_confirmed
+      post "#{path}/discard", headers: headers
+      expect(response).to have_http_status(:conflict)
+      get "/cli/v1/assistant/messages/#{reply.id}", headers: headers
+      expect(response.parsed_body.dig("data", "proposals", 0, "result_code")).to eq(Ticketing::Ticket.find(proposal.result_id).code)
+    end
+
+    it "rejects empty dictation without starting a conversation" do
+      expect { post "/cli/v1/assistant/dictation", headers: headers }.not_to change(Assistant::Message, :count)
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "lists the summary in the reply and history, without executing the action" do
+      proposal
+      get "/cli/v1/assistant/messages/#{reply.id}", headers: headers
+      card = response.parsed_body.dig("data", "proposals", 0)
+      expect(card).to include("id" => proposal.id, "title" => "Offline", "body" => "Retry", "status" => "pending")
+      get "/cli/v1/assistant/conversations/#{conversation.id}", headers: headers
+      expect(response.parsed_body.dig("data", "messages", 0, "proposals", 0)).to eq(card)
+      expect(proposal.reload).to be_status_pending
+    end
+
+    it "creates only one ticket for repeated confirmation" do
+      expect do
+        2.times { post "#{path}/confirm", headers: headers }
+      end.to change(Ticketing::Ticket, :count).by(1)
+      expect(response.parsed_body.dig("data", "result_code")).to eq(Ticketing::Ticket.find(proposal.reload.result_id).code)
+    end
+
+    it "never runs a discarded action" do
+      post "#{path}/discard", headers: headers
+      expect(proposal.reload).to be_status_discarded
+      expect { post "#{path}/confirm", headers: headers }.not_to change(Ticketing::Ticket, :count)
+      expect(response).to have_http_status(:conflict)
+    end
+
+    it "isolates proposals by owner and organization" do
+      post "#{path}/confirm", headers: other_account_headers
+      expect(response).to have_http_status(:not_found)
+      expect(proposal.reload).to be_status_pending
+    end
+  end
 end

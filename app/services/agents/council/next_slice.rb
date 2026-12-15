@@ -24,8 +24,14 @@ module Agents
         project = next_project
         return Result.ok(nil) if project.nil?
 
-        run = CouncilRun.create!(organization: @organization, project:, host: @host, mode: setting.council_mode,
-                                 status: "running", started_at: @now)
+        run = project.with_lock do
+          next if project.paused?
+
+          CouncilRun.create!(organization: @organization, project:, host: @host, mode: setting.council_mode,
+                             status: "running", started_at: @now)
+        end
+        return Result.ok(nil) unless run
+
         Result.ok(payload(run))
       rescue ActiveRecord::RecordNotUnique
         Result.ok(nil) # another machine took the organization's only running slice
@@ -48,7 +54,7 @@ module Agents
 
       def next_project
         candidates = Authorization::VisibleScope.new(account: @host.service_account, organization: @organization)
-                                                .projects.council_active.to_a
+                                                .projects.operational.council_active.to_a
         last_seen = runs.where(project_id: candidates.map(&:id)).group(:project_id).maximum(:started_at)
         candidates.reject { |p| last_seen[p.id]&.after?(@now - RUN_INTERVAL) }
                   .min_by { |p| [ last_seen[p.id] || Time.zone.at(0), p.created_at ] }

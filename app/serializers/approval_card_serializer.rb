@@ -6,6 +6,7 @@ class ApprovalCardSerializer < ApplicationSerializer
   attributes :key, :kind, :phase
 
   attribute(:decisions) { |card| card.decisions.map(&:to_s) }
+  attribute(:delivery_key) { |card| card.record.delivery_key if card.can?(:reject) && card.set_aside_delivery? }
   attribute(:path) { |card| Rails.application.routes.url_helpers.member_home_approvals_item_path(kind: card.kind, id: card.id) }
   attribute(:project) { |card| card.project && { key: card.project.key, name: card.project.name } }
 

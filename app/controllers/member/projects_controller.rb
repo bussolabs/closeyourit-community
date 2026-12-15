@@ -336,7 +336,7 @@ module Member
 
     def project_params
       params.permit(:name, :key, :color, :description, :icon, :icon_image,
-                    :quick_bug_report_enabled, :secret_approval_enabled)
+                    :paused, :quick_bug_report_enabled, :secret_approval_enabled)
     end
 
     def require_create

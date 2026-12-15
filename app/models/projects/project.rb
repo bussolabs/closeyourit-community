@@ -327,6 +327,7 @@ module Projects
 
     # Capability uptime: il progetto la "ha" se dichiara ≥1 piattaforma uptime-capable (web/server).
     # Senza piattaforme → false (la sezione uptime resta nascosta finché non si aggiunge una web).
+    scope :operational, -> { where(paused: false) }
     scope :uptime_capable, -> { where(id: Connections::ProjectPlatform.uptime_capable.select(:project_id)) }
 
     # Capability analytics (pageview): come uptime, ma su supports_analytics (piattaforma web).

@@ -32,6 +32,7 @@
     </div>
   </div>
 <% else %>
+  <%= link_to t("member.tickets.include_paused"), member_home_approvals_path(view: Agents::Workflows::InFlight::VIEW, include_paused: "1"), class: "underline" unless params[:include_paused] == "1" %>
   <%= render Ui::EmptyStateComponent.new(title: t("member.approvals.in_flight.empty"), body: t("member.approvals.in_flight.empty_body"),
         icon: "workflow", framed: true, test_id: "approvals-in-flight-empty") %>
 <% end %>

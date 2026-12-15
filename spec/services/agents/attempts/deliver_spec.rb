@@ -898,6 +898,40 @@ RSpec.describe Agents::Attempts::Deliver do
     expect(prova.expected).to include("version" => "v0.30.0", "sha" => "3f2a91c0d4e6b8079a1c5f3d2e7b4a6c8d0f1e29")
   end
 
+  describe "CYAU-345 production code notes" do
+    let(:scope) { build_delivery_scope(phase: "closer_production", organization:, project:, ticket:, workflow:) }
+    let(:note) { { severity: "major", aspect: "diff", title: "Handle missing values", detail: "Check empty inputs" } }
+
+    def deliver_production(findings, commit: "a" * 40)
+      assigned_version(workflow, "closer_production", version: "v0.30.0", sha: "a" * 40)
+      congela_piano!(workflow, kind: "deploy_smoke", environment_id: 42)
+      payload = { runtime: "claude", reviewer_runtime: "codex", observed: observed_head,
+                  result: { code: ticket.code, state: "production-released", tag: "v0.30.0", commit:,
+                            awaiting_human_approval: true },
+                  review: review_for("closer_production", status: "changes_requested", findings:) }
+      described_class.call(organization:, host: scope[:host], attempt: scope[:attempt], payload:)
+    end
+
+    it "keeps a code-only objection and requires the live release proof" do
+      expect(deliver_production([ note ])).to be_ok
+      expect(workflow.reload.closer_production_completed_at).to be_present
+      expect(workflow.completed_at).to be_nil
+      expect(workflow.probes.live.sole.expected).to include("sha" => "a" * 40)
+      expect(scope[:attempt].reload.review).to include("status" => "changes_requested",
+                                                      "findings" => [ note.stringify_keys ])
+    end
+
+    it "rejects a wrong commit even with a code-only objection" do
+      expect(deliver_production([ note ], commit: "b" * 40).error.code).to eq("R409-ATTEMPT-005")
+      expect(workflow.reload.closer_production_completed_at).to be_nil
+    end
+
+    it "rejects mixed objections without starting the release probe" do
+      expect(deliver_production([ note, note.merge(aspect: "requirements") ])).to be_err
+      expect(workflow.probes.live).to be_empty
+    end
+  end
+
   # CYRA-1193 — with the merge as proof of done there is nothing to observe in production: the stable
   # release delivered by the closer is the last step, so it completes the work and the ticket is done.
   it "closer_production delivered with the merge as proof completes the work" do

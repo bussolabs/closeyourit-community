@@ -158,6 +158,16 @@ module Agents
       "closer_production" => :closer_production_completed_at
     }.freeze
 
+    # CYAU-345: the next host may differ from the one that received the feedback.
+    def staging_code_rejection
+      releases = attempts.where(phase: "closer_staging")
+      latest = releases.where(status: %i[approved rejected]).order(:created_at).last
+      return latest if latest&.status_rejected? && latest.review_status_changes_requested?
+
+      source = latest&.review&.dig("staging_rework_source")
+      releases.status_review_failed.find_by(id: source) if source.present? && latest.result&.dig("state") == "blocked"
+    end
+
     # execution_phase reclamabile ORA per questo ticket, o nil: sorgente unica host-first di "quale fase è
     # pronta". NON sono gli stati FSM di #phase — un planner bocciato in review resta reclamabile finché il
     # retry ha budget, mentre #phase dà review_blocked. blocked_at sta accanto a cancelled/completed e non
@@ -229,6 +239,11 @@ module Agents
                        updated_at: Time.current
                      )
       affected.positive?
+    end
+
+    # A new verified delivery can be waiting on the same workflow when an old form arrives. CYRA-1404
+    def delivery_key
+      [ id, review_candidate_id, autopilot_completed_at&.utc&.iso8601(6), candidate_verified_at&.utc&.iso8601(6) ].join(":")
     end
 
     # The check of the delivered code belongs to the delivery being redone: kept, the next delivery would
@@ -335,10 +350,12 @@ module Agents
     }.freeze
 
     # CYRA-1030 — the proof that staging passed (Staging::VerifyMerge): kept, production would be proposed
-    # before staging is redone. CYRA-1424 — the trial release's time goes with it.
+    # before staging is redone. CYRA-1424 — the trial release's time goes with it. CYRA-1427 — and so does the
+    # time of the last full check of the staging history.
     STAGING_PROOF_CLEARED = {
       closer_staging_verified_at: nil, closer_staging_deployed_at: nil, closer_staging_next_check_at: nil,
-      closer_staging_last_error_code: nil, closer_staging_checks_count: 0, staging_deploy_retried_at: nil
+      closer_staging_last_error_code: nil, closer_staging_checks_count: 0, staging_deploy_retried_at: nil,
+      staging_history_checked_at: nil
     }.freeze
 
     # CYRA-1377 — a person sends approved work back to be redone: #autopilot_rework, plus every mark of the

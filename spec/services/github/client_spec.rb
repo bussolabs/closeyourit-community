@@ -157,6 +157,57 @@ RSpec.describe Github::Client do
     end
   end
 
+  # CYRA-1427 — the finished runs of a repository since a time, to recover the deliveries that never arrived.
+  describe "#workflow_run_jobs" do
+    it "reads every page before accepting a complete staging history" do
+      # Job IDs from the two pages of run 49453848162, retrieved on 2026-12-15.
+      ids = %w[152233763292 152237847024 152237847080 152237847087 152237847113 152237849602
+               152239057446 152239059308 152239059552 152245955705 152245955720 152245955732
+               152245955740 152245955770 152245955849 152245955928 152245956368 152257572074
+               152258320930 152258321263].map(&:to_i)
+      stub_token
+      url = "https://api.github.test/repos/bussolabs/closeyourit-rails/actions/runs/49453848162/jobs?filter=all&per_page=100"
+      ids.each_slice(10).with_index do |batch, index|
+        stub_request(:get, index.zero? ? url : "#{url}&page=2")
+          .to_return(status: 200, body: { total_count: ids.size, jobs: batch.map { |id| { id: } } }.to_json)
+      end
+
+      jobs = client.workflow_run_jobs(installation_id, "bussolabs/closeyourit-rails", 49453848162, filter: "all")
+      expect(jobs.pluck("id")).to eq(ids)
+    end
+  end
+
+  describe "#repository_workflow_runs" do
+    let(:since) { Time.utc(2026, 12, 15, 1, 0, 0) }
+
+    def runs_url(page)
+      "https://api.github.test/repos/bussolabs/app/actions/runs?status=completed" \
+        "&created=%3E%3D2026-12-15T01%3A00%3A00Z&per_page=100&page=#{page}"
+    end
+
+    it "reads the runs created since the time, and says the list is whole" do
+      stub_token
+      stub_request(:get, runs_url(1))
+        .to_return(status: 200, body: { total_count: 2, workflow_runs: [ { id: 1 }, { id: 2 } ] }.to_json)
+
+      listing = client.repository_workflow_runs(installation_id, "bussolabs/app", created_since: since)
+
+      expect(listing[:runs].pluck("id")).to eq([ 1, 2 ])
+      expect(listing[:complete]).to be(true)
+    end
+
+    it "says the list is not whole when GitHub has more than the pages read" do
+      stub_token
+      stub_request(:get, runs_url(1))
+        .to_return(status: 200, body: { total_count: 150, workflow_runs: Array.new(100) { |i| { id: i } } }.to_json)
+
+      listing = client.repository_workflow_runs(installation_id, "bussolabs/app", created_since: since, pages: 1)
+
+      expect(listing[:runs].size).to eq(100)
+      expect(listing[:complete]).to be(false)
+    end
+  end
+
   describe "#repositories" do
     it "legge tutte le pagine dei repository accessibili all'installazione" do
       stub_token

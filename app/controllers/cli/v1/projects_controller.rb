@@ -75,7 +75,7 @@ module Cli
       end
 
       def update_params
-        params.permit(:name, :key, :color, :description, :icon, :quick_bug_report_enabled,
+        params.permit(:paused, :name, :key, :color, :description, :icon, :quick_bug_report_enabled,
                       :secret_approval_enabled)
       end
 

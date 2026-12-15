@@ -359,4 +359,16 @@ RSpec.describe Agents::TicketQueues::ClaimNext do
     create(:agent_host, organization:, service_account:, last_heartbeat_at: Time.current,
                         repositories: [ target.key ], runtimes: [ { "name" => "claude", "present" => true } ])
   end
+
+  it "CYRA-1426 skips paused projects without changing ticket state or taking a lease" do
+    ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    before_pause = ticket.reload.attributes
+    project.update!(paused: true)
+    expect(result).to be_ok
+    expect(result.value).to be_nil
+    expect(Agents::Lease).not_to exist
+    project.update!(paused: false)
+    expect(ticket.reload.attributes).to eq(before_pause)
+    expect(described_class.call(organization:, project_key:, host:, params:).value).to be_present
+  end
 end

@@ -33,7 +33,8 @@ module Home
       # refresh delle board dei dependents va fatto una volta sul lotto, non una per card (N+1).
       # `target_status:` too: the review destination is read once for the whole selection. CYRA-1048
       def initialize(account:, organization:, visible_projects:, visible_tickets:, key:, decision:,
-                     text: nil, true_actor: nil, card: nil, broadcast_dependents: true, target_status: nil)
+                     text: nil, true_actor: nil, card: nil, broadcast_dependents: true, target_status: nil,
+                     reject_mode: nil, delivery_key: nil)
         @account = account
         @organization = organization
         @visible_projects = visible_projects
@@ -45,6 +46,8 @@ module Home
         @card = card
         @broadcast_dependents = broadcast_dependents
         @target_status = target_status
+        @reject_mode = reject_mode.to_s
+        @delivery_key = delivery_key
       end
 
       def call
@@ -98,6 +101,13 @@ module Home
       # di scrivere un commento per una decisione che poi fallisce.
       def reject_on(card)
         return missing_reason if @text.blank?
+        if @reject_mode == "rework"
+          return forbidden unless card.set_aside_delivery?
+          return forbidden unless @delivery_key == card.record.delivery_key
+
+          return Ticketing::RejectReview.call(**review_args(card), reason: @text, mode: :rework,
+                                              delivery_key: @delivery_key)
+        end
 
         case card.kind
         when "agent_plan" then reject_plan(card)
@@ -110,9 +120,11 @@ module Home
       # "Respingi" su un'analisi vuol dire rifalla: il piano torna al planner e ne nasce una nuova
       # versione. A review bloccata non esiste una versione da rifare — l'unico rifiuto possibile è
       # annullare la lavorazione (e lo può fare solo admin/owner, vedi Detail#plan_decisions).
+      # A repeated hold must stay a hold even if the first submit already moved the ticket. CYRA-1404
       def reject_plan(card)
         case card.phase
-        when "awaiting_autopilot_approval" then Ticketing::RejectReview.call(**review_args(card), reason: @text)
+        when "awaiting_autopilot_approval"
+          Ticketing::RejectReview.call(**review_args(card), reason: @text)
         when "review_blocked" then Agents::Workflows::Cancel.call(workflow: card.record, actor: @account, reason: @text)
         else Agents::Workflows::RequestPlanChanges.call(workflow: card.record, actor: @account, reason: @text)
         end

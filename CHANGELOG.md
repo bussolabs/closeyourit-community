@@ -2,6 +2,48 @@
 
 ## [Unreleased]
 
+## [0.283.0] - 2026-12-15
+
+### Added
+
+- Chi gestisce un progetto può sospenderlo. I ticket restano nel progetto e un filtro li mostra nelle liste comuni. Le macchine non prendono nuovi lavori fino alla ripresa (CYRA-1426).
+
+### Fixed
+
+- Gli avvisi ritirati da OSV restano nello storico e non generano più nuovi ticket. Il controllo vale anche quando il sistema rilegge una scheda già salvata (CYRA-1430).
+
+- Se una revisione si interrompe per un guasto, il server conserva la proposta per il tentativo successivo. La mostra soltanto se corrispondono ticket e piano e non ci sono correzioni o conflitti da risolvere (CYAU-272).
+
+- Se in prova emerge un difetto nel codice già integrato, la macchina che lo corregge riceve le osservazioni e ripassa dalla revisione. In produzione le note sul codice restano registrate e il rilascio viene verificato.
+
+- L’attesa prima della produzione conta solo il tempo continuo in cui la versione di prova contiene la modifica. Se una versione precedente la sostituisce, il conteggio riparte quando la modifica torna in prova.
+
+- Se tutte le fasce di versioni indicate da GitHub escludono la libreria installata, resta l’avviso ma non si apre più un ticket automatico. Se i dati sono incompleti, il controllo resta prudente.
+
+## [0.282.6] - 2026-12-15
+
+### Added
+
+- La chat mobile può richiedere la trascrizione di un audio e mostrare una proposta di ticket. La conferma ricontrolla l’accesso e crea il ticket una sola volta (CYRA-1429, CYFL-7).
+
+## [0.282.5] - 2026-12-15
+
+### Fixed
+
+- **Aggiornamenti delle librerie**: i ticket suggeriscono una versione solo quando la correzione riguarda quella installata. Se la segnalazione è incerta, chiedono di verificare la fonte prima di cambiare libreria.
+
+## [0.282.4] - 2026-12-15
+
+### Added
+
+- **Trascrizioni audio**: per ogni chiave puoi vedere quante trascrizioni sono riuscite nel mese e impostare un limite mensile. Se lasci il campo vuoto, le trascrizioni restano illimitate. I tentativi falliti o interrotti non consumano il limite.
+
+## [0.282.3] - 2026-12-15
+
+### Fixed
+
+- **Lavoro fuori revisione**: se una consegna attende ancora una decisione in [Approvazioni](/member/home/approvals), puoi respingerla e rimandarla alla macchina con il tuo motivo. Approva compare solo in revisione.
+
 ## [0.282.2] - 2026-12-15
 
 ### Changed

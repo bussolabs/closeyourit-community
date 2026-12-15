@@ -23,6 +23,16 @@ RSpec.describe Agents::Releases::Assign do
                                      "tag" => "v1.4.3-beta.1", "commit" => commit })
   end
 
+  it "CYAU-345 advances the rejected beta exactly once after a code correction" do
+    first = assign("closer_staging").value
+    create(:agent_attempt, workflow:, organization:, phase: "closer_staging", status: :rejected,
+                           review_status: :changes_requested,
+                           result: { "state" => "staging-released", "tag" => first.version })
+    versioni_uscite("v1.4.2", first.version, "v1.4.3-beta.2")
+    expect(assign("closer_staging").value.version).to eq("v1.4.3-beta.3")
+    expect(assign("closer_staging").value.version).to eq("v1.4.3-beta.3")
+  end
+
   it "uses the same approved staging commit for verification and production despite a newer failed review" do
     approved = staging_verificato!
     create(:agent_attempt, workflow:, organization:, phase: "closer_staging", status: :review_failed,

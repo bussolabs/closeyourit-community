@@ -18,6 +18,7 @@ module Ticketing
 
     # CYRA-168: solo le righe embeddate con la versione CORRENTE del modello. Da anteporre a ogni
     # nearest_neighbors così un re-embed in corso (righe di versioni miste) non falsa le distanze.
+    scope :operational, -> { where(project_id: Projects::Project.operational.select(:id)) }
     scope :current_embedding, -> { where(embedding_version: Ai::Configuration.current.embedding_version) }
 
     belongs_to :project,

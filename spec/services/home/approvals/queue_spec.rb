@@ -870,8 +870,12 @@ RSpec.describe Home::Approvals::Queue do
     it "coincide su una coda con tutte le famiglie e tutte le fasi" do
       review_ticket = create_ticket(status: review_status, reviewer: account)
       planned = create(:agent_workflow, ticket: create_ticket, planned_at: Time.current)
-      consegnato = create(:agent_workflow, ticket: create_ticket, planned_at: 2.minutes.ago,
+      delivered_ticket = create_ticket(status: review_status, reviewer: account)
+      consegnato = create(:agent_workflow, ticket: delivered_ticket, planned_at: 2.minutes.ago,
                                            approved_at: 1.minute.ago, autopilot_completed_at: Time.current, candidate_verified_at: Time.current)
+      # CYRA-1404 — the same delivery set aside for a person (ticket out of review) cannot be approved.
+      set_aside = create(:agent_workflow, ticket: create_ticket, planned_at: 2.minutes.ago,
+                                          approved_at: 1.minute.ago, autopilot_completed_at: Time.current, candidate_verified_at: Time.current)
       fermo = create(:agent_workflow, ticket: create_ticket, triage_started_at: 3.minutes.ago,
                                       triaged_at: 2.minutes.ago, planned_at: 1.minute.ago,
                                       blocked_at: Time.current, blocked_phase: "triage", blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: triage failed 2 times")
@@ -891,6 +895,7 @@ RSpec.describe Home::Approvals::Queue do
         "review:#{review_ticket.id}" => true,
         "agent_plan:#{planned.id}" => true,
         "agent_plan:#{consegnato.id}" => true,
+        "agent_plan:#{set_aside.id}" => false,
         "agent_plan:#{fermo.id}" => false,
         "clarification:#{domanda.id}" => false,
         "secret_change:#{change_request.id}" => true

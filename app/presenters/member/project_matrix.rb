@@ -12,12 +12,13 @@ module Member
 
     # `can` answers a permission key and `visible_paths` lists the area's sidebar entries the viewer
     # sees: a column whose page is hidden from the viewer hides with it.
-    def initialize(visible_projects:, account: nil, organization: nil, can: ->(_key) { true }, visible_paths: [])
+    def initialize(visible_projects:, account: nil, organization: nil, can: ->(_key) { true }, visible_paths: [], include_paused: false)
       @visible_projects = visible_projects
       @account = account
       @organization = organization
       @can = can
       @visible_paths = visible_paths
+      @include_paused = include_paused
     end
 
     # The i18n scope of the area: labels, captions and the table name live under it.
@@ -65,6 +66,8 @@ module Member
 
     # Hook for a subclass that needs the page's projects before drawing them (one batch query).
     def prepare(_projects) = nil
+
+    def pause_filter = @include_paused ? { include_paused: "1" } : {}
 
     def project_ids = @visible_projects.select(:id)
 

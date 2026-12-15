@@ -31,21 +31,30 @@ module Agents
 
           validation = contract.call
           if validation
+            rework = contract.staging_rework
             @attempt.update!(
               result: @payload.fetch("result", {}), review: @payload.fetch("review", {}),
-              reviewer_runtime: @payload["reviewer_runtime"], review_status: :unavailable,
-              status: :review_failed, review_cycles: @attempt.review_cycles + 1,
+              reviewer_runtime: @payload["reviewer_runtime"], review_status: rework ? :changes_requested : :unavailable,
+              status: rework ? :rejected : :review_failed, review_cycles: @attempt.review_cycles + 1,
               delivery_digest: digest, finished_at: Time.current, **declared_usage
             )
-            settle_rejected_phase!
+            if rework
+              @attempt.workflow.update!(**Agents::Workflow.approved_work_rework)
+            else
+              settle_rejected_phase!
+            end
             outcome = validation
             next
           end
 
           apply_typed_effect!
+          review = contract.reviewed_review
+          if effect.is_a?(Effects::CloserStaging) && effect.staging_rework_source
+            review["staging_rework_source"] = effect.staging_rework_source
+          end
           @attempt.update!(
-            result: @payload.fetch("result"), review: contract.reviewed_review,
-            reviewer_runtime: @payload.fetch("reviewer_runtime"), review_status: :accepted,
+            result: @payload.fetch("result"), review:,
+            reviewer_runtime: @payload.fetch("reviewer_runtime"), review_status: review.fetch("status"),
             status: :approved, review_cycles: @attempt.review_cycles + 1,
             # CYAU-178: l'impronta del codice che l'host aveva in mano resta scritta sul tentativo. È
             # il termine di paragone con cui, più avanti, si distingue una proposta che porta davvero

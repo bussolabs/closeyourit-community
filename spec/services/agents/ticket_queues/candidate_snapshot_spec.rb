@@ -103,4 +103,10 @@ RSpec.describe Agents::TicketQueues::CandidateSnapshot do
       end
     end
   end
+
+  it "CYRA-1426 checks for a pause under lock after selection" do
+    expect(snapshot.eligible?(snapshot.load(selection), selection)).to be true
+    project.update!(paused: true)
+    expect(snapshot.eligible?(snapshot.lock(selection), selection)).to be false
+  end
 end

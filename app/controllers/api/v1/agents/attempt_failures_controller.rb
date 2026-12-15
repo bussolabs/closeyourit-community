@@ -15,7 +15,7 @@ module Api
           attempt = ::Agents::Attempt.where(organization: Current.organization).find(params[:agent_attempt_id])
           result = ::Agents::Attempts::ReportFailure.call(
             host: Current.agent_host, attempt:, reason: params[:reason],
-            review_fault: params[:review_fault]
+            review_fault: params[:review_fault], pending_review: request.request_parameters["pending_review"]
           )
           return render_error(result.error.code, result.error.message,
                               status: result.error.status, details: result.error.details) if result.err?

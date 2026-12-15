@@ -69,11 +69,11 @@ RSpec.describe Vulnerabilities::PromoteToTicket, type: :service do
     expect(scenario.step_expected).to eq("The dependency is updated to 4.17.21.")
   end
 
-  it "senza una versione che risolve, l'obiettivo è togliere o sostituire, non aggiornare" do
+  it "asks for evidence before changing a dependency without an applicable fix" do
     finding.update!(fixed_version: nil)
 
     expect(promote.value.scenarios.sole.step_expected)
-      .to eq("The dependency is replaced or removed: no fixed version exists yet.")
+      .to eq("Verify the installed version against the advisory. Document why it is unaffected or remediate the affected dependency.")
   end
 
   it "un advisory senza riassunto non lascia lo scenario muto" do

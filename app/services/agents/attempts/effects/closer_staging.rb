@@ -13,6 +13,8 @@ module Agents
           Agents::StagingProofJob.perform_later(attempt.workflow_id)
         end
 
+        attr_reader :staging_rework_source
+
         private
 
         def apply!
@@ -30,10 +32,26 @@ module Agents
         # CYRA-1069 — main moved and the approved branch no longer merges: the autopilot brings main in,
         # and the new head goes back to a person's review like any other delivery.
         def rework_from_conflict!
+          if (previous = previous_code_objection)
+            @staging_rework_source = previous.id
+            return workflow.update!(**Agents::Workflow.approved_work_rework)
+          end
+
           # CYRA-1097 — an already merged pull request has nothing left to merge: redoing it rebuilds merged code.
           return block!(already_merged_reason) if approved_pull_request_merged?
 
           workflow.update!(**Agents::Workflow.autopilot_rework)
+        end
+
+        def previous_code_objection
+          return unless workflow.autopilot_approved_at?
+
+          previous = workflow.attempts.where(phase: "closer_staging").where.not(id: attempt.id)
+                             .where(created_at: workflow.autopilot_approved_at..).order(:created_at).last
+          return unless previous&.status_review_failed? && previous.review.is_a?(Hash) && previous.result.is_a?(Hash)
+
+          stored = { "review" => previous.review, "result" => previous.result }
+          previous if DeliveryContract.new(attempt: previous, payload: stored).prior_staging_objection?
         end
 
         def approved_pull_request_merged?

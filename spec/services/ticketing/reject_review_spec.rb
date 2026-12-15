@@ -500,6 +500,111 @@ RSpec.describe Ticketing::RejectReview do
     end
   end
 
+  # CYRA-1404 — a delivery set aside for a person: the ticket left the review status, the workflow still waits
+  # on the delivery. Sending it back to the machine is the rejection it can still take.
+  describe "verified delivery outside review" do
+    let(:workflow) { ticket.agent_workflow }
+    let!(:note) { create(:ticket_review_note, ticket:) }
+
+    before do
+      now = Time.current
+      workflow.update!(triage_started_at: now, triaged_at: now, planned_at: now, approved_at: now,
+                       autopilot_started_at: now, autopilot_completed_at: now, candidate_verified_at: now)
+      ticket.update!(status: in_progress)
+    end
+
+    it "rework: the delivery goes back to the machine, the reason stays and the history records it" do
+      candidate = create(:agent_delivery_candidate, :verified_passing, workflow:, organization: org)
+      workflow.update!(review_candidate: candidate, candidate_verified_at: candidate.verified_at)
+      expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
+
+      expect { expect(reject(mode: :rework, delivery_key: workflow.delivery_key)).to be_ok }
+        .to change(Ticketing::Comment, :count).by(1)
+
+      expect(workflow.reload).to have_attributes(autopilot_started_at: nil, autopilot_completed_at: nil,
+                                                 candidate_verified_at: nil)
+      expect(workflow.ready_execution_phase).to eq("autopilot")
+      expect(ticket.reload.status).to eq(in_progress)
+      event = Ticketing::Event.where(ticket:, action: "review_rejected").last
+      expect(event.data).to include("reason" => reason, "mode" => "rework")
+      expect(event.data["delivery"]).to include("candidate_id" => candidate.id, "head_sha" => candidate.head_sha,
+                                                "attempt_id" => candidate.attempt_id)
+      expect(note.reload.sent_event_id).to eq(event.id)
+    end
+
+    it "preserves a hold recorded since the delivery was shown" do
+      key = workflow.delivery_key
+      ticket.update!(status: in_review)
+      expect(reject(mode: :hold)).to be_ok
+
+      expect(reject(mode: :rework, delivery_key: key).error.code).to eq("R409-WORKFLOW-021")
+      expect(ticket.events.where(action: "review_rejected").sole.data["mode"]).to eq("hold")
+      expect(workflow.reload.ready_execution_phase).to be_nil
+    end
+
+    it "keeps the review gate for ordinary rework callers" do
+      expect(reject(mode: :rework).error.code).to eq("R422-TICKET-006")
+      expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
+    end
+
+    it "does not restart a replacement delivery on the same workflow" do
+      key = workflow.delivery_key
+      workflow.update!(candidate_verified_at: 1.minute.from_now)
+
+      expect(reject(mode: :rework, delivery_key: key).error.code).to eq("R409-WORKFLOW-021")
+      expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
+      expect(note.reload).not_to be_sent
+    end
+
+    it "hold: it is already set aside, so nothing changes" do
+      expect { @result = reject(mode: :hold) }.not_to change(Ticketing::Event, :count)
+
+      expect(@result.error.code).to eq("R422-TICKET-006")
+      expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
+      expect(note.reload).not_to be_sent
+    end
+
+    # R-1 — two clicks at once: the second finds the phase already back in the queue.
+    it "a second rejection arriving with the first sends nothing back again" do
+      allow(workflow).to receive(:lock!).and_wrap_original do |original, *args|
+        workflow.send_phase_back_to_work!("autopilot")
+        original.call(*args)
+      end
+      allow(ticket).to receive(:agent_workflow).and_return(workflow)
+
+      expect { @result = reject(mode: :rework, delivery_key: workflow.delivery_key) }.not_to change(Ticketing::Event, :count)
+
+      expect(@result.error.code).to eq("R409-WORKFLOW-021")
+      expect(note.reload).not_to be_sent
+    end
+
+    # A close that lands between the first look and the locks: the ticket is not reopened and the delivery
+    # and the notes stay as they were.
+    it "a ticket closed meanwhile is not reopened by sending the work back" do
+      done = create(:ticket_status, :done, organization: org)
+      allow(ticket).to receive(:lock!).and_wrap_original do |original, *args|
+        Ticketing::Ticket.where(id: ticket.id).update_all(status_id: done.id)
+        original.call(*args)
+      end
+
+      expect { @result = reject(mode: :rework, delivery_key: workflow.delivery_key) }.not_to change(Ticketing::Event, :count)
+
+      expect(@result.error.code).to eq("R409-WORKFLOW-013")
+      expect(workflow.reload).to have_attributes(phase: "awaiting_autopilot_approval",
+                                                 autopilot_completed_at: be_present,
+                                                 candidate_verified_at: be_present)
+      expect(workflow.ready_execution_phase).to be_nil
+      expect(note.reload).not_to be_sent
+    end
+
+    it "work not yet delivered stays out of reach while the ticket is out of review" do
+      workflow.update!(candidate_verified_at: nil)
+
+      expect(reject(mode: :rework, delivery_key: workflow.delivery_key).error.code).to eq("R422-TICKET-006")
+      expect(workflow.reload.autopilot_completed_at).to be_present
+    end
+  end
+
   it "su un ticket senza lavorazione automatica il rifiuto resta quello di prima" do
     plain = create(:ticket, organization: org, project: project, status: in_review)
 

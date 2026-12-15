@@ -59,7 +59,7 @@ module Vulnerabilities
         osv_ids.each_with_object({}) do |osv_id, result|
           advisory = known[osv_id]
           advisory = refresh(osv_id, advisory) if advisory.nil? || advisory.stale?(@now)
-          result[osv_id] = advisory if advisory
+          result[osv_id] = advisory if advisory && advisory.withdrawn_at.nil?
         end
       end
 

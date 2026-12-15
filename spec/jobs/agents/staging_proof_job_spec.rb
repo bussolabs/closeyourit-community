@@ -86,6 +86,46 @@ RSpec.describe Agents::StagingProofJob do
     expect(seen).not_to include(started.id, later.id)
   end
 
+  # CYRA-1427 — with a staging channel the ones whose trial release is already recorded stay watched until
+  # production starts: due ones, and those with no check armed (recorded before this rule).
+  it "keeps watching, with a staging channel, the ones whose trial release is already recorded" do
+    due = lavorazione(verificata: 1.hour.ago).tap { |w| w.update!(closer_staging_deployed_at: 50.minutes.ago) }
+    project = due.ticket.project
+    organization = project.organization
+    sibling = lambda do |**changes|
+      create(:ticket, organization:, project:, with_agent_workflow: true).agent_workflow.tap do |w|
+        w.update!(closer_staging_completed_at: 1.hour.ago, closer_staging_verified_at: 1.hour.ago,
+                  closer_staging_deployed_at: 50.minutes.ago, **changes)
+      end
+    end
+    unarmed = sibling.call(closer_staging_next_check_at: nil)
+    started = sibling.call(closer_staging_next_check_at: 1.minute.ago, closer_production_started_at: 1.minute.ago)
+    staging = create(:environment, organization:, code: "staging")
+    project.environments << staging
+    create(:github_repository, project:).update!(staging_environment: staging)
+    seen = []
+    allow(Agents::Staging::VerifyMerge).to receive(:call)
+    allow(Agents::Staging::WatchDeploy).to receive(:call) { |workflow:| seen << workflow.id }
+
+    described_class.perform_now
+
+    expect(seen).to contain_exactly(due.id, unarmed.id)
+    expect(seen).not_to include(started.id)
+  end
+
+  # Without one, a recorded release ends the watch, as before.
+  it "does not watch again, without a staging channel, a release already recorded" do
+    recorded = lavorazione(verificata: 1.hour.ago, prossimo_controllo: nil)
+    recorded.update!(closer_staging_deployed_at: 50.minutes.ago)
+    seen = []
+    allow(Agents::Staging::VerifyMerge).to receive(:call)
+    allow(Agents::Staging::WatchDeploy).to receive(:call) { |workflow:| seen << workflow.id }
+
+    described_class.perform_now
+
+    expect(seen).not_to include(recorded.id)
+  end
+
   it "prende al massimo un lotto per volta" do
     expect(described_class::BATCH).to eq(25)
   end
