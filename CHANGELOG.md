@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.283.1] - 2026-12-15
+
+### Fixed
+
+- Quando più errori hanno lo stesso orario, le liste API e CLI mantengono un ordine stabile. Passando da una pagina alla successiva, nessun gruppo viene saltato o ripetuto a dati invariati (CYRA-1431).
+
 ## [0.283.0] - 2026-12-15
 
 ### Added

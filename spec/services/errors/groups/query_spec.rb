@@ -15,6 +15,16 @@ RSpec.describe Errors::Groups::Query do
     expect(described_class.call(project:).to_a).to eq([ nuovo, vecchio ])
   end
 
+  it "paginates tied timestamps by descending id without gaps or duplicates" do
+    seen = Time.current
+    groups = create_list(:error_group, 21, project:, last_seen_at: seen)
+    pages = (0..2).flat_map do |page|
+      described_class.call(project:, status: "unresolved").limit(10).offset(page * 10).pluck(:id)
+    end
+
+    expect(pages).to eq(groups.map(&:id).sort.reverse)
+  end
+
   it "resta dentro il progetto chiesto" do
     mio = create(:error_group, project:)
     create(:error_group, project: create(:project, organization: project.organization))

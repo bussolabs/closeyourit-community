@@ -19,7 +19,7 @@ module Errors
       end
 
       def call
-        scope = @project.error_groups.includes(:assignee).recent
+        scope = @project.error_groups.includes(:assignee).recent.order(id: :desc)
         return scope unless Errors::Group.statuses.key?(@status)
 
         scope.where(status: @status)
