@@ -9,7 +9,7 @@
         test_id: "vault-header") do |h| %>
     <%# CYRA-930 — personal and organization secrets belong to no project: they live up here. %>
     <% h.with_counts do %>
-      <%= render Ui::StatLabelComponent.new(label: t("member.vault.count_personal"), value: @overview.personal_secrets_count, test_id: "vault-count-personal") %>
+      <%= render Ui::StatLabelComponent.new(label: t("member.vault.count_personal"), value: @overview.personal_secrets_count, test_id: "vault-count-personal") unless impersonating? %>
       <% if can?("shared_secrets.manage") || can?("shared_secret_files.manage") %>
         <%= render Ui::StatLabelComponent.new(label: t("member.vault.count_organization"), value: @overview.organization_secrets_count, test_id: "vault-count-organization") %>
       <% end %>

@@ -21,7 +21,7 @@ module Member
           test: "member-nav-vault-overview", visible: vault_nav_visible?, overview: true,
           active: cp == "member/vault" },
         { label: "member.nav.vault_personal", path: member_personal_secrets_path, icon: "user-lock",
-          test: "member-nav-vault-personal", visible: vault_nav_visible?, active: on_personal },
+          test: "member-nav-vault-personal", visible: vault_nav_visible? && !impersonating?, active: on_personal },
         # Two distinct permissions: whoever holds only the files one enters from the files tab.
         { label: "member.nav.vault_organization", path: organization_vault_path, icon: "building-2",
           test: "member-nav-vault-organization",

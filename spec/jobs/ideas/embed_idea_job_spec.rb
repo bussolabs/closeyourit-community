@@ -5,6 +5,19 @@ require "rails_helper"
 RSpec.describe Ideas::EmbedIdeaJob, type: :job do
   let(:idea) { create(:idea) }
 
+  it "retains work on the embeddings queue until the provider recovers" do
+    job = described_class.new(idea_id: idea.id)
+    job.exception_executions = { [ TransientFailure ].to_s => ApplicationJob::AI_OUTAGE_ATTEMPTS - 1 }
+    error = Ai::Embedding::Client::Unavailable.new("Unavailable", code: "R502-AI-001")
+    allow(Embeddings::EmbedText).to receive(:call).and_return(Result.err(error.to_app_error))
+
+    job.perform_now
+
+    item = Ai::WorkItem.find_by!(job_id: job.job_id)
+    expect(item.state).to eq("deferred")
+    expect(item.payload.fetch("queue_name")).to eq("embeddings")
+  end
+
   it "calcola e persiste embedding + checksum + embedded_at + versione" do
     vector = basis_vector(0)
     allow(Embeddings::EmbedText).to receive(:call).and_return(Result.ok(vector))

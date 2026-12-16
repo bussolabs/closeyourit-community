@@ -33,6 +33,10 @@ module Ai
         end
       end
 
+      class Unavailable < Error
+        include AiServiceOutage
+      end
+
       # Il fornitore non risponde (503): i chiamanti degradano, nessuna riserva su un secondo modello.
       UNAVAILABLE_CODE = "R503-LLM-001"
       # Risposta non arrivata in fondo (`finish_reason: "length"`): chi vuole ritentare più stretto
@@ -393,12 +397,15 @@ module Ai
       end
 
       def with_transport_errors
-        yield
+        yield.tap { Ai::Outage.recovered(service: "llm") }
       rescue Ai::ProviderHttp::BlockedAddress => e
         raise Error.new(e.message, code: "R422-AI-008", status: :unprocessable_entity)
-      rescue Net::OpenTimeout, Net::ReadTimeout, Timeout::Error
-        raise Error.new("Server AI: timeout", code: "R504-LLM-001", status: :gateway_timeout)
-      rescue SystemCallError, OpenSSL::SSL::SSLError, EOFError, SocketError, IOError => e
+      rescue Net::OpenTimeout, Net::ReadTimeout, Timeout::Error, IO::TimeoutError
+        raise Unavailable.new("AI server timeout", code: "R504-LLM-001", status: :gateway_timeout)
+      rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::ECONNRESET,
+             Errno::ECONNABORTED, Errno::EPIPE, Errno::ETIMEDOUT, OpenSSL::SSL::SSLError, EOFError, SocketError => e
+        raise Unavailable.new("AI server network error (#{e.class})", code: "R502-LLM-001")
+      rescue IOError => e
         raise Error.new("Server AI: errore di rete (#{e.class})", code: "R502-LLM-001")
       end
 
@@ -432,8 +439,9 @@ module Ai
         when 401, 403 then Error.new("Server AI: auth fallita (#{code})", code: "R502-LLM-002")
         # A CloseYourIt AI key at its monthly limit (CYRA-920): told plainly, not as an outage.
         when 402 then Error.new(I18n.t("ai.limit_reached"), code: "R402-LLM-001", status: :payment_required)
-        when 429 then Error.new("Server AI: troppe richieste", code: "R429-LLM-001", status: :too_many_requests)
-        when 503 then Error.new("Server AI non disponibile", code: UNAVAILABLE_CODE, status: :service_unavailable)
+        when 429 then Unavailable.new("AI server rate limit reached", code: "R429-LLM-001", status: :too_many_requests)
+        when 503 then Unavailable.new("AI server unavailable", code: UNAVAILABLE_CODE, status: :service_unavailable)
+        when 408, 500..599 then Unavailable.new("AI server upstream error (#{code})", code: "R502-LLM-001")
         else Error.new("Server AI: errore upstream (#{code})", code: "R502-LLM-001")
         end
       end

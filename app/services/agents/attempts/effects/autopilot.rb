@@ -39,8 +39,20 @@ module Agents
           # apre una SECONDA proposta sullo stesso lavoro.
           record_delivery_candidate!
           # CYAU-329 — the ticket says what the Tester measured, whoever decides on the delivery afterwards.
+          address_review_comments!
           Agents::Tester::DeliveryRecord.call(workflow:, block: payload["tester"])
           workflow.update!(autopilot_completed_at: Time.current, conflict_resolution_requested_at: nil)
+        end
+
+        # A previous delivery or a different pull request is not evidence that the agent
+        # addressed the selection attached to this claim.
+        def address_review_comments!
+          return unless result_state == "delivered" && @candidate
+
+          rows = workflow.review_comments.pending.where(received_by_id: attempt.id,
+                                                         repository_full_name: @candidate.repository_full_name,
+                                                         pull_number: @candidate.number)
+          rows.each { |row| row.update!(attempt:, workflow:) }
         end
 
         # La riga del registro: `pending`, da ricontrollare subito. Niente `head_sha` né `base_ref` —

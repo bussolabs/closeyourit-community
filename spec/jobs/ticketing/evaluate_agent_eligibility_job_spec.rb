@@ -10,6 +10,17 @@ RSpec.describe Ticketing::EvaluateAgentEligibilityJob do
     allow(Ticketing::EvaluateAgentEligibility).to receive(:call).and_return(Result.ok(verdict))
   end
 
+  it "restores the caller organization after processing another tenant" do
+    ticket
+    caller_organization = create(:organization)
+    expect(ticket.project.organization).not_to eq(caller_organization)
+    stub_evaluation
+    Current.set(organization: caller_organization) do
+      described_class.perform_now(ticket_id: ticket.id)
+      expect(Current.organization).to eq(caller_organization)
+    end
+  end
+
   it "scrive il parere e il checksum del contenuto valutato" do
     stub_evaluation(eligibility: "blocked", reason: "Chiede di svuotare la produzione.",
                     risks: %w[destructive_production])
@@ -240,6 +251,32 @@ RSpec.describe Ticketing::EvaluateAgentEligibilityJob do
 
       expect { described_class.perform_now(ticket_id: ticket.id) }
         .to have_enqueued_job(described_class).at(a_value >= 50.seconds.from_now)
+    end
+  end
+
+  describe "an AI outage beyond the retry budget" do
+    def last_attempt(error)
+      allow(Ticketing::EvaluateAgentEligibility).to receive(:call).and_return(Result.err(error))
+      described_class.new(ticket_id: ticket.id).tap do |job|
+        job.exception_executions = { [ TransientFailure ].to_s => ApplicationJob::AI_OUTAGE_ATTEMPTS - 1 }
+      end
+    end
+
+    before { allow(CloseYourIt).to receive(:capture_exception) }
+
+    it "leaves the ticket eligible for recovery without raising" do
+      expect { last_attempt(Ai::Llm::Client::Unavailable.new("down", code: "R503-LLM-001").to_app_error).perform_now }.not_to raise_error
+
+      expect(Ai::Outage.where.not(reported_at: nil).count).to eq(1)
+      expect(ticket.reload).to have_attributes(agent_eligibility_advice: "unknown", agent_eligibility_checksum: nil)
+    end
+
+    it "still reports a response that exceeded the length limit" do
+      truncated = AppError.new("troppo lunga", code: "R502-LLM-006")
+
+      last_attempt(truncated).perform_now
+
+      expect(CloseYourIt).to have_received(:capture_exception).with(truncated, handled: false)
     end
   end
 

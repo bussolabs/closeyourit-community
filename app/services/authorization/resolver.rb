@@ -28,7 +28,7 @@ module Authorization
     # path dei permessi su progetto resta invariato.
     def can_group?(key, group)
       return true if @account&.god? || owner?
-      return false unless @account && Authorization::Catalog.valid?(key) && Authorization::Catalog.scoped?(key)
+      return false unless membership && Authorization::Catalog.valid?(key) && Authorization::Catalog.scoped?(key)
       return false unless visible_group_ids.include?(group.id)
 
       override = personal_overrides[key]
@@ -41,7 +41,7 @@ module Authorization
     def decide(key, scope: nil)
       return Decision.new(true, :god) if @account&.god?
       return Decision.new(true, :owner) if owner?
-      return Decision.new(false, :none) unless @account && Authorization::Catalog.valid?(key)
+      return Decision.new(false, :none) unless membership && Authorization::Catalog.valid?(key)
 
       scoped = Authorization::Catalog.scoped?(key)
       return Decision.new(false, :none) if scoped && !(scope && scope_visible?(scope))
@@ -58,11 +58,13 @@ module Authorization
 
     private
 
-    def owner?
-      return @owner unless @owner.nil?
+    def owner? = membership&.owner?
 
-      @owner = Connections::Membership.exists?(account_id: @account&.id,
-                                               organization_id: @organization.id, role: :owner)
+    # Membership and ownership share one lookup, including a cached absence.
+    def membership
+      return @membership if defined?(@membership)
+
+      @membership = @account && Connections::Membership.find_by(account_id: @account.id, organization_id: @organization.id)
     end
 
     def scope_visible?(project)

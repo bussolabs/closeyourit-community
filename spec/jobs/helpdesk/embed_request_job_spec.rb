@@ -6,6 +6,19 @@ require "rails_helper"
 RSpec.describe Helpdesk::EmbedRequestJob, type: :job do
   let(:request_record) { create(:helpdesk_request, body: "The checkout fails.", email: "anna@example.com") }
 
+  it "retains work on the embeddings queue until the provider recovers" do
+    job = described_class.new(request_id: request_record.id)
+    job.exception_executions = { [ TransientFailure ].to_s => ApplicationJob::AI_OUTAGE_ATTEMPTS - 1 }
+    error = Ai::Embedding::Client::Unavailable.new("Unavailable", code: "R502-AI-001")
+    allow(Embeddings::EmbedText).to receive(:call).and_return(Result.err(error.to_app_error))
+
+    job.perform_now
+
+    item = Ai::WorkItem.find_by!(job_id: job.job_id)
+    expect(item.state).to eq("deferred")
+    expect(item.payload.fetch("queue_name")).to eq("embeddings")
+  end
+
   it "embeds what the visitor wrote, never the address" do
     allow(Embeddings::EmbedText).to receive(:call).and_return(Result.ok(basis_vector(0)))
 

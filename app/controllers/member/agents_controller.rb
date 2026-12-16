@@ -271,6 +271,8 @@ module Member
       # CYRA-1052 — the machine's own Claude credential is the owner's, like the organization's.
       return unless @can_manage && current_membership&.owner?
 
+      return unless Current.true_account == Current.account
+
       @claude_secret_options = ::Agents::ClaudeCredentials::SecretOptions.call(organization: current_organization,
                                                                                account: Current.account)
     end

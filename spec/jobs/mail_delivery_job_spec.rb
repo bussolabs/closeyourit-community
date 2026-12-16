@@ -43,6 +43,8 @@ RSpec.describe MailDeliveryJob do
 
   it "sends every email of the product, not Rails' own job" do
     expect(ApplicationMailer.delivery_job).to eq(described_class)
+    expect(Alerting::AlertsMailer.delivery_job).to eq(described_class)
+    expect(Notifications::DigestMailer.delivery_job).to eq(described_class)
     expect { Auth::PasswordsMailer.reset(account).deliver_later }.to have_enqueued_job(described_class)
   end
 

@@ -160,7 +160,7 @@ module Ticketing
                                  max_output_tokens: Ticketing::Constants::AGENT_ELIGIBILITY_MAX_TOKENS)
       build_verdict(args)
     rescue Ai::Llm::Client::Error => e
-      Result.err(AppError.new(e.message, code: e.code, status: e.status))
+      Result.err(e.is_a?(AiServiceOutage) ? e.to_app_error : AppError.new(e.message, code: e.code, status: e.status))
     rescue KeyError
       # AI_* mancante → errore pulito, mai un 500 (stessa regola di Embeddings::EmbedText).
       Result.err(AppError.new(I18n.t("ai.not_configured"), code: "R502-LLM-002", status: :bad_gateway))

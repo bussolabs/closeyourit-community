@@ -25,7 +25,7 @@ RSpec.describe "Github::Webhooks — il codice dentro la proposta" do
       "action" => action,
       "pull_request" => {
         "number" => 7, "title" => "#{ticket.code} una proposta", "state" => "open",
-        "head" => { "ref" => "#{ticket.code}-lavoro", "sha" => sha },
+        "head" => { "ref" => "#{ticket.code}-lavoro", "sha" => sha, "repo" => { "id" => repository.repo_id } },
         "base" => { "ref" => "main" }, "id" => 12_345,
         "html_url" => "https://github.com/acme/api/pull/7",
         "user" => { "login" => "octocat" }, "updated_at" => updated_at

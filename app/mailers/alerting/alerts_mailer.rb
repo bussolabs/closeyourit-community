@@ -8,6 +8,17 @@ module Alerting
     # usano le regole e le impostazioni personali — nell'email non può comparire un terzo vocabolario.
     helper AlertingHelper
 
+    before_deliver { throw :abort if @summary_suppressed }
+
+    def error_summary(notification)
+      @notification = notification
+      @account = notification.account
+      @summary_suppressed = !ErrorEmailSummary.refresh(notification)
+      track_delivery(notification) unless @summary_suppressed
+      mail to: @account.email,
+           subject: t("alerting.alerts.mailer.triggered.subject", title: notification.title)
+    end
+
     def triggered(notification)
       @notification = notification
       @account = notification.account

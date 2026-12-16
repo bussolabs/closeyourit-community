@@ -30,6 +30,10 @@ module Ai
         end
       end
 
+      class Unavailable < Error
+        include AiServiceOutage
+      end
+
       # Addresses, keys and models come from Ai::Configuration (CYRA-916). Missing ones raise
       # KeyError here, which the callers already report as «not configured».
       def initialize(api_key: Ai::Configuration.current.api_key, base_url: Ai::Configuration.current.embed_base_url)
@@ -102,20 +106,31 @@ module Ai
 
         response = http.request(req)
         case response.code.to_i
-        when 200 then parse(response.body)
+        when 200
+          parse(response.body).tap { Ai::Outage.recovered(service: path == "/rerank" ? "rerank" : "embedding") }
         when 401, 403 then raise Error.new("Embedding auth fallita (#{response.code})", code: "R502-AI-002")
         when 402 then raise Error.new(I18n.t("ai.limit_reached"), code: "R402-AI-001", status: :payment_required)
+        when 408, 429, 500..599 then raise unavailable_error("Embedding upstream error (#{response.code})", path: path)
         else raise Error.new("Embedding errore upstream (#{response.code})", code: "R502-AI-001")
         end
       rescue Ai::ProviderHttp::BlockedAddress => e
         raise Error.new(e.message, code: "R422-AI-008", status: :unprocessable_entity)
-      rescue Net::OpenTimeout, Net::ReadTimeout, Timeout::Error
-        raise Error.new("Embedding timeout", code: "R504-AI-001", status: :gateway_timeout)
+      rescue Net::OpenTimeout, Net::ReadTimeout, Timeout::Error, IO::TimeoutError
+        raise unavailable_error("Embedding timeout", path: path, code: "R504-AI-001", status: :gateway_timeout)
       rescue Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::ECONNRESET, Errno::ECONNABORTED, Errno::EPIPE,
-             Errno::ETIMEDOUT, SocketError, IOError, OpenSSL::SSL::SSLError
+             Errno::ETIMEDOUT, SocketError, EOFError, OpenSSL::SSL::SSLError
         # Da HTTPS pubblico (CYRA-758) arrivano anche reset, chiusure a metà e TLS rotto: tutti «servizio
         # non raggiungibile», mai un 500 — i chiamanti intercettano solo Client::Error e degradano.
+        raise unavailable_error("Embedding service unreachable", path: path)
+      rescue IOError
+        # Unspecified IO failures keep bounded retries, never indefinite recovery.
         raise Error.new("Embedding servizio non raggiungibile", code: "R502-AI-001")
+      end
+
+      def unavailable_error(message, path:, code: "R502-AI-001", status: :bad_gateway)
+        Unavailable.new(message, code: code, status: status).tap do |error|
+          error.instance_variable_set(:@service, path == "/rerank" ? "rerank" : "embedding")
+        end
       end
 
       def parse(raw)

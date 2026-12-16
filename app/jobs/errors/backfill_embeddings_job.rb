@@ -11,8 +11,12 @@ module Errors
     queue_as :batch
 
     def perform
-      Errors::Group.includes(:project).find_each do |group|
-        next if group.embedding.present? &&
+      rows = Errors::Group.select(
+        :id, :embedding_checksum, :project_id, :title, :culprit,
+        "embedding IS NOT NULL AS has_embedding"
+      )
+      rows.includes(:project).find_each do |group|
+        next if group[:has_embedding] &&
                 group.embedding_checksum == Errors::EmbeddingText.checksum(group: group)
 
         Errors::EmbedGroupJob.perform_later(group_id: group.id)

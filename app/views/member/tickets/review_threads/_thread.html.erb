@@ -1,0 +1,25 @@
+<%# locals: (thread:, selectable:, sent:) %>
+<%# CYRA-1136 — one open review thread: where it sits, who wrote it, its first comment. %>
+<label class="px-4 py-2.5 flex items-start gap-2 min-w-0" data-test="review-thread-row">
+  <% if selectable && !sent %>
+    <%= check_box_tag "thread_ids[]", thread[:id], false, id: "review-thread-#{thread[:id]}",
+          class: "mt-0.5 rounded border-stone-300 dark:border-zinc-700 text-indigo-600 dark:text-indigo-400",
+          data: { test: "review-thread-checkbox" } %>
+  <% end %>
+  <span class="min-w-0 flex-1">
+    <span class="flex items-center gap-2 min-w-0">
+      <%= link_to [ thread[:path], thread[:line] ].compact.join(":").presence || "—",
+            thread[:url].to_s.start_with?("https://") ? thread[:url] : "#",
+            target: "_blank", rel: "noopener",
+            class: "font-mono text-[12px] text-indigo-600 dark:text-indigo-400 hover:underline truncate" %>
+      <span class="shrink-0 text-[11.5px] text-gray-500 dark:text-zinc-400"><%= thread[:author] %></span>
+      <% if thread[:outdated] %>
+        <%= render Ui::BadgeComponent.new(label: t("member.tickets.github.review_threads.outdated"), color: "amber", size: :sm) %>
+      <% end %>
+      <% if sent %>
+        <%= render Ui::BadgeComponent.new(label: t("member.tickets.github.review_threads.already_sent"), color: "sky", size: :sm) %>
+      <% end %>
+    </span>
+    <span class="block text-[12px] text-zinc-700 dark:text-zinc-300 line-clamp-3 break-words"><%= thread[:body].to_s.truncate(400) %></span>
+  </span>
+</label>

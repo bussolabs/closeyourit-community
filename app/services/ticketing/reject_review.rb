@@ -23,7 +23,9 @@ module Ticketing
     # (la CLI, un'integrazione) non deve far ripartire lavorazioni senza averlo chiesto.
     MODES = %i[rework hold].freeze
 
-    def initialize(organization:, ticket:, reason:, actor: nil, true_actor: nil, mode: :hold, delivery_key: nil)
+    def initialize(organization:, ticket:, reason:, actor: nil, true_actor: nil, mode: :hold, delivery_key: nil,
+                   pending_selection: nil)
+      @pending_selection = pending_selection
       @organization = organization
       @ticket = ticket
       # Fine-riga normalizzati QUI, una volta (CYRA-389): la textarea manda CRLF, il commento e il
@@ -66,15 +68,21 @@ module Ticketing
         return Result.err(AppError.new(I18n.t("member.tickets.errors.no_target_status"), code: "R422-TICKET-008"))
       end
 
+      reject_delivery(target, set_aside)
+    end
+
+    private
+
+    def reject_delivery(target, set_aside)
+      return work_moved if @pending_selection && set_aside
       return rework_set_aside_delivery(set_aside, target) if set_aside
 
       approved = approved_workflow if @mode == :rework
+      return work_moved if @pending_selection && approved
       return rework_approved_work(approved, target) if approved
 
       reject_pending_work(target)
     end
-
-    private
 
     def reject_pending_work(target)
       from_status = @ticket.status
@@ -87,6 +95,8 @@ module Ticketing
         return concluded_ticket if concluded_ticket?
         return not_in_review unless @ticket.status&.review_gate?
         return work_moved if workflow&.review_candidate_id != expected || already_rejected?(workflow)
+
+        return work_moved if @pending_selection && !@pending_selection.call(workflow)
 
         delivery = Agents::Workflows::RejectedDelivery.snapshot(workflow)
         @ticket.update!(status: target)

@@ -98,11 +98,16 @@ module Alerting
 
     def deliver_email(rule, account, subject, content, pref, decision)
       return 0 unless decision[:deliver]
+      if @event_type == "error_new"
+        return 0 unless pref.source_enabled?(@event_type)
+        return 0 if pref.min_level && (@level.nil? || @level < pref.min_level)
+      end
 
       result = Alerting::Deliver.email(
         rule: rule, account: account, event_type: @event_type, subject: subject,
         content: content, dedup_key: dedup_key(rule, account, "email"),
-        quiet: pref.quiet_now?(at: @at), bucket: decision[:bucket]
+        quiet: pref.quiet_now?(at: @at), bucket: decision[:bucket],
+        limit_new_errors: @event_type == "error_new" && @handled != false
       )
       result.ok? ? 1 : 0
     end

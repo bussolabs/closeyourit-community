@@ -7,8 +7,12 @@ module Wikitech
     queue_as :batch
 
     def perform
-      Wikitech::Entry.find_each do |entry|
-        next if entry.embedding.present? && entry.embedding_checksum == Wikitech::EmbeddingText.checksum(entry: entry)
+      rows = Wikitech::Entry.select(
+        :id, :embedding_checksum, :organization_id, :name, :summary, :facts, :categories, :repo_meta,
+        "embedding IS NOT NULL AS has_embedding"
+      )
+      rows.find_each do |entry|
+        next if entry[:has_embedding] && entry.embedding_checksum == Wikitech::EmbeddingText.checksum(entry: entry)
 
         Wikitech::EmbedEntryJob.perform_later(entry_id: entry.id)
       end

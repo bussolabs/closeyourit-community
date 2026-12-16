@@ -232,8 +232,22 @@ module Agents
         end
         return nil if attempt.status.in?(Agents::Attempt::TERMINAL_STATUSES)
 
-        mark_workflow_started!(context.workflow, selection) if attempt.previously_new_record?
+        if attempt.previously_new_record?
+          capture_review_selection(context.workflow, attempt) if profile.phase == "autopilot"
+          mark_workflow_started!(context.workflow, selection)
+        end
         attempt
+      end
+
+      # A conflict or a CI repair can supersede the review. Bind only the threads in the
+      # locked snapshot before marking the phase started, when it still has a ready phase.
+      def capture_review_selection(workflow, attempt)
+        pending = Agents::ReviewComment.pending.where(workflow_id: workflow.id)
+        return unless pending.exists?
+
+        findings = AgentTicketCandidateSerializer.rework_for(workflow)&.fetch(:findings, [])
+        ids = Array(findings).filter_map { |item| item[:thread_id] if item[:source] == "github_review_thread" }
+        pending.where(thread_id: ids).each { |row| row.update!(received_by: attempt, workflow:) }
       end
 
       def attempt_attributes(context, profile, choice)

@@ -559,6 +559,254 @@ RSpec.describe "Member::Members", type: :request do
     end
   end
 
+  # CYRA-1236 — a member manager who is neither owner nor god cannot remove the owner or a god, nor
+  # change their role. Owner and god still can, on anyone, themselves included.
+  describe "protected targets on removal and role change" do
+    let(:manager) { create(:account, email: "manager@example.com") }
+    let!(:manager_m) { create(:membership, account: manager, organization: org, role: :member) }
+    let(:god_account) { create(:account, god: true, email: "god@example.com") }
+    let!(:god_m) { create(:membership, account: god_account, organization: org, role: :admin) }
+    let(:peer) { create(:account, email: "peer@example.com") }
+    let!(:peer_m) { create(:membership, account: peer, organization: org, role: :admin) }
+    let(:refusal) { I18n.t!("member.protected_member") }
+
+    before do
+      Authorization::SetAccountPermissions.call(
+        organization: org, account: manager, allow_keys: [ "members.manage" ], actor: owner
+      )
+    end
+
+    context "as a non-privileged manager" do
+      before { sign_in(manager) }
+
+      it "cannot remove the owner and reads why" do
+        delete member_member_path(owner_m), params: { confirm: "1" }
+
+        expect(response).to redirect_to(member_members_path)
+        expect(flash[:alert]).to eq(refusal)
+        expect(Connections::Membership).to exist(owner_m.id)
+      end
+
+      it "cannot remove a god and reads why" do
+        delete member_member_path(god_m), params: { confirm: "1" }
+
+        expect(response).to redirect_to(member_members_path)
+        expect(flash[:alert]).to eq(refusal)
+        expect(Connections::Membership).to exist(god_m.id)
+      end
+
+      it "cannot change the role of a god" do
+        patch role_member_member_path(god_m), params: { confirm: "1", role: "member" }
+
+        expect(response).to redirect_to(member_members_path)
+        expect(flash[:alert]).to eq(refusal)
+        expect(god_m.reload).to be_admin
+      end
+
+      it "cannot change the role of the owner" do
+        patch role_member_member_path(owner_m), params: { confirm: "1", role: "admin" }
+
+        expect(response).to redirect_to(member_members_path)
+        expect(flash[:alert]).to eq(refusal)
+        expect(owner_m.reload).to be_owner
+      end
+
+      it "still removes another manager" do
+        delete member_member_path(peer_m), params: { confirm: "1" }
+
+        expect(response).to redirect_to(member_members_path)
+        expect(flash[:alert]).to be_nil
+        expect(Connections::Membership).not_to exist(peer_m.id)
+      end
+
+      it "still changes the role of another manager" do
+        patch role_member_member_path(peer_m), params: { confirm: "1", role: "member" }
+
+        expect(response).to redirect_to(member_members_path)
+        expect(peer_m.reload).to be_member
+      end
+
+      it "keeps access management but hides protected mutations on the god row" do
+        get member_members_path
+
+        expect(response).to have_http_status(:ok)
+        rows = Nokogiri::HTML(response.body).css("[data-test='member-member-row']")
+        row = rows.find { |element| element.text.include?(god_account.email) }
+        expect(row.at_css("[data-test='member-member-role']")).to be_nil
+        expect(row.at_css("[data-test='member-member-remove']")).to be_nil
+        expect(row.at_css("[data-test='member-member-edit']")).to be_nil
+        expect(row.at_css("[data-test='member-member-access']")["href"]).to eq(access_member_member_path(god_m))
+        expect(count_test("member-remove-dialog-#{peer_m.id}")).to eq(1)
+        expect(response.body).to include(role_member_member_path(peer_m, role: "member"))
+      end
+    end
+
+    it "the owner removes a god" do
+      sign_in(owner)
+      delete member_member_path(god_m), params: { confirm: "1" }
+
+      expect(response).to redirect_to(member_members_path)
+      expect(Connections::Membership).not_to exist(god_m.id)
+    end
+
+    it "the owner changes the role of a god and still sees the god row actions" do
+      sign_in(owner)
+      get member_members_path
+      expect(count_test("member-remove-dialog-#{god_m.id}")).to eq(1)
+
+      patch role_member_member_path(god_m), params: { confirm: "1", role: "member" }
+
+      expect(response).to redirect_to(member_members_path)
+      expect(god_m.reload).to be_member
+    end
+
+    it "a god changes their own role and removes themselves" do
+      sign_in(god_account)
+      patch role_member_member_path(god_m), params: { confirm: "1", role: "member" }
+      expect(god_m.reload).to be_member
+
+      delete member_member_path(god_m), params: { confirm: "1" }
+
+      expect(response).to redirect_to(member_members_path)
+      expect(Connections::Membership).not_to exist(god_m.id)
+    end
+  end
+
+  describe "protected membership regression coverage" do
+    %i[role destroy].each do |operation|
+      %i[owner god].each do |recipient|
+        it "preserves #{recipient} membership and grants after denied #{operation}" do
+          manager = create(:membership, organization: org, role: :admin)
+          Authorization::SetAccountPermissions.call(organization: org, account: manager.account,
+                                                    allow_keys: [ "members.manage" ], actor: owner)
+          subject = recipient == :owner ? owner_m : create(:membership, organization: org, role: :admin, account: create(:account, god: true))
+          permission = create(:account_permission, account: subject.account, organization: org,
+                              permission_key: "members.view", effect: :allow)
+          token = Accounts::ApiTokens::Issue.call(account: subject.account, organization: org, name: "protected").value[:token]
+          original = subject.attributes
+          sign_in(manager.account)
+          denied_path = operation == :role ? role_member_member_path(subject) : member_member_path(subject)
+          expect(Rails.logger).to receive(:warn).with(
+            "Protected member #{operation} denied — account=#{manager.account_id} " \
+            "org=#{org.id} target=#{subject.id} path=#{denied_path}"
+          ).and_call_original
+
+          if operation == :role
+            patch role_member_member_path(subject), params: { confirm: "1", role: "member" }
+          else
+            delete member_member_path(subject), params: { confirm: "1" }
+          end
+
+          expect(response).to redirect_to(member_members_path)
+          expect(flash[:alert]).to eq(I18n.t!("member.protected_member"))
+          expect(subject.reload.attributes).to eq(original)
+          expect(permission.reload.effect).to eq("allow")
+          expect(token.reload.revoked_at).to be_nil
+        end
+      end
+
+      %i[god manager].each do |privilege|
+        it "allows #{privilege} #{operation} on themselves with another owner present" do
+          actor = create(:membership, organization: org, role: :admin,
+                          account: create(:account, god: privilege == :god))
+          Authorization::SetAccountPermissions.call(organization: org, account: actor.account,
+                                                    allow_keys: [ "members.manage" ], actor: owner)
+          sign_in(actor.account)
+
+          if operation == :role
+            patch role_member_member_path(actor), params: { confirm: "1", role: "member" }
+            expect(actor.reload.role).to eq("member")
+          else
+            delete member_member_path(actor), params: { confirm: "1" }
+            expect(Connections::Membership.exists?(actor.id)).to be(false)
+          end
+
+          expect(response).to redirect_to(member_members_path)
+          expect(flash[:alert]).to be_nil
+        end
+      end
+
+      it "preserves the last owner when a god acts on themselves for #{operation}" do
+        owner.update!(god: true)
+        sign_in(owner)
+
+        if operation == :role
+          patch role_member_member_path(owner_m), params: { confirm: "1", role: "member" }
+        else
+          delete member_member_path(owner_m), params: { confirm: "1" }
+        end
+
+        expect(response).to redirect_to(member_members_path)
+        expect(flash[:alert]).to eq(I18n.t("member.errors.last_owner"))
+        expect(owner_m.reload.role).to eq("owner")
+      end
+
+      it "allows the true god actor while impersonating a manager for #{operation}" do
+        manager = create(:membership, organization: org, role: :admin)
+        Authorization::SetAccountPermissions.call(organization: org, account: manager.account,
+                                                  allow_keys: [ "members.manage" ], actor: owner)
+        god = create(:account, god: true)
+        create(:membership, account: god, organization: org, role: :admin)
+        subject = create(:membership, organization: org, role: :admin, account: create(:account, god: true))
+        sign_in_god(god)
+        start_impersonation_as(god, account_id: manager.account_id)
+        expect(Accounts::Session.exists?(account_id: god.id, impersonated_account_id: manager.account_id)).to be(true)
+
+        if operation == :role
+          patch role_member_member_path(subject), params: { confirm: "1", role: "member" }
+          expect(subject.reload.role).to eq("member")
+        else
+          delete member_member_path(subject), params: { confirm: "1" }
+          expect(Connections::Membership.exists?(subject.id)).to be(false)
+        end
+
+        expect(response).to redirect_to(member_members_path)
+        expect(flash[:alert]).to be_nil
+      end
+
+      it "checks management permission before target protection for #{operation}" do
+        sign_in(member)
+
+        if operation == :role
+          patch role_member_member_path(owner_m), params: { confirm: "1", role: "member" }
+        else
+          delete member_member_path(owner_m), params: { confirm: "1" }
+        end
+
+        expect(response).to redirect_to(root_path)
+        expect(flash[:alert]).to eq(I18n.t("member.forbidden"))
+        expect(owner_m.reload.role).to eq("owner")
+      end
+
+      it "requires confirmation before changing a protected target for #{operation}" do
+        sign_in(owner)
+
+        if operation == :role
+          patch role_member_member_path(owner_m), params: { role: "member" }
+        else
+          delete member_member_path(owner_m)
+        end
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(owner_m.reload.role).to eq("owner")
+      end
+
+      it "keeps a protected target in another organization unchanged for #{operation}" do
+        other = create(:membership, account: create(:account, god: true), role: :admin)
+        sign_in(owner)
+
+        if operation == :role
+          patch role_member_member_path(other), params: { confirm: "1", role: "member" }
+        else
+          delete member_member_path(other), params: { confirm: "1" }
+        end
+
+        expect(response).to have_http_status(:not_found)
+        expect(other.reload.role).to eq("admin")
+      end
+    end
+  end
+
   describe "PATCH role — declassare l'ultimo owner" do
     it "viene bloccato con un alert" do
       sign_in(owner)

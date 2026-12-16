@@ -132,7 +132,8 @@ module Search
 
     # Names only, never values: the same boundary as the vault's variable search page.
     def secrets
-      Secrets::Variable.where(project_id: @visible.projects.select(:id))
+      access = Secrets::SearchAccess.new(projects: @visible.projects, account: @viewer, organization: @organization)
+      access.filter(Secrets::Variable.all)
                        .where("secrets_variables.name ILIKE :q", q: like)
                        .group(:name).order(:name).distinct.count(:project_id)
                        .map { |name, projects| SecretName.new(name: name, projects: projects) }

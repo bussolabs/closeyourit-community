@@ -1,0 +1,34 @@
+<%# CYRA-1136 — the open GitHub review threads, inside the lazy frame of the GitHub panel. %>
+<%= turbo_frame_tag "ticket-review-threads" do %>
+  <div class="border-t border-stone-200 dark:border-zinc-800" data-test="ticket-review-threads">
+    <div class="px-4 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-zinc-400">
+      <%= t("member.tickets.github.review_threads.title") %>
+    </div>
+    <% if @reading.err? %>
+      <%= render Ui::EmptyNoteComponent.new(text: t("member.tickets.github.review_threads.unreachable"),
+            inset: true, test_id: "review-threads-unreachable") %>
+    <% elsif @reading.value.threads.empty? %>
+      <%= render Ui::EmptyNoteComponent.new(text: t("member.tickets.github.review_threads.empty"),
+            inset: true, test_id: "review-threads-empty") %>
+    <% else %>
+      <%= form_with url: member_ticket_automation_review_comments_path(@ticket), method: :post,
+            data: { turbo_frame: "_top", test: "review-threads-form" } do %>
+        <div class="divide-y divide-stone-100 dark:divide-zinc-800">
+          <% @reading.value.threads.each do |thread| %>
+            <%= render "member/tickets/review_threads/thread", thread:, selectable: @can_send,
+                  sent: @sent_thread_ids.include?(thread[:id]) %>
+          <% end %>
+        </div>
+        <% if @can_send %>
+          <div class="px-4 py-3 flex items-center gap-2">
+            <%= render Ui::ButtonComponent.new(label: t("member.tickets.github.review_threads.send"),
+                  type: "submit", size: :sm, icon: "send", test_id: "review-threads-send") %>
+            <span class="text-[11.5px] text-gray-500 dark:text-zinc-400">
+              <%= t("member.tickets.github.review_threads.send_hint") %>
+            </span>
+          </div>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

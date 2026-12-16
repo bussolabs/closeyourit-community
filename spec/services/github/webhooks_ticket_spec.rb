@@ -53,8 +53,82 @@ RSpec.describe "Github::Webhooks — branch/PR ↔ ticket" do
       {
         "number" => 5, "title" => "#{ticket.code} Fix", "body" => "",
         "html_url" => "https://github.com/bussolabs/app/pull/5", "id" => 999, "state" => "open",
-        "user" => { "login" => "alice" }, "head" => { "ref" => "#{ticket.code}-fix" }, "base" => { "ref" => "main" }
+        "user" => { "login" => "alice" }, "base" => { "ref" => "main" },
+        "head" => { "ref" => "#{ticket.code}-fix", "repo" => { "id" => repository.repo_id } }
       }.merge(overrides)
+    end
+
+    # CYRA-1260 — a public repository takes pull requests from anyone, and naming a ticket in one
+    # must not be enough to write on that ticket.
+    describe "external pull requests" do
+      def external_pull(overrides = {})
+        pr({ "user" => { "login" => "mallory" }, "author_association" => "CONTRIBUTOR",
+             "head" => { "ref" => "#{ticket.code}-fix", "repo" => { "id" => repository.repo_id.to_i + 1 } } }
+             .merge(overrides))
+      end
+
+      it "records the pull request without a ticket or activity" do
+        ticket
+        expect { described_class.call(payload: pr_payload(action: "opened", pr: external_pull)) }
+          .not_to change { Ticketing::Event.count }
+
+        record = repository.pull_requests.find_by(number: 5)
+        expect(record).to be_present
+        expect(record.ticket).to be_nil
+      end
+
+      it "does not write ticket events across state changes" do
+        described_class.call(payload: pr_payload(action: "opened", pr: external_pull))
+        described_class.call(payload: pr_payload(action: "closed", pr: external_pull("state" => "closed")))
+        described_class.call(payload: pr_payload(action: "reopened", pr: external_pull))
+        described_class.call(payload: pr_payload(action: "closed", pr: external_pull("state" => "closed", "merged" => true)))
+
+        expect(ticket.events.where(action: %w[pull_request_opened pull_request_closed pull_request_merged
+                                              pull_request_autoclose_declined])).to be_empty
+        expect(repository.pull_requests.find_by(number: 5)).to be_state_merged
+      end
+
+      it "does not autoclose on merge" do
+        repository.update!(autoclose_on_merge: true)
+        create(:ticket_status, :done, organization:)
+        original_status = ticket.status
+
+        described_class.call(payload: pr_payload(action: "closed", pr: external_pull("merged" => true)))
+
+        expect(ticket.reload.status).to eq(original_status)
+      end
+
+      it "defaults to external when origin is missing" do
+        described_class.call(payload: pr_payload(action: "opened", pr: external_pull("head" => { "ref" => "#{ticket.code}-fix" })
+                                                                         .except("author_association")))
+
+        expect(repository.pull_requests.find_by(number: 5).ticket).to be_nil
+      end
+
+      it "links a collaborator fork" do
+        described_class.call(payload: pr_payload(action: "opened", pr: external_pull("author_association" => "COLLABORATOR")))
+
+        expect(repository.pull_requests.find_by(number: 5).ticket).to eq(ticket)
+        expect(ticket.events.where(action: "pull_request_opened")).to exist
+      end
+
+      it "links automation on the same repository without a human role" do
+        automation = pr("user" => { "login" => "closeyourit[bot]" }, "author_association" => "NONE")
+
+        described_class.call(payload: pr_payload(action: "opened", pr: automation))
+
+        expect(repository.pull_requests.find_by(number: 5).ticket).to eq(ticket)
+        expect(ticket.events.where(action: "pull_request_opened")).to exist
+      end
+      it "ignores a ticket reference introduced by a title or body edit" do
+        pull = external_pull("head" => { "ref" => "feature" }, "title" => "Feature", "body" => "")
+        described_class.call(payload: pr_payload(action: "opened", pr: pull))
+        %w[title body].each do |field|
+          described_class.call(payload: pr_payload(action: "edited", pr: pull.merge(field => ticket.code)))
+          expect(repository.pull_requests.find_by!(number: 5).ticket).to be_nil
+        end
+        expect(ticket.events.where(action: "pull_request_opened")).to be_empty
+      end
     end
 
     it "opened → crea la PR agganciata al ticket + evento pull_request_opened" do

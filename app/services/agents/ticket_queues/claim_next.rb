@@ -36,6 +36,9 @@ module Agents
 
         project = Candidates.project_for(organization: @organization, host: @host, key: @project_key)
         return project_not_found unless project
+        # CYRA-1279 — an empty queue answers before any lock: work that arrives now goes to the next request.
+        return no_work unless project.tickets.where(agent_eligibility: :allowed).exists?
+        return no_work unless Candidates.new(project:, host: @host).relation.exists?
 
         result = nil
         Agents::Lease.transaction do

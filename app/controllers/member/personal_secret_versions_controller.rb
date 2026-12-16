@@ -4,6 +4,8 @@ module Member
   # Storico versioni + rollback di un secret del vault PERSONALE. Ownership (nessuna permission key);
   # anti-BOLA via lo scope .for dell'account. Controller flat (come PersonalSecretsController).
   class PersonalSecretVersionsController < Member::BaseController
+    before_action :require_personal_vault_owner
+
     permission_not_required "Storico della propria cassaforte personale: lo scope per account è anche il confine."
 
     before_action :set_secret

@@ -7,6 +7,8 @@ module Member
   # lo scope .for(account, org) è anche anti-BOLA per find/destroy. Controller flat (non Member::Secrets::*)
   # per non ombreggiare il namespace ::Secrets (model).
   class PersonalSecretsController < Member::BaseController
+    before_action :require_personal_vault_owner
+
     permission_not_required "Cassaforte personale: i segreti sono dell'utente e nessuna chiave di progetto li " \
                             "riguarda."
 

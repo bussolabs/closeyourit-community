@@ -11,8 +11,12 @@ module Knowledge
     queue_as :batch
 
     def perform
-      Knowledge::Page.find_each do |page|
-        next if page.embedding.present? &&
+      rows = Knowledge::Page.select(
+        :id, :embedding_checksum, :organization_id, :title, :kind, :body, :tech_spec,
+        "embedding IS NOT NULL AS has_embedding"
+      )
+      rows.find_each do |page|
+        next if page[:has_embedding] &&
                 page.embedding_checksum == Knowledge::EmbeddingText.checksum(page: page)
 
         Knowledge::EmbedPageJob.perform_later(page_id: page.id)

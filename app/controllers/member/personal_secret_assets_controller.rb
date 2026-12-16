@@ -7,6 +7,8 @@ module Member
   # FLAT (come PersonalSecretsController) per non ombreggiare ::Secrets. Download SEMPRE come attachment
   # (file arbitrari cifrati, mai render inline → niente stored-XSS/exec).
   class PersonalSecretAssetsController < Member::BaseController
+    before_action :require_personal_vault_owner
+
     permission_not_required "Cassaforte personale: i file sono dell'utente, lo scope per account è anche il confine."
 
     RECENT_EVENTS = 15

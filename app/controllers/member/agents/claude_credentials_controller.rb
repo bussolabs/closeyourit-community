@@ -5,6 +5,8 @@ module Member
     # The Claude credential the organization lends to its automator machines (CYAU-224). CYRA-1052: pasted
     # or linked from a vault secret.
     class ClaudeCredentialsController < LentCredentialsController
+      before_action :require_personal_vault_owner
+
       self.credential_name = :claude_credential
 
       def show

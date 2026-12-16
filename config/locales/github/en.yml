@@ -66,6 +66,25 @@ en:
           open: open
           merged: merged
           closed: closed
+        review_threads:
+          title: Open discussions on GitHub
+          loading: Reading the discussions from GitHub…
+          unreachable: The discussions cannot be read from GitHub right now. Try again later; the rest of the ticket works.
+          empty: No open discussion to send to the agent.
+          outdated: outdated
+          already_sent: already sent
+          send: Send to the agent
+          send_hint: The agent gets the ticked ones on its next round, and the ticket goes back in progress.
+          sent: Comments sent to the agent. The work starts again.
+          reason:
+            one: Sent back to work with 1 GitHub comment to address.
+            other: Sent back to work with %{count} GitHub comments to address.
+          errors:
+            none_chosen: Tick at least one discussion to send.
+            too_large: Select fewer discussions. The text exceeds the 48 KiB limit.
+            too_many: You can send at most %{count} discussions at a time.
+            not_sendable: The comments can be sent only while the delivered work waits for a decision.
+            stale: One of the chosen discussions is no longer open on GitHub. Reload the page and choose again.
     projects:
       show:
         tab_github: GitHub

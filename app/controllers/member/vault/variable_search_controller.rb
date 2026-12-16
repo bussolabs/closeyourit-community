@@ -2,22 +2,16 @@
 
 module Member
   module Vault
-    # Ricerca cross-progetto delle variabili segrete per NOME (CYRA-137, poi CYRA-424): risponde a
-    # "dove è (e dove MANCA) VAR_X" tra i progetti VISIBILI dell'utente. Gate = sola visibilità progetti
-    # (visible.projects, anti-BOLA come gli altri index member) — NESSUN permesso secrets.read:
-    # non si espone alcun VALORE, solo la presenza del nome in [progetto, ambiente]. La logica (matrice
-    # progetto × ambiente con le assenze, filtri, ordinamento, paginazione) vive in Secrets::VariableSearch.
-    # Include variabili locali e condivise effettivamente delegate, con il nome usato dal progetto.
+    # Project permissions and environment access are evaluated together in the search.
     class VariableSearchController < Member::BaseController
-      permission_not_required "Cerca dove esiste il NOME di una variabile fra i progetti visibili: nessun valore " \
-                              "viene mostrato."
+      permission_not_required "SearchAccess checks secrets.read or secrets.manage per visible project."
 
       # CYRA-694 — filtri ricordati (memoria per-indirizzo, vedi RememberableFilters).
       remembers_filters :project, :environment, :q, only: :index
 
       def index
         @search = ::Secrets::VariableSearch.call(
-          projects: visible.projects,
+          projects: visible.projects, account: Current.account, organization: Current.organization,
           query: params[:q],
           project_id: params[:project],
           environment_code: params[:environment],

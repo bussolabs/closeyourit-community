@@ -67,7 +67,7 @@ module Wikitech
                                  max_output_tokens: Wikitech::Constants::EXTRACT_MAX_OUTPUT_TOKENS)
       Result.ok(Array(args["items"]).filter_map { |raw| item(raw) })
     rescue Ai::Llm::Client::Error => e
-      Result.err(AppError.new(e.message, code: e.code, status: e.status))
+      Result.err(e.is_a?(AiServiceOutage) ? e.to_app_error : AppError.new(e.message, code: e.code, status: e.status))
     rescue KeyError
       Result.err(AppError.new(I18n.t("ai.not_configured"), code: "R502-LLM-002", status: :bad_gateway))
     end

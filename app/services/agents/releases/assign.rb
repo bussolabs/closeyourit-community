@@ -59,7 +59,9 @@ module Agents
           if rejected_beta?(existing)
             base = existing.version.sub(/-beta\.\d+\z/, "")
             data = computed.value
-            base = settled_version(repository, data) if data[:tags].include?(base)
+            if data[:tags].include?(base) || (!existing.landed_at? && higher_beta(data, parse(base)))
+              base = settled_version(repository, data)
+            end
             existing.update!(version: version_number(repository, data.merge(version: base)))
           end
         end
@@ -99,6 +101,8 @@ module Agents
         return own_staging_version || computed[:version] if @execution_phase == "closer_production"
 
         pending = pending_versions(repository, computed[:baseline_tag])
+        published = higher_beta(computed, parse(computed[:version]))
+        pending << published if published
         return computed[:version] if pending.empty? || (parse(computed[:version]) <=> pending.max) == 1
 
         major, minor, patch = pending.max
@@ -117,8 +121,22 @@ module Agents
         return true if released_sibling_versions(repository).any? { |version| (mine <=> version) <= 0 }
 
         computed = Agents::Releases::NextVersion.call(repository:, tickets: [ @workflow.ticket ], client:)
+        return true if computed.ok? && higher_beta(computed.value, mine)
+
         baseline = computed.ok? && computed.value[:baseline_tag]
         baseline.present? && (mine <=> parse(baseline)) <= 0
+      end
+
+      # A manually published beta can be ahead of both the stable tag and the server's
+      # reservations. Keep other major versions independent and reuse the counter on ties.
+      def higher_beta(computed, mine)
+        Array(computed[:tags]).filter_map do |tag|
+          match = /\Av(\d+)\.(\d+)\.(\d+)-beta\.\d+\z/.match(tag)
+          next unless match
+
+          version = match.captures.map(&:to_i)
+          version if version.first == mine.first && (version <=> mine).positive?
+        end.max
       end
 
       # CYRA-1065 — staging numbers other workflows of this repository already merged to main: without a

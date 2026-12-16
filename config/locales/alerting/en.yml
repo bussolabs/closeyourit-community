@@ -230,6 +230,11 @@ en:
         any_environment: an unspecified environment
     alerts:
       mailer:
+        error_summary:
+          title:
+            one: "1 more new error"
+            other: "%{count} more new errors"
+          action: "Open error list"
         triggered:
           subject: "[CloseYourIt] %{title}"
           greeting: "Heads up,"

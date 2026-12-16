@@ -1,0 +1,8 @@
+<% content_for :accent, mail_accent_for("error_new") %>
+<% content_for :preheader, @notification.title %>
+
+<h1 style="<%= mail_h1_style(size: 20) %>"><%= @notification.title %></h1>
+<div style="margin:22px 0 0 0;">
+  <%= render "mails/shared/button", label: t("alerting.alerts.mailer.error_summary.action"), url: mail_absolute_url(@notification.url), color: mail_accent_for("error_new") %>
+</div>
+<p style="<%= mail_note_style %>"><%= t("alerting.alerts.mailer.triggered.footer") %></p>

@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 module Helpdesk
-  # Computes and stores the embedding of a request (CYRA-943). Idempotent on the checksum. On a
-  # service error it raises: ApplicationJob retries, then the request simply stays ungrouped.
+  # Unchanged content needs no new vector. Temporary outages retain the original work
+  # on the embeddings queue, while permanent failures remain visible.
   class EmbedRequestJob < ApplicationJob
     queue_as :embeddings
+    wait_out_ai_outage
 
     def perform(request_id:)
       request = Helpdesk::Request.find_by(id: request_id)

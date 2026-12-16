@@ -43,6 +43,9 @@ module Agents
     has_many :probes, class_name: "Agents::WorkflowProbe", foreign_key: :workflow_id,
                       inverse_of: :workflow, dependent: :destroy
 
+    # CYRA-1136 — the GitHub review threads a person sent back to the autopilot.
+    has_many :review_comments, class_name: "Agents::ReviewComment", foreign_key: :workflow_id,
+                               inverse_of: :workflow, dependent: :delete_all
     validates :ticket_id, uniqueness: true
     validate :frozen_plan_belongs_here
     validate :review_candidate_belongs_here
@@ -251,6 +254,12 @@ module Agents
     # count as already looked at, and the ticket would never enter the review status.
     def stale_delivery_check(phase)
       phase.to_s == "autopilot" ? { candidate_verified_at: nil, review_candidate_id: nil } : {}
+    end
+
+    # CYRA-1136 — GitHub review comments go back to the autopilot only while its delivery waits for a
+    # person: delivered, not yet handed to the closers, not finished. Read by the panel and the service.
+    def review_comments_sendable?
+      !terminal? && autopilot_completed_at? && !autopilot_approved_at?
     end
 
     # CYRA-1030 — ferma sulla produzione: è la condizione di «Rimanda allo staging», e la leggono il

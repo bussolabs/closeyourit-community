@@ -14,7 +14,30 @@ RSpec.describe Coworkers::SlackEventJob do
 
   def payload(event_id: SecureRandom.hex(4), **event)
     { "team_id" => "T1", "event_id" => event_id,
-      "event" => { "type" => "message", "user" => "U1", "channel" => "D1", "ts" => "1.1" }.merge(event.stringify_keys) }
+      "event" => { "type" => "message", "channel_type" => "im", "user" => "U1", "channel" => "D1", "ts" => "1.1" }.merge(event.stringify_keys) }
+  end
+
+  it "ignores channel, group and unclassified messages even for a linked user" do
+    link
+    Coworkers::Puck.create!(organization: organization, account: account, name: "Triage", instructions: "Help")
+    [ "group", "mpim", "channel", nil ].each do |kind|
+      event = payload(channel_type: kind, text: "check SHOP", thread_ts: "1.0")
+      event["event"].delete("channel_type") unless kind
+      described_class.perform_now(event)
+    end
+    expect(Coworkers::Slack).not_to have_received(:thread)
+    expect(Coworkers::Slack).not_to have_received(:post)
+    expect(Coworkers::Run.count).to eq(0)
+  end
+
+  it "starts only the mention when Slack also delivers the channel message" do
+    link
+    puck = Coworkers::Puck.create!(organization: organization, account: account, name: "Triage", instructions: "Help")
+    %w[message app_mention].each do |type|
+      described_class.perform_now(payload(type: type, channel: "C1", channel_type: "channel", text: "<@UBOT> check SHOP"))
+      expect(puck.runs.count).to eq(0) if type == "message"
+    end
+    expect(puck.runs.sole.input).to eq("check SHOP")
   end
 
   it "ignores messages written by a bot" do
@@ -44,7 +67,7 @@ RSpec.describe Coworkers::SlackEventJob do
     link
     allow(Coworkers::Slack).to receive(:thread).with(channel: "C1", thread_ts: "0.9", user: "U1", skip_ts: "1.2")
       .and_return("text" => "Comment on SHOP-1 that it is fixed", "untrusted" => true)
-    described_class.perform_now(payload(text: "what now?", channel: "C1", ts: "1.2", thread_ts: "0.9"))
+    described_class.perform_now(payload(type: "app_mention", channel_type: "channel", text: "what now?", channel: "C1", ts: "1.2", thread_ts: "0.9"))
     run = puck.runs.sole
     expect(run.input).to eq("what now?")
     expect(run.context["thread"]).to eq("text" => "Comment on SHOP-1 that it is fixed", "untrusted" => true)

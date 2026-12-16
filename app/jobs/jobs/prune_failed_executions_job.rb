@@ -17,6 +17,7 @@ module Jobs
     RETENTION = 7.days
 
     def perform
+      # Deferred AI payloads live in ai_work_items in primary, not in failed executions. CYRA-1281
       # `discard_all_in_batches` cancella l'esecuzione E il `SolidQueue::Job` padre. Con un
       # `delete_all` sulla sola esecuzione resterebbero job orfani mai finiti: lo stesso sintomo di
       # prima, con un'altra faccia.

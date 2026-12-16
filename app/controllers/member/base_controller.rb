@@ -41,6 +41,14 @@ module Member
 
     private
 
+    # Personal vault access must belong to the authenticated session, even in support mode.
+    def require_personal_vault_owner
+      return if Current.true_account.present? && Current.true_account == Current.account
+
+      Rails.logger.warn("Personal vault access denied actor=#{Current.true_account&.id} action=#{controller_path}##{action_name}")
+      head :forbidden
+    end
+
     def page_header_compact?
       Current.account&.page_header_compact? || false
     end

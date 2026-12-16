@@ -45,6 +45,7 @@ CloseYourIt.init do |config|
   end
 
   config.before_send = lambda do |payload|
+    payload = Ai::OutageReport.prepare_payload(payload)
     case payload["kind"]
     when "slow_query"
       internal_telemetry_tables.match?(payload["sql"].to_s) ? nil : payload

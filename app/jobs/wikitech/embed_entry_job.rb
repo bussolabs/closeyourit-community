@@ -5,6 +5,8 @@ module Wikitech
   # embedding service only leaves the card out of the search by meaning until the nightly backfill.
   class EmbedEntryJob < ApplicationJob
     queue_as :embeddings
+    # Explicit AI outages retain the job until recovery. CYRA-1281
+    wait_out_ai_outage
 
     def perform(entry_id:)
       entry = Wikitech::Entry.find_by(id: entry_id)

@@ -11,6 +11,17 @@ RSpec.describe "Cli::V1::Whoami", type: :request do
   let(:secret) { Accounts::ApiTokens::Issue.call(account:, organization:, name: "CLI").value[:secret] }
   let(:headers) { { "Authorization" => "Bearer #{secret}" } }
 
+  it "rejects a surviving token for a former member without recording usage" do
+    request_headers = headers
+    token = account.api_tokens.sole
+    organization.memberships.find_by!(account:).update!(organization: create(:organization))
+
+    expect { get "/cli/v1/whoami", headers: request_headers }.not_to change { token.reload.last_used_at }
+
+    expect(response).to have_http_status(:unauthorized)
+    expect(response.parsed_body["error"]["code"]).to eq("R401-CLIAUTH-001")
+  end
+
   it "senza bearer → 401 R401-CLIAUTH-001" do
     get "/cli/v1/whoami"
 

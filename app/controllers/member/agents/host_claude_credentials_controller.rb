@@ -7,6 +7,8 @@ module Member
     class HostClaudeCredentialsController < Member::BaseController
       before_action :require_owner
       before_action -> { require_permission!("agents.manage") }
+      before_action :require_personal_vault_owner
+
       before_action :set_host
 
       def update

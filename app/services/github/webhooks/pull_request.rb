@@ -6,10 +6,17 @@ module Github
     # (prefisso KEY-N in head_ref/titolo/body) e registrazione degli eventi ticket sulle TRANSIZIONI di
     # stato (idempotente: la stessa consegna ripetuta non raddoppia gli eventi). PR merged + repo
     # `autoclose_on_merge` → porta il ticket in stato done.
+    #
+    # CYRA-1260 — the ticket link, the timeline events and the autoclose only apply to a pull request
+    # coming from inside the repository (see trusted_source?). An external one is still recorded,
+    # without a ticket.
     class PullRequest < Base
       # Il numero della proposta finisce in una colonna intera da 4 byte: oltre, il salvataggio
       # solleva RangeError invece di scrivere (CYRA-720).
       NUMBER_RANGE = (1..2_147_483_647)
+
+      # Author roles GitHub reports for people with access to the repository.
+      TRUSTED_ASSOCIATIONS = %w[OWNER MEMBER COLLABORATOR].freeze
 
       def call
         repo = repository
@@ -22,7 +29,7 @@ module Github
         # arrivava fino al salvataggio e sollevava lì (CYRA-720).
         return Result.ok(nil) unless number.to_s.match?(/\A\d+\z/) && NUMBER_RANGE.cover?(number.to_i)
 
-        ticket = ticket_from(value_at(pr, "head", "ref"), value_at(pr, "title"), value_at(pr, "body"))
+        ticket = trusted_source?(repo, pr) ? ticket_for(pr) : nil
         record, previous_state = upsert_pull(repo, pr, number, ticket)
         return Result.ok(nil) if record.nil?
 
@@ -33,6 +40,22 @@ module Github
       end
 
       private
+
+      # CYRA-1260 — anyone can open a pull request on a public repository and name a ticket in it.
+      # Trusted means the head branch lives in this same repository (pushing it takes write access),
+      # or GitHub reports the author as owner, member or collaborator (a fork of someone with access).
+      # The author role alone would not cover the automation, which opens pull requests as an app.
+      # Missing or malformed data counts as external: a gap in the payload must not open a way in.
+      def trusted_source?(repo, pr)
+        head_repo_id = value_at(pr, "head", "repo", "id")
+        return true if head_repo_id.present? && head_repo_id.to_s == repo.repo_id.to_s
+
+        TRUSTED_ASSOCIATIONS.include?(value_at(pr, "author_association"))
+      end
+
+      def ticket_for(pr)
+        ticket_from(value_at(pr, "head", "ref"), value_at(pr, "title"), value_at(pr, "body"))
+      end
 
       # Idempotente sulla race di creazione: GitHub consegna gli webhook at-least-once, quindi due
       # consegne concorrenti della stessa PR provano entrambe a scrivere la stessa riga. La seconda

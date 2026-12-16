@@ -3,6 +3,7 @@ it:
   member:
     no_organization: Non appartieni ancora a nessuna organizzazione.
     forbidden: Non hai i permessi per farlo.
+    protected_member: Solo il proprietario o un amministratore globale può rimuovere questa persona o cambiarne il ruolo.
     switched: Passato a %{name}.
     # CYRA-728 — la pagina che compare quando un'azione pericolosa arriva senza conferma.
     confirmation_required:

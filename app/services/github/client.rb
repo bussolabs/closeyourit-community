@@ -648,6 +648,71 @@ module Github
                     allow_not_found: true)
     end
 
+    # CYRA-1136 — the review threads of a pull request: where each one sits, who opened it, its first
+    # comment, and whether it is resolved or outdated. Paged by REVIEW_THREADS_MAX_PAGES.
+    REVIEW_THREADS_QUERY = <<~GRAPHQL
+      query($owner: String!, $name: String!, $number: Int!, $after: String) {
+        repository(owner: $owner, name: $name) {
+          pullRequest(number: $number) {
+            reviewThreads(first: 100, after: $after) {
+              pageInfo { hasNextPage endCursor }
+              nodes {
+                id
+                isResolved
+                isOutdated
+                path
+                line
+                originalLine
+                comments(first: 1) { nodes { body url author { login } } }
+              }
+            }
+          }
+        }
+      }
+    GRAPHQL
+
+    RESOLVE_REVIEW_THREAD_MUTATION = <<~GRAPHQL
+      mutation($threadId: ID!) {
+        resolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved } }
+      }
+    GRAPHQL
+
+    REVIEW_THREADS_MAX_PAGES = 3
+
+    # CYRA-1136 — every review thread of a pull request, resolved ones included: the caller filters.
+    # A missing pull request is an authoritative not_found, a GraphQL error a broken channel.
+    def review_threads(installation_id, repo_full_name, number)
+      owner, name = repo_full_name.to_s.split("/", 2)
+      raise Error.new("Invalid repository name", code: "R502-GITHUB-001") if owner.blank? || name.blank?
+
+      threads = []
+      cursor = nil
+      REVIEW_THREADS_MAX_PAGES.times do
+        payload = graphql(installation_id, REVIEW_THREADS_QUERY, owner:, name:, number: number.to_i, after: cursor)
+        connection = payload.dig("repository", "pullRequest", "reviewThreads")
+        if connection.nil?
+          raise Error.new("Pull request missing from #{repo_full_name}##{number}",
+                          code: "R404-GITHUB-010", status: :not_found)
+        end
+
+        threads.concat(connection["nodes"].to_a.map { |node| review_thread_from(node) })
+        return threads unless connection.dig("pageInfo", "hasNextPage")
+
+        next_cursor = connection.dig("pageInfo", "endCursor")
+        break if next_cursor.blank? || next_cursor == cursor
+
+        cursor = next_cursor
+      end
+      raise Error.new("Incomplete pull request discussions", code: "R502-GITHUB-001")
+    end
+
+    # CYRA-1136 — marks one review thread as resolved. Needs the App's pull request write permission.
+    def resolve_review_thread(installation_id, thread_id)
+      payload = graphql(installation_id, RESOLVE_REVIEW_THREAD_MUTATION, threadId: thread_id.to_s)
+      thread = payload.dig("resolveReviewThread", "thread")
+      thread.is_a?(Hash) && thread["id"] == thread_id.to_s && thread["isResolved"] == true
+    end
+
     private
 
     # { item_id:, board_id:, issue_node_id:, number:, repo_id:, options: { field_id => option_id } },
@@ -697,6 +762,16 @@ module Github
 
       jwt = AppJwt.new(app_id: @app_id, private_key: @private_key).to_s
       request(method_class, path, body:, authorization: "Bearer #{jwt}")
+    end
+
+    # `line` is nil on an outdated thread: GitHub keeps the line it was written on in `originalLine`.
+    def review_thread_from(node)
+      comment = node.dig("comments", "nodes", 0) || {}
+      {
+        id: node["id"], path: node["path"], line: node["line"] || node["originalLine"],
+        resolved: node["isResolved"] == true, outdated: node["isOutdated"] == true,
+        author: comment.dig("author", "login"), body: comment["body"].to_s, url: comment["url"]
+      }
     end
 
     # GraphQL risponde 200 anche quando fallisce: l'esito sta nel corpo. Perciò `errors` presente o

@@ -17,6 +17,34 @@ RSpec.describe Authorization::Resolver do
 
   def resolver(account) = described_class.new(account: account, organization: org)
 
+  context "after organization membership ends" do
+    let(:former) { create(:account) }
+    let(:group) { create(:group, organization: org) }
+    let(:project) { create(:project, organization: org, group:) }
+
+    before do
+      membership = member!(former)
+      create(:group_membership, account: former, group:)
+      create(:project_membership, account: former, project:)
+      %w[members.manage knowledge.edit].each do |key|
+        create(:account_permission, account: former, organization: org, permission_key: key, effect: :allow)
+      end
+      membership.update!(organization: create(:organization))
+    end
+
+    it "ignores stale organization permissions" do
+      expect(resolver(former).can?("members.manage")).to be(false)
+    end
+
+    it "ignores stale project access" do
+      expect(resolver(former).can?("knowledge.edit", scope: project)).to be(false)
+    end
+
+    it "ignores stale group access" do
+      expect(resolver(former).can_group?("knowledge.edit", group)).to be(false)
+    end
+  end
+
   describe "owner e god" do
     it "owner può tutto, senza link" do
       owner = create(:account)

@@ -15,14 +15,17 @@ RSpec.describe Secrets::VariableSearch do
   let(:staging) { create(:environment, organization: org, code: "staging", label: "Staging", position: 1) }
   let(:visible) { Projects::Project.where(organization: org) }
 
+  let(:owner) { create(:account) }
+
   before do
+    create(:membership, account: owner, organization: org, role: :owner)
     project_a.environments << production
     project_a.environments << staging
     project_b.environments << production
   end
 
   def call(**overrides)
-    described_class.call(projects: visible, query: "DATABASE", **overrides)
+    described_class.call(account: owner, organization: org, projects: visible, query: "DATABASE", **overrides)
   end
 
   describe "variabili condivise delegate" do
@@ -30,6 +33,25 @@ RSpec.describe Secrets::VariableSearch do
       value = Secrets::Shared::Save.call(organization: org, environment:, name:,
                                          value: "valore-di-prova-condiviso", enqueue_sync: false).value
       value.delegations.create!(project:, local_name:)
+    end
+
+    it "keeps delegated matches and absent cells within each project's own environment set" do
+      viewer = create(:account)
+      create(:membership, account: viewer, organization: org, role: :member, secret_environment_codes: [ "production" ])
+      [ project_a, project_b ].each { |project| create(:project_membership, account: viewer, project:) }
+      create(:account_permission, account: viewer, organization: org, permission_key: "secrets.read", effect: :allow)
+      Connections::AccountSecretAccess.create!(organization: org, project: project_a, account: viewer,
+                                               environment_codes: [ "staging" ])
+      delegate(name: "DATABASE_INTERNAL", local_name: "DATABASE_RESTRICTED")
+      delegate(name: "DATABASE_TEST", environment: staging)
+      delegate(name: "DATABASE_OTHER", project: project_b)
+
+      result = call(account: viewer)
+      expect(result.rows.map(&:name)).to contain_exactly("DATABASE_TEST", "DATABASE_OTHER")
+      expect(result.total_absences).to eq(0)
+      expect(result.rows.find { |row| row.project == project_a }.cell_for(production)).to be_nil
+      expect(call(account: viewer, query: "DATABASE_RESTRICTED").project_options).to be_empty
+      expect(call(account: viewer, query: "DATABASE_RESTRICTED").environment_options).to be_empty
     end
 
     it "trova una variabile disponibile solo tramite delega" do
@@ -67,7 +89,7 @@ RSpec.describe Secrets::VariableSearch do
     it "esclude deleghe di progetti fuori dal perimetro visibile anche dalle opzioni" do
       delegate(project: project_b)
 
-      result = described_class.call(projects: visible.where(id: project_a.id), query: "DATABASE")
+      result = described_class.call(account: owner, organization: org, projects: visible.where(id: project_a.id), query: "DATABASE")
 
       expect(result.rows).to be_empty
       expect(result.project_options).to be_empty
@@ -98,7 +120,7 @@ RSpec.describe Secrets::VariableSearch do
 
   describe "query vuota" do
     it "è blank e non produce righe" do
-      result = described_class.call(projects: visible, query: "   ")
+      result = described_class.call(account: owner, organization: org, projects: visible, query: "   ")
 
       expect(result).to be_blank
       expect(result.rows).to be_empty

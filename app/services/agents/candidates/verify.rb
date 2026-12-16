@@ -148,6 +148,13 @@ module Agents
           write_verdict!(state, checks, final_state)
           promote!
         end
+        # Only a pull request verified by the server can resolve the selected discussions.
+        selected = Agents::ReviewComment.unresolved.where(workflow_id: @candidate.workflow_id,
+                                                          attempt_id: @candidate.attempt_id,
+                                                          received_by_id: @candidate.attempt_id,
+                                                          repository_full_name: @candidate.repository_full_name,
+                                                          pull_number: @candidate.number)
+        Agents::ResolveReviewCommentsJob.perform_later(@candidate.attempt_id) if selected.exists?
         # CYRA-868 — con i controlli verdi la consegna va avanti da sola: di decisione per ticket ne
         # resta UNA, il piano. FUORI dalla transazione perché quel passo riapre la proposta su GitHub
         # per confrontare il codice vivo, e un HTTP là dentro terrebbe righe bloccate per la durata di

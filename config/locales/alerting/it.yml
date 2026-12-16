@@ -232,6 +232,11 @@ it:
         any_environment: un ambiente non indicato
     alerts:
       mailer:
+        error_summary:
+          title:
+            one: "1 altro errore nuovo"
+            other: "%{count} altri errori nuovi"
+          action: "Apri l’elenco degli errori"
         triggered:
           subject: "[CloseYourIt] %{title}"
           greeting: "Attenzione,"

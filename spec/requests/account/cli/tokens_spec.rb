@@ -8,6 +8,41 @@ RSpec.describe "Account::Cli::Tokens (configurazione)", type: :request do
 
   before { create(:membership, account:, organization:) }
 
+  context "during impersonation" do
+    let(:operator) { create(:account, god: true) }
+    let!(:personal) { create(:api_token, account: operator, organization:) }
+    let!(:other) { create(:api_token, account:, organization:) }
+
+    before do
+      sign_in_god(operator)
+      start_impersonation_as(operator, account_id: account.id)
+      expect(Accounts::Session.exists?(account_id: operator.id, impersonated_account_id: account.id)).to be(true)
+    end
+
+    it "lists only the actual operator's CLI sessions" do
+      get account_cli_tokens_path, params: { sort: "organization" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body.include?("account-cli-tokens-row-#{personal.id}")).to be(true)
+      expect(response.body.include?("account-cli-tokens-row-#{other.id}")).to be(false)
+    end
+
+    it "keeps the impersonated account's access unchanged" do
+      process :delete, account_cli_token_path(other)
+
+      expect(other.reload.revoked?).to be(false)
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "can revoke the operator's own access" do
+      process :delete, account_cli_token_path(personal)
+
+      expect(response).to redirect_to(account_cli_tokens_path)
+      expect(personal.reload.revoked?).to be(true)
+      expect(other.reload.revoked?).to be(false)
+    end
+  end
+
   def sign_in_as(acc)
     post login_path, params: { email: acc.email, password: "Secret123!" }
   end

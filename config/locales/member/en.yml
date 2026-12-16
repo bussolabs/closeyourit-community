@@ -3,6 +3,7 @@ en:
   member:
     no_organization: You don't belong to any organization yet.
     forbidden: You don't have permission to do that.
+    protected_member: Only the organization owner or a global administrator can remove this member or change their role.
     switched: Switched to %{name}.
     confirmation_required:
       title: Confirmation required

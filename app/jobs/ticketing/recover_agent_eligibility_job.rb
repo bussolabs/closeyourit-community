@@ -30,6 +30,7 @@ module Ticketing
         # La staleness si legge in Ruby perché il checksum è uno SHA calcolato lato app, non
         # filtrabile in SQL. Il predicato salta da sé le decisioni umane (sticky).
         next unless ticket.agent_eligibility_stale?
+        next unless Ai::WorkItem.enqueue_allowed?(Ticketing::EvaluateAgentEligibilityJob.new(ticket_id: ticket.id))
 
         # CADENZATO come il backfill a mano: al primo backfill reale 169 job partiti insieme hanno
         # saturato il rate limit del fornitore in pochi secondi. Il tetto per giro tiene la punta

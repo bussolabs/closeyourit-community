@@ -1,0 +1,5 @@
+<%= @notification.title %>
+
+<%= t("alerting.alerts.mailer.error_summary.action") %>: <%= mail_absolute_url(@notification.url) %>
+
+<%= t("alerting.alerts.mailer.triggered.footer") %>

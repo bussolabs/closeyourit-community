@@ -54,11 +54,18 @@ module Notifications
     }.freeze
 
     def self.for(notification)
+      return error_summary_path if notification.subject_type == "Alerting::ErrorEmailWindow"
+
       subject = notification.subject
       return nil if subject.nil?
 
       builder = BY_EVENT[notification.event_type.to_s] || BY_SUBJECT[subject.class.name]
       builder&.call(Rails.application.routes.url_helpers, subject)
+    end
+
+    # Explicit empty filters and an unbounded range override remembered/default restrictions.
+    def self.error_summary_path
+      Rails.application.routes.url_helpers.member_monitoring_error_groups_path(ft: 1, range: "custom")
     end
   end
 end

@@ -225,9 +225,50 @@ RSpec.describe Agents::Releases::Assign do
   # CYRA-1092 — una prova creata a mano nel repository non passa dal server: il numero scelto deve
   # comunque superarla, o la pubblicazione verrebbe respinta e staging e mail mostrerebbero un doppione.
   it "la prova supera quelle già nel repository, anche fatte a mano" do
-    versioni_uscite("v1.4.2", "v1.4.3-beta.2", "v1.4.4-beta.7")
+    versioni_uscite("v1.4.2", "v1.4.3-beta.2", "v1.4.2-beta.7")
 
     expect(assign("closer_staging").value.version).to eq("v1.4.3-beta.3")
+  end
+
+  it "advances past a higher beta on the repository even without a stable release of that version" do
+    versioni_uscite("v1.4.2", "v1.4.3-beta.2", "v1.4.4-beta.7", "v1.4.10-beta.1")
+    expect(assign("closer_staging").value.version).to eq("v1.4.11-beta.1")
+  end
+
+  it "replaces an unlanded assignment overtaken by a manual beta and then stays idempotent" do
+    stale = assign("closer_staging").value
+    versioni_uscite("v1.4.2", "v1.5.0-beta.1")
+    fresh = assign("closer_staging").value
+    expect(fresh.version).to eq("v1.5.1-beta.1")
+    expect(fresh.id).not_to eq(stale.id)
+    expect(assign("closer_staging").value.id).to eq(fresh.id)
+  end
+
+  it "advances the minor version for a feature overtaken by a later beta" do
+    ticket.update!(kind: :story)
+    versioni_uscite("v0.11.1", "v0.12.0-beta.1", "v0.13.0-beta.1")
+    expect(assign("closer_staging").value.version).to eq("v0.14.0-beta.1")
+  end
+
+  it "keeps landed work pinned even when a newer beta appears" do
+    first = assign("closer_staging").value
+    first.update!(landed_at: 1.hour.ago)
+    versioni_uscite("v1.4.2", "v1.5.0-beta.1")
+    expect(assign("closer_staging").value).to have_attributes(id: first.id, version: first.version)
+  end
+
+  it "ignores unrelated tags and malformed beta numbers" do
+    versioni_uscite("v1.4.2", "v1.9.0-beta.x", "v1.8.0-beta.1-extra", "v1.7.0-alpha.1", "demo-v1.6.0-beta.3", "v2.0.0-beta.1")
+    expect(assign("closer_staging").value.version).to eq("v1.4.3-beta.1")
+  end
+
+  it "does not retry a rejected assignment below a newer beta" do
+    first = assign("closer_staging").value
+    create(:agent_attempt, workflow:, organization:, phase: "closer_staging", status: :rejected,
+                           review_status: :changes_requested,
+                           result: { "state" => "staging-released", "tag" => first.version })
+    versioni_uscite("v1.4.2", first.version, "v1.5.0-beta.1")
+    expect(assign("closer_staging").value.version).to eq("v1.5.1-beta.1")
   end
 
   it "le prove di un altro repository non cambiano il numero" do

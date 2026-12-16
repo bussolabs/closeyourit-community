@@ -53,6 +53,26 @@ RSpec.describe Agents::Candidates::Verify do
   # ── Controlli verdi ───────────────────────────────────────────────────────────────────────────
 
 
+  describe "GitHub selection" do
+    before do
+      Agents::ReviewComment.create!(workflow:, thread_id: "T1", body: "Rename it", pull_number: 7,
+                                    repository_full_name: repository.full_name, attempt: candidate.attempt,
+                                    received_by: candidate.attempt)
+    end
+
+    it "queues resolution after GitHub confirms the delivery" do
+      expect do
+        described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("SUCCESS") ])))
+      end.to have_enqueued_job(Agents::ResolveReviewCommentsJob).with(candidate.attempt_id)
+    end
+
+    it "leaves the selection open when GitHub rejects the delivery" do
+      expect do
+        described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("FAILURE") ])))
+      end.not_to have_enqueued_job(Agents::ResolveReviewCommentsJob)
+    end
+  end
+
   # Seen on AAC-13: the work was redone and delivered again while the workflow still pointed at the check of
   # the first delivery. The new check failed every minute on the write-once pointer, nobody saw it, and the
   # ticket never entered the review status.

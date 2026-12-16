@@ -2,12 +2,6 @@
 
 require "rails_helper"
 
-# Ricerca cross-progetto delle variabili segrete per NOME (CYRA-137, poi CYRA-424): risponde a
-# "dove è (e dove MANCA) VAR_X" tra i progetti VISIBILI dell'utente. Gate = sola visibilità progetti
-# (visible.projects, anti-BOLA) — NESSUN permesso secrets.read: non si espone alcun valore,
-# solo la presenza del nome in [progetto, ambiente]. Ogni risultato è una MATRICE progetto × ambiente
-# (presenze + assenze), porta DIRITTO alla variabile nella tabella dei segreti, ed è filtrabile,
-# ordinabile e paginato.
 RSpec.describe "Member::Vault::VariableSearch", type: :request do
   let(:org) { create(:organization) }
   let(:owner) { create(:account) }
@@ -26,6 +20,36 @@ RSpec.describe "Member::Vault::VariableSearch", type: :request do
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 
+  describe "metadata boundaries" do
+    before do
+      project_a.environments << [ production, staging ]
+      create(:project_membership, account: member, project: project_a)
+      create(:secret_variable, project: project_a, environment: production, organization: org, name: "REPORT_PRIVATE")
+      create(:secret_variable, project: project_a, environment: staging, organization: org, name: "REPORT_ALLOWED")
+      sign_in(member)
+    end
+
+    it "does not grant variable discovery with project visibility alone" do
+      get member_vault_variables_path(q: "REPORT")
+      expect(response.body.include?("REPORT_PRIVATE")).to be(false)
+      expect(response.body.include?("REPORT_ALLOWED")).to be(false)
+    end
+
+    %w[secrets.read secrets.manage].each do |key|
+      it "excludes restricted matches, cells and filters with #{key}" do
+        create(:account_permission, account: member, organization: org, permission_key: key, effect: :allow)
+        org.memberships.find_by!(account: member).update!(secret_environment_codes: [ "staging" ])
+        get member_vault_variables_path(q: "REPORT")
+        expect(response.body.include?("REPORT_ALLOWED")).to be(true)
+        expect(response.body.include?("REPORT_PRIVATE")).to be(false)
+        expect(response.body.include?("Produzione")).to be(false)
+        get member_vault_variables_path(q: "REPORT", environment: "production")
+        expect(response.body.include?("REPORT_PRIVATE")).to be(false)
+        expect(response.body.include?("REPORT_ALLOWED")).to be(false)
+      end
+    end
+  end
+
   describe "GET index" do
     it "trova una delega con l'alias senza esporre valori o progetti non assegnati" do
       project_a.environments << production
@@ -36,6 +60,7 @@ RSpec.describe "Member::Vault::VariableSearch", type: :request do
                                           enqueue_sync: false).value
       shared.delegations.create!(project: project_a, local_name: "APP_ENDPOINT")
       shared.delegations.create!(project: project_b, local_name: "APP_ENDPOINT")
+      create(:account_permission, account: member, organization: org, permission_key: "secrets.read", effect: :allow)
       sign_in(member)
 
       get member_vault_variables_path(q: "app_endpoint")
@@ -72,6 +97,7 @@ RSpec.describe "Member::Vault::VariableSearch", type: :request do
       create(:project_membership, account: member, project: project_a)
       create(:secret_variable, project: project_a, environment: production, organization: org, name: "SHARED_NAME")
       create(:secret_variable, project: project_b, environment: staging, organization: org, name: "SHARED_NAME")
+      create(:account_permission, account: member, organization: org, permission_key: "secrets.read", effect: :allow)
       sign_in(member)
 
       get member_vault_variables_path(q: "SHARED_NAME")

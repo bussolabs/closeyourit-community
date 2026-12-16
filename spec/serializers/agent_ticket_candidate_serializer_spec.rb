@@ -586,6 +586,33 @@ RSpec.describe AgentTicketCandidateSerializer do
 
       expect(described_class.new(ticket.reload).as_json.fetch("workflow")).not_to have_key(:rework)
     end
+
+    # CYRA-1136 — the GitHub comments a person chose, in the same section, even when the review asked nothing.
+    def review_comment(thread_id, **attributes)
+      workflow.update!(autopilot_completed_at: nil, autopilot_started_at: nil) if workflow.autopilot_completed_at?
+      Agents::ReviewComment.create!(workflow:, thread_id:, repository_full_name: "bussolabs/app", pull_number: 7,
+                                    body: "Rename it", path: "app/a.rb", line: 4, author_login: "alice", **attributes)
+    end
+
+    it "carries only the chosen GitHub comments still pending, even without a rejected review" do
+      review_comment("T1", outdated: true)
+      review_comment("T2", attempt: create(:agent_attempt, organization: ticket.project.organization, workflow:))
+
+      rework = described_class.new(ticket.reload).as_json.dig("workflow", :rework)
+
+      expect(rework[:findings]).to eq([ { severity: "github_comment", source: "github_review_thread", thread_id: "T1",
+                                          title: "app/a.rb:4 — alice", detail: "Rename it", path: "app/a.rb", line: 4,
+                                          author: "alice", outdated: true } ])
+    end
+
+    it "caps the GitHub comments in number and length" do
+      (described_class::REWORK_FINDINGS_LIMIT + 2).times { review_comment("T#{it}", body: "x" * 2000) }
+
+      findings = described_class.new(ticket.reload).as_json.dig("workflow", :rework, :findings)
+
+      expect(findings.size).to eq(described_class::REWORK_FINDINGS_LIMIT)
+      expect(findings.map { it[:detail].length }).to all(be <= described_class::REWORK_TEXT_LIMIT)
+    end
   end
 
   # CYAU-240 — the diff review rejected a choice the supporter had settled, because the work it

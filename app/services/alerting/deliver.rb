@@ -13,12 +13,13 @@ module Alerting
       )
     end
 
-    def self.email(rule:, account:, event_type:, subject:, content:, dedup_key:, quiet: false, bucket: nil)
+    def self.email(rule:, account:, event_type:, subject:, content:, dedup_key:, quiet: false, bucket: nil,
+                   limit_new_errors: false)
       ::Notifications::Deliver.email(
         payload: payload(rule: rule, account: account, event_type: event_type, subject: subject,
                          content: content, dedup_key: dedup_key,
                          mailer: Alerting::AlertsMailer.method(:triggered)),
-        quiet: quiet, bucket: bucket
+        quiet: quiet, bucket: bucket, limit_new_errors: limit_new_errors
       )
     end
 

@@ -123,7 +123,7 @@ RSpec.describe "Puck channels: Telegram, Slack and the apps", type: :request do
 
     it "tells an unlinked person how to link and ignores a repeated event" do
       perform_enqueued_jobs do
-        event = { type: "event_callback", team_id: "T1", event_id: "E9", event: { type: "message", user: "U9", channel: "D9", ts: "9.1", text: "hello" } }
+        event = { type: "event_callback", team_id: "T1", event_id: "E9", event: { type: "message", channel_type: "im", user: "U9", channel: "D9", ts: "9.1", text: "hello" } }
         deliver(event)
         deliver(event, retry_num: "1")
       end

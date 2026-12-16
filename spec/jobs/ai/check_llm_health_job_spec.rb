@@ -8,6 +8,19 @@ require "yaml"
 # nessun avviso. Con Gemini si provava la chiave di ogni organizzazione; qui la chiave è una e la
 # prova è una generazione vera, minima, sulla stessa porta delle feature.
 RSpec.describe Ai::CheckLlmHealthJob do
+  it "shares explicit outages without repeated health logs or platform alerts" do
+    allow(client).to receive(:generate_content)
+      .and_raise(Ai::Llm::Client::Unavailable.new("down", code: "R503-LLM-001"))
+    allow(Rails.logger).to receive(:error)
+    job = described_class.new
+    job.exception_executions = { [ TransientFailure ].to_s => ApplicationJob::AI_OUTAGE_ATTEMPTS - 1 }
+
+    expect { job.perform_now }.not_to have_enqueued_job(Alerting::EvaluateJob)
+    expect { described_class.perform_now }.not_to have_enqueued_job(Alerting::EvaluateJob)
+    expect(Rails.logger).not_to have_received(:error)
+    expect(Ai::OutageReport.count).to eq(1)
+  end
+
   let!(:organization) { create(:organization) }
   # CYRA-875: the alert goes to the gods' organization only.
   let!(:god) { create(:account, god: true).tap { |a| create(:membership, account: a, organization: organization) } }
@@ -87,6 +100,31 @@ RSpec.describe Ai::CheckLlmHealthJob do
     described_class.perform_now
 
     expect { described_class.perform_now }.not_to have_enqueued_job(Alerting::EvaluateJob)
+  end
+
+  it "resumes advice and note recovery immediately when the server returns" do
+    Rails.cache.write(described_class::DOWN_KEY, true)
+    allow(client).to receive(:generate_content).and_return("pong")
+
+    expect { described_class.perform_now }
+      .to have_enqueued_job(Ticketing::RecoverAgentEligibilityJob)
+      .and have_enqueued_job(Wikitech::ProcessPendingNotesJob)
+  end
+
+  it "does not start recoveries without a change in health" do
+    allow(client).to receive(:generate_content).and_return("pong")
+    expect { described_class.perform_now }.not_to have_enqueued_job(Ticketing::RecoverAgentEligibilityJob)
+
+    allow(client).to receive(:generate_content)
+      .and_raise(Ai::Llm::Client::Error.new("down", code: "R503-LLM-001", status: :service_unavailable))
+    expect { described_class.perform_now }.not_to have_enqueued_job(Wikitech::ProcessPendingNotesJob)
+  end
+
+  it "uses recovery jobs registered in recurring.yml" do
+    scheduled = YAML.load_file(Rails.root.join("config/recurring.yml"), aliases: true).fetch("production")
+                    .values.map { |task| task["class"] }
+
+    expect(described_class::RECOVERY_JOBS - scheduled).to be_empty
   end
 
   it "logga il motivo: il degrado silenzioso deve lasciare una traccia anche nei log" do

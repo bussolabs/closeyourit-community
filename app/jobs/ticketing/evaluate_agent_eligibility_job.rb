@@ -39,6 +39,8 @@ module Ticketing
         "[agent-eligibility] valutazione abbandonata per #{job.arguments.first[:ticket_id]}: #{error.try(:code) || error.class}"
       )
     end
+    # Explicit AI outages retain the job until recovery. CYRA-1281
+    wait_out_ai_outage
 
     def perform(ticket_id:)
       ticket = Ticketing::Ticket.find_by(id: ticket_id)

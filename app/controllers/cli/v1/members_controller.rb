@@ -5,12 +5,15 @@ module Cli
     # Organization-scoped membership management, with protected owner/god targets.
     # Accounts::Update permits display changes but rejects global recovery email changes.
     class MembersController < Cli::V1::BaseController
+      include Cli::ProtectedMemberTarget
+
       before_action -> { require_permission!("members.view") unless authorization.can?("members.manage") },
                     only: :index
       before_action :set_membership, only: %i[update destroy]
       before_action -> { require_permission!("members.edit") }, only: :update
-      before_action :forbid_protected_target!, only: :update
       before_action -> { require_permission!("members.manage") }, only: :destroy
+      # One declaration: declaring the same callback twice replaces the first (CYRA-1236).
+      before_action :forbid_protected_target!, only: %i[update destroy]
 
       def index
         scope = Current.organization.memberships.includes(:account).references(:account).order("accounts.email")
@@ -47,25 +50,6 @@ module Cli
 
       def account_params
         params.permit(:name, :email, :handle)
-      end
-
-      # email/handle sono credenziali GLOBALI: un attore NON privilegiato (né owner né god) non può
-      # modificare l'anagrafica di un target protetto (owner dell'org o account god) → anti-escalation
-      # (takeover via password reset). Owner/god editano chiunque. Specchio di Member::MembersController.
-      def forbid_protected_target!
-        return if actor_privileged?
-        return unless @membership.owner? || @membership.account.god?
-
-        Rails.logger.warn(
-          "Protected member edit denied (CLI) — account=#{Current.account&.id} " \
-          "org=#{Current.organization&.id} target=#{@membership.id}"
-        )
-        render_error("R403-CLIAUTH-002", "Permission denied", status: :forbidden)
-      end
-
-      # Privilegiato = owner dell'org o god (stessa nozione di VisibleScope.unscoped?).
-      def actor_privileged?
-        Authorization::VisibleScope.unscoped?(account: Current.account, organization: Current.organization)
       end
     end
   end

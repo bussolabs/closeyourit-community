@@ -90,6 +90,119 @@ RSpec.describe ApplicationJob do
     end
   end
 
+  describe "durable AI outages" do
+    before do
+      stub_const("AiProbeJob", Class.new(described_class) do
+        class << self
+          attr_accessor :failure, :runs
+        end
+        self.runs = 0
+        wait_out_ai_outage
+
+        def perform(_marker)
+          self.class.runs += 1
+          raise self.class.failure if self.class.failure
+        end
+      end)
+      allow(CloseYourIt).to receive(:capture_exception)
+    end
+
+    let(:outage) do
+      Ai::ServiceUnavailable.new("down", code: "R503-LLM-001", status: :service_unavailable,
+                                organization_key: "platform", service: "llm")
+    end
+
+    def exhaust(marker = "x")
+      AiProbeJob.failure = outage
+      AiProbeJob.perform_later(marker)
+      ApplicationJob::AI_OUTAGE_ATTEMPTS.times { ActiveJob::Base.execute(enqueued_jobs.shift) }
+    end
+
+    it "backs off with jitter and never exceeds an hour" do
+      waits = (1..6).map { |n| described_class::AI_OUTAGE_WAIT.call(n) }
+      expect(waits.each_cons(2).all? { |a, b| b > a }).to be(true)
+      expect(described_class::AI_OUTAGE_WAIT.call(10_000)).to be_between(55.minutes, 1.hour)
+    end
+
+    it "keeps every job past initial exhaustion and records one shared incident" do
+      20.times { |n| exhaust(n.to_s) }
+
+      expect(Ai::WorkItem.where(state: "deferred").count).to eq(20)
+      expect(Ai::Outage.where.not(reported_at: nil).count).to eq(1)
+      expect(enqueued_jobs).to be_empty
+    end
+
+    it "resumes serialized work after eight days and queue failure pruning" do
+      exhaust
+      payload = Ai::WorkItem.find_by!(state: "deferred").payload.deep_dup
+      expect(payload.fetch("job_class")).to eq("AiProbeJob")
+      AiProbeJob.failure = nil
+
+      travel 8.days do
+        Jobs::PruneFailedExecutionsJob.perform_now
+        Ai::ResumeDeferredWorkJob.perform_now
+        ActiveJob::Base.execute(enqueued_jobs.shift)
+      end
+
+      expect(Ai::WorkItem.find_by!(job_id: payload.fetch("job_id")).state).to eq("completed")
+      expect(AiProbeJob.runs).to eq(ApplicationJob::AI_OUTAGE_ATTEMPTS + 1)
+      ActiveJob::Base.execute(payload)
+      expect(AiProbeJob.runs).to eq(ApplicationJob::AI_OUTAGE_ATTEMPTS + 1)
+    end
+
+    it "does not enqueue recoveries while the original job is waiting" do
+      AiProbeJob.failure = outage
+      AiProbeJob.perform_now("x")
+      expect { AiProbeJob.perform_later("x") }.not_to change(enqueued_jobs, :size)
+      (ApplicationJob::AI_OUTAGE_ATTEMPTS - 1).times { ActiveJob::Base.execute(enqueued_jobs.shift) }
+      expect { AiProbeJob.perform_later("x") }.not_to change(enqueued_jobs, :size)
+    end
+
+    it "ignores a stale queue replay after recovery and a subsequent job with the same arguments" do
+      exhaust
+      stale = Ai::WorkItem.find_by!(state: "deferred").payload.deep_dup
+      AiProbeJob.failure = nil
+      ActiveJob::Base.execute(stale.deep_dup)
+      AiProbeJob.perform_now("x")
+
+      expect { ActiveJob::Base.execute(stale) }.not_to change(AiProbeJob, :runs)
+    end
+
+    it "does not commit partial work on an unexpected programming error" do
+      allow_any_instance_of(AiProbeJob).to receive(:perform) do
+        Ai::Outage.create!(organization_key: "interrupted", service: "llm")
+        raise NoMethodError, "bug"
+      end
+      expect { AiProbeJob.perform_now("x") }.to raise_error(NoMethodError)
+      expect(Ai::Outage.exists?(organization_key: "interrupted")).to be(false)
+    end
+
+    it "reports program defects immediately without retrying" do
+      AiProbeJob.failure = NoMethodError.new("bug")
+      expect { AiProbeJob.perform_now("x") }.to raise_error(NoMethodError)
+      expect(enqueued_jobs).to be_empty
+      expect(CloseYourIt).to have_received(:capture_exception).with(AiProbeJob.failure, handled: false)
+    end
+
+    it "reports rejected credentials once and blocks automatic recovery" do
+      AiProbeJob.failure = AppError.new("rejected", code: "R502-LLM-002")
+      expect { AiProbeJob.perform_now("x") }.to raise_error(AppError)
+      expect { AiProbeJob.perform_later("x") }.not_to change(enqueued_jobs, :size)
+      AiProbeJob.perform_now("x")
+      expect(AiProbeJob.runs).to eq(1)
+      expect(CloseYourIt).to have_received(:capture_exception).with(AiProbeJob.failure, handled: false).once
+    end
+
+    it "keeps the bounded general policy for errors not explicitly classified as outages" do
+      AiProbeJob.failure = AppError.new("truncated", code: "R502-LLM-006")
+      AiProbeJob.perform_later("x")
+      (ApplicationJob::MAX_ATTEMPTS - 1).times { ActiveJob::Base.execute(enqueued_jobs.shift) }
+      expect { ActiveJob::Base.execute(enqueued_jobs.shift) }.to raise_error(AppError)
+      expect(Ai::Outage.count).to eq(0)
+      expect(Ai::WorkItem.where(state: "deferred")).to be_empty
+    end
+  end
+
   describe "record sparito fra l'accodamento e l'esecuzione" do
     it "viene scartato invece di essere ritentato all'infinito" do
       # Va costruito dentro un rescue: il messaggio se lo prende dall'errore in corso.

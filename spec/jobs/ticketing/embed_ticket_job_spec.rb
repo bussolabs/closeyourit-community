@@ -53,4 +53,30 @@ RSpec.describe Ticketing::EmbedTicketJob do
       .to have_enqueued_job(described_class).with(ticket_id: ticket.id)
     expect(ticket.reload.embedding).to be_nil
   end
+
+  describe "an embedding outage" do
+    before do
+      allow(Embeddings::EmbedText).to receive(:call)
+        .and_return(Result.err(Ai::Embedding::Client::Unavailable.new("Embedding service unreachable", code: "R502-AI-001").to_app_error))
+      allow(CloseYourIt).to receive(:capture_exception)
+    end
+
+    it "waits minutes between retries" do
+      expect { described_class.perform_now(ticket_id: ticket.id) }
+        .to have_enqueued_job(described_class).at(a_value >= 59.seconds.from_now)
+    end
+
+    it "retains the payload and prevents duplicate backfill after exhaustion" do
+      job = described_class.new(ticket_id: ticket.id)
+      job.exception_executions = { [ TransientFailure ].to_s => ApplicationJob::AI_OUTAGE_ATTEMPTS - 1 }
+
+      expect { job.perform_now }.not_to have_enqueued_job(described_class)
+
+      expect(Ai::Outage.where.not(reported_at: nil).count).to eq(1)
+      expect(ticket.reload.embedding).to be_nil
+      expect { Ticketing::BackfillEmbeddingsJob.perform_now }
+        .not_to have_enqueued_job(described_class).with(ticket_id: ticket.id)
+      expect(Ai::WorkItem.where(state: "deferred").count).to eq(1)
+    end
+  end
 end

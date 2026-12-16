@@ -15,8 +15,8 @@ module Notifications
     def self.in_app(payload:) = new(payload: payload, via: :in_app).call
 
     # quiet: le ore silenziose del destinatario. bucket: :daily/:weekly quando ha scelto il riassunto.
-    def self.email(payload:, quiet: false, bucket: nil)
-      new(payload: payload, via: :email, quiet: quiet, bucket: bucket).call
+    def self.email(payload:, quiet: false, bucket: nil, limit_new_errors: false)
+      new(payload: payload, via: :email, quiet: quiet, bucket: bucket, limit_new_errors: limit_new_errors).call
     end
 
     # Nessuna ora silenziosa qui: chi vuole il differimento sceglie una cadenza (bucket). Il
@@ -51,22 +51,36 @@ module Notifications
       )
     end
 
-    def initialize(payload:, via:, quiet: false, bucket: nil)
+    def initialize(payload:, via:, quiet: false, bucket: nil, limit_new_errors: false)
       @payload = payload
       @via = via
       @quiet = quiet
       @bucket = bucket
+      @limit_new_errors = limit_new_errors
     end
 
     def call
+      if limited_email?
+        @payload.rule.with_lock { persist_and_deliver }
+      else
+        persist_and_deliver
+      end
+    end
+
+    private
+
+    def limited_email?
+      @limit_new_errors && @via == :email && immediate? && @payload.event_type.to_s == "error_new" &&
+        @payload.subject.is_a?(Errors::Group) && @payload.rule.present?
+    end
+
+    def persist_and_deliver
       notification = build_notification
       return Result.err(@payload.duplicate_error) unless save_unique(notification)
 
       deliver(notification)
       Result.ok(notification)
     end
-
-    private
 
     def build_notification
       Alerting::Notification.new(
@@ -108,8 +122,16 @@ module Notifications
 
       case @via
       when :in_app then broadcast(notification)
-      when :email then deliver_email(notification) if immediate?
+      when :email then deliver_immediate_email(notification) if immediate?
       when :telegram then deliver_telegram(notification) if @bucket.nil?
+      end
+    end
+
+    def deliver_immediate_email(notification)
+      if limited_email? && !Alerting::ErrorEmailLimit.admit?(notification)
+        notification.update!(status: :skipped, delivery_started_at: nil)
+      else
+        deliver_email(notification)
       end
     end
 

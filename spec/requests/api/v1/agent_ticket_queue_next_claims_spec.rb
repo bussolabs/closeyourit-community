@@ -24,6 +24,28 @@ RSpec.describe "Api::V1::AgentTicketQueueNextClaims (automator)", type: :request
     create(:project_membership, account: host.service_account, project:)
   end
 
+  it "delivers selected GitHub discussions in the same response as the claim" do
+    ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    workflow = pronta_per!(ticket.agent_workflow, :autopilot)
+    selected = 10.times.map do |index|
+      Agents::ReviewComment.create!(workflow:, repository_full_name: repository.full_name, pull_number: 7,
+                                    thread_id: "PRRT_#{index}", path: "app/services/example.rb", line: index + 1,
+                                    body: "Check <input> & fallback #{index}", outdated: index.even?)
+    end
+    earlier = create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: "review_failed")
+    Agents::ReviewComment.create!(workflow:, attempt: earlier, repository_full_name: repository.full_name,
+                                  pull_number: 7, thread_id: "OLD", body: "Old comment")
+
+    post path, params:, headers:, as: :json
+
+    expect(response).to have_http_status(:created)
+    data = response.parsed_body.fetch("data")
+    rework = data.dig("candidate", "workflow", "rework")
+    expect(rework.fetch("phase")).to eq("autopilot")
+    expect(rework.fetch("findings").pluck("thread_id")).to match_array(selected.map(&:thread_id))
+    expect(workflow.review_comments.pending.distinct.pluck(:received_by_id)).to eq([ data.fetch("attempt_id") ])
+  end
+
   # La risposta è quella del claim in due passi — lease + attempt_id — con in più il candidato: chi salta
   # il preflight non l'ha mai visto e senza non avrebbe di che lavorare.
   it "consegna in una risposta sola il lease host-first e lo snapshot del candidato" do

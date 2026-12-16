@@ -11,6 +11,8 @@ module Ticketing
     # stessa macchina e ne consuma la CPU, e i backfill notturni ne accodano migliaia insieme.
     # Sulla corsia dei dati mettevano in fila l'arrivo dei server e li facevano sembrare giù.
     queue_as :embeddings
+    # Explicit AI outages retain the job until recovery. CYRA-1281
+    wait_out_ai_outage
 
     def perform(ticket_id:)
       ticket = Ticketing::Ticket.find_by(id: ticket_id)

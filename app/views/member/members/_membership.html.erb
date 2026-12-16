@@ -68,11 +68,14 @@
   <%= render Ui::TableComponent::CellComponent.new(label: t("member.members.col_joined"), align: :right, mono: true, class: "text-gray-500 dark:text-zinc-400 align-top") do %>
     <%= l(membership.created_at.to_date) %>
   <% end %>
-  <% may_edit = can_edit && (actor_privileged? || (!membership.owner? && !membership.account.god?)) %>
+  <%# Hide protected mutations separately from access management. CYRA-1236 %>
+  <% unprotected = actor_privileged? || (!membership.owner? && !membership.account.god?) %>
+  <% may_edit = can_edit && unprotected %>
+  <% may_manage = can_manage && unprotected %>
   <%= render Ui::TableComponent::CellComponent.new(actions: true, align: :right) do %>
     <% if !can_manage && !may_edit %>
-    <% elsif membership.owner? && !may_edit %>
-      <span class="inline-flex items-center justify-center h-7 w-7 rounded-md text-gray-300 dark:text-zinc-600" title="<%= t('member.members.last_owner_lock') %>"><%= render Ui::IconComponent.new(name: "lock", class: "text-[11px]") %></span>
+    <% elsif !may_edit && membership.owner? %>
+      <span class="inline-flex items-center justify-center h-7 w-7 rounded-md text-gray-300 dark:text-zinc-600" title="<%= t('member.members.last_owner_lock') %>" data-test="member-member-lock"><%= render Ui::IconComponent.new(name: "lock", class: "text-[11px]") %></span>
     <% else %>
       <%= render Ui::ConfirmDialogComponent.new(title: t("member.members.remove_dialog.title", name: membership.account.name),
             url: member_member_path(membership), confirm_label: t("member.members.remove"),
@@ -85,6 +88,8 @@
           <% if can_manage && !membership.owner? %>
             <% if may_edit %><div class="my-1 border-t border-stone-200 dark:border-zinc-800"></div><% end %>
             <%= link_to access_member_member_path(membership), class: Ui::RowMenuComponent.item_class, data: { test: "member-member-access" } do %><%= render Ui::IconComponent.new(name: "folder-tree", class: "w-[1.25em] text-gray-400 dark:text-zinc-500 text-[12px]") %><%= t("member.members.manage_access") %><% end %>
+          <% end %>
+          <% if may_manage && !membership.owner? %>
             <div class="my-1 border-t border-stone-200 dark:border-zinc-800"></div>
             <% if membership.admin? %>
               <%= button_to role_member_member_path(membership, role: "member"), method: :patch, class: Ui::RowMenuComponent.item_class, data: { test: "member-member-role" } do %><%= render Ui::IconComponent.new(name: "user", class: "w-[1.25em] text-gray-400 dark:text-zinc-500 text-[12px]") %><%= t("member.members.make_member") %><% end %>

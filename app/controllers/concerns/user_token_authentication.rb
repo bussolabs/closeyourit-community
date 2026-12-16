@@ -20,7 +20,8 @@ module UserTokenAuthentication
     # qualcuno, e quella è la notizia che conta. Dirgli "scaduto, rifai l'accesso" nasconderebbe la
     # decisione dietro un fatto del calendario. Esito identico al token sconosciuto: chi revoca vuole
     # che quel segreto non dica più niente, nemmeno "esistevo".
-    if token.revoked?
+    # Check live membership before exposing expiry or recording activity.
+    if token.revoked? || !Connections::Membership.exists?(account_id: token.account_id, organization_id: token.organization_id)
       return render_error("R401-CLIAUTH-001", "Missing or invalid CLI token", status: :unauthorized)
     end
     # CYRA-717: scaduto e "non lo conosco" sono due notizie diverse per chi sta al terminale. Chi

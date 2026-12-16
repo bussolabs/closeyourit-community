@@ -22,6 +22,10 @@
 # sbaglio su `maintenance` rimette in fila tutti i controlli che arrivano dopo di lui: la coda serve
 # in ordine di arrivo, non di urgenza. spec/config/queue_yml_spec.rb tiene la regola.
 production: &schedule
+  resume_deferred_ai_work:
+    class: Ai::ResumeDeferredWorkJob
+    queue: maintenance
+    schedule: every minute
   reap_external_proposals:
     class: Assistant::ReapExternalProposalsJob
     queue: maintenance
@@ -776,6 +780,11 @@ production: &schedule
     class: Github::Issues::ReconcileJob
     queue: batch
     schedule: every day at 2am
+
+  recover_error_email_summaries:
+    class: Alerting::ErrorEmailSummaryJob
+    queue: notifications
+    schedule: every minute
 
 # Development runs the production schedule, so alerts and checks fire locally too (CYRA-932).
 development: *schedule

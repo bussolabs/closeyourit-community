@@ -13,8 +13,12 @@ module Ticketing
     def perform
       # includes(:scenarios): il checksum di ogni ticket embeddato legge ticket.scenarios — senza preload
       # è un N+1 sull'intero storico, ora che il job gira daily (CYRA-232).
-      Ticketing::Ticket.includes(:scenarios, :project).find_each do |ticket|
-        next if ticket.embedding.present? &&
+      rows = Ticketing::Ticket.select(
+        :id, :embedding_checksum, :project_id, :title, :kind, :description, :technical_analysis,
+        "embedding IS NOT NULL AS has_embedding"
+      )
+      rows.includes(:scenarios, :project).find_each do |ticket|
+        next if ticket[:has_embedding] &&
                 ticket.embedding_checksum == Ticketing::EmbeddingText.checksum(ticket: ticket)
 
         Ticketing::EmbedTicketJob.perform_later(ticket_id: ticket.id)

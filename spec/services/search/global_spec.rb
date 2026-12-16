@@ -91,6 +91,26 @@ RSpec.describe Search::Global do
       expect(groups_for("apollo", visible: visible_for(owner, permits_area: ->(_area) { false }))).not_to have_key(:servers)
     end
 
+    it "filters secret names by project permission before counting projects" do
+      viewer = member_account("Limited")
+      create(:project_membership, account: viewer, project:)
+      create(:secret_variable, project:, name: "INTERNAL_FEATURE")
+      expect(groups_for("INTERNAL_FEAT", viewer:).key?(:secrets)).to be(false)
+    end
+
+    it "honors project-specific environment restrictions in global search" do
+      viewer = member_account("Limited")
+      create(:project_membership, account: viewer, project:)
+      create(:account_permission, account: viewer, organization:, permission_key: "secrets.manage", effect: :allow)
+      restricted = create(:secret_variable, project:, name: "PRIVATE_FEATURE")
+      allowed = create(:environment, organization:, code: "preview")
+      project.environments << allowed
+      create(:secret_variable, project:, environment: allowed, name: "PUBLIC_FEATURE")
+      Connections::AccountSecretAccess.create!(organization:, project:, account: viewer, environment_codes: [ allowed.code ])
+      expect(restricted.environment_id).not_to eq(allowed.id)
+      expect(groups_for("FEATURE", viewer:).fetch(:secrets).records.map(&:name)).to eq([ "PUBLIC_FEATURE" ])
+    end
+
     it "finds secret names of visible projects and never their values" do
       create(:secret_variable, project: project, name: "APOLLO_DATABASE_URL", value: "postgres://hidden")
 

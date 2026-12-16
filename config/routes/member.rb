@@ -819,8 +819,10 @@ namespace :member do
       resource :staging_send_back, path: "staging", only: :create, module: :automation
       # CYRA-1134 — pause (POST) / resume (DELETE) and stop the work a machine holds on the ticket.
       resource :work_pause, path: "pause", only: %i[create destroy], module: :automation
+      resource :review_comments, path: "comments", only: :create, module: :automation
       resource :work_stop, path: "stop", only: :create, module: :automation
     end
+    resources :review_threads, path: "threads", only: :index, module: :tickets
     # Resoconto di lavorazione (CYRA-265), sola LETTURA: il corrente vive nella scheda `?tab=report`
     # della show, qui c'è solo la cronologia delle stesure. Specchio delle rotte CLI, meno il POST —
     # dal web il resoconto non si scrive: lo scrivono la CLI e la migrazione dei commenti storici.

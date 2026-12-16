@@ -27,7 +27,7 @@ module Embeddings
 
       Result.ok(vector)
     rescue Ai::Embedding::Client::Error => e
-      Result.err(AppError.new(e.message, code: e.code, status: e.status))
+      Result.err(e.is_a?(AiServiceOutage) ? e.to_app_error : AppError.new(e.message, code: e.code, status: e.status))
     rescue KeyError
       # Config embedding mancante (EMBED_* non in env) → errore pulito, mai 500.
       Result.err(AppError.new(I18n.t("ai.not_configured"), code: "R502-AI-002", status: :bad_gateway))

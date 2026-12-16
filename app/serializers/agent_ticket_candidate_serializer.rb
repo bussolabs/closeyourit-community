@@ -119,9 +119,16 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     extras = [ (guidance unless notes), *human ].compact
     findings = rejected ? review_findings(last, extras.size) : []
     findings.concat(extras)
+    findings.concat(review_comment_findings(workflow)) if phase == "autopilot"
     return if findings.empty? && !notes
 
     { phase:, attempt_id: last&.id, findings: }.merge(notes ? { plan_notes: notes } : {})
+  end
+
+  # `source` and `thread_id` tell a GitHub comment from a review finding; `outdated` says the code under it
+  # changed after it was written, so the session checks whether it still applies.
+  def self.review_comment_findings(workflow)
+    workflow.review_comments.pending.order(:created_at, :id).limit(REWORK_FINDINGS_LIMIT).map(&:finding)
   end
 
   def self.latest_writer_feedback(workflow, last)

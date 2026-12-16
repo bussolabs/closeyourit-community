@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## [0.286.0] - 2026-12-15
+
+### Added
+
+- Dal ticket puoi scegliere fino a 10 discussioni aperte su GitHub da inviare all’agente. CloseYourIt le chiude solo dopo aver verificato la consegna sulla stessa proposta (CYRA-1136).
+
+### Fixed
+
+- Quando una persona lascia un’organizzazione, i permessi residui e gli accessi dal terminale non funzionano più, anche se la pulizia è rimasta incompleta (CYRA-1261).
+
+- Le proposte esterne su GitHub restano registrate senza collegare o chiudere ticket. Le proposte del repository e dei suoi collaboratori continuano ad aggiornare la cronologia (CYRA-1260).
+
+- Le ricerche generali e nella cassaforte mostrano nomi, ambienti e conteggi delle variabili solo nei progetti e negli ambienti in cui hai accesso ai segreti (CYRA-1211).
+
+- Durante l’assistenza, la cassaforte personale dell’utente resta privata. Anche le pagine degli agenti che permettono di collegare un segreto personale sono protette (CYRA-1199).
+
+- Quando un amministratore entra come un altro utente, la pagina degli accessi dal terminale mostra e revoca solo gli accessi dell’amministratore (CYRA-1203).
+
+- Dal sito e dal terminale, chi gestisce i membri non può più rimuovere il proprietario o un amministratore globale né cambiarne il ruolo. I comandi riservati restano visibili solo ai privilegiati (CYRA-1236).
+
+- Quando arrivano molti errori nuovi, ogni destinatario riceve fino a 10 email per regola in 10 minuti e un riepilogo degli altri errori. I crash non gestiti restano immediati e ogni errore resta visibile nell’app (CYRA-1250).
+
+- Lo staging considera anche le beta più recenti già pubblicate nel repository. Se una versione assegnata è ormai superata e non è stata integrata, la macchina riceve un nuovo numero (CYRA-1435).
+
+- Su Slack il Puck risponde solo ai messaggi diretti e alle menzioni esplicite. Ignora i messaggi ordinari dei canali e dei gruppi, anche quando Slack li consegna insieme a una menzione (CYRA-1247).
+
+- Una macchina che chiede lavoro a una coda vuota riceve subito la risposta anche mentre un’altra sta prendendo un ticket. I controlli sulla disponibilità restano attivi al momento dell’assegnazione (CYRA-1279).
+
+- I sei controlli notturni della ricerca leggono solo i campi necessari e recuperano in gruppo il primo messaggio di ogni richiesta. I contenuti cambiati o senza vettore restano in coda per l’indicizzazione (CYRA-1270).
+
+- Se il servizio AI resta irraggiungibile, i lavori di indicizzazione, le note e i pareri sui ticket aspettano il ripristino. Una sola segnalazione per organizzazione e servizio. Le credenziali respinte restano visibili e non vengono ritentate (CYRA-1281).
+
 ## [0.285.0] - 2026-12-15
 
 ### Added

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -697,6 +697,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
     t.check_constraint "sha IS NULL OR sha::text ~ '^[0-9a-f]{40}$'::text", name: "agents_release_assignments_sha_shape"
   end
 
+  create_table "agents_review_comments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "workflow_id", null: false
+    t.uuid "attempt_id"
+    t.uuid "sent_by_id"
+    t.string "repository_full_name", null: false
+    t.integer "pull_number", null: false
+    t.string "thread_id", null: false
+    t.string "path"
+    t.integer "line"
+    t.string "author_login"
+    t.text "body", null: false
+    t.string "url"
+    t.boolean "outdated", default: false, null: false
+    t.datetime "resolved_at"
+    t.string "resolve_error_code"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "received_by_id"
+    t.index ["attempt_id"], name: "index_agents_review_comments_on_attempt_id"
+    t.index ["received_by_id"], name: "index_agents_review_comments_on_received_by_id"
+    t.index ["sent_by_id"], name: "index_agents_review_comments_on_sent_by_id"
+    t.index ["workflow_id", "thread_id"], name: "index_agents_review_comments_pending_thread", unique: true, where: "(attempt_id IS NULL)"
+    t.index ["workflow_id"], name: "index_agents_review_comments_on_workflow_id"
+  end
+
   create_table "agents_skill_bundles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "digest", null: false
@@ -957,6 +982,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
     t.index ["key_id"], name: "index_ai_gateway_usages_on_key_id"
   end
 
+  create_table "ai_outage_reports", force: :cascade do |t|
+    t.string "event_id", null: false
+    t.string "organization_key", null: false
+    t.string "service", null: false
+    t.datetime "started_at", null: false
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivered_at"], name: "index_ai_outage_reports_on_delivered_at"
+    t.index ["event_id"], name: "index_ai_outage_reports_on_event_id", unique: true
+  end
+
+  create_table "ai_outages", force: :cascade do |t|
+    t.string "organization_key", null: false
+    t.string "service", null: false
+    t.datetime "started_at"
+    t.datetime "reported_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["organization_key", "service"], name: "index_ai_outages_on_organization_key_and_service", unique: true
+  end
+
   create_table "ai_requests", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "account_id", null: false
     t.jsonb "args", default: {}, null: false
@@ -993,6 +1040,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
     t.index ["organization_id", "month"], name: "index_ai_usage_months_on_organization_id_and_month", unique: true
   end
 
+  create_table "ai_work_items", force: :cascade do |t|
+    t.string "identity", null: false
+    t.string "job_id", null: false
+    t.string "state", default: "running", null: false
+    t.jsonb "payload", default: {}, null: false
+    t.datetime "next_attempt_at"
+    t.datetime "dispatched_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["identity"], name: "index_ai_work_items_on_identity", unique: true
+    t.index ["next_attempt_at"], name: "index_ai_work_items_on_next_attempt_at"
+  end
+
   create_table "alerting_channels", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.jsonb "config", default: {}, null: false
     t.datetime "created_at", null: false
@@ -1006,6 +1066,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
     t.index ["created_by_id"], name: "index_alerting_channels_on_created_by_id"
     t.index ["organization_id", "name"], name: "index_alerting_channels_on_organization_id_and_name", unique: true
     t.index ["organization_id"], name: "index_alerting_channels_on_organization_id"
+  end
+
+  create_table "alerting_error_email_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "window_id", null: false
+    t.uuid "group_id", null: false
+    t.boolean "immediate", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["window_id", "group_id"], name: "index_error_email_entries_identity", unique: true
+  end
+
+  create_table "alerting_error_email_windows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "rule_id", null: false
+    t.uuid "account_id", null: false
+    t.datetime "expires_at", null: false
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.integer "immediate_count", default: 0, null: false
+    t.index ["expires_at"], name: "index_alerting_error_email_windows_on_expires_at"
+    t.index ["rule_id", "account_id", "expires_at"], name: "index_error_email_windows_identity", unique: true
+    t.check_constraint "immediate_count >= 0 AND immediate_count <= 10", name: "error_email_windows_allowance"
   end
 
   create_table "alerting_evaluations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -5133,6 +5215,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
   add_foreign_key "agents_release_assignments", "agents_workflows", column: "workflow_id", on_delete: :nullify
   add_foreign_key "agents_release_assignments", "github_repositories"
   add_foreign_key "agents_release_assignments", "ticketing_tickets", column: "ticket_id", on_delete: :nullify
+  add_foreign_key "agents_review_comments", "accounts", column: "sent_by_id", on_delete: :nullify
+  add_foreign_key "agents_review_comments", "agents_attempts", column: "attempt_id", on_delete: :nullify
+  add_foreign_key "agents_review_comments", "agents_attempts", column: "received_by_id", on_delete: :nullify
+  add_foreign_key "agents_review_comments", "agents_workflows", column: "workflow_id", on_delete: :cascade
   add_foreign_key "agents_skill_bundles", "organizations", on_delete: :cascade
   add_foreign_key "agents_skill_release_pins", "agents_skill_releases", column: "skill_release_id"
   add_foreign_key "agents_skill_release_pins", "organizations"
@@ -5170,6 +5256,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_160800) do
   add_foreign_key "ai_usage_months", "organizations"
   add_foreign_key "alerting_channels", "accounts", column: "created_by_id", on_delete: :nullify
   add_foreign_key "alerting_channels", "organizations", on_delete: :cascade
+  add_foreign_key "alerting_error_email_entries", "alerting_error_email_windows", column: "window_id", on_delete: :cascade
+  add_foreign_key "alerting_error_email_entries", "errors_groups", column: "group_id", on_delete: :cascade
+  add_foreign_key "alerting_error_email_windows", "accounts", on_delete: :cascade
+  add_foreign_key "alerting_error_email_windows", "alerting_rules", column: "rule_id", on_delete: :cascade
   add_foreign_key "alerting_evaluations", "alerting_rules", column: "rule_id", on_delete: :cascade
   add_foreign_key "alerting_evaluations", "alerting_rules", column: ["rule_id", "project_id"], primary_key: ["id", "project_id"], on_delete: :cascade
   add_foreign_key "alerting_evaluations", "projects", on_delete: :cascade

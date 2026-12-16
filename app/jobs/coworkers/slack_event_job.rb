@@ -8,6 +8,8 @@ module Coworkers
     def perform(payload)
       event = payload["event"] || {}
       return unless HANDLED.include?(event["type"]) && event["bot_id"].nil? && event["subtype"].nil?
+      # Slack can also deliver the same channel text as a separate app_mention event.
+      return if event["type"] == "message" && event["channel_type"] != "im"
       return unless Rails.cache.write("coworkers:slack:#{payload['event_id']}", true, unless_exist: true, expires_in: 1.hour)
 
       text = event["text"].to_s.gsub(/<@[A-Z0-9]+>/, "").strip

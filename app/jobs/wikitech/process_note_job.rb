@@ -13,6 +13,14 @@ module Wikitech
     retry_on TransientFailure,
              wait: ->(executions) { (executions**2).minutes + rand(0..59).seconds },
              attempts: MAX_ATTEMPTS do |job, error|
+      record_failure(job, error)
+    end
+    # Keep the last failure visible while the durable payload waits for recovery. CYRA-1281
+    wait_out_ai_outage(attempts: MAX_ATTEMPTS) do |job, error|
+      record_failure(job, error)
+    end
+
+    private_class_method def self.record_failure(job, error)
       Wikitech::Note.where(id: job.arguments.first[:note_id]).update_all(last_error: (error.try(:code) || error.class.name).to_s.first(255))
     end
 

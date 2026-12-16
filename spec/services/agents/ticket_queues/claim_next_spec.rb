@@ -16,6 +16,19 @@ RSpec.describe Agents::TicketQueues::ClaimNext do
   let(:host) { host_ready_for(project) }
   let(:params) { { host_id: host.id, run_id: "run-1" } }
 
+  it "binds exactly the GitHub threads in the selected snapshot to the new attempt" do
+    ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    workflow = pronta_per!(ticket.agent_workflow, :autopilot)
+    row = Agents::ReviewComment.create!(workflow:, thread_id: "T1", body: "Rename it", pull_number: 7,
+                                        repository_full_name: repository.full_name)
+
+    expect(result).to be_ok
+    snapshot = AgentTicketCandidateSerializer.new(result.value.ticket).as_json
+    expect(snapshot.dig("workflow", :rework, :findings).pluck(:thread_id)).to eq([ "T1" ])
+    expect(row.reload.received_by_id).to eq(result.value.attempt.id)
+    expect(row.attempt_id).to be_nil
+  end
+
   it "risponde «niente lavoro» quando la coda non ha candidati" do
     expect(result).to be_ok
     expect(result.value).to be_nil

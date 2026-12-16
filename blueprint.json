@@ -6985,7 +6985,7 @@
       "level": 3,
       "parent": "gh_flow_webhook",
       "kind": "step",
-      "summary": "La proposta si aggancia al ticket citato e si registrano aperture, chiusure e unioni. Se il repository lo chiede, l'unione chiude il ticket.",
+      "summary": "La proposta si aggancia al ticket citato e si registrano aperture, chiusure e unioni. Se il repository lo chiede, l'unione chiude il ticket. Vale solo per le proposte da un ramo dello stesso repository o di un proprietario, membro o collaboratore: quelle esterne si registrano senza ticket.",
       "files": [
         "app/services/github/webhooks/pull_request.rb",
         "app/models/github/pull_request.rb"
@@ -8368,11 +8368,20 @@
       "level": 2,
       "parent": "area_ai",
       "kind": "job",
-      "summary": "Ogni 15 minuti si prova il server AI e ogni 5 il servizio di ricerca; se non rispondono parte un avviso. Ogni giorno si contano i testi esclusi dalla ricerca.",
+      "summary": "Ogni interruzione temporanea ha una segnalazione per organizzazione e servizio. I lavori restano conservati fino alla ripresa; un giro al minuto riprende quelli pronti sulla corsia originale. Credenziali rifiutate e difetti restano visibili.",
       "files": [
         "app/jobs/ai/check_llm_health_job.rb",
         "app/jobs/embeddings/check_service_health_job.rb",
         "app/jobs/embeddings/check_version_drift_job.rb",
+        "app/jobs/ai/resume_deferred_work_job.rb",
+        "app/jobs/ai/execute_deferred_work_job.rb",
+        "app/jobs/concerns/ai_outage_retry.rb",
+        "app/errors/ai_service_outage.rb",
+        "app/errors/ai/service_unavailable.rb",
+        "app/errors/ai/outage_notice.rb",
+        "app/models/ai/outage.rb",
+        "app/models/ai/outage_report.rb",
+        "app/models/ai/work_item.rb",
         "app/services/embeddings/version_drift.rb"
       ]
     },
@@ -10590,7 +10599,7 @@
       "level": 3,
       "parent": "acc_flow_cli_login",
       "kind": "step",
-      "summary": "Ognuno vede i propri token di tutte le organizzazioni e può revocarli, dal browser o dal terminale.",
+      "summary": "Ognuno vede i propri token di tutte le organizzazioni e può revocarli, dal browser o dal terminale. Anche durante l’assistenza, la pagina riguarda solo chi ha effettuato il login.",
       "files": [
         "app/controllers/account/cli/tokens_controller.rb",
         "app/controllers/cli/v1/user_tokens_controller.rb",
@@ -10986,7 +10995,7 @@
       "level": 2,
       "parent": "area_access",
       "kind": "page",
-      "summary": "Elenco delle persone e degli account di servizio, inviti in attesa, e la scheda accessi di una persona: prima in sola lettura, poi modificabile. Nome e nome utente delle persone in più organizzazioni si cambiano solo dal profilo personale; le utenze automatiche restano rinominabili.",
+      "summary": "Elenco delle persone e degli account di servizio, inviti in attesa, e la scheda accessi di una persona: prima in sola lettura, poi modificabile. Nome e nome utente delle persone in più organizzazioni si cambiano solo dal profilo personale; le utenze automatiche restano rinominabili. Solo il proprietario o un amministratore globale può rimuovere un membro protetto o cambiarne il ruolo. Sono protetti il proprietario e gli amministratori globali.",
       "files": [
         "app/controllers/member/members_controller.rb",
         "app/controllers/member/invitations_controller.rb",
@@ -11533,7 +11542,7 @@
       "level": 2,
       "parent": "area_vault",
       "kind": "page",
-      "summary": "Ogni persona ha un suo elenco di variabili e file cifrati, senza ambienti, visibile solo a lei.",
+      "summary": "Ogni persona ha un suo elenco di variabili e file cifrati, senza ambienti, visibile solo a lei. Durante l’assistenza sono inaccessibili anche lo storico e i comandi che collegano queste variabili alle macchine.",
       "files": [
         "app/controllers/member/personal_secrets_controller.rb",
         "app/controllers/member/personal_secret_assets_controller.rb",
@@ -11908,7 +11917,7 @@
       "level": 2,
       "parent": "area_cli_api",
       "kind": "flow",
-      "summary": "Membri, inviti, ruoli, team e account di servizio dal terminale, con le stesse regole delle pagine.",
+      "summary": "Membri, inviti, ruoli, team e account di servizio dal terminale, con le stesse regole delle pagine. Solo il proprietario o un amministratore globale può rimuovere un membro protetto o cambiarne il ruolo. Sono protetti il proprietario e gli amministratori globali.",
       "files": [
         "app/controllers/cli/v1/members_controller.rb",
         "app/controllers/cli/v1/invitations_controller.rb",
@@ -11934,10 +11943,12 @@
       "level": 3,
       "parent": "cli_fam_access",
       "kind": "step",
-      "summary": "Invitare chiede il permesso di invito; si possono anche aggiornare o togliere membri.",
+      "summary": "Invitare chiede il permesso di invito; si possono anche aggiornare o togliere membri. Solo il proprietario o un amministratore globale può rimuovere un membro protetto o cambiarne il ruolo. Sono protetti il proprietario e gli amministratori globali.",
       "files": [
         "app/controllers/cli/v1/invitations_controller.rb",
-        "app/controllers/cli/v1/members_controller.rb"
+        "app/controllers/cli/v1/members_controller.rb",
+        "app/controllers/cli/v1/members/roles_controller.rb",
+        "app/controllers/concerns/cli/protected_member_target.rb"
       ]
     },
     {

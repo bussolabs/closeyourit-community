@@ -1,16 +1,7 @@
 # frozen_string_literal: true
 
 module Secrets
-  # Ricerca cross-progetto delle variabili segrete per NOME (CYRA-424, evoluzione del primo taglio
-  # CYRA-137): risponde a "dove è (e dove MANCA) VAR_X" tra i progetti VISIBILI dell'utente. Il match
-  # per nome diventa una MATRICE progetto × ambiente: ogni riga è una coppia [nome, progetto] con una
-  # cella per ogni ambiente ATTIVO del progetto, marcata presente o assente. Le assenze si calcolano
-  # sugli ambienti attivi del SINGOLO progetto (mai su un elenco fisso: altrimenti falsi buchi), così
-  # la domanda operativa «dove non c'è questa chiave» ha finalmente una risposta.
-  #
-  # Gate a monte = sola visibilità progetti (anti-BOLA, come l'index): NESSUN valore attraversa questo
-  # service, solo la presenza del nome in [progetto, ambiente]. Aggregazione in memoria (poche
-  # centinaia di righe), con preload mirato per non generare N+1 sugli ambienti dei progetti coinvolti.
+  # Only authorized matches contribute names, filters and missing cells.
   class VariableSearch
     Match = Data.define(:name, :project_id, :environment_id)
 
@@ -38,8 +29,8 @@ module Secrets
 
     def self.call(...) = new(...).call
 
-    def initialize(projects:, query:, project_id: nil, environment_code: nil, sort: nil, page: nil, per: nil)
-      @projects = projects
+    def initialize(projects:, account:, organization:, query:, project_id: nil, environment_code: nil, sort: nil, page: nil, per: nil)
+      @access = SearchAccess.new(projects:, account:, organization:)
       @query = query.to_s.strip
       @project_id = project_id.presence
       @environment_code = environment_code.presence
@@ -78,17 +69,15 @@ module Secrets
     end
 
     def local_matches
-      ::Secrets::Variable
-        .where(project_id: @projects.select(:id))
+      @access.filter(::Secrets::Variable.all)
         .where("secrets_variables.name ILIKE ?", name_pattern)
         .pluck(:name, :project_id, :environment_id)
     end
 
     def delegated_matches
       effective_name = "COALESCE(secrets_shared_delegations.local_name, secrets_shared_variables.name)"
-      ::Secrets::Shared::Delegation
-        .joins(:project, shared_value: :shared_variable)
-        .where(project_id: @projects.select(:id))
+      scope = ::Secrets::Shared::Delegation.joins(:project, shared_value: :shared_variable)
+      @access.filter(scope, environment: "secrets_shared_values.environment_id")
         .where("secrets_shared_variables.organization_id = projects.organization_id")
         .where("#{effective_name} ILIKE ?", name_pattern)
         .pluck(Arel.sql(effective_name), :project_id, "secrets_shared_values.environment_id")
@@ -111,7 +100,7 @@ module Secrets
     # Ambienti ATTIVI del progetto, nell'ordine della matrice (position, label). Filtra sull'array già
     # preloadato (niente `.active`, che rieseguirebbe una query ignorando il preload).
     def active_environments(project)
-      project.environments.select(&:active?).sort_by { |env| [ env.position, env.label.downcase ] }
+      @access.environments(project).sort_by { |env| [ env.position, env.label.downcase ] }
     end
 
     def build_rows

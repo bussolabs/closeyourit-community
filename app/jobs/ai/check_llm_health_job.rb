@@ -15,6 +15,7 @@ module Ai
   # delle feature, con un tetto di token minimo.
   class CheckLlmHealthJob < ApplicationJob
     queue_as :maintenance
+    wait_out_ai_outage
 
     EVENT_DOWN = "ai_unavailable"
     EVENT_UP = "ai_available"
@@ -22,6 +23,11 @@ module Ai
     # Chiave o base URL assenti: guasto di configurazione, non di rete. Codice a parte per non
     # mandare in giro un R503 che manderebbe a guardare il server invece del vault.
     UNCONFIGURED_CODE = "R502-LLM-002"
+    # Recovery also checks data that never reached a worker; owned work is not duplicated.
+    RECOVERY_JOBS = %w[
+      Ticketing::RecoverAgentEligibilityJob
+      Wikitech::ProcessPendingNotesJob
+    ].freeze
     PROBE = {
       system: "Rispondi con la sola parola: pong",
       contents: [ { role: "user", parts: [ { text: "ping" } ] } ]
@@ -33,8 +39,8 @@ module Ai
       # ignorare gli avvisi veri.
       return if Ai::Feature.generative_disabled?
 
+      was_down = Ai::Outage.exists?(organization_key: "platform", service: "llm", reported_at: ..Time.current) || Rails.cache.read(DOWN_KEY) == true
       code = probe
-      was_down = Rails.cache.read(DOWN_KEY) == true
 
       if code
         Rails.logger.error("[Ai::CheckLlmHealthJob] il server AI non risponde (#{code}) — assistente, " \
@@ -46,6 +52,7 @@ module Ai
         # ma un secondo rientro spurio al giro dopo sarebbe peggio del silenzio.
         Rails.cache.delete(DOWN_KEY)
         notify(EVENT_UP, nil)
+        recover
       end
     end
 
@@ -54,12 +61,17 @@ module Ai
     # nil = risponde; altrimenti il codice del guasto.
     def probe
       Ai::Llm::Client.new.generate_content(**PROBE, max_output_tokens: 8)
+      Ai::Outage.recovered(service: "llm")
       nil
+    rescue Ai::Llm::Client::Unavailable
+      raise
     rescue Ai::Llm::Client::Error => e
       e.code
     rescue KeyError
       UNCONFIGURED_CODE
     end
+
+    def recover = RECOVERY_JOBS.each { |name| name.constantize.perform_later }
 
     # A platform alert: it reaches only the gods (CYRA-875).
     def notify(event_type, value) = Alerting::PlatformAlert.notify(event_type: event_type, value: value)

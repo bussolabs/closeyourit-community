@@ -24,6 +24,20 @@ RSpec.describe Ticketing::RecoverAgentEligibilityJob do
     expect(described_class.new.queue_name).to eq("batch")
   end
 
+  it "does not retry rejected credentials or consume the recovery quota with blocked work" do
+    blocked = create_ticket
+    ready = create_ticket
+    allow(Ticketing::EvaluateAgentEligibility).to receive(:call)
+      .and_return(Result.err(AppError.new("rejected", code: "R502-LLM-002")))
+    expect { Ticketing::EvaluateAgentEligibilityJob.perform_now(ticket_id: blocked.id) }.to raise_error(AppError)
+    stub_const("Ticketing::Constants::AGENT_ELIGIBILITY_RECOVERY_PER_RUN", 1)
+
+    expect { described_class.perform_now }
+      .to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ready.id).exactly(:once)
+    expect { described_class.perform_now }
+      .not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: blocked.id)
+  end
+
   it "riaccoda la valutazione di un ticket aperto rimasto senza parere" do
     ticket = create_ticket
 

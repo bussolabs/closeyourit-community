@@ -26,13 +26,13 @@ module Account
 
       def index
         # Attivi in testa: in ASC Postgres mette i NULL (i non revocati) in fondo.
-        scope = Current.account.api_tokens.includes(:organization)
+        scope = Current.true_account.api_tokens.includes(:organization)
                        .order(Arel.sql("accounts_api_tokens.revoked_at IS NOT NULL"), created_at: :desc)
         @tokens = sorted(scope, columns: SORT_COLUMNS).to_a
       end
 
       def destroy
-        token = Current.account.api_tokens.find(params[:id])
+        token = Current.true_account.api_tokens.find(params[:id])
         Accounts::ApiTokens::Revoke.call(token:)
         redirect_to account_cli_tokens_path, notice: t("account.cli_tokens.revoked")
       end

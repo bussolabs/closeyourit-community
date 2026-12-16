@@ -33,5 +33,12 @@
         </div>
       <% end %>
     </div>
+    <%# CYRA-1136 — the open review threads, read from GitHub after the page: a slow GitHub never holds it. %>
+    <% if pulls.any?(&:state_open?) && Connections::Membership.internal_actor?(account: Current.account, organization: Current.organization) %>
+      <%= turbo_frame_tag "ticket-review-threads", src: member_ticket_review_threads_path(ticket), loading: :lazy do %>
+        <%= render Ui::EmptyNoteComponent.new(text: t("member.tickets.github.review_threads.loading"), inset: true,
+              test_id: "review-threads-loading") %>
+      <% end %>
+    <% end %>
   </div>
 <% end %>

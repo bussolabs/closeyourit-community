@@ -80,6 +80,44 @@ RSpec.describe Agents::TicketQueues::ClaimNext, "concorrenza PostgreSQL reale" d
     holder&.join(5)
   end
 
+  # CYRA-1279 — a claim in progress holds the organization's limit policies until it commits. A second
+  # machine asking an empty queue used to wait for that commit; now it gets «no work» without a lock.
+  it "answers an empty queue within 200 ms while another machine holds a claim open" do
+    create(:agent_limit_policy, organization:)
+    create_candidate
+    empty_project = create(:project, organization:, key: "EMPT")
+    create(:github_repository, project: empty_project)
+    create(:project_membership, account: second_host.service_account, project: empty_project)
+    holding = Queue.new
+    release = Queue.new
+    allow(Agents::TicketQueues::Claim).to receive(:call).and_wrap_original do |original, **arguments|
+      holding << true
+      release.pop
+      original.call(**arguments)
+    end
+
+    holder = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection { claim(Agents::Host.find(first_host.id), "run-holding") }
+    end
+    Timeout.timeout(5) { holding.pop }
+
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    outcome = Timeout.timeout(5) do
+      described_class.call(organization: Organizations::Organization.find(organization.id),
+                           project_key: empty_project.key, host: Agents::Host.find(second_host.id),
+                           params: { host_id: second_host.id, run_id: "run-empty" })
+    end
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+    expect(outcome).to be_ok
+    expect(outcome.value).to be_nil
+    expect(elapsed).to be < 0.2
+    expect(holder).to be_alive
+  ensure
+    release << true if release
+    holder&.join(10)
+  end
+
   def claim_together
     ready = Queue.new
     go = Queue.new

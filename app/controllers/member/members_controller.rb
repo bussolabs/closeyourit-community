@@ -30,8 +30,11 @@ module Member
 
     before_action :require_view, only: %i[index]
     before_action :require_edit, only: %i[edit update]
-    before_action :forbid_protected_target!, only: %i[edit update]
     before_action :require_management, only: %i[role destroy access update_access access_preview]
+    # CYRA-1236 — same rule for removal and role change: a member manager cannot touch the owner or
+    # a god. After the gates, so whoever cannot edit or manage still gets the usual refusal. ONE
+    # declaration: declaring the same callback twice replaces the first, and edit/update would lose it.
+    before_action :forbid_protected_target!, only: %i[edit update role destroy]
     before_action :require_actor_privileged!, only: %i[access_preview]
 
     # CYRA-728 — come per i team: il what-if per-membro disegna il risultato di una modifica che non
@@ -190,10 +193,11 @@ module Member
       return unless target.owner? || target.account.god?
 
       Rails.logger.warn(
-        "Protected member edit denied — account=#{Current.account&.id} " \
+        "Protected member #{action_name} denied — account=#{Current.account&.id} " \
         "org=#{Current.organization&.id} target=#{target.id} path=#{request.path}"
       )
-      redirect_to member_members_path, alert: t("member.forbidden")
+      key = %w[role destroy].include?(action_name) ? "member.protected_member" : "member.forbidden"
+      redirect_to member_members_path, alert: t(key)
     end
 
     # Solo i tre campi anagrafici del form — MAI role/god/preferences da questo canale.

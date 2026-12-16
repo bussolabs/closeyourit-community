@@ -65,6 +65,25 @@ it:
           open: aperta
           merged: mergiata
           closed: chiusa
+        review_threads:
+          title: Discussioni aperte su GitHub
+          loading: Lettura delle discussioni da GitHub…
+          unreachable: Non riesco a leggere le discussioni da GitHub adesso. Riprova più tardi; il resto del ticket funziona.
+          empty: Nessuna discussione aperta da mandare all'agente.
+          outdated: superata
+          already_sent: già mandata
+          send: Manda all'agente
+          send_hint: L'agente riceve quelle spuntate al prossimo giro, e il ticket torna in lavorazione.
+          sent: Commenti mandati all'agente. Il lavoro riparte.
+          reason:
+            one: Rimandato al lavoro con 1 commento di GitHub da sistemare.
+            other: Rimandato al lavoro con %{count} commenti di GitHub da sistemare.
+          errors:
+            none_chosen: Spunta almeno una discussione da mandare.
+            too_large: Seleziona meno discussioni. Il testo supera il limite di 48 KiB.
+            too_many: Puoi mandare al massimo %{count} discussioni alla volta.
+            not_sendable: I commenti si mandano solo mentre il lavoro consegnato aspetta una decisione.
+            stale: Una delle discussioni scelte non è più aperta su GitHub. Ricarica la pagina e scegli di nuovo.
     projects:
       show:
         tab_github: GitHub

@@ -11,8 +11,12 @@ module Ideas
     queue_as :batch
 
     def perform
-      Ideas::Idea.includes(:project).find_each do |idea|
-        next if idea.embedding.present? &&
+      rows = Ideas::Idea.select(
+        :id, :embedding_checksum, :project_id, :title, :problem, :solution,
+        "embedding IS NOT NULL AS has_embedding"
+      )
+      rows.includes(:project).find_each do |idea|
+        next if idea[:has_embedding] &&
                 idea.embedding_checksum == Ideas::EmbeddingText.checksum(idea: idea)
 
         Ideas::EmbedIdeaJob.perform_later(idea_id: idea.id)

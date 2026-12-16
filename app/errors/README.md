@@ -156,6 +156,8 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R422-TICKET-023` — segnalatore scelto che non è dell'organizzazione o non vede il progetto del ticket (`Ticketing::CreateTicket`, `Ticketing::SetReporter`, CYRA-1086)
 - `R422-TICKET-033` — note on delivered lines not saved: empty or too long text, missing file, wrong line range (`Ticketing::SaveReviewNote`, CYRA-1135)
 - `R422-TICKET-034` — note on delivered lines asked on a ticket with no delivery that recorded its code (`Ticketing::SaveReviewNote`, CYRA-1135)
+- `R422-TICKET-035` — select between one and ten GitHub review threads (CYRA-1136).
+- `R409-TICKET-031` — the delivery is no longer waiting for review (CYRA-1136).
 - `R422-TICKET-024` — dalla CLI arrivano insieme la lista unica delle voci di accettazione (`acceptance_items`) e le liste vecchie di scenari e condizioni (`Cli::V1::TicketsController`, CYRA-1318): direbbero due cose diverse sulle stesse voci, quindi la richiesta si rifiuta
 - `R409-ATTEMPT-006` — lavoro dichiarato «già consegnato» e riletto sul solo resoconto, ma nessun tentativo precedente della stessa lavorazione aveva fatto rileggere sul diff quel commit (`Agents::Attempts::DeliveryContract`, CYRA-1004). Senza questo controllo, un codice la cui rilettura era fallita tornava al giro dopo come «già consegnato» e andava avanti senza che nessuno lo avesse letto
 - `R409-ATTEMPT-005` — rilascio consegnato con un numero di versione (o un punto di codice) diverso da quello che il server aveva assegnato prima che la fase partisse (`Agents::Attempts::Deliver`, CYRA-621). Il numero non è un'etichetta qualsiasi: è il nome con cui una versione viene chiamata per sempre. Vale solo sui rami che hanno davvero pubblicato: uno stato che non rilascia niente non ha un numero da confrontare
@@ -544,6 +546,8 @@ ogni aggiornamento successivo, e un claim che vi ricadesse riceve `R409-QUEUE-00
 - `R409-GITHUB-014` — il ticket è già allineato a una segnalazione GitHub: «Pubblica su GitHub» non ne crea una seconda (`Ticketing::Github::PublishIssue`, CYRA-1055).
 - `R422-GITHUB-015` — pubblicazione non confermata; `details[:github]` porta il codice del client (`Ticketing::Github::PublishIssue`, CYRA-1055).
 - `R409-GITHUB-016` — pubblicazione in corso o da riconciliare: risposta incerta o legame locale non salvato; non viene creata una seconda segnalazione.
+- `R409-GITHUB-017` — a selected discussion is no longer open on this pull request (CYRA-1136).
+- `R502-GITHUB-013` — failed to read the review discussions from GitHub (CYRA-1136).
 - `R422-GITHUB-009` — il sync del vault ha trovato una variabile/sorgente senza plaintext (`nil`) e fallisce chiuso senza scrivere nulla (`Secrets::Github::Preflight`, `Secrets::Github::SecretsJson`). Una stringa vuota passata esplicitamente resta valida e viene serializzata come `""`, mai come `null`; il guard evita la conversione `null` → stringa `"null"` che ha corrotto la master key dei file segreti (CYRA-213).
 
 ### INTEGRATION — credenziali dei servizi esterni portate dall'organizzazione (`Integrations::Verify`, CYRA-544)
