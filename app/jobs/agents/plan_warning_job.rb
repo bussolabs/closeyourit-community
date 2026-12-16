@@ -40,9 +40,13 @@ module Agents
       reasons = Array(decision.evidence["reasons"]).uniq.map do |code|
         I18n.t("agents.stop_reason.plan_reasons.#{code}", default: code.humanize)
       end
+      # CYRA-1221 — the list of reserved topics the plan touched, when it touched one.
+      tier = decision.evidence["reserved_tier"].presence
+      body = I18n.t("agents.supporter.plan_warning.body", title: ticket.title, reasons: reasons.join("; "))
+      body = [ body, I18n.t("agents.supporter.plan_warning.tier.#{tier}", default: "") ].compact_blank.join(" ") if tier
       Ticketing::Notifications::Content.new(
         title: I18n.t("agents.supporter.plan_warning.title", code: ticket.code, risk: decision.risk_score),
-        body: I18n.t("agents.supporter.plan_warning.body", title: ticket.title, reasons: reasons.join("; ")),
+        body:,
         url: Rails.application.routes.url_helpers.member_ticket_path(ticket)
       )
     end

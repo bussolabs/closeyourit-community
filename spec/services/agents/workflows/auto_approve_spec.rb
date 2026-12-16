@@ -210,10 +210,73 @@ RSpec.describe Agents::Workflows::AutoApprove do
         expect(workflow.reload.autopilot_approved_at).to be_present
         expect(scope_events).to be_empty
       end
+
+      # CYRA-1221 — AC-10, fail closed: a marked run is checked for new tests also when the check is off.
+      it "leaves to a person a run approved with extra proof that delivers no new tests" do
+        workflow.update!(guarded_hold_hours: 24)
+
+        auto_approve(client: client_with_files(%w[app/models/user.rb .github/workflows/ci.yml]))
+
+        expect(workflow.reload.autopilot_approved_at).to be_nil
+        expect(scope_events.sole).to have_attributes(action: "delivery_scope_stopped")
+        expect(scope_events.sole.data).to include("mode" => "off", "reasons" => include("guarded_without_tests"))
+      end
+
+      it "moves on in silence a run approved with extra proof that delivers new tests" do
+        workflow.update!(guarded_hold_hours: 24)
+        client = client_su(candidate.head_sha)
+        allow(client).to receive(:pull_request_files).and_return(
+          { paths: %w[app/models/user.rb spec/models/user_spec.rb .github/workflows/ci.yml], truncated: false,
+            files: [ { path: "spec/models/user_spec.rb", status: "added", additions: 12, deletions: 0 } ] }
+        )
+
+        auto_approve(client:)
+
+        expect(workflow.reload.autopilot_approved_at).to be_present
+        expect(scope_events).to be_empty
+      end
+
+      it "leaves to a person a run approved with extra proof when GitHub does not answer about the files" do
+        workflow.update!(guarded_hold_hours: 24)
+        client = client_su(candidate.head_sha)
+        allow(client).to receive(:pull_request_files)
+          .and_raise(Github::Client::Error.new("down", code: "R502-GITHUB-001", status: :bad_gateway))
+
+        auto_approve(client:)
+
+        expect(workflow.reload.autopilot_approved_at).to be_nil
+        expect(scope_events.sole.data).to include("reasons" => include("files_unknown"))
+      end
     end
 
     context "when the check is a dry run" do
       before { project.update!(delivery_scope_check: "dry_run") }
+
+      # CYRA-1221 — AC-10, fail closed: a dry run does not let a marked run without new tests move on.
+      it "leaves to a person a run approved with extra proof that delivers no new tests" do
+        workflow.update!(guarded_hold_hours: 24)
+
+        auto_approve(client: client_with_files(%w[app/models/user.rb]))
+
+        expect(workflow.reload.autopilot_approved_at).to be_nil
+        expect(scope_events.sole).to have_attributes(action: "delivery_scope_stopped")
+        expect(scope_events.sole.data).to include("mode" => "dry_run", "reasons" => %w[guarded_without_tests],
+                                                  "tests_added" => 0)
+      end
+
+      it "only records the other reasons of a run approved with extra proof that delivers new tests" do
+        workflow.update!(guarded_hold_hours: 24)
+        client = client_su(candidate.head_sha)
+        allow(client).to receive(:pull_request_files).and_return(
+          { paths: %w[app/models/user.rb spec/models/user_spec.rb .github/workflows/ci.yml], truncated: false,
+            files: [ { path: "spec/models/user_spec.rb", status: "added", additions: 12, deletions: 0 } ] }
+        )
+
+        auto_approve(client:)
+
+        expect(workflow.reload.autopilot_approved_at).to be_present
+        expect(scope_events.sole).to have_attributes(action: "delivery_scope_would_stop")
+      end
 
       it "moves on and records what it would have stopped" do
         auto_approve(client: client_with_files(%w[app/models/user.rb .github/workflows/ci.yml]))
@@ -259,6 +322,32 @@ RSpec.describe Agents::Workflows::AutoApprove do
 
       it "moves on when the delivery only changes the files the plan named" do
         auto_approve(client: client_with_files(%w[app/models/user.rb]))
+
+        expect(workflow.reload.autopilot_approved_at).to be_present
+        expect(scope_events).to be_empty
+      end
+
+      # CYRA-1221 — AC-10: a run approved with extra proof and no new test lines waits for a person.
+      it "leaves to a person a run approved with extra proof that delivers no new tests" do
+        workflow.update!(guarded_hold_hours: 24)
+
+        auto_approve(client: client_with_files(%w[app/models/user.rb]))
+
+        expect(workflow.reload.autopilot_approved_at).to be_nil
+        expect(scope_events.sole).to have_attributes(action: "delivery_scope_stopped")
+        expect(scope_events.sole.data).to include("reasons" => %w[guarded_without_tests])
+      end
+
+      it "moves on a run approved with extra proof that delivers new tests" do
+        workflow.update!(guarded_hold_hours: 24)
+        freeze_plan_naming("app/models/user.rb", "spec/models/user_spec.rb")
+        client = client_su(candidate.head_sha)
+        allow(client).to receive(:pull_request_files).and_return(
+          { paths: %w[app/models/user.rb spec/models/user_spec.rb], truncated: false,
+            files: [ { path: "spec/models/user_spec.rb", status: "modified", additions: 18, deletions: 0 } ] }
+        )
+
+        auto_approve(client:)
 
         expect(workflow.reload.autopilot_approved_at).to be_present
         expect(scope_events).to be_empty

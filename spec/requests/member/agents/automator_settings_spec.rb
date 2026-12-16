@@ -90,6 +90,17 @@ RSpec.describe "Member::Agents::AutomatorSettings", type: :request do
       expect(organization.reload.automator_setting).to have_attributes(supporter: "claude", supporter_reserved_topics: "stripe\npaypal")
     end
 
+    # CYRA-1221
+    it "saves the organization's topics with extra proof" do
+      get member_agents_automator_setting_path
+      expect(response.body).to include('data-test="automator-settings-guarded-topics"')
+
+      patch member_agents_automator_setting_path,
+            params: { work_engine: "claude", reviewer: "codex", supporter: "claude", supporter_guarded_topics: "Analytics", confirm: "1" }
+
+      expect(organization.reload.automator_setting).to have_attributes(supporter_guarded_topics: "analytics")
+    end
+
     it "refuses an unknown supporter engine" do
       patch member_agents_automator_setting_path, params: { work_engine: "claude", reviewer: "codex", supporter: "nobody", confirm: "1" }
 

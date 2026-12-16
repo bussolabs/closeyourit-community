@@ -54,3 +54,4 @@ it:
       auto_go_ahead_enabled: via libera automatico
       reviewer_can_decide: Anche il revisore può approvare
       supporter_reserved_topics: temi riservati del supporter
+      supporter_guarded_topics: temi del supporter con prove in più

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -271,6 +271,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
     t.datetime "updated_at", null: false
     t.string "work_engine", default: "claude", null: false
     t.string "council_mode", default: "off", null: false
+    t.text "supporter_guarded_topics"
     t.index ["organization_id"], name: "index_agents_automator_settings_on_organization_id", unique: true
     t.check_constraint "council_mode::text = ANY (ARRAY['off'::character varying::text, 'dry_run'::character varying::text, 'on'::character varying::text])", name: "agents_automator_settings_council_mode_valid"
     t.check_constraint "reviewer::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_automator_settings_reviewer_valid"
@@ -912,6 +913,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
     t.datetime "closer_staging_deployed_at"
     t.datetime "staging_deploy_retried_at"
     t.datetime "staging_history_checked_at"
+    t.integer "guarded_hold_hours"
+    t.jsonb "launch_draft"
     t.index ["approved_by_id"], name: "index_agents_workflows_on_approved_by_id"
     t.index ["autopilot_approved_by_id"], name: "index_agents_workflows_on_autopilot_approved_by_id"
     t.index ["autopilot_by_agent_id"], name: "index_agents_workflows_on_autopilot_by_agent_id"
@@ -941,6 +944,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
     t.check_constraint "blocked_kind IS NULL OR (blocked_kind::text = ANY (ARRAY['attempt_limit'::character varying::text, 'agent_blocked'::character varying::text, 'candidate_check'::character varying::text, 'release_probe'::character varying::text, 'held_by_person'::character varying::text, 'stopped_by_person'::character varying::text, 'safety_stop'::character varying::text, 'production_approval'::character varying::text, 'review_fault'::character varying::text, 'staging_deploy'::character varying::text, 'revisions_exhausted'::character varying::text]))", name: "agents_workflows_blocked_kind_valido"
     t.check_constraint "candidate_rejections_count >= 0", name: "agents_workflows_candidate_rejections_count_non_negative"
     t.check_constraint "closer_staging_checks_count >= 0", name: "agents_workflows_staging_checks_count_non_negative"
+    t.check_constraint "guarded_hold_hours IS NULL OR guarded_hold_hours >= 1 AND guarded_hold_hours <= 168", name: "agents_workflows_guarded_hold_hours_range"
   end
 
   create_table "ai_gateway_keys", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3203,6 +3207,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
     t.boolean "auto_go_ahead_enabled", default: true, null: false
     t.boolean "reviewer_can_decide", default: false, null: false
     t.boolean "paused", default: false, null: false
+    t.text "supporter_guarded_topics"
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
     t.index ["cto_id"], name: "index_projects_on_cto_id"
     t.index ["default_assignee_id"], name: "index_projects_on_default_assignee_id"
@@ -4373,6 +4378,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
     t.index ["author_id"], name: "index_ticketing_answers_on_author_id"
     t.index ["question_id", "created_at"], name: "index_ticketing_answers_on_question_id_and_created_at"
     t.index ["question_id"], name: "index_ticketing_answers_on_question_id"
+  end
+
+  create_table "ticketing_bulk_actions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "organization_id", null: false
+    t.uuid "actor_id", null: false
+    t.integer "kind", null: false
+    t.jsonb "entries", default: [], null: false
+    t.datetime "undone_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id", "created_at"], name: "index_ticketing_bulk_actions_on_actor_id_and_created_at"
+    t.index ["actor_id"], name: "index_ticketing_bulk_actions_on_actor_id"
+    t.index ["organization_id"], name: "index_ticketing_bulk_actions_on_organization_id"
   end
 
   create_table "ticketing_comments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -5681,6 +5699,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_172700) do
   add_foreign_key "ticketing_acceptance_items", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "ticketing_answers", "accounts", column: "author_id"
   add_foreign_key "ticketing_answers", "ticketing_questions", column: "question_id", on_delete: :cascade
+  add_foreign_key "ticketing_bulk_actions", "accounts", column: "actor_id", on_delete: :cascade
+  add_foreign_key "ticketing_bulk_actions", "organizations", on_delete: :cascade
   add_foreign_key "ticketing_comments", "accounts", column: "author_id"
   add_foreign_key "ticketing_comments", "ticketing_tickets", column: "ticket_id"
   add_foreign_key "ticketing_events", "accounts", column: "actor_id", on_delete: :nullify

@@ -77,6 +77,7 @@ module Ticketing
       "plan_reopened_items_changed" => "rotate-ccw",
       # The supporter sent stopped work back to the agent, or stopped an agent for safety (CYRA-1197).
       "workflow_supporter_retried" => "rotate-ccw",
+      "agent_launch_confirmed" => "bot",
       "agent_safety_stopped" => "shield-alert",
       # The attempts ran out: over once on another engine, set aside the second time (CYRA-1327).
       "workflow_restarted_other_engine" => "repeat",
@@ -430,7 +431,12 @@ module Ticketing
     # An unreadable file list flags nothing by name: the sentence says so instead of showing an empty list.
     def scope_flagged_files
       paths = %w[sensitive data reserved].flat_map { |key| Array(@event.data[key]) }.uniq
-      paths.any? ? activity_file_list(paths) : I18n.t("member.tickets.activity.scope_files_unknown")
+      # CYRA-1221 — a run approved on a second-list topic that delivered no new tests.
+      untested = Array(@event.data["reasons"]).include?("guarded_without_tests")
+      return I18n.t("member.tickets.activity.scope_guarded_without_tests") if untested && paths.empty?
+
+      flagged = paths.any? ? activity_file_list(paths) : I18n.t("member.tickets.activity.scope_files_unknown")
+      untested ? [ flagged, I18n.t("member.tickets.activity.scope_guarded_without_tests") ].join("; ") : flagged
     end
 
     def dig(*keys)

@@ -23,7 +23,7 @@
         "local": "Local experiment · personal Puckies in this organization",
         "invalid": "Check the required fields and text length, then try again.",
         "conflict": "Memory changed in another window. Reload it before saving.",
-        "busy": "The execution lane is busy. Wait for the current run or stop it.",
+        "busy": "The execution lane is busy. There is one task slot per organization. Wait for the current run or stop it, then try again.",
         "memory": "Memory",
         "tasks": "Tasks",
         "empty_chat": "Write your first message to this Puck.",
@@ -42,13 +42,15 @@
         "stop": "Stop",
         "typing": "... typing ...",
         "run_failed": "The run did not finish successfully. Review any partial answer before starting another.",
+        "queue_expired": "The queue was full or the engine was unavailable: the request did not start within 10 minutes. Please try again shortly.",
         "status": {
           "queued": "Queued",
           "running": "Working",
           "completed": "Response ready",
           "failed": "Failed",
           "stopped": "Stopped",
-          "interrupted": "Interrupted"
+          "interrupted": "Interrupted",
+          "queue_expired": "Queue full"
         },
         "keyboard": "Enter to send · Shift+Enter for a new line",
         "you": "You",

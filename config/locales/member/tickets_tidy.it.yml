@@ -1,0 +1,108 @@
+it:
+  member:
+    tickets:
+      # CYRA-1149 — «Da riordinare»: i ticket aperti che sembrano dimenticati.
+      tidy:
+        title: "Da riordinare"
+        subtitle: "I ticket aperti che sembrano dimenticati, con il motivo: scegli tu cosa chiudere, mettere da parte o spostare."
+        empty:
+          title: "Niente da riordinare"
+          body: "Nessun ticket aperto sembra dimenticato. Torna qui ogni tanto: il controllo si rifà a ogni apertura."
+        group_empty: "Nessun ticket in questo gruppo."
+        more:
+          one: "E un altro ticket, che compare quando sistemi questi."
+          other: "E altri %{count} ticket, che compaiono quando sistemi questi."
+        groups:
+          merged:
+            title: "Modifica già unita"
+            why: "La modifica collegata è stata unita e non ce n'è un'altra aperta: il lavoro sembra fatto."
+            count: "modifica unita"
+          agent_done:
+            title: "Lavoro dell'agente finito"
+            why: "L'agente ha concluso la lavorazione, ma il ticket è rimasto aperto."
+            count: "agente finito"
+          error_gone:
+            title: "Errore sparito"
+            why: "L'errore collegato è segnato come risolto, o non si vede da almeno 30 giorni."
+            count: "errore sparito"
+          duplicates:
+            title: "Probabili doppioni"
+            why: "Due ticket aperti dello stesso progetto che descrivono quasi la stessa cosa. Chiudi quello in più: resta collegato all'altro."
+            count: "coppie di doppioni"
+          stale:
+            title: "Fermi da 60 giorni"
+            why: "Nessuna modifica, nessun commento e nessun cambio di stato da almeno 60 giorni."
+            count: "fermi"
+        reasons:
+          merged: "La modifica #%{number} è già unita: il lavoro sembra fatto."
+          agent_done: "L'agente ha concluso il lavoro il %{date}, ma il ticket è ancora aperto."
+          error_resolved: "L'errore collegato è segnato come risolto."
+          error_quiet: "L'errore collegato non si vede dal %{date}."
+          duplicates: "Simili al %{similarity}%: probabilmente descrivono la stessa cosa."
+          stale:
+            one: "Nessuna attività dal %{date}: fermo da un giorno."
+            other: "Nessuna attività dal %{date}: fermo da %{count} giorni."
+        bar:
+          select_all: "Seleziona tutti"
+          selected: "selezionati"
+          close: "Chiudi"
+          set_aside: "Metti da parte"
+          move: "Sposta"
+          milestone: "Milestone di destinazione"
+          no_milestone: "Senza milestone"
+          confirm_close: "Chiudere come fatti i ticket selezionati? Potrai annullare per 24 ore."
+          confirm_set_aside: "Chiudere come non fatti i ticket selezionati? Potrai annullare per 24 ore."
+          confirm_move: "Spostare i ticket selezionati sulla milestone scelta? Potrai annullare per 24 ore."
+        pairs:
+          close: "Chiudi, doppione di %{twin}"
+          confirm: "Chiudere %{ticket} come doppione di %{twin}? I due ticket restano collegati. Potrai annullare per 24 ore."
+        undo:
+          title: "Ultime modifiche in blocco"
+          subtitle: "Puoi annullarle una volta sola, entro %{hours} ore. I ticket cambiati da altri nel frattempo restano come sono."
+          button: "Annulla"
+          confirm:
+            one: "Riportare il ticket com'era prima?"
+            other: "Riportare i %{count} ticket com'erano prima?"
+          row:
+            close:
+              one: "Hai chiuso un ticket"
+              other: "Hai chiuso %{count} ticket"
+            set_aside:
+              one: "Hai messo da parte un ticket"
+              other: "Hai messo da parte %{count} ticket"
+            move:
+              one: "Hai spostato un ticket"
+              other: "Hai spostato %{count} ticket"
+            duplicate:
+              one: "Hai chiuso un doppione"
+              other: "Hai chiuso %{count} doppioni"
+        flash:
+          changed:
+            zero: "Nessun ticket cambiato."
+            one: "Un ticket cambiato."
+            other: "%{count} ticket cambiati."
+          skipped:
+            one: "Uno era già così o non è tra quelli che vedi."
+            other: "%{count} erano già così o non sono tra quelli che vedi."
+          failed:
+            one: "Uno non è cambiato (%{codes}): %{message}"
+            other: "%{count} non sono cambiati (%{codes}). Il primo motivo: %{message}"
+          restored:
+            zero: "Nessun ticket riportato com'era."
+            one: "Un ticket riportato com'era."
+            other: "%{count} ticket riportati com'erano."
+          changed_since:
+            one: "Uno è stato cambiato da altri nel frattempo ed è rimasto com'è: %{codes}."
+            other: "%{count} sono stati cambiati da altri nel frattempo e sono rimasti come sono: %{codes}."
+        errors:
+          invalid_kind: "Scegli se chiudere, mettere da parte o spostare."
+          no_selection: "Seleziona almeno un ticket."
+          too_many: "Puoi cambiare al massimo %{max} ticket per volta."
+          no_target_status: "L'organizzazione non ha uno stato di chiusura a cui portare i ticket."
+          invalid_pair: "Scegli due ticket diversi che puoi modificare nello stesso progetto."
+          forbidden: "Non puoi modificare i ticket di questo progetto."
+          ticket_failed: "Qualcosa è andato storto su questo ticket. Riprova tra poco."
+          unavailable: "Il ticket non esiste più o non è tra quelli che vedi."
+          not_author: "Solo chi ha fatto la modifica in blocco può annullarla."
+          already_undone: "Questa modifica in blocco è già stata annullata."
+          expired: "Una modifica in blocco si può annullare solo entro %{hours} ore: questa è più vecchia."

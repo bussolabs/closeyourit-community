@@ -260,6 +260,19 @@ RSpec.describe Agents::Workflows::InFlight do
       expect(row.production_hold).to eq(reason: "staging_soak", until: workflow.closer_staging_verified_at + 5.hours)
     end
 
+    # CYRA-1221 — a run marked at its approval shows the same longer wait as the queue and the card.
+    it "adds the hours the supporter's approval wrote on the run" do
+      workflow = in_attesa_della_produzione(verificato_da: 3.hours.ago)
+      workflow.update!(guarded_hold_hours: 24)
+      workflow.reload
+
+      row = board.page.records.find { |record| record.workflow == workflow }
+
+      expect(row.production_hold).to eq(reason: "staging_soak", until: workflow.closer_staging_verified_at + 26.hours)
+      expect(Agents::Workflows::ProductionHold.reason(workflow, now: Time.current))
+        .to include(reason: "staging_soak", until: workflow.closer_staging_verified_at + 26.hours)
+    end
+
     it "uses the organization's wait when the project picks none" do
       organization.update!(production_hold_hours: 4)
       workflow = in_attesa_della_produzione(verificato_da: 3.hours.ago).reload

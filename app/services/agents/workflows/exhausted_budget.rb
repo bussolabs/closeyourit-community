@@ -156,14 +156,32 @@ module Agents
         @workflow.autopilot_approved_at?
       end
 
+      def stop_data
+        { phase: @workflow.blocked_phase, cause: stop_cause }
+      end
+
+      # Ticket history outlives the workflow. Never copy free text from an agent into the cause.
+      def stop_cause
+        kind = @workflow.blocked_kind
+        return kind if kind.in?(%w[agent_blocked revisions_exhausted candidate_check review_fault release_probe staging_deploy])
+        return "unknown" unless kind == "attempt_limit" && @workflow.blocked_phase.present?
+
+        phase = Regexp.escape(@workflow.blocked_phase)
+        case @workflow.blocked_reason
+        when /\Aattempt_limit: #{phase} machine faults [1-9]\d* times\z/ then "machine_faults"
+        when /\Aattempt_limit: #{phase} failed [1-9]\d* times\z/ then "judged_failures"
+        else "unknown"
+        end
+      end
+
       def restart
         engine = next_engine
-        phase = @workflow.blocked_phase
+        data = stop_data.merge(engine: engine)
         result = Restart.call(workflow: @workflow, actor: nil, by_server: true, engine: engine)
         return result if result.err?
 
         Ticketing::RecordActivity.call(ticket: @ticket, action: "workflow_restarted_other_engine",
-                                       actor_name: system_actor, data: { engine: engine, phase: phase })
+                                       actor_name: system_actor, data: data)
         Result.ok(:restarted)
       end
 
@@ -172,7 +190,7 @@ module Agents
       def set_aside
         hold_the_run!
         Ticketing::RecordActivity.call(ticket: @ticket, action: "workflow_set_aside", actor_name: system_actor,
-                                       data: { phase: @workflow.blocked_phase })
+                                       data: stop_data)
         leave_a_note!
         Result.ok(:set_aside)
       end

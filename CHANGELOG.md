@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.287.0] - 2026-12-16
+
+### Added
+
+- **Tentativi esauriti**: nella cronologia via CLI puoi distinguere i problemi della macchina dai tentativi bocciati in revisione, anche dopo un cambio di motore.
+
+- **Avvio in bozza**: prima che la macchina prenda un ticket autorizzato, puoi rivedere e modificare una nota per il primo passaggio. La macchina aspetta la conferma. La nota non cambia permessi o controlli. [Ticket](/member/tickets)
+
+- I piani che cambiano soldi, dati personali, accessi o segreti, oppure cancellano dati, aspettano una persona. Quelli con sole aggiunte al database o modifiche al rilascio richiedono nuove righe di test e 24 ore in più in staging (CYRA-1221).
+
+- Da riordinare raggruppa i ticket per motivo. Puoi chiudere o spostare quelli selezionati e annullare la modifica entro 24 ore. I ticket che nel frattempo hanno cambiato stato o traguardo restano invariati (CYRA-1149).
+
+### Fixed
+
+- I Puck riservano un posto a chat e controlli. Un solo compito lungo alla volta per organizzazione. I compiti programmati attendono il loro turno. Dopo oltre 10 minuti in coda, la pagina e il canale di origine spiegano perché riprovare (CYRA-1290).
+
 ## [0.286.0] - 2026-12-15
 
 ### Added

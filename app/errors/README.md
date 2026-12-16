@@ -158,6 +158,14 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R422-TICKET-034` — note on delivered lines asked on a ticket with no delivery that recorded its code (`Ticketing::SaveReviewNote`, CYRA-1135)
 - `R422-TICKET-035` — select between one and ten GitHub review threads (CYRA-1136).
 - `R409-TICKET-031` — the delivery is no longer waiting for review (CYRA-1136).
+- `R422-TICKET-036` — modifica in blocco senza nessun ticket selezionato (`Ticketing::Tidy::BulkChange`, CYRA-1149)
+- `R422-TICKET-025` — modifica in blocco oltre `Ticketing::Constants::TIDY_GROUP_LIMIT` ticket: la pagina non ne seleziona di più, quindi è un invio costruito a mano e si rifiuta invece di tagliare (`Ticketing::Tidy::BulkChange`, CYRA-1149)
+- `R422-TICKET-026` — tipo di modifica in blocco sconosciuto: ammessi chiudi, metti da parte, sposta, doppione (`Ticketing::Tidy::BulkChange`, CYRA-1149)
+- `R422-TICKET-027` — l'organizzazione non ha uno stato di categoria «done» a cui portare i ticket chiusi in blocco (`Ticketing::Tidy::BulkChange`, CYRA-1149)
+- `R403-TICKET-028` — annullamento di una modifica in blocco chiesto da chi non l'ha fatta (`Ticketing::Tidy::Undo`, CYRA-1149)
+- `R409-TICKET-029` — modifica in blocco già annullata: si annulla una volta sola, e la presa è una scrittura condizionale, quindi due clic non la annullano due volte (`Ticketing::Tidy::Undo`, CYRA-1149)
+- `R422-TICKET-030` — modifica in blocco più vecchia di `Ticketing::Constants::TIDY_UNDO_WINDOW` (24 ore): non si annulla più (`Ticketing::Tidy::Undo`, CYRA-1149)
+- `R422-TICKET-037` — invalid duplicate pair or missing edit permission on its twin (CYRA-1149)
 - `R422-TICKET-024` — dalla CLI arrivano insieme la lista unica delle voci di accettazione (`acceptance_items`) e le liste vecchie di scenari e condizioni (`Cli::V1::TicketsController`, CYRA-1318): direbbero due cose diverse sulle stesse voci, quindi la richiesta si rifiuta
 - `R409-ATTEMPT-006` — lavoro dichiarato «già consegnato» e riletto sul solo resoconto, ma nessun tentativo precedente della stessa lavorazione aveva fatto rileggere sul diff quel commit (`Agents::Attempts::DeliveryContract`, CYRA-1004). Senza questo controllo, un codice la cui rilettura era fallita tornava al giro dopo come «già consegnato» e andava avanti senza che nessuno lo avesse letto
 - `R409-ATTEMPT-005` — rilascio consegnato con un numero di versione (o un punto di codice) diverso da quello che il server aveva assegnato prima che la fase partisse (`Agents::Attempts::Deliver`, CYRA-621). Il numero non è un'etichetta qualsiasi: è il nome con cui una versione viene chiamata per sempre. Vale solo sui rami che hanno davvero pubblicato: uno stato che non rilascia niente non ha un numero da confrontare

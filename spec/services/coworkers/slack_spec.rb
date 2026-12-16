@@ -20,6 +20,36 @@ RSpec.describe Coworkers::Slack do
     end
   end
 
+  describe "queue expiry replies" do
+    %i[reaper admission].each do |path|
+      %i[it en].each do |locale|
+        it "sends one #{locale} queue-full explanation via #{path}, including an unavailable engine" do
+          configure
+          allow(Coworkers).to receive(:enabled?).and_return(true)
+          allow(Coworkers).to receive(:remote?).and_return(true)
+          account = create(:account, locale: locale.to_s)
+          organization = create(:organization)
+          create(:membership, account: account, organization: organization, role: :owner)
+          puck = Coworkers::Puck.create!(account: account, organization: organization, name: "Help", instructions: "x")
+          run = puck.runs.create!(kind: "chat", input: "Hello", channel: "slack",
+            channel_ref: { "channel" => "C1", "thread_ts" => "1.1" }, created_at: 11.minutes.ago)
+          reply = stub_request(:post, "https://slack.com/api/chat.postMessage")
+            .with(body: { channel: "C1", thread_ts: "1.1", text: "Help: #{I18n.t('member.coworkers.queue_expired', locale: locale)}" }.to_json)
+            .to_return(body: { ok: true }.to_json)
+          if path == :reaper
+            Coworkers::ReapJob.perform_now
+          else
+            Coworkers::Start.call(puck: puck, kind: "chat", input: "Try again")
+          end
+          Coworkers::ReapJob.perform_now
+          expect(run.reload.error_code).to eq(Coworkers::Limits::QUEUE_EXPIRED)
+          expect(reply).to have_been_requested.once
+          expect(I18n.t("member.coworkers.queue_expired", locale: locale)).to include(locale == :it ? "motore non era disponibile" : "engine was unavailable")
+        end
+      end
+    end
+  end
+
   # CYRA-1204 — the thread is context: other people's messages, or a thread Slack did not return whole, make it untrusted.
   describe ".thread" do
     def replies(messages, **extra)

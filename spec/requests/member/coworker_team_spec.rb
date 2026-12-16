@@ -22,6 +22,18 @@ RSpec.describe "Member team Puckies, handoffs, roles and activity", type: :reque
   end
 
   describe "team Puckies (CYRA-1023)" do
+    it "explains the occupied task slot on both manual start and proposal approval" do
+      sign_in(owner)
+      team_puck.runs.create!(kind: "task", input: "Working", status: "running", started_at: Time.current)
+      proposal = team_puck.runs.create!(kind: "chat", input: "Plan", status: "completed",
+        proposed_task: { "objective" => "Research", "activities" => "Read", "limits" => "Public only" })
+      post member_coworker_runs_path(team_puck), params: { kind: "task", input: "Another task" }
+      expect(flash[:alert]).to eq(I18n.t("member.coworkers.busy"))
+      post approve_member_coworker_run_path(team_puck, proposal)
+      expect(flash[:alert]).to eq(I18n.t("member.coworkers.busy"))
+      expect(team_puck.runs.where(kind: "task").count).to eq(1)
+    end
+
     it "blocks moving a project that a team Puck is bound to" do
       team_puck
       destination = create(:organization)
@@ -94,6 +106,8 @@ RSpec.describe "Member team Puckies, handoffs, roles and activity", type: :reque
     end
 
     it "refuses cycles, unknown Puckies and chains deeper than two" do
+      # The chain needs tasks working together, which the one-task limit forbids (CYRA-1290).
+      stub_const("Coworkers::Limits::ORGANIZATION_TASKS", 3)
       writer
       parent = running(Coworkers::Start.call(puck: researcher, kind: "chat", input: "Ask Writer, Nobody or Research"))
       expect(Coworkers::Tools.call(run: parent, call_id: "h1", name: "hand_off", args: { "puck" => "Research", "request" => "x" })).to include(:error)
@@ -106,6 +120,13 @@ RSpec.describe "Member team Puckies, handoffs, roles and activity", type: :reque
       grandchild = running(child.child_runs.sole)
       expect(Coworkers::Tools.call(run: grandchild, call_id: "h5", name: "hand_off", args: { "puck" => fourth.name, "request" => "x" })).to include(:error)
       expect(third.runs.count).to eq(1)
+    end
+
+    it "tells a working task that the Puck it hands off to is busy while it works (CYRA-1290)" do
+      writer
+      parent = running(Coworkers::Start.call(puck: researcher, kind: "task", input: "Ask Writer for notes"))
+      result = Coworkers::Tools.call(run: parent, call_id: "h1", name: "hand_off", args: { "puck" => "Writer", "request" => "x" })
+      expect(result).to eq(error: "Writer is busy now.")
     end
 
     it "hands off only to a Puck the person named, never one named only in data the run read" do

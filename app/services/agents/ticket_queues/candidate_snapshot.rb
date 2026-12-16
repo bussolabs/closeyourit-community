@@ -32,9 +32,7 @@ module Agents
         project = @organization.projects.lock.find(selection[:project_id])
         ticket = project.tickets.lock.find(selection[:ticket_id])
         workflow = ticket.agent_workflow&.lock!
-        repository = Github::Repository.lock.find_by!(project_id: project.id)
-        status = Types::TicketStatus.lock.find(ticket.status_id)
-        lock_candidate_dependencies(ticket)
+        repository, status = self.class.lock_dependencies(ticket)
         Context.new(project:, ticket:, repository:, status:, workflow:)
       end
 
@@ -49,7 +47,7 @@ module Agents
           # filtro in Next: fra l'emissione del token e il claim c'è la finestra di Selection::
           # DEFAULT_TTL (5 minuti), abbastanza perché un umano blocchi il ticket dopo che è stato
           # firmato. Senza questa riga l'agente lavorerebbe un ticket già vietato.
-          context.ticket.agent_workable? &&
+          !context.workflow.launch_draft_pending? && context.ticket.agent_workable? &&
           # CYRA-623 — i prerequisiti si ricontrollano QUI, sotto la stessa finestra: fra la firma
           # della selezione e la presa in carico ci sono cinque minuti, abbastanza perché un
           # prerequisito smetta di essere soddisfatto. Senza, la macchina comincerebbe un lavoro che
@@ -66,20 +64,23 @@ module Agents
           Selection.repository_fingerprint(context.repository) == selection[:repository_fingerprint]
       end
 
-      private
-
-      def open_prerequisites?(ticket, ready_phase)
-        ticket.unmet_dependencies(mode: Ticketing::DependencyGuard.mode_for(ready_phase)).exists?
-      end
-
       # Il ticket lock precede le dipendenze e serializza anche insert lease/defer tramite le FK.
-      def lock_candidate_dependencies(ticket)
+      def self.lock_dependencies(ticket)
+        repository = Github::Repository.lock.find_by!(project_id: ticket.project_id)
+        status = Types::TicketStatus.lock.find(ticket.status_id)
         Types::TicketPriority.lock.find(ticket.priority_id)
         ticket_platforms = ticket.ticket_platforms.reorder(:id).lock.to_a
         Types::Platform.where(id: ticket_platforms.map(&:platform_id)).order(:id).lock.load
         ticket.scenarios.reorder(:id).lock.load
         ticket.conditions.reorder(:id).lock.load
         ticket.comments.reorder(:id).lock.load
+        [ repository, status ]
+      end
+
+      private
+
+      def open_prerequisites?(ticket, ready_phase)
+        ticket.unmet_dependencies(mode: Ticketing::DependencyGuard.mode_for(ready_phase)).exists?
       end
     end
   end

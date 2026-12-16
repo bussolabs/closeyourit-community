@@ -7,6 +7,7 @@ module Coworkers
     def self.call(puck:, kind:, input: nil, proposal_run: nil, schedule: nil, slot_at: nil, account: nil, parent_run: nil,
                   channel: "web", channel_ref: {}, thread: nil)
       account ||= puck.account
+      Limits.reap(Run.joins(:puck).where(coworkers_puckies: { organization_id: puck.organization_id }))
       superseded = []
       # A savepoint: a duplicate schedule slot must not abort the caller's transaction (CYRA-1001).
       run = Run.transaction(requires_new: true) do
@@ -46,7 +47,6 @@ module Coworkers
 
     # Per-organization capacity, one run per Puck lane and the monthly ceiling (CYRA-1027).
     def self.admit!(puck, kind)
-      Limits.stale(Run.active).update_all(status: "interrupted", error_code: "runtime_interrupted", ended_at: Time.current)
       organization_runs = Run.active.joins(:puck).where(coworkers_puckies: { organization_id: puck.organization_id })
       raise Busy if organization_runs.count >= Limits::ORGANIZATION_ACTIVE
       raise Busy if kind == "task" && organization_runs.where(kind: "task").count >= Limits::ORGANIZATION_TASKS

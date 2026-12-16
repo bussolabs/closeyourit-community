@@ -17,6 +17,45 @@ RSpec.describe Agents::Workflows::ExhaustedBudget do
     create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: :review_failed, runtime: engine)
   end
 
+  describe "cause codes in ticket history" do
+    {
+      "autopilot machine faults 3 times" => "machine_faults",
+      "autopilot failed 1 times" => "judged_failures",
+      "planner failed 3 times" => "unknown",
+      "autopilot failed 0 times" => "unknown",
+      "autopilot failed 2 times with private details" => "unknown"
+    }.each do |reason, code|
+      it "records #{code} for #{reason} without copying the reason" do
+        stop!
+        workflow.update!(budget_restart_engine: "codex", blocked_reason: "attempt_limit: #{reason}")
+
+        described_class.call(workflow:)
+
+        expect(ticket.events.find_by!(action: "workflow_set_aside").data)
+          .to eq("phase" => "autopilot", "cause" => code)
+      end
+    end
+
+    it "keeps the original cause across the engine switch" do
+      attempt_on("claude")
+      stop!(kind: "agent_blocked")
+
+      described_class.call(workflow:)
+
+      expect(ticket.events.find_by!(action: "workflow_restarted_other_engine").data)
+        .to include("phase" => "autopilot", "cause" => "agent_blocked", "engine" => "codex")
+    end
+
+    it "records the stop created when the plan has no revisions left" do
+      workflow.update!(budget_restart_engine: "codex")
+
+      described_class.call(workflow:)
+
+      expect(ticket.events.find_by!(action: "workflow_set_aside").data)
+        .to eq("phase" => "planner", "cause" => "revisions_exhausted")
+    end
+  end
+
   # AC-1, AC-4 — the attempts ran out for the first time: the work starts over on the other engine and
   # nothing is asked of a person.
   describe "the first time the attempts run out" do

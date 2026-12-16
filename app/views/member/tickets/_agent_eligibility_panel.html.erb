@@ -6,6 +6,7 @@
 <section class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden" data-test="ticket-agent-eligibility-panel">
   <%= render "member/tickets/agent_eligibility", ticket: ticket %>
   <% if can_manage %>
+    <%= render "member/tickets/launch_draft", ticket: ticket if Agents::Workflows::LaunchDraft.available?(ticket) %>
     <div class="px-4 py-2.5 border-t border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-800/40 flex flex-wrap items-center justify-between gap-2">
       <span class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.agent_eligibility.switch.label") %></span>
       <%= render Ui::ButtonGroupComponent.new(class: "border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900", role: "group",

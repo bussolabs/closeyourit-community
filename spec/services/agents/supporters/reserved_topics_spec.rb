@@ -15,16 +15,29 @@ RSpec.describe Agents::Supporters::ReservedTopics do
     expect(topics.match(text: "Rename the helper to formatLabel")).to be_empty
   end
 
-  # CYRA-1326 — a person decides on money, secrets and deleting data, and on nothing else built in.
-  it "reserves money, security and deleting data" do
+  # CYRA-1221 — a person decides on money, personal data, deleting data, access and secrets.
+  it "does not let a named addition clear an unrelated ambiguous migration" do
+    paths = %w[db/migrate/20261204000000_add_rank.rb db/migrate/20261204000001_rewrite_accounts.rb]
+
+    expect(topics.classify(text: "Add a rank column", paths:).tier).to eq(described_class::PERSON)
+  end
+
+  it "reserves money, personal data, security and deleting data" do
     expect(topics.match(text: "Change the invoice totals").map(&:topic)).to include("money")
-    expect(topics.match(text: "Rotate the webhook token").map(&:topic)).to include("security")
+    expect(topics.match(text: "Export the personal data of a customer").map(&:topic)).to include("personal_data")
+    expect(topics.match(text: "Rotate the webhook secret").map(&:topic)).to include("security")
+    expect(topics.match(text: "Change who has permission to export").map(&:topic)).to include("security")
     expect(topics.match(text: "Purge the old rows").map(&:topic)).to include("data_deletion")
   end
 
-  it "no longer reserves personal data or what customers see" do
-    expect(topics.match(text: "Reword the privacy page and the GDPR notice")).to be_empty
+  it "does not reserve what customers see" do
     expect(topics.match(text: "Fix the customer-facing error message")).to be_empty
+  end
+
+  # AC-3 — an ambiguous word is not a topic: what the plan does decides.
+  it "does not reserve the word token by itself" do
+    expect(topics.match(text: "Rename the CSS design token for the header")).to be_empty
+    expect(topics.classify(text: "Tokenize the search query and count each token").tier).to be_nil
   end
 
   it "matches words whole, in any case" do
@@ -89,5 +102,92 @@ RSpec.describe Agents::Supporters::ReservedTopics do
     project.update!(supporter_reserved_topics: "paypal")
     entry = topics.match(text: "PayPal refund flow").find { |match| match.value == "paypal" }
     expect(entry.source).to eq(:project)
+  end
+
+  # CYRA-1221 — two lists: always a person, or approvable with extra proof.
+  describe "the two lists" do
+    # AC-5
+    it "keeps every built-in topic in exactly one list" do
+      words = described_class::BUILT_IN.values.flatten
+      expect(words).to eq(words.uniq)
+      expect(topics.entries.select { |entry| entry.source == :built_in }.map(&:tier).uniq).to eq([ described_class::PERSON ])
+
+      { "app/controllers/auth/sessions_controller.rb" => described_class::PERSON,
+        "config/credentials.yml.enc" => described_class::PERSON,
+        ".kamal/secrets" => described_class::PERSON,
+        ".github/workflows/ci.yml" => described_class::GUARDED,
+        ".kamal/hooks/pre-deploy" => described_class::GUARDED,
+        "config/deploy.yml" => described_class::GUARDED,
+        "Dockerfile" => described_class::GUARDED,
+        "db/migrate/20261104000000_add_rank_to_items.rb" => described_class::GUARDED }.each do |path, tier|
+        tiers = topics.classify(text: "Tidy up", paths: [ path ])
+        expect([ tiers.tier, (tiers.person + tiers.guarded).size ]).to eq([ tier, 1 ]), path
+      end
+    end
+
+    it "reads a data change that only adds as the second list" do
+      tiers = topics.classify(text: "Add a new column rank to items.", paths: %w[db/migrate/20261104000000_rank.rb db/schema.rb])
+
+      expect(tiers.tier).to eq(described_class::GUARDED)
+      expect(tiers.guarded.map(&:topic).uniq).to eq([ "data_addition" ])
+    end
+
+    # AC-4
+    it "reads a plan that removes a column or deletes data as the first list" do
+      expect(topics.classify(text: "Togliere la colonna legacy_code dagli ordini.").tier).to eq(described_class::PERSON)
+      expect(topics.classify(text: "Drop the old table of sessions.").tier).to eq(described_class::PERSON)
+      expect(topics.classify(text: "Cancellare i dati dei clienti inattivi.").tier).to eq(described_class::PERSON)
+      expect(topics.classify(text: "Tidy up", paths: %w[db/migrate/20261104000000_remove_legacy_code.rb]).tier)
+        .to eq(described_class::PERSON)
+    end
+
+    # R-1 — a database change that says neither what it adds nor what it removes is not trusted to be an addition.
+    it "reads a data change it cannot tell apart as the first list" do
+      tiers = topics.classify(text: "Rework the orders.", paths: %w[db/migrate/20261104000000_orders.rb])
+
+      expect(tiers.tier).to eq(described_class::PERSON)
+      expect(tiers.person.map(&:topic)).to eq([ "data_unclear" ])
+    end
+
+    it "keeps the first list when a plan adds a column and drops another" do
+      tiers = topics.classify(text: "Add a column rank and remove the column position.",
+                              paths: %w[db/migrate/20261104000000_add_rank.rb])
+
+      expect(tiers.tier).to eq(described_class::PERSON)
+    end
+
+    it "adds the organization's and the project's second lists" do
+      create(:agent_automator_setting, organization:, supporter_guarded_topics: "analytics")
+      project.update!(supporter_guarded_topics: "app/services/exports/")
+
+      expect(topics.classify(text: "Count the analytics events").tier).to eq(described_class::GUARDED)
+      expect(topics.classify(text: "Tidy up", paths: %w[app/services/exports/csv.rb]).tier).to eq(described_class::GUARDED)
+      expect(topics.match(text: "Count the analytics events")).to be_empty
+    end
+
+    # AC-6
+    it "lets a project add to both lists without removing a built-in topic of the first" do
+      built_in = topics.entries.select { |entry| entry.source == :built_in }.map(&:value)
+      project.update!(supporter_reserved_topics: "mailchimp", supporter_guarded_topics: "analytics")
+
+      fresh = described_class.new(organization:, project:)
+      expect(fresh.entries.select(&:person?).map(&:value)).to include(*built_in, "mailchimp")
+      expect(fresh.entries.reject(&:person?).map(&:value)).to eq([ "analytics" ])
+    end
+
+    # AC-9
+    it "keeps a built-in topic on the first list when a project writes it on the second" do
+      project.update!(supporter_guarded_topics: "pagamento\npayment")
+
+      tiers = topics.classify(text: "Riprovare il pagamento fallito")
+      expect(tiers.tier).to eq(described_class::PERSON)
+      expect(tiers.guarded).to be_empty
+    end
+
+    it "counts an entry on both lists of a project as the first" do
+      project.update!(supporter_reserved_topics: "mailchimp", supporter_guarded_topics: "mailchimp")
+
+      expect(topics.classify(text: "Switch the Mailchimp list").tier).to eq(described_class::PERSON)
+    end
   end
 end

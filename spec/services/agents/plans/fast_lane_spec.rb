@@ -91,6 +91,15 @@ RSpec.describe Agents::Plans::FastLane do
     end
   end
 
+  it "requires the supporter for a guarded topic even on a small low-risk plan" do
+    triage
+    ticket.project.update!(supporter_guarded_topics: "sorting")
+    ticket.update!(title: "Change the sorting of the list")
+
+    expect(described_class.call(workflow:, plan:)).to be(false)
+    expect(described_class.new(workflow:, plan:).reasons).to include("reserved_topic")
+  end
+
   it "keeps the ordinary round on a reserved topic" do
     triage
     ticket.update!(title: "Change the billing label")

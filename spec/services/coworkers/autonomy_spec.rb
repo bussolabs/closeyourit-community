@@ -16,8 +16,8 @@ RSpec.describe "Coworkers autonomy" do
   end
 
   describe "limits (CYRA-1027)" do
-    it "admits four runs per organization, two of them tasks, without blocking another organization" do
-      4.times { |n| Coworkers::Start.call(puck: other_puck, kind: n < 2 ? "task" : "chat", input: "Go") }
+    it "admits four runs per organization, one of them a task, without blocking another organization" do
+      4.times { |n| Coworkers::Start.call(puck: other_puck, kind: n < 1 ? "task" : "chat", input: "Go") }
       expect { Coworkers::Start.call(puck: puck, kind: "chat", input: "Go") }.to raise_error(Coworkers::Start::Busy)
 
       stranger = create(:account)
@@ -25,6 +25,22 @@ RSpec.describe "Coworkers autonomy" do
       create(:membership, account: stranger, organization: elsewhere, role: :owner)
       foreign = Coworkers::Puck.create!(organization: elsewhere, account: stranger, name: "Far", instructions: "x")
       expect(Coworkers::Start.call(puck: foreign, kind: "task", input: "Go")).to be_persisted
+    end
+
+    it "refuses a second task while one works, so it never waits in the queue (CYRA-1290)" do
+      Coworkers::Start.call(puck: puck, kind: "task", input: "First").update!(status: "running")
+      expect { Coworkers::Start.call(puck: other_puck, kind: "task", input: "Second") }.to raise_error(Coworkers::Start::Busy)
+      expect(I18n.t("member.coworkers.busy", locale: :it)).to include("corsia è occupata")
+    end
+
+    it "closes a run queued past the one queue timeout as queue full when new work starts (CYRA-1290)" do
+      waiting = Coworkers::Start.call(puck: puck, kind: "chat", input: "Waiting")
+      waiting.update_columns(created_at: 6.minutes.ago)
+      Coworkers::Start.call(puck: other_puck, kind: "chat", input: "Hi")
+      expect(waiting.reload.status).to eq("queued")
+      waiting.update_columns(created_at: 11.minutes.ago)
+      Coworkers::Start.call(puck: other_puck, kind: "chat", input: "Hi again")
+      expect(waiting.reload).to have_attributes(status: "interrupted", error_code: Coworkers::Limits::QUEUE_EXPIRED)
     end
 
     it "keeps a long task alive within its deadline and interrupts it after" do
@@ -35,6 +51,13 @@ RSpec.describe "Coworkers autonomy" do
       task.update!(started_at: 40.minutes.ago)
       Coworkers::Start.call(puck: other_puck, kind: "chat", input: "Hi")
       expect(task.reload.status).to eq("interrupted")
+    end
+
+    it "does not clean another organization's queue during admission" do
+      foreign = Coworkers::Puck.create!(organization: create(:organization), account: account, name: "Foreign", instructions: "x")
+      waiting = foreign.runs.create!(kind: "chat", input: "Waiting", created_at: 11.minutes.ago)
+      Coworkers::Start.call(puck: puck, kind: "chat", input: "Hello")
+      expect(waiting.reload.status).to eq("queued")
     end
 
     it "reserves tokens and refuses work over the monthly ceiling" do
@@ -98,12 +121,15 @@ RSpec.describe "Coworkers autonomy" do
 
     it "keeps the slot when the Puck is busy and runs it once it is free" do
       schedule.update_columns(next_run_at: 3.hours.ago)
-      busy = Coworkers::Start.call(puck: puck, kind: "task", input: "Already working")
+      busy = Coworkers::Start.call(puck: other_puck, kind: "task", input: "Already working")
+      slot = schedule.reload.next_run_at
       Coworkers::TickJob.perform_now
       expect(schedule.reload.next_run_at).to be < Time.current
       busy.update!(status: "completed")
       expect { Coworkers::TickJob.perform_now }.to change { puck.runs.where(schedule: schedule).count }.by(1)
       expect(schedule.reload.next_run_at).to be > Time.current
+      expect(puck.runs.where(schedule: schedule).sole.slot_at).to eq(slot)
+      expect { Coworkers::TickJob.perform_now }.not_to(change { puck.runs.where(schedule: schedule).count })
     end
 
     it "returns the existing run when the same slot is started twice" do

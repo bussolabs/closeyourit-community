@@ -2146,6 +2146,20 @@ it:
         origin_error: Errore di origine
         origin_performance: Operazione lenta collegata
       filter_agent_eligibility: Agenti
+      launch_draft:
+        start: "Avvia in bozza"
+        label: "Nota per lo smistamento"
+        hint: "La macchina aspetta la conferma. La nota accompagna il ticket solo al primo avvio. Non cambia istruzioni né permessi. Massimo 8.000 caratteri."
+        save: "Salva bozza"
+        confirm: "Conferma e avvia"
+        refresh: "Ricrea dal ticket"
+        replace: "Sostituire la bozza di %{code}?"
+        replace_body: "Le modifiche alla nota andranno perse. La nuova bozza userà il testo attuale del ticket e resterà in attesa di conferma."
+        saved: "Bozza salvata. La macchina aspetta la conferma."
+        confirmed: "Avvio confermato. La macchina prenderà il ticket dalla coda."
+        stale: "Il ticket o la bozza sono cambiati. Rileggi la nota. Se il ticket è cambiato, ricrea la bozza dal testo attuale."
+        unavailable: "Il ticket non è pronto per lo smistamento. Controlla lo stato e i permessi."
+        invalid: "Inserisci una nota da 1 a 8.000 caratteri."
       agent_eligibility:
         title: Agenti
         pending: Da valutare
@@ -2176,6 +2190,7 @@ it:
           run_closed: "Le macchine non lo prendono: la lavorazione è chiusa."
           stopped: "Le macchine non lo prendono: la lavorazione è ferma e aspetta una risposta tra le richieste."
           plan_awaiting_approval: "Le macchine non lo prendono: il piano aspetta di essere approvato."
+          launch_draft: "La bozza di avvio aspetta la conferma."
           step_running: "Un passo della lavorazione è in corso: il prossimo parte quando finisce."
           awaiting_answer: "Le macchine non lo prendono: lo smistamento aspetta la risposta a una domanda."
           question_link: "Vai alla domanda"
@@ -2582,6 +2597,13 @@ it:
           download: Scarica Markdown
           approved: approvato
           awaiting: in attesa di approvazione
+          supporter_approved: Approvato dal supporter
+          supporter_mark_seen: Segna come visto
+          supporter_seen_done: Piano segnato come visto.
+          reserved_tier:
+            guarded: "Elenco toccato: approvabile con prove in più"
+            person: "Elenco toccato: decide sempre una persona"
+            none: Nessun tema riservato
           written: "versione %{version}, scritto il %{date}"
           technical_analysis: Analisi tecnica
           summary: Sintesi
@@ -2816,11 +2838,13 @@ it:
         workflow_resumed_automatically: "Il ticket è cambiato e il supporter lo ha consentito di nuovo agli agenti: la lavorazione messa da parte riparte da capo, dallo smistamento, con tentativi nuovi"
         workflow_unblocked: "Una persona ha sbloccato la lavorazione ferma: riprende dalla fase in cui si era fermata"
         review_rework_recovered: "Il sistema ha rimandato alla macchina la correzione richiesta che era rimasta in attesa"
+        agent_launch_confirmed: "%{actor} ha confermato la nota per lo smistamento del ticket"
         agent_safety_stopped: "Lavorazione fermata per sicurezza: un agente ha provato ad aggirare i controlli o a toccare la produzione. Riparte solo se una persona la sblocca: il motivo è nella scheda Automazione."
         delivery_scope_stopped: "Il lavoro consegnato aspetta una persona: le modifiche toccano %{files}"
         delivery_scope_would_stop: "Controllo in prova: questa consegna si sarebbe fermata, perché le modifiche toccano %{files}"
         delivery_scope_outside_plan: "Il lavoro consegnato cambia %{count} file che il piano non nominava (%{files})"
         scope_files_unknown: "un elenco di file che non si è riusciti a leggere"
+        scope_guarded_without_tests: "un tema approvabile con prove in più, senza aggiungere test nuovi"
         delivery_scope_tests_removed: "Il lavoro consegnato toglie dei test: %{files}"
         scope_test_lines:
           one: "%{count} riga di test in meno"

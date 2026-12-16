@@ -117,19 +117,65 @@ RSpec.describe Agents::Supporters::JudgePlan do
     end
   end
 
-  it "raises the score on CI and secrets paths and approves with a warning" do
-    result = judge(touched_paths: [ ".kamal/secrets-common" ])
+  # CYRA-1221 — CI files are on the second list: approved, with a warning and the mark on the work.
+  it "raises the score on CI paths, approves with a warning and marks the work" do
+    result = judge(touched_paths: [ ".github/workflows/ci.yml" ])
 
     expect(result.value).to include(outcome: "approved", risk_score: 9)
-    expect(result.value[:reasons]).to include("risk_above_threshold")
-    expect(workflow.reload.approved_at).to be_present
+    expect(result.value[:reasons]).to include("risk_above_threshold", "guarded_topic")
+    expect(workflow.reload).to have_attributes(guarded_hold_hours: Agents::Workflows::ProductionHold::GUARDED_EXTRA_HOURS)
   end
 
-  # CYRA-1197 — the content decides: an additive migration the supporter checked is not a reason by itself.
-  it "lets the supporter approve a plan that touches database paths" do
-    result = judge(touched_paths: [ "db/migrate/20261104000000_add_rank.rb" ])
+  # CYRA-1221 — secrets are on the first list.
+  it "leaves a plan that touches the secrets to a person" do
+    result = judge(touched_paths: [ ".kamal/secrets-common" ])
 
-    expect(result.value).to include(outcome: "approved", risk_score: 7)
+    expect(result.value).to include(outcome: "escalated", risk_score: 10)
+    expect(result.value[:reasons]).to include("reserved_topic")
+    expect(workflow.reload).to have_attributes(approved_at: nil, guarded_hold_hours: nil)
+  end
+
+  # AC-2 — an additive migration is approved alone, marked: dedicated tests and a longer soak.
+  it "approves a plan that adds a column and marks the work" do
+    plan.update_columns(technical_analysis: "Add a new column rank to items, then sort the list by it.")
+
+    result = judge(digest: Agents::Supporters::NextPlan.digest(plan.reload),
+                   touched_paths: [ "db/migrate/20261104000000_add_rank.rb", "db/schema.rb" ])
+
+    expect(result.value).to include(outcome: "approved", risk_score: 7, reasons: [ "guarded_topic" ])
+    expect(workflow.reload).to have_attributes(guarded_hold_hours: 24, frozen_plan_id: plan.id)
+    expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence)
+      .to include("reserved_tier" => "guarded", "person_matches" => [])
+    expect(Ticketing::Event.find_by!(ticket:, action: "plan_supporter_approved").data)
+      .to include("reserved_tier" => "guarded")
+  end
+
+  # AC-4 — removing a column or deleting data cannot be undone: always a person.
+  it "leaves a plan that removes a column to a person" do
+    plan.update_columns(technical_analysis: "Togliere la colonna position dagli items e ordinare per nome.")
+
+    result = judge(digest: Agents::Supporters::NextPlan.digest(plan.reload),
+                   touched_paths: [ "db/migrate/20261104000000_remove_position.rb" ])
+
+    expect(result.value).to include(outcome: "escalated")
+    expect(result.value[:reasons]).to include("reserved_topic")
+    expect(workflow.reload).to have_attributes(approved_at: nil, guarded_hold_hours: nil)
+    expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence).to include("reserved_tier" => "person")
+  end
+
+  # R-1 — a database change that says neither what it adds nor what it removes counts as the first list.
+  it "leaves a plan with a database change it cannot read to a person" do
+    expect(judge(touched_paths: [ "db/migrate/20261104000000_items.rb" ]).value).to include(outcome: "escalated")
+  end
+
+  # AC-3 — the word alone does not stop a plan: what the plan does decides.
+  it "approves a plan that names a token without touching access" do
+    ticket.update!(title: "Show the design token name next to each colour")
+
+    result = judge
+
+    expect(result.value).to include(outcome: "approved", risk_score: 3, reasons: [])
+    expect(workflow.reload.guarded_hold_hours).to be_nil
   end
 
   # CYRA-1326 — what customers read is no longer a reserved topic, so a low-risk wording change needs no person.
@@ -167,7 +213,7 @@ RSpec.describe Agents::Supporters::JudgePlan do
     it "is reserved when the plan touches the secrets" do
       result = judge(touched_paths: [ "app/models/secrets/variable.rb" ])
 
-      expect(result.value).to include(outcome: "approved", risk_score: 10)
+      expect(result.value).to include(outcome: "escalated", risk_score: 10)
       expect(result.value[:reasons]).to include("reserved_topic")
       expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence["reserved_matches"])
         .to eq([ "app/models/secrets/variable.rb" ])
@@ -201,7 +247,7 @@ RSpec.describe Agents::Supporters::JudgePlan do
     it "is reserved when the supporter declares a change to money" do
       result = judge(reserved_changes: [ "money" ])
 
-      expect(result.value).to include(outcome: "approved", risk_score: 10)
+      expect(result.value).to include(outcome: "escalated", risk_score: 10)
       expect(result.value[:reasons]).to include("reserved_topic")
     end
 
@@ -226,21 +272,51 @@ RSpec.describe Agents::Supporters::JudgePlan do
     end
   end
 
-  it "warns when the reserved topic is in a file the plan touches" do
+  # AC-1 — money is always a person's: a confident supporter and a permissive project change nothing.
+  it "leaves a plan on the payments to a person, whatever the supporter and the project say" do
+    project.update!(triage_risk_floor: "off", strict_caps: "0", supporter_guarded_topics: "payment")
+    ticket.update!(title: "Retry a failed payment once")
+
+    result = nil
+    expect { result = judge(confidence: "high", risk_score: 1, reserved_changes: [ "money" ]) }.not_to have_enqueued_job(Agents::PlanWarningJob)
+
+    expect(result.value).to include(outcome: "escalated", risk_score: 10)
+    expect(result.value[:reasons]).to include("reserved_topic")
+    expect(workflow.reload).to have_attributes(approved_at: nil, frozen_plan_id: nil)
+  end
+
+  # AC-9 — a built-in topic written on the second list of the project stays on the first.
+  it "leaves a plan on the payments to a person when the project lists them on the second list" do
+    project.update!(supporter_guarded_topics: "pagamento")
+    ticket.update!(title: "Riprovare una volta il pagamento fallito")
+
+    expect(judge(touched_paths: [ "app/services/payments/retry.rb" ]).value).to include(outcome: "escalated")
+    expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence).to include("reserved_tier" => "person")
+  end
+
+  it "leaves to a person a plan whose files hit a path the project reserved" do
     project.update!(supporter_reserved_topics: "app/models/billing/")
 
     result = judge(touched_paths: [ "app/models/billing/invoice.rb" ])
 
-    expect(result.value).to include(outcome: "approved", risk_score: 10)
+    expect(result.value).to include(outcome: "escalated", risk_score: 10)
     expect(result.value[:reasons]).to include("reserved_topic")
   end
 
-  it "warns when the text hits a topic the project reserved" do
+  it "leaves to a person a plan whose text hits a topic the project reserved" do
     project.update!(supporter_reserved_topics: "sorting")
     ticket.update!(title: "Change the sorting of the list")
 
     expect(judge.value[:reasons]).to include("reserved_topic")
-    expect(workflow.reload.approved_at).to be_present
+    expect(workflow.reload.approved_at).to be_nil
+  end
+
+  it "approves with the mark a plan whose text hits a topic the project put on the second list" do
+    project.update!(supporter_guarded_topics: "sorting")
+    ticket.update!(title: "Change the sorting of the list")
+
+    expect(judge.value).to include(outcome: "approved", reasons: [ "guarded_topic" ])
+    expect(workflow.reload.guarded_hold_hours).to eq(24)
   end
 
   # CYRA-1333 — a built-in word in the text is a mention whatever the confidence: it is no longer cleared.

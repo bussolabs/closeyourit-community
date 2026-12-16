@@ -12,17 +12,20 @@ module Agents
       SENSITIVE_PATH = 9
       # CYRA-1333 — the encrypted credentials: sensitive here, and a reserved topic too (ReservedTopics::BUILT_IN_PATHS).
       SECRET_PATHS = [ %r{\Aconfig/credentials} ].freeze
-      # CI, secrets and access code: a plan that touches them goes to a person.
-      SENSITIVE_PATHS = [
-        %r{\A\.github/}, %r{\A\.gitlab-ci}, %r{\A\.kamal/}, %r{(\A|/)auth(/|_|\.|\z)}, *SECRET_PATHS
+      # CYRA-1221 — access code and secrets: always a person (ReservedTopics, first list).
+      ACCESS_PATHS = [
+        %r{(\A|/)auth(/|_|\.|\z)}, %r{\Aconfig/credentials}, %r{\Aconfig/master\.key\z}, %r{\A\.kamal/secrets}
       ].freeze
+      # CI and release pipeline files: the supporter may approve them, with dedicated tests and a longer soak.
+      CI_PATHS = [ %r{\A\.github/}, %r{\A\.gitlab-ci}, %r{\A\.kamal/} ].freeze
+      SENSITIVE_PATHS = (ACCESS_PATHS + CI_PATHS).freeze
       # CYRA-1197 — database, deploy and release files are never trivial, but what decides is the content the
       # supporter checked (an added column, a version bump), so the floor stays inside its range.
       ROUTINE_SENSITIVE_PATH = 7
-      ROUTINE_SENSITIVE_PATHS = [
-        %r{\Adb/}, %r{(\A|/)migrations?/}, %r{\Aconfig/deploy}, %r{(\A|/)deploy/}, %r{(\A|/)Dockerfile},
-        %r{\Ascripts/release}
-      ].freeze
+      # CYRA-1221 — both on the second list: a data change that only adds, and the release files.
+      DATA_PATHS = [ %r{\Adb/}, %r{(\A|/)migrations?/} ].freeze
+      RELEASE_PATHS = [ %r{\Aconfig/deploy}, %r{(\A|/)deploy/}, %r{(\A|/)Dockerfile}i, %r{\Ascripts/release} ].freeze
+      ROUTINE_SENSITIVE_PATHS = (DATA_PATHS + RELEASE_PATHS).freeze
 
       module_function
 

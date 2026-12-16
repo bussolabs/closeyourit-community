@@ -31,6 +31,20 @@ RSpec.describe "Cli::V1::Tickets::Events", type: :request do
     expect(response).to have_http_status(:unauthorized)
   end
 
+  it "returns a stable cause for a set-aside without the agent's text" do
+    target = create(:ticket, project:, organization:, with_agent_workflow: true)
+    workflow = target.agent_workflow
+    workflow.update!(budget_restart_engine: "codex", blocked_phase: "autopilot", blocked_at: Time.current,
+                     blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: autopilot machine faults 3 times")
+    Agents::Workflows::ExhaustedBudget.call(workflow:)
+
+    get events_path(target), headers: headers
+
+    expect(response).to have_http_status(:ok)
+    event = response.parsed_body.fetch("data").find { |item| item["action"] == "workflow_set_aside" }
+    expect(event.fetch("data")).to eq("phase" => "autopilot", "cause" => "machine_faults")
+  end
+
   it "returns the events newest first, with actor and the full before/after" do
     long_text = "Old description. #{"x" * 5_000}"
     older = create(:ticket_event, ticket:, created_at: 2.hours.ago)

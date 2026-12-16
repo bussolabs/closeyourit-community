@@ -1,0 +1,31 @@
+<%# locals: (ticket:) %>
+<% draft = ticket.agent_workflow.launch_draft %>
+<div id="launch-draft" class="border-t border-stone-200 dark:border-zinc-800 p-4">
+  <% if draft %>
+    <%= form_with url: member_ticket_launch_draft_path(ticket), method: :patch, class: "space-y-2" do %>
+      <%= hidden_field_tag :revision, draft.fetch("revision") %>
+      <%= label_tag :prompt, class: "text-sm font-medium text-zinc-900 dark:text-zinc-100" do %>
+        <%= t("member.tickets.launch_draft.label") %> <span class="text-red-600 dark:text-red-400" aria-hidden="true">*</span>
+      <% end %>
+      <p id="draft-hint" class="text-xs text-gray-600 dark:text-zinc-400"><%= t("member.tickets.launch_draft.hint") %></p>
+      <%= text_area_tag :prompt, draft.fetch("text"), required: true, rows: 7, maxlength: Agents::Workflows::LaunchDraft::LIMIT,
+            aria: { describedby: "draft-hint" }, autocomplete: "off", data: { test: "launch-draft-note" },
+            class: "w-full rounded-md border border-stone-300 bg-white p-2 text-sm text-zinc-900 focus-visible:ring-2 focus-visible:ring-indigo-500 dark:focus-visible:ring-indigo-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100" %>
+      <div class="flex flex-wrap gap-2">
+        <% %w[save confirm].each do |mode| %>
+          <%= render Ui::ButtonComponent.new(label: t("member.tickets.launch_draft.#{mode}"), type: "submit", name: "mode", value: mode,
+                variant: mode == "confirm" ? :primary : :secondary, size: :sm, test_id: "launch-draft-#{mode}") %>
+        <% end %>
+      </div>
+    <% end %>
+    <%= render Ui::ConfirmDialogComponent.new(title: t("member.tickets.launch_draft.replace", code: ticket.code),
+          url: member_ticket_launch_draft_path(ticket), method: :patch, params: { mode: "refresh", revision: draft.fetch("revision") },
+          confirm_label: t("member.tickets.launch_draft.refresh"), test_id: "launch-draft-replace") do |dialog| %>
+      <% dialog.with_body { t("member.tickets.launch_draft.replace_body") } %>
+      <%= dialog.button_trigger(label: t("member.tickets.launch_draft.refresh"), variant: :ghost, test_id: "launch-draft-refresh") %>
+    <% end %>
+  <% else %>
+    <%= render Ui::ButtonComponent.new(label: t("member.tickets.launch_draft.start"), href: member_ticket_launch_draft_path(ticket),
+          method: :post, variant: :secondary, size: :sm, test_id: "launch-draft-start") %>
+  <% end %>
+</div>

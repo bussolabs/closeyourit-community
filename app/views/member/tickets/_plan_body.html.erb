@@ -1,5 +1,6 @@
 <%# locals: plan %>
 <% document = plan.document %>
+<%= render "member/tickets/plan_supporter_review", plan: plan %>
 <div class="px-4 py-3.5">
   <div class="flex items-baseline justify-between gap-3 mb-1.5">
     <p class="font-mono uppercase text-[9.5px] tracking-[1.2px] text-indigo-600 dark:text-indigo-400"><%= t("member.tickets.automation.plan.summary") %></p>

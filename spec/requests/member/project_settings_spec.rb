@@ -708,5 +708,17 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       expect(response).to redirect_to(member_project_settings_path(project, section: "supporter"))
       expect(project.reload.supporter_reserved_topic_list).to eq(%w[paypal app/services/billing/])
     end
+
+    # CYRA-1221 — the second list sits next to the first and saves with it.
+    it "saves the project's topics with extra proof next to the reserved ones" do
+      get member_project_settings_path(project, section: "supporter")
+      expect(response.body).to include('data-test="project-supporter-guarded-topics"')
+
+      patch member_project_settings_path(project),
+            params: { section: "supporter", supporter_reserved_topics: "paypal", supporter_guarded_topics: " Analytics \napp/services/exports/" }
+
+      expect(project.reload).to have_attributes(supporter_reserved_topic_list: %w[paypal],
+                                                supporter_guarded_topic_list: %w[analytics app/services/exports/])
+    end
   end
 end

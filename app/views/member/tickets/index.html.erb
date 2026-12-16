@@ -48,6 +48,10 @@
         <%= render Ui::StatLabelComponent.new(label: t("stats.in_progress"), value: @board_in_progress, value_color: :indigo, test_id: "board-stat-in-progress", title: in_progress_chip_title(@in_progress_labels)) %>
       <% end %>
       <% h.with_actions do %>
+        <%# CYRA-1149 — the open tickets that look forgotten, to close or move in bulk. %>
+        <%= render Ui::ButtonComponent.new(label: t("member.tickets.tidy.title"),
+              href: tidy_member_tickets_path, variant: :secondary_muted, size: :sm,
+              icon: "list-checks", test_id: "tickets-tidy-link") %>
         <%= render Ui::ButtonComponent.new(label: t("member.tickets.ask.title"),
               href: ask_member_tickets_path, variant: :secondary_muted, size: :sm,
               icon: "wand-sparkles", test_id: "tickets-ask") %>

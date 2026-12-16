@@ -44,7 +44,7 @@ module Coworkers
       puck.update_columns(watch_next_at: at + 1.minute)
     end
 
-    # A run ends in several places, one a bulk update without callbacks, so the next check settles it (CYRA-1289).
+    # The next check settles pending signals after a run ends (CYRA-1289).
     # Completed or stopped by a person: its signals are reported. Failed, interrupted or past its deadline: they
     # come back with one more attempt, and the third gives them up unreported. Still working: false, wait a minute.
     def self.settle(puck, at)
@@ -52,7 +52,7 @@ module Coworkers
       return true if pending.blank?
 
       run = puck.runs.find_by(id: pending["run_id"])
-      return false if run&.active? && !Limits.stale(Run.where(id: run.id)).exists?
+      return false if run&.active? && !Limits.queue_expired?(run) && !Limits.runtime_expired?(run, leases: false)
 
       state = puck.watch_state.except("pending")
       reported = state.fetch("reported", {})

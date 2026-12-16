@@ -98,6 +98,16 @@ RSpec.describe "Puck channels: Telegram, Slack and the apps", type: :request do
       expect(Coworkers::Slack).to have_received(:post).with(channel: "C1", thread_ts: "2.1", text: a_string_including("All good"))
     end
 
+    it "answers a question that waited too long in the queue that the queue was full (CYRA-1290)" do
+      allow(Coworkers).to receive(:remote?).and_return(true)
+      puck.runs.create!(kind: "chat", input: "check SHOP", account: account, channel: "slack",
+                        channel_ref: { "channel" => "C1", "thread_ts" => "2.1" }, created_at: 11.minutes.ago)
+      Coworkers::ReapJob.perform_now
+      expected = I18n.t("member.coworkers.queue_expired", locale: account.effective_locale)
+      expect(Coworkers::Slack).to have_received(:post).with(channel: "C1", thread_ts: "2.1", text: "Triage: #{expected}")
+      expect(expected).not_to include(I18n.t("member.coworkers.status.interrupted", locale: account.effective_locale))
+    end
+
     it "links only from a private message and never twice with the same code" do
       code = Coworkers::Slack.link_code(account: account, organization: organization)
       allow(Rails.cache).to receive(:write).and_call_original

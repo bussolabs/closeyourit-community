@@ -309,6 +309,8 @@ module Agents
         }
         case selection[:execution_phase]
         when "triage"
+          # ClaimNext returns the pre-claim snapshot. A retry must not inherit its launch note.
+          attributes[:launch_draft] = nil if workflow.launch_draft
           attributes.merge!(triage_started_at: Time.current, triage_by_host: host, triage_by_service_account: service_account)
         when "planner"
           attributes.merge!(planned_by_host: host, planned_by_service_account: service_account)

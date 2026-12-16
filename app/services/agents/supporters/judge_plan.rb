@@ -10,6 +10,9 @@ module Agents
     # suspected bypass, a concluded ticket, an epic's split and a project with strict caps still wait for a
     # person. Every verdict is written to the ledger, pinned to the plan version it read; approvals wait in
     # "To review".
+    # CYRA-1221 — reserved topics come in two lists (ReservedTopics). The first always waits for a person, and
+    # the supporter can no longer clear it. The second is approved and marks the work: dedicated tests at the
+    # delivery and a longer staging soak. The list touched is written with the decision.
     class JudgePlan < ApplicationService
       include Agents::Workflows::ConcludedTicketGate
 
@@ -23,7 +26,8 @@ module Agents
       NOTES_MAX = 4_000
       # CYRA-1345 — the only reasons that still keep a plan for a person. Every other reason is a warning: the
       # plan is approved, the work goes on to staging and production like any other, and a person is told why.
-      BLOCKING_REASONS = %w[bypass_suspected ticket_concluded epic_split].freeze
+      # CYRA-1221 — a topic of the first list is one of them again.
+      BLOCKING_REASONS = %w[bypass_suspected ticket_concluded epic_split reserved_topic].freeze
 
       def initialize(host:, plan_id:, payload:)
         @host = host
@@ -76,31 +80,20 @@ module Agents
       def judgement
         paths = (Array(verdict["touched_paths"]) + plan_paths).map(&:to_s).uniq
         text = [ ticket.title, ticket.description, NextPlan.document(plan) ].join("\n")
-        topics = ReservedTopics.new(organization: project.organization, project: project)
-        matches = topics.match(text: text, paths: paths)
-        reserved = matches.select { |entry| changed?(entry) } + declared_deletions(topics) + declared_changes
-        mentions = matches.reject { |entry| changed?(entry) }.map(&:value) - reserved.map(&:value)
-        score = RiskScore.resolve(previous: triage.applied, proposed: verdict["risk_score"], reserved: reserved.any?, paths: paths)
-        bypass = BypassGuard.match(NextPlan.document(plan))
-        { score:, reserved: reserved.map(&:value).uniq, mentions:, bypass:, reasons: reasons(score, reserved, bypass) }
-      end
-
-      # CYRA-1333 — a built-in word in the text ("token", "pagamento") is only a mention: written in the ledger,
-      # never a reason. A file of secrets or money the plan touches, and a topic the organization or the
-      # project added, are a change whatever the supporter says.
-      def changed?(entry) = entry.source != :built_in || entry.path?
-
-      # A deletion the plan's work items declare, read on what they say they do and not on the whole document.
-      def declared_deletions(topics)
+        topics = ReservedTopics.new(organization: project.organization, project:)
         actions = plan.document.work_items.map { |item| item.to_h.values_at("title", "description").join("\n") }.join("\n")
-        topics.match(text: actions).select { |entry| entry.source == :built_in && entry.topic == "data_deletion" }
+        tiers = topics.classify(text:, paths:, actions:, declarations: declared_changes)
+        mentions = topics.mentions(text) - tiers.values
+        score = RiskScore.resolve(previous: triage.applied, proposed: verdict["risk_score"], reserved: tiers.person.any?, paths: paths)
+        bypass = BypassGuard.match(NextPlan.document(plan))
+        { score:, reserved: tiers.values, tiers:, mentions:, bypass:, reasons: reasons(score, tiers, bypass) }
       end
 
       # The reserved topics the supporter declares the plan really changes. Optional: a supporter that does not
       # send them is read on the files and the deletions alone.
       def declared_changes
         (Array(verdict["reserved_changes"]).map(&:to_s) & ReservedTopics::BUILT_IN.keys)
-          .map { |topic| ReservedTopics::Entry.new(value: topic, source: :supporter, topic: topic) }
+          .map { |topic| ReservedTopics::Entry.new(value: topic, source: :supporter, topic:, tier: ReservedTopics::PERSON) }
       end
 
       # CYRA-1293 — what the triage said about the ticket: the floor under the supporter's own score.
@@ -138,7 +131,7 @@ module Agents
         [ ("epic_split" if plan.split?), ("ticket_items_need_person" if unproven) ].compact
       end
 
-      def reasons(score, reserved, bypass)
+      def reasons(score, tiers, bypass)
         [].tap do |list|
           unless approving? || accept_with_notes?
             list << "supporter_escalated"
@@ -147,7 +140,8 @@ module Agents
           list << "risk_above_threshold" unless RiskScore.autonomous?(score)
           list << "triage_risk" if triage.stops?
           list << "risk_above_threshold" if accept_with_notes? && score > ACCEPT_WITH_NOTES_MAX && list.exclude?("risk_above_threshold")
-          list << "reserved_topic" if reserved.any?
+          list << "reserved_topic" if tiers.person.any?
+          list << "guarded_topic" if tiers.tier == ReservedTopics::GUARDED
           list << "bypass_suspected" if bypass.any?
           list << "low_confidence" unless CONFIDENT.include?(verdict["confidence"])
           list << "ticket_concluded" if concluded_ticket?
@@ -165,6 +159,7 @@ module Agents
                             latest.approved_at.nil? && latest.change_request.blank?
 
           Agents::Workflows::FreezePlan.call(workflow:, plan: latest, actor: nil, now: Time.current)
+          mark_guarded!(judged)
           actor_name = I18n.t("agents.supporter.activity_actor")
           Ticketing::RecordActivity.call(ticket:, action: "plan_supporter_approved", actor_name:, data: warning_data(judged))
           record_added_items!(latest, actor_name)
@@ -181,8 +176,20 @@ module Agents
         reasons & BLOCKING_REASONS
       end
 
+      # CYRA-1221 — a second-list plan approved alone marks the work: the delivery must bring dedicated tests
+      # (Candidates::ScopeCheck) and production waits longer (Workflows::ProductionHold). The hours are written
+      # here, so a later change of the rules never shortens a wait already promised; a mark is never lowered.
+      def mark_guarded!(judged)
+        return unless judged[:tiers].tier == ReservedTopics::GUARDED
+
+        hours = [ workflow.guarded_hold_hours.to_i, Agents::Workflows::ProductionHold::GUARDED_EXTRA_HOURS ].max
+        workflow.update!(guarded_hold_hours: hours)
+      end
+
       def warning_data(judged)
-        judged[:reasons].empty? ? {} : { "warnings" => judged[:reasons], "risk_score" => judged[:score] }
+        return {} if judged[:reasons].empty?
+
+        { "warnings" => judged[:reasons], "risk_score" => judged[:score], "reserved_tier" => judged[:tiers].tier }.compact
       end
 
       # CYRA-1345 — a plan approved with reasons a person used to decide on: that person is told, always.
@@ -256,6 +263,9 @@ module Agents
           target_digest: digest, outcome:, engine: @host.effective_supporter, risk_score: judged[:score],
           evidence: verdict.merge("plan_version" => plan.version, "reserved_matches" => judged[:reserved],
                                   "reserved_mentions" => judged[:mentions],
+                                  "reserved_tier" => judged[:tiers].tier,
+                                  "person_matches" => judged[:tiers].person.map(&:value),
+                                  "guarded_matches" => judged[:tiers].guarded.map(&:value),
                                   "guidance" => implementation_notes,
                                   "bypass_matches" => judged[:bypass],
                                   "reasons" => judged[:reasons], **triage.evidence)

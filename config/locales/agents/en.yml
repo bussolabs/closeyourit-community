@@ -44,6 +44,9 @@ en:
       plan_warning:
         title: "%{code}: plan approved with a warning (risk %{risk} out of 10)"
         body: "%{title} — the work goes on by itself. Why you are told: %{reasons}."
+        tier:
+          guarded: "List touched: approvable with extra proof."
+          person: "List touched: a person always decides."
     # CYRA-675 — fixed-length service line, same reason as the clarification one: a comment has a
     # character cap and the agent summary does not. The full summary is in the Automation panel.
     closer_staging:
@@ -93,7 +96,8 @@ en:
         revisions_exhausted: "the corrections ran out and the plan is still not right"
         risk_above_threshold: "the risk is above what an agent may decide alone"
         triage_risk: "the first assessment of the ticket rated it high risk"
-        reserved_topic: "it touches a reserved topic (money, secrets, deleting data, access or release files)"
+        reserved_topic: "it touches a topic a person always decides (reserved topics include money, personal data, deleting data, access or secrets)"
+        guarded_topic: "it touches a topic approvable with extra proof (a data change that only adds, release or CI files): the work needs new tests and waits longer on staging"
         bypass_suspected: "it looks like it skips a check of the system"
         low_confidence: "it was not sure enough of its own judgement"
         ticket_concluded: "the ticket is already closed"

@@ -88,7 +88,7 @@ module Agents
 
       def reserved?
         text = [ ticket.title, ticket.description, document_text ].join("\n")
-        Agents::Supporters::ReservedTopics.new(organization: project.organization, project:).match(text:, paths:).any?
+        Agents::Supporters::ReservedTopics.new(organization: project.organization, project:).classify(text:, paths:).tier.present?
       end
 
       # The same freeze the supporter applies, re-read under lock: a plan decided meanwhile is left alone.

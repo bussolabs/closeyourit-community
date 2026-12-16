@@ -98,6 +98,7 @@ module Agents
           # CYRA-1304 — a project with a staging environment and no test account hands out nothing.
           [ :test_account, ->(scope) { Projects::TestAccess::Requirement.missing?(@project) ? scope.none : scope } ],
           [ :no_run, ->(scope) { scope.where.not(agents_workflows: { id: nil }) } ],
+          [ :launch_draft, ->(scope) { scope.where("agents_workflows.launch_draft IS NULL OR agents_workflows.launch_draft->>'state' = 'confirmed'") } ],
           [ :machine_working, ->(scope) { scope.where("agents_leases.id IS NULL OR agents_leases.expires_at <= ?", @now) } ],
           [ :deferred, ->(scope) { scope.where.not(deferrals.arel.exists) } ],
           [ :no_ready_phase, ->(scope) { scope.where("(#{ready_phase_sql}) IS NOT NULL") } ],
@@ -227,7 +228,8 @@ module Agents
       end
 
       # Production waits for a staging soak with no new errors, outside the CASE like the slot above:
-      # the phase is ready, the hold keeps it. The wait is this project's, read once (CYRA-871, CYRA-1000).
+      # the phase is ready, the hold keeps it. The wait is this project's, read once (CYRA-871, CYRA-1000), plus
+      # the extra hours each run's approval wrote on its own row (CYRA-1221): the claim reads the same sum.
       def production_hold_released_sql
         window = Agents::Workflows::ProductionHold.window(@project)
         <<~SQL.squish

@@ -73,6 +73,7 @@ it:
           workflow_resumed_automatically: Lavorazione ripartita da sola dopo la riammissione
           workflow_unblocked: Lavorazione sbloccata da una persona
           review_rework_recovered: Correzione richiesta riavviata dal sistema
+          agent_launch_confirmed: "Avvio confermato"
           agent_safety_stopped: Lavorazione fermata per sicurezza
           delivery_scope_stopped: Consegna fermata dal controllo sui file
           delivery_scope_would_stop: Controllo sui file in prova

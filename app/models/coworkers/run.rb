@@ -36,6 +36,10 @@ module Coworkers
 
     def active? = status.in?(%w[queued running])
     def requester = account || puck.account
+    # A run that never started because the queue stayed full (CYRA-1290): its status is still "interrupted".
+    def queue_expired? = error_code == Coworkers::Limits::QUEUE_EXPIRED
+    def status_label_key = queue_expired? ? "member.coworkers.status.queue_expired" : "member.coworkers.status.#{status}"
+    def error_key = queue_expired? ? "member.coworkers.queue_expired" : "member.coworkers.run_failed"
 
     # Other people's words reach the model: from this run's Slack thread, or from an older run whose saved
     # request still has its thread pasted in, here or in the history the model reads. A task approved from
@@ -48,7 +52,7 @@ module Coworkers
 
     # Stopping a run stops the work it handed to other Puckies too (CYRA-1024).
     def request_stop!
-      update!(stop_requested: true) if active?
+      with_lock { update!(stop_requested: true) if active? }
       child_runs.each(&:request_stop!)
     end
 

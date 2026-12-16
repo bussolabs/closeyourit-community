@@ -1,0 +1,28 @@
+<%# locals: group, milestone_options — select all, then the three changes on the ticked rows. Every
+    button asks first and says the change can be undone (CYRA-1149). %>
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 border-b border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-800"
+     data-test="tidy-bar-<%= group.key %>">
+  <label class="inline-flex items-center gap-1.5 text-[12px] text-gray-600 dark:text-zinc-400">
+    <input type="checkbox" class="accent-indigo-600" data-ui--bulk-select-target="all"
+           data-action="change->ui--bulk-select#toggleAll" data-test="tidy-select-all-<%= group.key %>">
+    <%= t("member.tickets.tidy.bar.select_all") %>
+  </label>
+  <span class="ml-auto flex flex-wrap items-center gap-1.5" data-ui--bulk-select-target="bar" hidden>
+    <span class="font-mono text-[11px] text-gray-600 dark:text-zinc-400 whitespace-nowrap">
+      <span data-ui--bulk-select-target="count">0</span> <%= t("member.tickets.tidy.bar.selected") %>
+    </span>
+    <%= render Ui::ButtonComponent.new(label: t("member.tickets.tidy.bar.close"), type: "submit", name: "kind", value: "close",
+          variant: :success, size: :sm, icon: "circle-check", confirm: t("member.tickets.tidy.bar.confirm_close"),
+          test_id: "tidy-close-#{group.key}") %>
+    <%= render Ui::ButtonComponent.new(label: t("member.tickets.tidy.bar.set_aside"), type: "submit", name: "kind", value: "set_aside",
+          variant: :secondary, size: :sm, icon: "archive", confirm: t("member.tickets.tidy.bar.confirm_set_aside"),
+          test_id: "tidy-set-aside-#{group.key}") %>
+    <%= render Ui::SelectComponent.new(name: "milestone_id", options: milestone_options, grouped: true, size: :sm,
+          include_blank: true, placeholder: t("member.tickets.tidy.bar.no_milestone"),
+          aria_label: t("member.tickets.tidy.bar.milestone"), id: "tidy-milestone-#{group.key}",
+          wrapper_class: "w-48", test_id: "tidy-milestone-#{group.key}") %>
+    <%= render Ui::ButtonComponent.new(label: t("member.tickets.tidy.bar.move"), type: "submit", name: "kind", value: "move",
+          variant: :secondary, size: :sm, icon: "arrow-right", confirm: t("member.tickets.tidy.bar.confirm_move"),
+          test_id: "tidy-move-#{group.key}") %>
+  </span>
+</div>

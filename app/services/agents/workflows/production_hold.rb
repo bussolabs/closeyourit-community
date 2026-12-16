@@ -11,9 +11,13 @@ module Agents
     # read at check time and never stored, so a change applies at once to releases already waiting.
     #
     # Like ProductionLock, the predicate is SQL for the queue and Ruby for the claim, over one relation.
+    #
+    # CYRA-1221 — a run the supporter approved on a second-list topic carries `guarded_hold_hours`, written at the
+    # approval: those hours add to the project's wait, also when the project's wait is 0.
     class ProductionHold
       DEFAULT_HOURS = 2
       HOURS_RANGE = 0..72
+      GUARDED_EXTRA_HOURS = 24
       STAGING = "staging"
       PRODUCTION = "production"
       # CYRA-1424 — the reason while the trial release of a project with a staging channel is awaited.
@@ -38,6 +42,9 @@ module Agents
       def self.soak_start(workflow, gated:)
         gated ? workflow.closer_staging_deployed_at : workflow.closer_staging_verified_at
       end
+
+      # The wait of one run: the project's window plus the hours its approval added (CYRA-1221).
+      def self.run_window(workflow, window) = window + workflow.guarded_hold_hours.to_i.hours
 
       # True when the hold is released, for the outer agents_workflows + ticketing_tickets row.
       # `window` is the project's: the queue runs on one project at a time.
@@ -66,15 +73,24 @@ module Agents
           ""
         end
         watched = production_watch ? " AND NOT #{production_errors_sql}" : ""
-        "#{verified} AND NOT #{staging_errors_sql}#{approved}#{watched}"
+        "#{verified} AND #{guarded_released_sql(now:, window:, start:)} AND NOT #{staging_errors_sql}#{approved}#{watched}"
       end
+
+      # CYRA-1221 — the extra hours of a marked run, on the row itself: the twin of #run_window.
+      def self.guarded_released_sql(now:, window:, start:)
+        ActiveRecord::Base.sanitize_sql_array([
+          "(agents_workflows.guarded_hold_hours IS NULL OR #{start} + " \
+          "agents_workflows.guarded_hold_hours * INTERVAL '1 hour' <= ?)", now - window
+        ])
+      end
+      private_class_method :guarded_released_sql
 
       # CYRA-1427 — with a staging channel the history of the trial releases must have been rebuilt in full after
       # the wait ended: a start that no check confirmed since (a check that did not run, GitHub unreadable) never
       # opens production.
       def self.history_checked_sql(window)
         "agents_workflows.closer_staging_last_error_code IS NULL AND agents_workflows.staging_history_checked_at >= " \
-          "agents_workflows.closer_staging_deployed_at + make_interval(secs => #{window.to_i})"
+          "agents_workflows.closer_staging_deployed_at + make_interval(secs => #{window.to_i}, hours => COALESCE(agents_workflows.guarded_hold_hours, 0))"
       end
 
       # The Ruby side of history_checked_sql, for the claim.
@@ -104,8 +120,8 @@ module Agents
         started_at = soak_start(workflow, gated:)
         return { reason: STAGING_DEPLOY } if started_at.nil?
 
-        wait = window(workflow.ticket.project)
-        return { reason: "staging_soak", until: started_at + wait } if soaking?(started_at, now:, window: wait)
+        wait = run_window(workflow, window(workflow.ticket.project))
+        return { reason: "staging_soak", until: started_at + wait, **guarded_mark(workflow) } if soaking?(started_at, now:, window: wait)
         # CYRA-1427 — the wait is over, but no full check of staging confirmed it yet: the next one decides.
         return { reason: STAGING_DEPLOY } if gated && !history_checked?(workflow, started_at + wait)
 
@@ -125,6 +141,9 @@ module Agents
         live_release_errors(project: project.id).order(:first_seen_at).pick(:id)
       end
       private_class_method :live_release_error_id
+
+      # A marked run says so with its soak, so whoever reads the wait knows why it is longer (CYRA-1221).
+      def self.guarded_mark(workflow) = workflow.guarded_hold_hours.present? ? { guarded: true } : {}
 
       # With 0 hours there is no wait and no time to show: only the error check remains.
       def self.soaking?(verified_at, now:, window:)

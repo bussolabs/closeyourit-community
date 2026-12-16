@@ -1,0 +1,16 @@
+<% content_for :title, t("member.tickets.tidy.title") %>
+<%# CYRA-1149 — «Da riordinare»: one panel per group, the reason written on every row. Nothing closes
+    on its own: the page proposes, a person ticks and decides. %>
+<div class="p-7 space-y-6" data-test="tickets-tidy">
+  <%= render "member/tickets/tidy/header", report: @report %>
+  <%= render "member/tickets/tidy/undo_panel", actions: @undoable if @undoable.any? %>
+
+  <% if @report.empty? %>
+    <%= render Ui::EmptyStateComponent.new(title: t("member.tickets.tidy.empty.title"), body: t("member.tickets.tidy.empty.body"),
+          icon: "list-checks", framed: true, test_id: "tickets-tidy-empty") %>
+  <% else %>
+    <% @report.groups.each do |group| %>
+      <%= render "member/tickets/tidy/group", group:, can_act: @can_act, milestone_options: @milestone_options %>
+    <% end %>
+  <% end %>
+</div>

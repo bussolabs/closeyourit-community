@@ -1,0 +1,21 @@
+<%# locals: group, can_act — probable duplicates shown as pairs. Each side can be closed and linked to
+    its twin; the other stays open. The decision is always the reader's (CYRA-1149). %>
+<ul class="divide-y divide-stone-200 dark:divide-zinc-800">
+  <% group.entries.each do |pair| %>
+    <li class="px-4 py-2.5 space-y-2" data-test="tidy-pair-<%= pair.ticket.id %>">
+      <p class="text-[12px] text-gray-500 dark:text-zinc-400" data-test="tidy-reason"><%= pair.reason %></p>
+      <% [ [ pair.ticket, pair.twin ], [ pair.twin, pair.ticket ] ].each do |ticket, twin| %>
+        <div class="flex flex-wrap items-center gap-3">
+          <%= render "member/tickets/tidy/ticket_line", ticket:, reason: nil %>
+          <% if can_act %>
+            <%= render Ui::ButtonComponent.new(label: t("member.tickets.tidy.pairs.close", twin: twin.code),
+                  href: tidy_duplicates_member_tickets_path(ticket_id: ticket.id, twin_id: twin.id), method: :post,
+                  variant: :secondary, size: :sm, icon: "link",
+                  confirm: t("member.tickets.tidy.pairs.confirm", ticket: ticket.code, twin: twin.code),
+                  test_id: "tidy-close-duplicate-#{ticket.id}") %>
+          <% end %>
+        </div>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

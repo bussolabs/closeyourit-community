@@ -2086,6 +2086,20 @@ en:
         origin_error: Origin error
         origin_performance: Linked slow operation
       filter_agent_eligibility: AI agents
+      launch_draft:
+        start: "Start in draft"
+        label: "Triage note"
+        hint: "The machine waits for confirmation. This note accompanies the ticket on its first run only. It cannot change instructions or permissions. Limit 8,000 characters."
+        save: "Save draft"
+        confirm: "Confirm and start"
+        refresh: "Rebuild from ticket"
+        replace: "Replace the draft for %{code}?"
+        replace_body: "This discards the edited note. The new draft will use the current ticket text and wait for confirmation."
+        saved: "Draft saved. The machine is waiting for confirmation."
+        confirmed: "Launch confirmed. The machine will take the ticket from the queue."
+        stale: "The ticket or draft changed. Review the note again. If the ticket changed, rebuild the draft from its current text."
+        unavailable: "The ticket is not ready for triage. Check its status and permissions."
+        invalid: "Enter a note between 1 and 8,000 characters."
       agent_eligibility:
         title: AI agents
         pending: To assess
@@ -2116,6 +2130,7 @@ en:
           run_closed: "Machines do not take it: the run is closed."
           stopped: "Machines do not take it: the run is stopped and waits for an answer among the requests."
           plan_awaiting_approval: "Machines do not take it: the plan waits to be approved."
+          launch_draft: "The launch draft is waiting for confirmation."
           step_running: "A step of the run is under way: the next one starts when it ends."
           awaiting_answer: "Machines do not take it: triage waits for the answer to a question."
           question_link: "Go to the question"
@@ -2507,6 +2522,13 @@ en:
           download: Download Markdown
           approved: approved
           awaiting: awaiting approval
+          supporter_approved: Approved by the supporter
+          supporter_mark_seen: Mark as seen
+          supporter_seen_done: Plan marked as seen.
+          reserved_tier:
+            guarded: "List touched: approvable with extra proof"
+            person: "List touched: a person always decides"
+            none: No reserved topic
           written: "version %{version}, written on %{date}"
           technical_analysis: Technical analysis
           summary: Summary
@@ -2735,11 +2757,13 @@ en:
         workflow_resumed_automatically: "The ticket changed and the supporter allowed it to the agents again: the work that was set aside starts over from triage, with fresh attempts"
         workflow_unblocked: "A person restarted the stopped work: it picks up from the phase where it stopped"
         review_rework_recovered: "The system sent the stalled correction request back to the agent"
+        agent_launch_confirmed: "%{actor} confirmed the note for ticket triage"
         agent_safety_stopped: "Work stopped for safety: an agent tried to skip the checks or to touch production. It resumes only when a person releases it: the reason is in the Automation tab."
         delivery_scope_stopped: "The delivered work waits for a person: the changes touch %{files}"
         delivery_scope_would_stop: "Check in dry run: this delivery would have stopped, because the changes touch %{files}"
         delivery_scope_outside_plan: "The delivered work changes %{count} files the plan did not name (%{files})"
         scope_files_unknown: "a list of files that could not be read"
+        scope_guarded_without_tests: "a topic approvable with extra proof, without adding new tests"
         delivery_scope_tests_removed: "The delivered work takes tests away: %{files}"
         scope_test_lines:
           one: "%{count} test line fewer"

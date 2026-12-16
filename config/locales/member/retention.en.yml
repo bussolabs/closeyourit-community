@@ -79,7 +79,10 @@ en:
       auto_go_ahead_enabled_hint: Only for tickets written by the team, from the form, the command line or Telegram. With a favourable opinion the ticket starts by itself, unless it touches a reserved topic or a person decided. If the text changes, the go-ahead is taken back. Switching it off keeps the go-aheads already given.
       supporter_reserved_topics_label: Project reserved topics
       supporter_reserved_topics_placeholder: "mailchimp\napp/services/payments/"
-      supporter_reserved_topics_hint: One per line. They add to the organization's and the built-in topics, never remove them. A line with a slash (/) is a code folder.
+      supporter_reserved_topics_hint: One per line. On these topics a person always decides. They add to the organization's and the built-in topics, never remove them. A line with a slash (/) is a code folder.
+      supporter_guarded_topics_label: Project topics with extra proof
+      supporter_guarded_topics_placeholder: "newsletter\napp/services/exports/"
+      supporter_guarded_topics_hint: One per line. The supporter may approve them alone, but the work must bring new tests and waits 24 more hours on staging. A topic also listed as reserved, or built in, stays reserved.
       council_section: Council
       council_hint: Every day Claude and Codex look at this project and propose improvements.
       council_enabled_label: Council on

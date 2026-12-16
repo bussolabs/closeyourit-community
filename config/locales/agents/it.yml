@@ -44,6 +44,9 @@ it:
       plan_warning:
         title: "%{code}: piano approvato con un avviso (rischio %{risk} su 10)"
         body: "%{title} — il lavoro va avanti da solo. Perché te lo diciamo: %{reasons}."
+        tier:
+          guarded: "Elenco toccato: approvabile con prove in più."
+          person: "Elenco toccato: decide sempre una persona."
     # CYRA-675 — riga di servizio a lunghezza FISSA, come quella dei chiarimenti e per lo stesso
     # motivo: il riassunto dell'agente non ha un tetto e un commento sì. Il riassunto per esteso sta
     # nella scheda Automazione, i file provati nella cronologia.
@@ -97,7 +100,8 @@ it:
         revisions_exhausted: "le correzioni sono finite e il piano non va ancora bene"
         risk_above_threshold: "il rischio è sopra quello che un agente può decidere da solo"
         triage_risk: "la prima valutazione del ticket lo ha dato ad alto rischio"
-        reserved_topic: "tocca un argomento riservato (soldi, segreti, cancellazione di dati, accessi o file di rilascio)"
+        reserved_topic: "tocca un argomento che decide sempre una persona (soldi, dati personali, cancellazione di dati, accessi o segreti)"
+        guarded_topic: "tocca un argomento approvabile con prove in più (una modifica al database che aggiunge soltanto, file di rilascio o di integrazione continua): il lavoro deve portare prove nuove e aspetta di più in staging"
         bypass_suspected: "sembra saltare un controllo del sistema"
         low_confidence: "non era abbastanza sicuro del proprio giudizio"
         ticket_concluded: "il ticket è già chiuso"

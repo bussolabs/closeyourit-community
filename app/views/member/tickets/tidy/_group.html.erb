@@ -1,0 +1,24 @@
+<%# locals: group, can_act, milestone_options — one panel per group, with the reason the group exists (CYRA-1149). %>
+<%= render Ui::SectionComponent.new(title: t("member.tickets.tidy.groups.#{group.key}.title"), body_class: nil,
+      test_id: "tidy-group-#{group.key}") do |section| %>
+  <% section.with_subtitle do %>
+    <p class="text-[12px] text-gray-500 dark:text-zinc-400" data-test="tidy-group-<%= group.key %>-why">
+      <%= t("member.tickets.tidy.groups.#{group.key}.why") %>
+    </p>
+  <% end %>
+  <% if group.empty? %>
+    <p class="px-4 py-3 text-[12.5px] text-gray-500 dark:text-zinc-400" data-test="tidy-group-<%= group.key %>-empty">
+      <%= t("member.tickets.tidy.group_empty") %>
+    </p>
+  <% elsif group.key == :duplicates %>
+    <%= render "member/tickets/tidy/pairs", group:, can_act: %>
+  <% else %>
+    <%= render "member/tickets/tidy/rows", group:, can_act:, milestone_options: %>
+  <% end %>
+  <% if group.total > group.entries.size %>
+    <p class="px-4 py-2 border-t border-stone-200 dark:border-zinc-800 text-[12px] text-gray-500 dark:text-zinc-400"
+       data-test="tidy-group-<%= group.key %>-more">
+      <%= t("member.tickets.tidy.more", count: group.total - group.entries.size) %>
+    </p>
+  <% end %>
+<% end %>

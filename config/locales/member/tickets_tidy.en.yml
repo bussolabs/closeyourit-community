@@ -1,0 +1,108 @@
+en:
+  member:
+    tickets:
+      # CYRA-1149 — «Tidy up»: open tickets that look forgotten.
+      tidy:
+        title: "Tidy up"
+        subtitle: "Open tickets that look forgotten, with the reason: you choose what to close, set aside or move."
+        empty:
+          title: "Nothing to tidy up"
+          body: "No open ticket looks forgotten. Come back now and then: the check runs again every time you open this page."
+        group_empty: "No tickets in this group."
+        more:
+          one: "And one more ticket, shown once you sort these out."
+          other: "And %{count} more tickets, shown once you sort these out."
+        groups:
+          merged:
+            title: "Change already merged"
+            why: "The linked change was merged and no other is still open: the work looks done."
+            count: "change merged"
+          agent_done:
+            title: "Agent work finished"
+            why: "The agent finished its run, but the ticket stayed open."
+            count: "agent finished"
+          error_gone:
+            title: "Error gone"
+            why: "The linked error is marked resolved, or has not been seen for at least 30 days."
+            count: "error gone"
+          duplicates:
+            title: "Probable duplicates"
+            why: "Two open tickets of the same project that describe almost the same thing. Close the extra one: it stays linked to the other."
+            count: "duplicate pairs"
+          stale:
+            title: "Idle for 60 days"
+            why: "No edit, no comment and no status change for at least 60 days."
+            count: "idle"
+        reasons:
+          merged: "Change #%{number} is already merged: the work looks done."
+          agent_done: "The agent finished the work on %{date}, but the ticket is still open."
+          error_resolved: "The linked error is marked resolved."
+          error_quiet: "The linked error has not been seen since %{date}."
+          duplicates: "%{similarity}% alike: they probably describe the same thing."
+          stale:
+            one: "No activity since %{date}: idle for one day."
+            other: "No activity since %{date}: idle for %{count} days."
+        bar:
+          select_all: "Select all"
+          selected: "selected"
+          close: "Close"
+          set_aside: "Set aside"
+          move: "Move"
+          milestone: "Target milestone"
+          no_milestone: "No milestone"
+          confirm_close: "Close the selected tickets as done? You can undo for 24 hours."
+          confirm_set_aside: "Close the selected tickets as not done? You can undo for 24 hours."
+          confirm_move: "Move the selected tickets to the chosen milestone? You can undo for 24 hours."
+        pairs:
+          close: "Close, duplicate of %{twin}"
+          confirm: "Close %{ticket} as a duplicate of %{twin}? The two tickets stay linked. You can undo for 24 hours."
+        undo:
+          title: "Latest bulk changes"
+          subtitle: "You can undo them once, within %{hours} hours. Tickets changed by others in the meantime stay as they are."
+          button: "Undo"
+          confirm:
+            one: "Put the ticket back as it was?"
+            other: "Put the %{count} tickets back as they were?"
+          row:
+            close:
+              one: "You closed one ticket"
+              other: "You closed %{count} tickets"
+            set_aside:
+              one: "You set aside one ticket"
+              other: "You set aside %{count} tickets"
+            move:
+              one: "You moved one ticket"
+              other: "You moved %{count} tickets"
+            duplicate:
+              one: "You closed one duplicate"
+              other: "You closed %{count} duplicates"
+        flash:
+          changed:
+            zero: "No ticket changed."
+            one: "One ticket changed."
+            other: "%{count} tickets changed."
+          skipped:
+            one: "One was already like that or is not among the tickets you see."
+            other: "%{count} were already like that or are not among the tickets you see."
+          failed:
+            one: "One did not change (%{codes}): %{message}"
+            other: "%{count} did not change (%{codes}). The first reason: %{message}"
+          restored:
+            zero: "No ticket put back."
+            one: "One ticket put back as it was."
+            other: "%{count} tickets put back as they were."
+          changed_since:
+            one: "One was changed by someone else in the meantime and stays as it is: %{codes}."
+            other: "%{count} were changed by someone else in the meantime and stay as they are: %{codes}."
+        errors:
+          invalid_kind: "Choose whether to close, set aside or move."
+          no_selection: "Select at least one ticket."
+          too_many: "You can change at most %{max} tickets at a time."
+          no_target_status: "The organization has no closing status to bring the tickets to."
+          invalid_pair: "Select two different editable tickets in the same project."
+          forbidden: "You cannot edit the tickets of this project."
+          ticket_failed: "Something went wrong on this ticket. Try again shortly."
+          unavailable: "The ticket no longer exists or is not among the tickets you see."
+          not_author: "Only whoever made the bulk change can undo it."
+          already_undone: "This bulk change was already undone."
+          expired: "A bulk change can be undone only within %{hours} hours: this one is older."

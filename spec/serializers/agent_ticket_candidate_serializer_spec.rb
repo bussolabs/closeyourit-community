@@ -458,6 +458,24 @@ RSpec.describe AgentTicketCandidateSerializer do
       expect(rework[:findings]).to eq([ { severity: "major", title: "Bug", detail: "Fix it" } ])
     end
 
+    # CYRA-1221 — a plan approved on a second-list topic carries a fixed note of the server, even with no notes
+    # of the supporter: the delivery needs tests of its own.
+    it "carries the server's note on dedicated tests for a plan approved with extra proof" do
+      org = ticket.project.organization
+      create(:agent_attempt, organization: org, workflow:, phase: "planner", status: "approved",
+                             review_status: "accepted", created_at: 10.minutes.ago)
+      Agents::SupporterDecision.create!(organization: org, workflow:, target_type: "plan", target_id: SecureRandom.uuid,
+                                        target_digest: "sha256:g", outcome: "approved", engine: "codex", risk_score: 7,
+                                        evidence: { "reserved_tier" => "guarded",
+                                                    "guarded_matches" => [ "db/migrate/20261104000000_add_rank.rb" ] })
+      create(:agent_attempt, organization: org, workflow:, phase: "autopilot", status: "running")
+
+      rework = described_class.new(ticket.reload).as_json.dig("workflow", :rework)
+      expect(rework[:findings]).to be_empty
+      expect(rework[:plan_notes]).to include("db/migrate/20261104000000_add_rank.rb", "Add tests written for that change",
+                                          "without new test lines goes to a person")
+    end
+
     # CYRA-1306 — a person rejected a delivery the automatic review had accepted and sent it back to the
     # agent: without the reason the next round only had the plan, and delivered the same commit again.
     describe "a person's rejection sent back to the agent" do

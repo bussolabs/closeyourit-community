@@ -33,7 +33,18 @@ RSpec.describe Agents::PlanWarningJob, type: :job do
     expect(notice.subject).to eq(ticket)
     expect(notice.title).to eq("#{ticket.code}: plan approved with a warning (risk 10 out of 10)")
     expect(notice.body).to include("Retry a failed payment once", "the risk is above what an agent may decide alone",
-                                   "it touches a reserved topic")
+                                   "it touches a topic a person always decides")
+  end
+
+  # CYRA-1221 — the notice names the list of reserved topics the plan touched.
+  it "says which list the plan touched" do
+    warned = decision(reasons: %w[guarded_topic])
+    warned.update!(evidence: warned.evidence.merge("reserved_tier" => "guarded"))
+
+    described_class.perform_now(warned.id)
+
+    expect(Alerting::Notification.find_by!(account: cto, via: :in_app).body)
+      .to include("approvable with extra proof", "List touched: approvable with extra proof.")
   end
 
   it "sends nothing for a plan approved with no reason" do

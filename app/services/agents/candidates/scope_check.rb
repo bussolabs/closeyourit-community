@@ -17,34 +17,41 @@ module Agents
       TEST_PATHS = [ %r{(\A|/)(spec|test|tests|__tests__)/}, %r{[_.](spec|test)\.[a-z]+\z} ].freeze
       # How many paths a verdict keeps per list: the event is a record, not a copy of the diff.
       LISTED_MAX = 20
+      GUARDED_REASONS = %w[guarded_without_tests files_unknown].freeze
 
       Verdict = Data.define(:reasons, :score, :sensitive, :data, :reserved, :outside_plan, :files_count,
-                            :tests_removed, :tests_delta) do
+                            :tests_removed, :tests_delta, :tests_added) do
         def review? = reasons.any?
+        # CYRA-1221 — what a marked run cannot pass in any mode: no new test lines, or no way to count them.
+        def guarded_review? = reasons.intersect?(GUARDED_REASONS)
         # Deleted test files, or fewer test lines than before: recorded, never a stop by itself.
         def tests_weakened? = tests_removed.any? || tests_delta.negative?
 
         def to_h
           { reasons:, score:, files_count:, sensitive: sensitive.first(LISTED_MAX), data: data.first(LISTED_MAX),
             reserved: reserved.first(LISTED_MAX), outside_plan: outside_plan.first(LISTED_MAX),
-            outside_plan_count: outside_plan.size, tests_removed: tests_removed.first(LISTED_MAX), tests_delta: }
+            outside_plan_count: outside_plan.size, tests_removed: tests_removed.first(LISTED_MAX), tests_delta:,
+            tests_added: }
         end
       end
 
       def self.call(...) = new(...).call
 
-      def initialize(paths:, declared_paths:, organization:, project: nil, truncated: false, files: [])
+      # `guarded`: the supporter approved the plan on a second-list topic (CYRA-1221), so the delivery must bring
+      # test lines of its own.
+      def initialize(paths:, declared_paths:, organization:, project: nil, truncated: false, files: [], guarded: false)
         @files = Array(files).map { |file| file.to_h.symbolize_keys.merge(path: clean([ file.to_h.symbolize_keys[:path] ]).first) }
         @paths = clean(paths)
         @declared = clean(declared_paths).to_set
         @organization = organization
         @project = project
         @truncated = truncated
+        @guarded = guarded
       end
 
       def call
         Verdict.new(reasons:, score:, sensitive:, data:, reserved:, outside_plan:, files_count: @paths.size,
-                    tests_removed:, tests_delta:)
+                    tests_removed:, tests_delta:, tests_added:)
       end
 
       private
@@ -55,6 +62,7 @@ module Agents
         list << "data_change" if data.any?
         list << "sensitive_path_undeclared" if sensitive.any?
         list << "reserved_path_undeclared" if reserved.any?
+        list << "guarded_without_tests" if @guarded && tests_added.zero?
         list
       end
 
@@ -77,6 +85,8 @@ module Agents
       def test_files = @test_files ||= @files.select { |file| TEST_PATHS.any? { |pattern| file[:path].to_s.match?(pattern) } }
       def tests_removed = test_files.select { |file| file[:status] == "removed" }.map { |file| file[:path] }
       def tests_delta = test_files.sum { |file| file[:additions].to_i - file[:deletions].to_i }
+      # CYRA-1221 — the evidence of dedicated tests: lines added to test files that stay. No line counts read as none.
+      def tests_added = test_files.reject { |file| file[:status] == "removed" }.sum { |file| file[:additions].to_i }
 
       def outside_plan = @outside_plan ||= @paths.reject { |path| @declared.include?(path) }
 

@@ -139,6 +139,45 @@ RSpec.describe Agents::Candidates::ScopeCheck do
     end
   end
 
+  # CYRA-1221 — AC-10: a run the supporter approved on a second-list topic must deliver tests of its own.
+  describe "a run approved with extra proof" do
+    def check_guarded(*files, guarded: true)
+      described_class.call(paths: files.map { |file| file[:path] }, declared_paths: files.map { |file| file[:path] },
+                           organization:, project:, files:, guarded:)
+    end
+
+    let(:code) { { path: "app/models/item.rb", status: "modified", additions: 12, deletions: 2 } }
+
+    it "asks for a person when the delivery adds no test line" do
+      verdict = check_guarded(code)
+
+      expect(verdict).to have_attributes(review?: true, reasons: %w[guarded_without_tests], tests_added: 0)
+    end
+
+    it "does not count lines of a test file the delivery deletes" do
+      verdict = check_guarded(code, { path: "spec/models/item_spec.rb", status: "removed", additions: 0, deletions: 20 })
+
+      expect(verdict.reasons).to include("guarded_without_tests")
+    end
+
+    it "reads a delivery without line counts as one without new tests" do
+      verdict = described_class.call(paths: %w[app/models/item.rb], declared_paths: %w[app/models/item.rb],
+                                     organization:, project:, guarded: true)
+
+      expect(verdict.reasons).to eq(%w[guarded_without_tests])
+    end
+
+    it "lets through a delivery that adds test lines" do
+      verdict = check_guarded(code, { path: "spec/models/item_spec.rb", status: "modified", additions: 15, deletions: 0 })
+
+      expect(verdict).to have_attributes(review?: false, tests_added: 15)
+    end
+
+    it "asks nothing of a run without the mark" do
+      expect(check_guarded(code, guarded: false)).not_to be_review
+    end
+  end
+
   it "serialises to a hash a ticket event can keep" do
     record = check(paths: %w[Dockerfile app/models/order.rb], declared: []).to_h
 

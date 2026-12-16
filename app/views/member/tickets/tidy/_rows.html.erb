@@ -1,0 +1,20 @@
+<%# locals: group, can_act, milestone_options — the rows of a group, ticked and changed together.
+    The checkboxes and the bar exist only for who can change tickets (CYRA-1149). %>
+<%= form_with url: tidy_changes_member_tickets_path, method: :post,
+              data: { controller: "ui--bulk-select", test: "tidy-form-#{group.key}" } do %>
+  <% if can_act %>
+    <%= render "member/tickets/tidy/bulk_bar", group:, milestone_options: %>
+  <% end %>
+  <ul class="divide-y divide-stone-200 dark:divide-zinc-800">
+    <% group.entries.each do |entry| %>
+      <li class="flex items-start gap-3 px-4 py-2.5" data-test="tidy-row-<%= entry.ticket.id %>">
+        <% if can_act %>
+          <%= check_box_tag "ticket_ids[]", entry.ticket.id, false, id: "tidy-#{group.key}-#{entry.ticket.id}",
+                class: "mt-0.5 accent-indigo-600", aria: { label: entry.ticket.code },
+                data: { ui__bulk_select_target: "checkbox", action: "change->ui--bulk-select#update" } %>
+        <% end %>
+        <%= render "member/tickets/tidy/ticket_line", ticket: entry.ticket, reason: entry.reason %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

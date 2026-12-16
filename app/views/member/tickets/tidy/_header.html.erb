@@ -1,0 +1,15 @@
+<%# locals: report %>
+<%= render Ui::PageHeaderComponent.new(
+      title: t("member.tickets.tidy.title"),
+      subtitle: t("member.tickets.tidy.subtitle"),
+      breadcrumb: [ { label: t("member.tickets.title"), href: member_tickets_path }, { label: t("member.tickets.tidy.title") } ],
+      counts_test_id: "tidy-counts") do |h| %>
+  <% h.with_counts do %>
+    <%= render Ui::StatLabelComponent.new(label: t("stats.tickets", count: report.total), value: report.total,
+          value_color: (report.total.positive? ? :amber : :gray), test_id: "tidy-count-total") %>
+    <% report.groups.each do |group| %>
+      <%= render Ui::StatLabelComponent.new(label: t("member.tickets.tidy.groups.#{group.key}.count"), value: group.total,
+            test_id: "tidy-count-#{group.key}") %>
+    <% end %>
+  <% end %>
+<% end %>

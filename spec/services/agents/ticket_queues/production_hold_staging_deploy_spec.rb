@@ -55,6 +55,24 @@ RSpec.describe "CYRA-1424 — the wait counts from the trial release" do
   context "with a staging channel" do
     before { link_staging_channel! }
 
+    it "adds the guarded hours to deployment time and requires history through the extended deadline" do
+      start = Time.current.change(usec: 0) - 27.hours
+      deadline = start + 26.hours
+      ticket = merged(verified_at: start - 1.day, deployed_at: start, checked_at: deadline - 1.second)
+      ticket.agent_workflow.update!(guarded_hold_hours: 24)
+
+      expect(queue_head(now: deadline)).to be_nil
+      expect(reason(ticket, now: deadline)).to eq(reason: Agents::Workflows::ProductionHold::STAGING_DEPLOY)
+      expect(claim(ticket)).to be_err
+
+      ticket.agent_workflow.update!(staging_history_checked_at: deadline)
+      expect(queue_head(now: deadline - 1.second)).to be_nil
+      expect(reason(ticket, now: deadline - 1.second)).to eq(reason: "staging_soak", until: deadline, guarded: true)
+      expect(queue_head(now: deadline)).to eq(ticket.id)
+      expect(reason(ticket, now: deadline)).to be_nil
+      expect(claim(ticket)).to be_ok
+    end
+
     it "holds queue and claim after a failed check even if a past check was good" do
       ticket = merged(verified_at: 4.hours.ago, deployed_at: 3.hours.ago, checked_at: 10.minutes.ago)
       ticket.agent_workflow.update!(closer_staging_last_error_code: "staging_deploy_unreadable")

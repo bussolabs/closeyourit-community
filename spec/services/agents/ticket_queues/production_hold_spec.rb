@@ -231,6 +231,68 @@ RSpec.describe "CYRA-871 — il freno prima della produzione" do
     end
   end
 
+  # CYRA-1221 — AC-7: a run the supporter approved on a second-list topic waits 24 hours more than the project's
+  # wait. The queue (SQL) and the claim (Ruby) read the same sum, also at 0 hours, and a later setting never
+  # shortens it.
+  describe "the longer wait of a marked run" do
+    def marked(da:)
+      provato_in_staging(da:).tap { |ticket| ticket.agent_workflow.update!(guarded_hold_hours: 24) }
+    end
+
+    def claim(ticket)
+      token = Agents::TicketQueues::Selection.issue(ticket:, host:)
+      Agents::TicketQueues::Claim.call(organization:, host:, selection_token: token,
+                                       params: { host_id: host.id, run_id: "run-1", ttl_seconds: 3600 })
+    end
+
+    it "is not offered nor claimed before the usual wait plus 24 hours" do
+      ticket = marked(da: 25.hours.ago)
+
+      expect(coda).to be_nil
+      outcome = claim(ticket)
+      expect(outcome).to be_err
+      expect(outcome.error.details).to include(reason: "staging_soak", guarded: true,
+                                               until: ticket.agent_workflow.reload.closer_staging_verified_at + 26.hours)
+    end
+
+    it "is offered and claimed once the usual wait plus 24 hours is over" do
+      ticket = marked(da: 26.hours.ago - 1.minute)
+
+      expect(coda).to eq(ticket.id)
+      expect(claim(ticket)).to be_ok
+    end
+
+    it "still waits the 24 hours when the project's wait is 0" do
+      project.update!(production_hold_hours: 0)
+      ticket = marked(da: 23.hours.ago)
+
+      expect(coda).to be_nil
+      expect(claim(ticket)).to be_err
+
+      ticket.agent_workflow.update!(closer_staging_verified_at: 24.hours.ago - 1.minute)
+      expect(coda).to eq(ticket.id)
+      expect(claim(ticket)).to be_ok
+    end
+
+    it "keeps the promised 24 hours in the queue and the claim when the project's wait is lowered later" do
+      ticket = marked(da: 10.hours.ago)
+      project.update!(production_hold_hours: 0)
+
+      expect(coda).to be_nil
+      outcome = claim(ticket)
+      expect(outcome).to be_err
+      expect(outcome.error.details).to include(reason: "staging_soak", guarded: true)
+      expect(Agents::Lease.where(ticket:)).not_to exist
+    end
+
+    it "keeps an unmarked run on the project's wait" do
+      ticket = provato_in_staging(da: 121.minutes.ago)
+
+      expect(coda).to eq(ticket.id)
+      expect(Agents::Workflows::ProductionHold.reason(ticket.agent_workflow.reload, now: Time.current)).to be_nil
+    end
+  end
+
   # CYRA-1295 — where the project watches production, a new open error born in the live release holds the next one.
   describe "the watch on the live release" do
     def live_release(version = "v1.0.0")

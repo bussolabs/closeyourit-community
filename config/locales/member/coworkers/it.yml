@@ -23,7 +23,7 @@
         "local": "Esperimento locale · Puckies personali in questa organizzazione",
         "invalid": "Controlla i campi obbligatori e la lunghezza del testo, poi riprova.",
         "conflict": "La memoria è cambiata in un’altra finestra. Ricaricala prima di salvare.",
-        "busy": "La corsia è occupata. Attendi la fine del lavoro oppure fermalo.",
+        "busy": "La corsia è occupata. Per i compiti c'è un solo posto per organizzazione. Attendi la fine del lavoro oppure fermalo, poi riprova.",
         "memory": "Memoria",
         "tasks": "Incarichi",
         "empty_chat": "Scrivi il primo messaggio a questo Puck.",
@@ -42,13 +42,15 @@
         "stop": "Ferma",
         "typing": "... sto scrivendo ...",
         "run_failed": "Il lavoro non si è concluso correttamente. Controlla l’eventuale risposta parziale prima di avviarne un altro.",
+        "queue_expired": "La coda era piena o il motore non era disponibile: la richiesta non è partita entro 10 minuti. Riprova tra poco.",
         "status": {
           "queued": "In attesa",
           "running": "Al lavoro",
           "completed": "Risposta pronta",
           "failed": "Non riuscito",
           "stopped": "Fermato",
-          "interrupted": "Interrotto"
+          "interrupted": "Interrotto",
+          "queue_expired": "Coda piena"
         },
         "keyboard": "Invio per inviare · Maiusc+Invio per andare a capo",
         "you": "Tu",

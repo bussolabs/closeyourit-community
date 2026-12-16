@@ -4252,6 +4252,19 @@
       ]
     },
     {
+      "id": "tkt_launch_draft",
+      "name": "Avvio in bozza",
+      "level": 3,
+      "parent": "tkt_flow_eligibility",
+      "kind": "step",
+      "summary": "Chi può modificare il ticket può preparare una nota prima del primo smistamento. La bozza sospende la presa senza cambiare permessi. La conferma vale una volta sola per la revisione corrente e rispetta i controlli della coda.",
+      "files": [
+        "app/services/agents/workflows/launch_draft.rb",
+        "app/controllers/member/tickets/launch_drafts_controller.rb",
+        "app/views/member/tickets/_launch_draft.html.erb"
+      ]
+    },
+    {
       "id": "tkt_elig_enqueue",
       "name": "Valutazione in coda",
       "level": 3,
@@ -4413,6 +4426,22 @@
       ]
     },
     {
+      "id": "tkt_page_tidy",
+      "name": "Da riordinare",
+      "level": 2,
+      "parent": "area_tickets",
+      "kind": "page",
+      "summary": "I ticket aperti visibili che sembrano dimenticati, in cinque gruppi col motivo: modifica unita, agente finito, errore sparito, doppioni, fermi da 60 giorni. Si chiudono, si mettono da parte o si spostano in blocco con gli stessi controlli del cambio singolo; chi l'ha fatto annulla entro 24 ore, una volta.",
+      "files": [
+        "app/controllers/member/tickets/tidy_controller.rb",
+        "app/services/ticketing/tidy/detect.rb",
+        "app/services/ticketing/tidy/bulk_change.rb",
+        "app/services/ticketing/tidy/close_duplicate.rb",
+        "app/services/ticketing/tidy/undo.rb",
+        "app/views/member/tickets/tidy/show.html.erb"
+      ]
+    },
+    {
       "id": "tkt_data",
       "name": "Dati dei ticket",
       "level": 2,
@@ -4518,6 +4547,17 @@
       "files": [
         "app/models/connections/ticket_dependency.rb",
         "app/models/connections/ticket_link.rb"
+      ]
+    },
+    {
+      "id": "tkt_data_bulk_action",
+      "name": "Modifica in blocco",
+      "level": 3,
+      "parent": "tkt_data",
+      "kind": "data",
+      "summary": "Chi ha chiuso, messo da parte o spostato più ticket insieme, e com'era prima ciascuno. Serve ad annullare: solo l'autore, entro 24 ore, una volta.",
+      "files": [
+        "app/models/ticketing/bulk_action.rb"
       ]
     },
     {
@@ -7677,7 +7717,7 @@
       "level": 3,
       "parent": "cow_flow_run",
       "kind": "step",
-      "summary": "Si controllano posti liberi e budget mensile e si fissa cosa il Puck può vedere. Un Puck fa un giro per tipo alla volta.",
+      "summary": "Si chiudono sotto blocco le richieste scadute della sola organizzazione, notificando il canale originale anche se il nuovo avvio viene rifiutato. Si controllano posti liberi e budget: un Puck fa un giro per tipo alla volta, un'organizzazione un compito alla volta.",
       "files": [
         "app/controllers/member/coworker_runs_controller.rb",
         "app/services/coworkers/start.rb",
@@ -7691,7 +7731,7 @@
       "level": 3,
       "parent": "cow_flow_run",
       "kind": "step",
-      "summary": "In locale il giro gira come processo accanto all'app. Altrimenti una macchina esterna lo prende a tempo e manda indietro gli eventi.",
+      "summary": "In locale il giro gira come processo accanto all'app. Altrimenti una macchina esterna lo prende a tempo e manda indietro gli eventi. Dei due posti della macchina, uno resta sempre libero per chat e controlli. Sotto blocco si sceglie la richiesta ammissibile più vecchia, saltando anche quelle scadute durante l'attesa del blocco.",
       "files": [
         "app/jobs/coworkers/execute_job.rb",
         "app/controllers/api/v1/coworkers/worker_controller.rb",
@@ -7930,7 +7970,7 @@
       "level": 2,
       "parent": "area_coworkers",
       "kind": "job",
-      "summary": "Ogni minuto si chiudono i giri fermati o con la presa scaduta, e la pagina si aggiorna. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda.",
+      "summary": "Ogni minuto si chiudono sotto blocco i giri fermati, con presa o durata scaduta, o in coda da oltre 10 minuti. Lo stop volontario prevale; la coda scaduta indica coda piena o motore indisponibile e invita a riprovare. Come all'avvio, la prima chiusura aggiorna la pagina e notifica il canale originale una sola volta. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda.",
       "files": [
         "app/jobs/coworkers/reap_job.rb"
       ]
@@ -14087,6 +14127,26 @@
       "from": "tkt_job_stalled_epics",
       "to": "tkt_data",
       "label": "legge"
+    },
+    {
+      "from": "tkt_page_board",
+      "to": "tkt_page_tidy",
+      "label": "da riordinare"
+    },
+    {
+      "from": "tkt_page_tidy",
+      "to": "tkt_flow_status",
+      "label": "chiude in blocco"
+    },
+    {
+      "from": "tkt_page_tidy",
+      "to": "tkt_data_bulk_action",
+      "label": "registra per annullare"
+    },
+    {
+      "from": "tkt_page_tidy",
+      "to": "tkt_data_relations",
+      "label": "collega i doppioni"
     },
     {
       "from": "tkt_job_stalled_epics",

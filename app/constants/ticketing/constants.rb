@@ -202,5 +202,18 @@ module Ticketing
 
     # CYRA-901 — the board card's priority arrow, by priority code; a custom code falls back to a flag.
     PRIORITY_ICONS = { "high" => "arrow-up", "medium" => "equal", "low" => "arrow-down" }.freeze
+
+    # --- «Da riordinare» (CYRA-1149) ---------------------------------------------------------------
+
+    # An open ticket with no activity for this long looks forgotten.
+    TIDY_STALE_AFTER = 60.days
+    # A linked error not seen for this long looks gone, even when nobody marked it resolved.
+    TIDY_ERROR_QUIET_AFTER = 30.days
+    # Rows shown per group, and the most tickets one bulk change accepts: the page never selects more.
+    TIDY_GROUP_LIMIT = 100
+    # Open tickets compared pairwise for duplicates, most recently updated first: bounds the page cost.
+    TIDY_DUPLICATE_CANDIDATES = 500
+    # How long the author of a bulk change can undo it.
+    TIDY_UNDO_WINDOW = 24.hours
   end
 end

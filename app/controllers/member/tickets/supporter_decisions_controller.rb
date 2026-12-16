@@ -13,6 +13,11 @@ module Member
         decision = ::Agents::SupporterDecision.where(organization: current_organization, workflow: ticket.agent_workflow)
                                               .find(params[:id])
         decision.mark_seen!(by: Current.account) if decision.seen_at.nil?
+        # CYRA-1221 — a plan is seen where it is shown: the Automation tab.
+        if decision.target_type == "plan"
+          return redirect_to member_ticket_path(ticket, tab: "automation"), notice: t("member.tickets.automation.plan.supporter_seen_done")
+        end
+
         redirect_to member_ticket_path(ticket, tab: "questions"), notice: t("member.tickets.questions.supporter.seen_done")
       end
     end

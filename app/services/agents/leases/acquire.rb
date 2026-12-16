@@ -29,6 +29,9 @@ module Agents
           next ticket_not_found unless lock_ticket
           next ticket_not_found if @holder.host? && @ticket.project_id != project.id
           next released_acquisition if tombstoned?
+          if @ticket.agent_workflow&.launch_draft_pending?
+            next Result.err(AppError.new("The launch draft awaits confirmation", code: "launch_draft_pending", status: :conflict))
+          end
 
           lease, created = find_and_lock_lease
           now = Agents::Leases::Clock.current

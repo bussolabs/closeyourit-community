@@ -449,6 +449,10 @@ module Agents
       end
     end
 
+    def launch_draft_pending?
+      !launch_draft.nil? && launch_draft["state"] != "confirmed"
+    end
+
     # «Finita, in un modo o nell'altro»: conclusa o annullata, scritta qui e non nei tre punti che se
     # la chiedevano. NON è il contrario di `work_in_progress?` — una lavorazione mai avviata non è né
     # in corso né finita, ed è la differenza che tiene aperta la strada di chi lavora a mano. CYRA-613

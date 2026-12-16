@@ -1,0 +1,24 @@
+<%# locals: (plan:) %>
+<%# CYRA-1221 — a plan the supporter approved alone says so, says which list of reserved topics it touched, and
+    waits «To review» until a person marks it seen: the same lever as the supporter's answers (_question). %>
+<% decision = ::Agents::SupporterDecision.where(target_type: "plan", target_id: plan.id, outcome: "approved").order(:created_at).last %>
+<% if decision %>
+  <% ticket = decision.workflow.ticket %>
+  <% tier = decision.evidence["reserved_tier"].presence || "none" %>
+  <div class="px-4 py-2.5 flex flex-wrap items-center gap-1.5" data-test="automation-plan-supporter">
+    <%= render Ui::BadgeComponent.new(label: t("member.tickets.automation.plan.supporter_approved"), color: :violet, icon: "life-buoy", size: :sm,
+          test_id: "automation-plan-supporter-approved") %>
+    <%= render Ui::BadgeComponent.new(label: t("member.tickets.automation.plan.reserved_tier.#{tier}"), color: tier == "none" ? :gray : :amber, size: :sm,
+          test_id: "automation-plan-reserved-tier-#{tier}") %>
+    <span class="font-mono text-[10.5px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.questions.supporter.risk", score: decision.risk_score) %></span>
+    <% if decision.seen_at.nil? %>
+      <%= render Ui::BadgeComponent.new(label: t("member.tickets.questions.supporter.to_review"), color: :amber, icon: "eye", size: :sm,
+            test_id: "automation-plan-to-review") %>
+      <% if can?("tickets.edit", scope: ticket.project) %>
+        <%= render Ui::ButtonComponent.new(label: t("member.tickets.automation.plan.supporter_mark_seen"),
+              href: seen_member_ticket_supporter_decision_path(ticket, decision), method: :patch, form_class: "inline",
+              variant: :link, size: :sm, test_id: "automation-plan-mark-seen") %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

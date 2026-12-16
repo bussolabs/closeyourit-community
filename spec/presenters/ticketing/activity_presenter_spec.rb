@@ -255,6 +255,16 @@ RSpec.describe Ticketing::ActivityPresenter do
         .to include(I18n.t("member.tickets.activity.scope_files_unknown"))
     end
 
+    # CYRA-1221 — a run approved with extra proof that brought no new tests: said as such, not as unreadable files.
+    it "says the delivery brought no new tests for a topic with extra proof" do
+      event = build(:ticket_event, action: "delivery_scope_stopped", actor: nil, actor_name: "System",
+                                   data: { "reasons" => %w[guarded_without_tests] })
+
+      sentence = described_class.new(event).sentence
+      expect(sentence).to include(I18n.t("member.tickets.activity.scope_guarded_without_tests"))
+      expect(sentence).not_to include(I18n.t("member.tickets.activity.scope_files_unknown"))
+    end
+
     it "names the files a dry run would have stopped on" do
       event = build(:ticket_event, action: "delivery_scope_would_stop", actor: nil, actor_name: "System",
                                    data: { "sensitive" => %w[.github/workflows/ci.yml] })

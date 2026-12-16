@@ -14,9 +14,9 @@
     <%= render Ui::MarkdownComponent.new(text: run.output, short_links: true, class: "mt-1 text-[13px]! leading-[21px]! dark:prose-invert", test_id: "coworkers-output") %>
   <% end %>
   <% unless run.proposed_task.present? && run.approved_task %>
-    <p class="mt-2 text-[11.5px] text-gray-500 dark:text-zinc-400" role="status"><%= t(run.kind != "task" && run.status == "running" ? "member.coworkers.typing" : "member.coworkers.status.#{run.status}") %></p>
+    <p class="mt-2 text-[11.5px] text-gray-500 dark:text-zinc-400" role="status"><%= t(run.kind != "task" && run.status == "running" ? "member.coworkers.typing" : run.status_label_key) %></p>
   <% end %>
-  <% if run.error_code.present? %><p class="mt-1.5 text-[12px] text-red-600 dark:text-red-400"><%= t("member.coworkers.run_failed") %></p><% end %>
+  <% if run.error_code.present? %><p class="mt-1.5 text-[12px] text-red-600 dark:text-red-400"><%= t(run.error_key) %></p><% end %>
   <% if run.proposed_task.present? %><%= render "member/coworkers/proposal", run: run, puck: puck %><% end %>
   <%= render "member/coworkers/action_proposals", run: run, puck: puck %>
   <%= render "member/coworkers/handoffs", run: run %>

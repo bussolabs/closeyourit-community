@@ -76,6 +76,9 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
         completion_probe: (current_plan.completion_probe if approved)
       }
     end
+    if payload[:execution_phase] == "triage" && workflow.launch_draft&.fetch("state", nil) == "confirmed"
+      payload[:confirmed_draft] = workflow.launch_draft.fetch("text")
+    end
     rework = AgentTicketCandidateSerializer.rework_for(workflow)
     payload[:rework] = rework if rework
     if payload[:execution_phase] == "autopilot" && approved && !rework && !payload[:conflict_resolution]
@@ -241,13 +244,25 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
       decisions = decisions.or(Agents::SupporterDecision.where(workflow:, target_type: "plan", outcome: "approved"))
     end
     decision = decisions.order(:created_at).last
-    return if decision.nil? || decision.evidence["guidance"].blank?
-    return if answered_since?(workflow, decision.created_at)
+    return if decision.nil?
 
-    detail = decision.evidence["guidance"].to_s.truncate(REWORK_TEXT_LIMIT * 2)
-    return { plan_notes: detail } if decision.target_type == "plan"
+    detail = [ decision.evidence["guidance"].to_s.truncate(REWORK_TEXT_LIMIT * 2), guarded_note(decision) ].compact_blank
+    return if detail.empty? || answered_since?(workflow, decision.created_at)
 
-    { severity: "major", title: "Supporter guidance after the stop", detail: }
+    guidance = detail.join("\n\n")
+    return { plan_notes: guidance } if decision.target_type == "plan"
+
+    { severity: "major", title: "Supporter guidance after the stop", detail: guidance }
+  end
+
+  # CYRA-1221 — written by the server, not the model: a plan approved on a second-list topic needs tests of its own.
+  def self.guarded_note(decision)
+    return unless decision.target_type == "plan" && decision.evidence["reserved_tier"] == Agents::Supporters::ReservedTopics::GUARDED
+
+    topics = Array(decision.evidence["guarded_matches"]).first(5).join(", ").presence || "see the plan"
+    "This plan was approved without a person on a topic that needs extra proof (#{topics}). " \
+      "Add tests written for that change in this delivery: a delivery without new test lines goes to a person, " \
+      "and production waits longer after staging."
   end
 
   # CYRA-1380 — a decision travels once: the latest finished attempt of ANY phase started after it already

@@ -40,7 +40,7 @@ module Ticketing
       github_change_declined github_assignee_unknown github_text_kept github_reconciled
       autopilot_auto_approved plan_council_approved plan_supporter_approved plan_supporter_added_items plan_reopened_items_changed
       agent_work_paused agent_work_resumed agent_work_stopped
-      workflow_supporter_retried agent_safety_stopped release_resumed
+      workflow_supporter_retried agent_launch_confirmed agent_safety_stopped release_resumed
       workflow_restarted_other_engine workflow_set_aside workflow_resumed workflow_resumed_automatically
       workflow_unblocked review_rework_recovered
       delivery_scope_stopped delivery_scope_would_stop delivery_scope_outside_plan

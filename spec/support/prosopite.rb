@@ -25,8 +25,12 @@ Prosopite.rails_logger = true
 # transaction), capped at Queue::PAGE_LIMIT keys. Only that step may repeat: resolving the cards
 # is one read per family and stays guarded. CYRA-1048
 # Bulk retry restarts each row through the row's own unblock (lock, budget, queue), same cap. CYRA-1060
+# «Da riordinare» changes and undoes each ticket through the single-change services, same reason,
+# capped at TIDY_GROUP_LIMIT. CYRA-1149
 Prosopite.allow_stack_paths = [ %r{app/services/home/approvals/bulk_approve\.rb:\d+:in 'Home::Approvals::BulkApprove#approve'},
-                                %r{app/services/home/approvals/bulk_retry\.rb:\d+:in 'Home::Approvals::BulkRetry#safe_unblock'} ]
+                                %r{app/services/home/approvals/bulk_retry\.rb:\d+:in 'Home::Approvals::BulkRetry#safe_unblock'},
+                                %r{app/services/ticketing/tidy/bulk_change\.rb:\d+:in 'Ticketing::Tidy::BulkChange#safe_apply'},
+                                %r{app/services/ticketing/tidy/undo\.rb:\d+:in 'Ticketing::Tidy::Undo#safe_restore'} ]
 
 module ProsopiteHelpers
   # Eccezione puntuale e motivata (mai a tappeto): fixture bulk nel setup del request spec o secondo

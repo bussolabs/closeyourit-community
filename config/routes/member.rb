@@ -853,6 +853,12 @@ namespace :member do
       get :linkable, to: "tickets/linkable#index"
       # CYRA-1148 — title and status of the ticket codes cited in a page's text, in one request.
       get :references, to: "tickets/references#index"
+      # CYRA-1149 — «Da riordinare»: open tickets that look forgotten, changed in bulk and undone by
+      # their author within a day. Each ticket asks tickets.edit on its project, as the single change.
+      get :tidy, to: "tickets/tidy#show"
+      post "tidy/changes", to: "tickets/tidy#change", as: :tidy_changes
+      post "tidy/changes/:id/undo", to: "tickets/tidy#undo", as: :tidy_undo
+      post "tidy/duplicates", to: "tickets/tidy#duplicate", as: :tidy_duplicates
     end
     member do
       patch :status
@@ -897,6 +903,7 @@ namespace :member do
     # Presa in carico a termine (CYRA-295): stesso lease server-side di agenti e CLI, titolare
     # account. POST prende / DELETE rilascia. Gate tickets.assign.
     resource :lease, only: %i[create destroy], module: :tickets
+    resource :launch_draft, path: "launch-draft", only: %i[create update], module: :tickets
     # Eleggibilità agenti (CYRA-184): override umano del verdetto automatico. Singleton come
     # status/reviewer, e NON un campo del form: così un POST della modifica ticket non può alzare
     # il gate di sicurezza. Gate tickets.edit.

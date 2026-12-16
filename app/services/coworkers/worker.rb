@@ -15,8 +15,12 @@ module Coworkers
       ReapJob.perform_now
       run = Run.transaction do
         Run.connection.execute("SELECT pg_advisory_xact_lock(438219)")
-        next if scope.where(status: "running").count >= 2
-        candidate = scope.where(status: "queued", stop_requested: false).order(:created_at).lock.first
+        running = scope.where(status: "running")
+        next if running.count >= 2
+        queued = scope.where(status: "queued", stop_requested: false).where(created_at: Limits::QUEUE_TTL.ago..)
+        # One slot always stays free for chats and checks: a second task never takes it (CYRA-1290).
+        queued = queued.where.not(kind: "task") if running.exists?(kind: "task")
+        candidate = next_candidate(queued)
         next unless candidate
         deadline = Limits.deadline(candidate.kind).from_now
         candidate.update!(status: "running", started_at: Time.current, worker_lease_id: SecureRandom.uuid,
@@ -26,6 +30,17 @@ module Coworkers
       run&.publish
       run
     end
+
+    # A candidate can expire while its row lock is pending. Keep looking in the same claim (CYRA-1290).
+    def self.next_candidate(queued)
+      loop do
+        candidate = queued.order(:created_at, :id).lock.first
+        return candidate unless candidate && Limits.queue_expired?(candidate)
+
+        queued = queued.where.not(id: candidate.id)
+      end
+    end
+    private_class_method :next_candidate
 
     def self.report(id:, lease_id:, sequence:, events:)
       validate_batch!(sequence, events)

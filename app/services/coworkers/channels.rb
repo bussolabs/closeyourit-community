@@ -13,7 +13,7 @@ module Coworkers
     end
 
     def self.answer_text(run)
-      body = run.output.presence || I18n.t("member.coworkers.status.#{run.status}")
+      body = run.output.presence || I18n.t(run.queue_expired? ? run.error_key : run.status_label_key)
       pending = run.action_proposals.select(&:status_pending?)
       lines = [ "#{run.puck.name}: #{body.truncate(MAX_TEXT)}" ]
       lines << I18n.t("member.coworkers.channels.pending", count: pending.size) if pending.any?

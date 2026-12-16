@@ -16,7 +16,8 @@ module Agents
       # 9: low-risk plans are approved after the last revision, with the gaps as notes (CYRA-1197).
       # 10: personal data and what customers see are no longer reserved topics (CYRA-1326).
       # 11: a built-in word in the text is a mention; files, declared deletions and the supporter reserve (CYRA-1333).
-      DIGEST_VERSION = 11
+      # 12: reserved topics in two lists; the first always goes to a person again (CYRA-1221).
+      DIGEST_VERSION = 12
 
       def self.digest(plan)
         "sha256:" + Digest::SHA256.hexdigest(JSON.generate([ DIGEST_VERSION, plan.id, plan.version, document(plan) ]))
