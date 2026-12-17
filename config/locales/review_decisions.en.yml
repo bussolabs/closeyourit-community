@@ -1,0 +1,6 @@
+en:
+  member:
+    knowledge:
+      corrections:
+        title: "Your corrections from the past 30 days (up to 5)"
+        prepare: "Draft a decision from %{code}"

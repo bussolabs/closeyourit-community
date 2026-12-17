@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -254,6 +254,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
     t.uuid "workflow_id", null: false
     t.string "work_model"
     t.string "review_fault"
+    t.jsonb "token_usage"
     t.index ["agent_id"], name: "index_agents_attempts_on_agent_id"
     t.index ["command_id"], name: "index_agents_attempts_on_command_id"
     t.index ["finished_at", "status"], name: "idx_agents_attempts_finished_at_status"

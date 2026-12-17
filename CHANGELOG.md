@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.292.0] - 2026-12-17
+
+### Added
+
+- **Riprendi il lavoro di un agente**: `cyi agents attempts resume` scarica la conversazione di un tentativo e la riapre in Claude sul tuo computer, sul ramo del ticket. (CYCL-83)
+- **Risultati del rilascio**: nella scheda Automazione confronti gli errori e i tempi prima e dopo il rilascio. A 7 e 30 giorni trovi anche gli utilizzi e le risposte raccolte per quel ticket.
+- **Costo del ticket**: nella scheda Automazione trovi la spesa dichiarata per modello, i tempi di lavoro e gli interventi delle persone.
+- **Interventi delle persone**: nei numeri delle macchine puoi vedere quali azioni si ripetono e quanti ticket coinvolgono negli ultimi 30 giorni.
+- **Decisioni dalle correzioni**: nella raccolta delle conoscenze puoi riprendere le ultime cinque correzioni degli ultimi 30 giorni. Rivedi il motivo e scegli a quali progetti applicarlo prima di salvare.
+
 ## [0.291.0] - 2026-12-17
 
 ### Added

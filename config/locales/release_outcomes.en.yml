@@ -1,0 +1,12 @@
+en:
+  release_outcomes:
+    title: "Results after the production release"
+    period: "First %{days} days"
+    errors: "Linked errors · before %{previous} · after %{current}"
+    duration: "Average slow sample duration in ms · before %{previous} · after %{current}"
+    feature_used: "Recorded uses · %{total}"
+    issue_resolved: "Resolved responses · %{total}"
+    issue_unresolved: "Still affected responses · %{total}"
+    missing: "No linked signals available."
+    pending: "Available from %{date}."
+    note: "Compared with the same number of days before release. Only retained data and explicit responses count. Zero recorded errors does not confirm resolution."

@@ -23,6 +23,43 @@ RSpec.describe "Member::Knowledge::Pages", type: :request do
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 
+  describe "review decisions" do
+    def correction(actor: member, true_actor: actor, scope: project, reason: "Always check the empty state")
+      ticket = create(:ticket, organization: org, project: scope)
+      Ticketing::RecordActivity.call(ticket:, actor:, true_actor:, action: "review_rejected", data: { reason: })
+    end
+
+    it "opens an editable project decision without publishing the correction" do
+      event = correction
+      sign_in(member)
+      get member_knowledge_pages_path
+      link = Nokogiri::HTML(response.body).at_css("[data-test='review-decision']")
+      expect(link.text).to include(event.ticket.code)
+      expect { get link["href"] }.not_to change(Knowledge::Page, :count)
+      form = Nokogiri::HTML(response.body)
+      expect(form.at_css("textarea[name=body]").text).to include(event.data["reason"], event.ticket.code)
+      expect(form.at_css("input[name=kind][checked]")["value"]).to eq("decision")
+      expect(form.css("select[name='project_ids[]'] option[selected]").map { |o| o["value"] }).to eq([ project.id ])
+    end
+
+    %i[automated other_author impersonated inaccessible expired].each do |source|
+      it "excludes #{source} corrections even by direct URL" do
+        event = case source
+        when :automated then correction(actor: nil)
+        when :other_author then correction(actor: owner)
+        when :impersonated then correction(true_actor: owner)
+        when :inaccessible then correction(scope: create(:project, organization: org))
+        when :expired then correction.tap { |record| record.update!(created_at: 31.days.ago) }
+        end
+        sign_in(member)
+        get member_knowledge_pages_path
+        expect(response.body).not_to include('data-test="review-decision"')
+        get new_member_knowledge_page_path(correction_id: event.id)
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+  end
+
   describe "GET /member/knowledge/pages" do
     it "risponde con 200 e mostra le pagine dei progetti visibili" do
       page = create(:knowledge_page, organization: org, project: project, title: "Setup ambienti")

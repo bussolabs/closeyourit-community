@@ -1,0 +1,7 @@
+it:
+  ticket_costs:
+    title: "Spesa dichiarata per i tentativi conclusi"
+    tokens: "%{tokens} token · %{measured}/%{total} tentativi misurati"
+    coverage: "%{priced}/%{total} con costo · %{seconds} s di lavoro"
+    resources: "Interventi delle persone %{count_actions} · Durata dei controlli sulle revisioni osservate %{seconds} s"
+    note: "Gli importi dichiarati escludono infrastruttura e lavoro umano. I controlli possono essere condivisi. Il trattino indica un dato assente."

@@ -30,6 +30,7 @@ module Member
       }.freeze
 
       def index
+        @corrections = recent_corrections.limit(5).to_a
         @pagination = filtered_pages
         @pages = @pagination.records
         # Chip di testata = quadro complessivo della KB (regola header: "totale + stati"), MAI i
@@ -82,6 +83,8 @@ module Member
       end
 
       def new
+        return prepare_decision if params[:correction_id].present?
+
         # title arriva pre-compilato dal rimbalzo "crea con quel titolo" della ricerca a zero risultati (CYRA-412).
         @page = ::Knowledge::Page.new(kind: (params[:kind].presence || :note), title: params[:title].presence)
         @page.project = visible.projects.find_by(id: params[:project_id]) if params[:project_id].present?
@@ -170,6 +173,25 @@ module Member
       end
 
       private
+
+      def recent_corrections
+        return Ticketing::Event.none unless Current.account.human?
+
+        Ticketing::Event.where(organization: Current.organization, actor: Current.account,
+                               true_actor_id: [ nil, Current.account.id ],
+                               ticket_id: visible.tickets.select(:id), action: "review_rejected",
+                               created_at: 30.days.ago..Time.current)
+                        .where("btrim(data->>'reason') <> ''")
+                        .order(created_at: :desc, id: :desc).preload(ticket: :project)
+      end
+
+      def prepare_decision
+        event = recent_corrections.find(params[:correction_id].to_s)
+        ticket = event.ticket
+        @page = ::Knowledge::Page.new(kind: :decision, title: ticket.title.truncate(255),
+                                      body: "#{event.data.fetch("reason")}\n\n#{ticket.code}")
+        @page.project = ticket.project
+      end
 
       # CYRA-429 — l'avviso sul linguaggio troppo tecnico arriva a chi ha appena scritto la pagina,
       # non a chi la legge: chi legge non può farci niente, chi scrive sì, e in quel momento ha il

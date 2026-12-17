@@ -324,6 +324,10 @@ module Member
         return if @workflow.nil?
 
         @attempts = @workflow.attempts.includes(:host).order(:started_at, :created_at).to_a
+        if @changes_allowed && can_view_agents?
+          @release_outcomes = ::Agents::Workflows::ReleaseOutcomes.new(ticket: @ticket, workflow: @workflow).call
+          @ticket_costs = ::Agents::Attempts::TicketCosts.call(ticket: @ticket, attempts: @attempts)
+        end
         load_conversation if @changes_allowed
         # CYRA-624 — le prove del rilascio, caricate qui: la vista ne cerca una viva, e senza precarico
         # sarebbe una query in più a ogni apertura della scheda.

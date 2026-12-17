@@ -1,0 +1,7 @@
+en:
+  ticket_costs:
+    title: "Reported spend on finished attempts"
+    tokens: "%{tokens} token · %{measured}/%{total} attempts metered"
+    coverage: "%{priced}/%{total} priced · %{seconds} s of work"
+    resources: "Human interventions %{count_actions} · Checks on observed revisions %{seconds} s"
+    note: "Reported amounts exclude infrastructure and human work. Checks can be shared. A dash means no data."

@@ -1,0 +1,6 @@
+it:
+  member:
+    knowledge:
+      corrections:
+        title: "Le tue correzioni degli ultimi 30 giorni (fino a 5)"
+        prepare: "Prepara una decisione da %{code}"

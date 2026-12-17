@@ -20,6 +20,31 @@ RSpec.describe "Member ticket automation tab", type: :request do
     post login_path, params: { email: cto.email, password: "Secret123!" }
   end
 
+  it "renders completed and pending release windows together" do
+    workflow.update!(Agents::Workflows::ReleaseWatch.open_attributes(8.days.ago))
+    group = create(:error_group, project:, ticket:)
+    create(:error_event, group:, occurred_at: 4.days.ago)
+    get member_ticket_path(ticket, tab: "automation")
+    panel = Nokogiri::HTML(response.body).at_css("[data-test='release-outcomes']")
+    expect(panel.css("section").length).to eq(2)
+    expect(panel.text).to include("7", "30")
+    expect(panel.text).not_to include("translation missing")
+  end
+
+  it "reports priced and missing costs separately with CI time for the observed revision" do
+    sha = SecureRandom.hex(20)
+    job = create(:github_ci_job, repository: create(:github_repository, project:))
+    create(:github_ci_job_run, ci_job: job, head_sha: sha)
+    create(:agent_attempt, workflow:, organization:, host:, phase: "autopilot", observed_head_sha: sha,
+                           token_usage: { input_tokens: 100, cached_input_tokens: 50, output_tokens: 23 },
+                           model: "model-a", cost_usd: 0.125, started_at: 5.minutes.ago, finished_at: 1.minute.ago, status: :approved)
+    create(:agent_attempt, workflow:, organization:, host:, phase: "triage", model: "model-b",
+                           started_at: 9.minutes.ago, finished_at: 6.minutes.ago, status: :approved)
+    get member_ticket_path(ticket, tab: "automation")
+    report = Nokogiri::HTML(response.body).at_css("[data-test='ticket-costs']")
+    expect(report.text).to include("model-a", "model-b", "0.125000", "120", "0/1", "123 token")
+  end
+
   it "keeps internal conversations private even when the customer can read the ticket" do
     customer = create(:account)
     create(:membership, organization:, account: customer, role: :customer)
@@ -30,7 +55,7 @@ RSpec.describe "Member ticket automation tab", type: :request do
     post login_path, params: { email: customer.email, password: "Secret123!" }
     get member_ticket_path(ticket, tab: "automation", conversation: attempt.id)
     expect(response).to have_http_status(:ok)
-    expect(response.body).not_to include("Internal note", "conversation-link")
+    expect(response.body).not_to include("Internal note", "conversation-link", "ticket-costs")
   end
 
   it "opens only this ticket's conversation as plain text with an omission warning" do

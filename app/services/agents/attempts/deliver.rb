@@ -23,7 +23,7 @@ module Agents
       end
 
       def call
-        digest = Digest::SHA256.hexdigest(JSON.generate(canonical(@payload)))
+        digest = Digest::SHA256.hexdigest(JSON.generate(canonical(@payload.except("token_usage"))))
         outcome = nil
         ApplicationRecord.transaction do
           lock_scope!
@@ -174,7 +174,18 @@ module Agents
       # Un valore non valido diventa NULL, cioè «non noto» (CYRA-872).
       def declared_usage
         model = @payload["model"]
-        { cost_usd: declared_cost, model: model.is_a?(String) ? model.strip.first(MODEL_MAX_LENGTH).presence : nil }
+        { token_usage: declared_tokens, cost_usd: declared_cost, model: model.is_a?(String) ? model.strip.first(MODEL_MAX_LENGTH).presence : nil }
+      end
+
+      def declared_tokens
+        usage = @payload["token_usage"]
+        return unless usage.is_a?(Hash)
+
+        fields = %w[input_tokens cached_input_tokens output_tokens]
+        return unless fields.all? { |key| usage[key].is_a?(Integer) && usage[key].between?(0, 2**53 - 1) }
+        return if usage["cached_input_tokens"] > usage["input_tokens"]
+
+        usage.slice(*fields)
       end
 
       def declared_cost

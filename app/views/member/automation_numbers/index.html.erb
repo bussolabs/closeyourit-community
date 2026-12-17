@@ -13,6 +13,21 @@
     <% end %>
   <% end %>
 
+  <% if @interventions.any? %>
+    <section aria-labelledby="interventions" class="space-y-2">
+      <h2 id="interventions" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100"><%= t(".interventions") %></h2>
+      <dl class="divide-y divide-stone-200 dark:divide-zinc-800">
+        <% @interventions.each do |action, count, tickets| %>
+          <div class="flex flex-wrap justify-between gap-2 py-2 text-sm" data-test="intervention" data-action-name="<%= action %>">
+            <dt class="text-zinc-700 dark:text-zinc-300"><%= t(".actions.#{action}") %></dt>
+            <dd class="tabular-nums text-zinc-900 dark:text-zinc-100"><%= t(".frequency", total: count, tickets: tickets) %></dd>
+          </div>
+        <% end %>
+      </dl>
+      <p class="text-sm text-zinc-600 dark:text-zinc-300"><%= t(".advice.#{@interventions.first.first}") %></p>
+    </section>
+  <% end %>
+
   <% if @holds.present? %>
     <section aria-labelledby="queue-holds" class="space-y-2">
       <h2 id="queue-holds" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100"><%= t(".holds") %></h2>

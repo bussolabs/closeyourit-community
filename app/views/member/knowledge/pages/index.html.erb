@@ -32,6 +32,10 @@
     <% end %>
   <% end %>
 
+  <% if @corrections.any? %>
+    <%= render "corrections", corrections: @corrections %>
+  <% end %>
+
   <div data-test="knowledge-table">
     <%# count = totale complessivo (@total_pages), non i risultati filtrati: la toolbar sta fuori dal
         turbo-frame e non si aggiorna via Turbo — un numero filtrato qui resterebbe fermo e mentirebbe.

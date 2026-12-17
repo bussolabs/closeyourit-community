@@ -36,6 +36,17 @@ RSpec.describe Agents::Attempts::Deliver, "costo del tentativo" do
     workflow.update!(triage_started_at: Time.current, ticket_snapshot_digest: "snapshot")
   end
 
+  it "keeps reported token counters only" do
+    usage = { input_tokens: 10, cached_input_tokens: 2, output_tokens: 4 }
+    expect(deliver(token_usage: usage.merge(extra: "ignored"))).to be_ok
+    expect(attempt.reload.token_usage).to eq(usage.stringify_keys)
+  end
+
+  it "accepts delivery without counting inconsistent cache usage" do
+    expect(deliver(token_usage: { input_tokens: 1, cached_input_tokens: 2, output_tokens: 0 })).to be_ok
+    expect(attempt.reload.token_usage).to be_nil
+  end
+
   def deliver(extra)
     described_class.call(organization:, host:, attempt:, payload: payload.deep_merge(extra))
   end

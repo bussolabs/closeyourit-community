@@ -1,0 +1,27 @@
+<details class="text-sm text-zinc-900 dark:text-zinc-100" data-test="release-outcomes">
+  <summary class="cursor-pointer font-semibold"><%= t("release_outcomes.title") %></summary>
+  <div class="grid gap-4 py-3 md:grid-cols-2">
+    <% windows.each do |window| %>
+      <section class="space-y-1">
+        <h4 class="font-medium"><%= t("release_outcomes.period", days: window.days) %></h4>
+        <% if window.ready %>
+          <% if window.errors %>
+            <p><%= t("release_outcomes.errors", previous: window.errors.first, current: window.errors.last) %></p>
+          <% end %>
+          <% if window.durations %>
+            <p><%= t("release_outcomes.duration", previous: window.durations.first || "—", current: window.durations.last || "—") %></p>
+          <% end %>
+          <% window.signals.each do |name, total| %>
+            <p><%= t("release_outcomes.#{name}", total: total) %></p>
+          <% end %>
+          <% unless window.errors || window.durations || window.signals.any? %>
+            <p><%= t("release_outcomes.missing") %></p>
+          <% end %>
+        <% else %>
+          <p><%= t("release_outcomes.pending", date: l(window.ends_at.in_time_zone, format: :short)) %></p>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+  <p class="text-zinc-600 dark:text-zinc-300"><%= t("release_outcomes.note") %></p>
+</details>

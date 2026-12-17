@@ -4,6 +4,24 @@ en:
       automation_numbers: Numbers
     automation_numbers:
       index:
+        interventions: "Human interventions in the last 30 days"
+        frequency: "Actions %{total} · Distinct tickets %{tickets}"
+        actions:
+          review_rejected: "Rejected deliveries"
+          review_approved: "Approved deliveries"
+          workflow_unblocked: "Unblocked workflows"
+          agent_launch_confirmed: "Confirmed launches"
+          agent_work_paused: "Paused workflows"
+          agent_work_stopped: "Stopped workflows"
+          workflow_resumed: "Resumed workflows"
+        advice:
+          review_rejected: "Compare corrections and save recurring ones as project decisions."
+          review_approved: "Check which evidence is missing from deliveries that require a signature."
+          workflow_unblocked: "Check which step stalls before manual retries."
+          agent_launch_confirmed: "Check which projects require launch confirmation."
+          agent_work_paused: "Check whether work starts before requirements are complete."
+          agent_work_stopped: "Check whether machines start work already assigned."
+          workflow_resumed: "Check what was missing when work paused."
         title: Numbers
         holds: Why allowed tickets are unavailable right now
         subtitle: How the automatic round is doing, per project, over the last 30 days.

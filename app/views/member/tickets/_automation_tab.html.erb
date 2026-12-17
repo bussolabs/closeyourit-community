@@ -5,6 +5,8 @@
     <p class="text-[13px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.automation.none") %></p>
   </div>
 <% else %>
+  <%= render "member/tickets/release_outcomes", windows: @release_outcomes if @release_outcomes.present? %>
+  <%= render "member/tickets/costs", report: @ticket_costs if @ticket_costs %>
   <% if @conversation %>
     <section id="conversation" class="space-y-3 rounded-lg border border-stone-200 p-4 dark:border-zinc-800">
       <h3 class="font-semibold"><%= t("attempt_conversation.title") %></h3>

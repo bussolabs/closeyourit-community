@@ -1,0 +1,14 @@
+<details class="text-sm text-zinc-900 dark:text-zinc-100">
+  <summary class="cursor-pointer font-medium"><%= t("member.knowledge.corrections.title") %></summary>
+  <ul class="mt-2 space-y-2">
+    <% corrections.each do |event| %>
+      <li class="break-words">
+        <%= link_to t("member.knowledge.corrections.prepare", code: event.ticket.code),
+                    new_member_knowledge_page_path(correction_id: event.id),
+                    class: "text-indigo-700 dark:text-indigo-300 underline underline-offset-2",
+                    data: { test: "review-decision" } %>
+        <%= event.data.fetch("reason").squish.truncate(120) %>
+      </li>
+    <% end %>
+  </ul>
+</details>

@@ -1,0 +1,18 @@
+<details class="text-sm text-zinc-900 dark:text-zinc-100" data-test="ticket-costs">
+  <summary class="cursor-pointer font-semibold"><%= t("ticket_costs.title") %> · <%= report.total ? format("USD %.6f", report.total) : "—" %></summary>
+  <dl class="divide-y divide-stone-200 dark:divide-zinc-800">
+    <% report.rows.each do |row| %>
+      <div class="flex flex-wrap justify-between gap-2 py-2">
+        <dt><%= row.runtime %> · <%= row.model || "—" %></dt>
+        <dd class="tabular-nums"><%= row.usd ? format("USD %.6f", row.usd) : "—" %> ·
+          <%= t("ticket_costs.coverage", priced: row.priced, total: row.attempts, seconds: row.seconds) %>
+          <% if row.metered.positive? %>
+            · <%= t("ticket_costs.tokens", tokens: row.tokens, measured: row.metered, total: row.attempts) %>
+          <% end %>
+        </dd>
+      </div>
+    <% end %>
+  </dl>
+  <p><%= t("ticket_costs.resources", count_actions: report.interventions, seconds: report.ci_seconds || "—") %></p>
+  <p class="text-zinc-600 dark:text-zinc-300"><%= t("ticket_costs.note") %></p>
+</details>

@@ -19,6 +19,30 @@ RSpec.describe "Member::AutomationNumbers", type: :request do
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 
+  it "counts repeated actions once per ticket in the distinct total and excludes automatic events" do
+    ticket = create(:ticket, organization: org, project: alpha, with_agent_workflow: true)
+    # Multiple history entries on the same delivery.
+    allow_n_plus_one do
+      [ owner, owner, nil ].each do |actor|
+        Ticketing::RecordActivity.call(ticket:, actor:, action: "review_rejected")
+      end
+      Ticketing::RecordActivity.call(ticket:, actor: owner, action: "review_approved").update!(created_at: 31.days.ago)
+    end
+    sign_in(owner)
+    get member_automation_numbers_path
+    rows = doc.css("[data-test='intervention']")
+    expect(rows.size).to eq(1)
+    expect(rows.first.at_css("dd").text.scan(/\d+/)).to eq(%w[2 1])
+  end
+
+  it "omits interventions outside the project filter" do
+    ticket = create(:ticket, organization: org, project: beta, with_agent_workflow: true)
+    Ticketing::RecordActivity.call(ticket:, actor: owner, action: "workflow_unblocked")
+    sign_in(owner)
+    get member_automation_numbers_path, params: { q: "Alpha" }
+    expect(doc.css("[data-test='intervention']")).to be_empty
+  end
+
   def finished(project, approved_by: nil)
     ticket = create(:ticket, organization: org, project:, with_agent_workflow: true)
     ticket.agent_workflow.update!(completed_at: 1.day.ago, created_at: 1.day.ago - 3.hours, approved_by:)

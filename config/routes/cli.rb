@@ -107,7 +107,8 @@ namespace :cli do
       resource :skill_release, only: :show, controller: "skill_release"
       resource :skill_release_pin, only: %i[show update destroy]
       # CYRA-1140 — search the saved conversations of past attempts (?q=): `cyi agents sessions search`.
-      resources :conversations, only: :index
+      # CYCL-83 — show one by attempt id: `cyi agents attempts resume` reopens it in Claude on the ticket branch.
+      resources :conversations, only: %i[index show]
     end
 
     # RBAC: ruoli (bundle di permessi) + team (persone con scope) — gated permissions.manage

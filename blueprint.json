@@ -3751,9 +3751,13 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "page",
-      "summary": "Tutto su un ticket: descrizione, criteri di accettazione (una tabella sola, ogni voce col suo codice), analisi tecnica, discussione, domande, prerequisiti, allegati, cronologia e stato dell'automazione. Dal menu si sposta il ticket in un altro progetto; un ticket chiuso come doppione dice in cima dove continua il lavoro.",
+      "summary": "Tutto su un ticket: descrizione, criteri di accettazione (una tabella sola, ogni voce col suo codice), analisi tecnica, discussione, domande, prerequisiti, allegati, cronologia, risultati a 7 e 30 giorni dal rilascio, costi per modello e stato dell'automazione. Dal menu si sposta il ticket in un altro progetto; un ticket chiuso come doppione dice in cima dove continua il lavoro.",
       "files": [
         "app/controllers/concerns/member/tickets/detail.rb",
+        "app/services/agents/attempts/ticket_costs.rb",
+        "app/services/agents/workflows/release_outcomes.rb",
+        "app/views/member/tickets/_release_outcomes.html.erb",
+        "app/views/member/tickets/_costs.html.erb",
         "app/views/member/tickets/show.html.erb",
         "app/views/member/tickets/history.html.erb",
         "app/views/member/tickets/_move_modal.html.erb",
@@ -5490,7 +5494,7 @@
       "level": 2,
       "parent": "area_knowledge",
       "kind": "page",
-      "summary": "Le pagine di conoscenza legate a progetti o gruppi, raccolte in libri. Ogni modifica lascia una versione che si può ripristinare.",
+      "summary": "Le pagine di conoscenza legate a progetti o gruppi, raccolte in libri. Le proprie correzioni recenti possono diventare decisioni. Ogni modifica lascia una versione che si può ripristinare.",
       "files": [
         "app/controllers/member/knowledge/pages_controller.rb",
         "app/controllers/member/knowledge/books_controller.rb",
@@ -6611,11 +6615,12 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, lavorazioni ripartite dopo una risposta dell’agente, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
+      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, lavorazioni ripartite dopo una risposta dell’agente, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Le azioni delle persone sono ordinate per frequenza con i ticket distinti. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
       "files": [
         "app/controllers/member/automation_numbers_controller.rb",
         "app/views/member/automation_numbers/**",
-        "app/services/agents/numbers/per_project.rb"
+        "app/services/agents/numbers/per_project.rb",
+        "app/services/agents/numbers/interventions.rb"
       ]
     },
     {

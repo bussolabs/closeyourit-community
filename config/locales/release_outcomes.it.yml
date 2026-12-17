@@ -1,0 +1,12 @@
+it:
+  release_outcomes:
+    title: "Risultati dopo il rilascio in produzione"
+    period: "Primi %{days} giorni"
+    errors: "Errori collegati · prima %{previous} · dopo %{current}"
+    duration: "Durata media dei campioni lenti in ms · prima %{previous} · dopo %{current}"
+    feature_used: "Utilizzi registrati · %{total}"
+    issue_resolved: "Risposte «risolto» · %{total}"
+    issue_unresolved: "Risposte «ancora presente» · %{total}"
+    missing: "Nessun segnale collegato disponibile."
+    pending: "Dati disponibili dal %{date}."
+    note: "Confronto con lo stesso numero di giorni prima del rilascio. Contano solo i dati conservati e le risposte esplicite. Zero errori registrati non conferma la soluzione."

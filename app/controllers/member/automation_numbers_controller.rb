@@ -31,6 +31,7 @@ module Member
       @any_project = projects.exists?
       projects = projects.where("projects.name ILIKE ?", "%#{::Projects::Project.sanitize_sql_like(search_q)}%") if search_q.present?
       projects = projects.preload(:github_repository, :organization, :group).to_a
+      @interventions = ::Agents::Numbers::Interventions.call(projects:, since: WINDOW.ago)
       @holds = ::Agents::TicketQueues::HoldReason.counts(projects:)
       numbers = ::Agents::Numbers::PerProject.call(project_ids: projects.map(&:id), since: WINDOW.ago)
       rows = projects.map { |project| Row.new(project:, numbers: numbers.fetch(project.id)) }
