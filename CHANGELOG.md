@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.291.0] - 2026-12-17
+
+### Added
+
+- **Cerca nelle conversazioni passate**: in Automazione → Conversazioni passate (o con `cyi agents sessions search`) cerchi un errore, un file o un testo e trovi i tentativi che lo nominano, con ticket e data. Il link apre il punto trovato. (CYRA-1140)
+
 ## [0.290.0] - 2026-12-17
 
 ### Added

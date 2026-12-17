@@ -12,8 +12,8 @@
         <p data-test="conversation-truncated"><%= t("attempt_conversation.omitted") %></p>
       <% end %>
       <ol class="max-h-96 space-y-3 overflow-auto">
-        <% @conversation.messages.each do |message| %>
-          <li>
+        <% @conversation.messages.each_with_index do |message, index| %>
+          <li id="conversation-message-<%= index %>">
             <strong><%= t("attempt_conversation.roles.#{message.fetch("role")}") %></strong>
             <pre class="whitespace-pre-wrap break-words text-sm"><%= message.fetch("text") %></pre>
           </li>

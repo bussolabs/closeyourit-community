@@ -1,0 +1,15 @@
+en:
+  member:
+    nav:
+      automation_conversations: Past conversations
+    automation_conversations:
+      index:
+        title: Past conversations
+        subtitle: Search a text, an error code or a file in the conversations of the attempts of the last 30 days.
+        not_internal: Machine conversations are only for the organization's own people.
+        search: Search an error, a file or a text
+        start: Search past attempts
+        start_body: Type at least 3 characters. You find the attempts that name them, with ticket and date.
+        start_example: "Example: LeaseExpired, app/models/ticket.rb, CYRA-123."
+        started_at: Attempt of %{time}
+        open: Open at the match

@@ -106,6 +106,8 @@ namespace :cli do
       resources :skill_releases, only: :index
       resource :skill_release, only: :show, controller: "skill_release"
       resource :skill_release_pin, only: %i[show update destroy]
+      # CYRA-1140 — search the saved conversations of past attempts (?q=): `cyi agents sessions search`.
+      resources :conversations, only: :index
     end
 
     # RBAC: ruoli (bundle di permessi) + team (persone con scope) — gated permissions.manage

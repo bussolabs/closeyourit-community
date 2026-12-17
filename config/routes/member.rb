@@ -1058,6 +1058,8 @@ namespace :member do
   get "automation/numbers", to: "automation_numbers#index", as: :automation_numbers
   # The morning summaries of the automatic round (CYRA-1223). Read-only, gated agents.view and who decides.
   get "automation/summaries", to: "automation_summaries#index", as: :automation_summaries
+  # Search the saved conversations of past attempts (CYRA-1140). Read-only, gated agents.view, internal people only.
+  get "automation/conversations", to: "automation_conversations#index", as: :automation_conversations
   resources :datasets do
     # Righe di dati (valori scalari + celle foto). Controller Member::Datasets::RowsController.
     resources :rows, only: %i[new create edit update destroy], module: :datasets

@@ -108,7 +108,11 @@ module Member
         # Same permission as the numbers; the page itself turns away who decides on no project (CYRA-1223).
         { label: "member.nav.automation_summaries", path: member_automation_summaries_path, icon: "newspaper",
           test: "member-nav-automation-summaries", visible: agents_nav_visible?,
-          active: cp == "member/automation_summaries" }
+          active: cp == "member/automation_summaries" },
+        # Past attempts' conversations (CYRA-1140): same permission; the page itself turns customers away.
+        { label: "member.nav.automation_conversations", path: member_automation_conversations_path, icon: "messages-square",
+          test: "member-nav-automation-conversations", visible: agents_nav_visible?,
+          active: cp == "member/automation_conversations" }
       ]
     end
 

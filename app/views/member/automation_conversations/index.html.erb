@@ -1,0 +1,42 @@
+<% content_for :title, t("member.automation_conversations.index.title") %>
+
+<div class="p-7 space-y-6" data-test="member-automation-conversations">
+  <%= render Ui::PageHeaderComponent.new(
+        title: t("member.automation_conversations.index.title"),
+        subtitle: t(".subtitle"),
+        breadcrumb: [ { label: t("member.automation_conversations.index.title") } ]) %>
+
+  <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+    <%= render Ui::TableToolbarComponent.new(framed: true, url: member_automation_conversations_path, query: params[:q],
+          search_placeholder: t(".search"), search_test_id: "automation-conversations-search",
+          test_id: "automation-conversations-toolbar") %>
+    <% if params[:q].to_s.strip.length < Agents::Conversations::Search::MIN_LENGTH %>
+      <%= render Ui::EmptyStateComponent.new(title: t(".start"), body: t(".start_body"), example: t(".start_example"),
+            icon: "messages-square", test_id: "automation-conversations-start") %>
+    <% elsif @hits.empty? %>
+      <%= render Ui::NoResultsComponent.new(query: params[:q], reset_href: member_automation_conversations_path,
+            icon: "messages-square", test_id: "automation-conversations-no-match", reset_test_id: "automation-conversations-reset") %>
+    <% else %>
+      <ol class="divide-y divide-stone-200 dark:divide-zinc-800">
+        <% @hits.each do |hit| %>
+          <li class="space-y-1.5 px-5 py-4" data-test="automation-conversation-hit">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <span class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100" data-test="automation-conversation-ticket">
+                <%= hit.ticket.code %> · <%= hit.ticket.title %>
+              </span>
+              <span class="text-[12px] text-gray-500 dark:text-zinc-400" data-test="automation-conversation-date">
+                <%= t(".started_at", time: l(hit.attempt.started_at || hit.attempt.created_at, format: :long)) %>
+              </span>
+            </div>
+            <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("attempt_conversation.roles.#{hit.role}") %></p>
+            <pre class="whitespace-pre-wrap break-words font-mono text-[12px] text-zinc-800 dark:text-zinc-200" data-test="automation-conversation-snippet"><%= hit.snippet %></pre>
+            <%= link_to t(".open"),
+                  member_ticket_path(hit.ticket, tab: "automation", conversation: hit.attempt.id, anchor: "conversation-message-#{hit.message_index}"),
+                  class: "text-[13px] text-indigo-600 underline dark:text-indigo-400", data: { test: "automation-conversation-open" } %>
+          </li>
+        <% end %>
+      </ol>
+      <%= render Ui::PaginationComponent.new(pagination: @pagination, test_id: "automation-conversations-pagination") %>
+    <% end %>
+  </div>
+</div>

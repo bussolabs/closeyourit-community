@@ -1,0 +1,15 @@
+it:
+  member:
+    nav:
+      automation_conversations: Conversazioni passate
+    automation_conversations:
+      index:
+        title: Conversazioni passate
+        subtitle: Cerca un testo, un codice di errore o un file nelle conversazioni dei tentativi degli ultimi 30 giorni.
+        not_internal: Le conversazioni delle macchine sono solo per le persone dell'organizzazione.
+        search: Cerca un errore, un file o un testo
+        start: Cerca nei tentativi passati
+        start_body: Scrivi almeno 3 caratteri. Trovi i tentativi che li nominano, con il ticket e la data.
+        start_example: "Esempio: LeaseExpired, app/models/ticket.rb, CYRA-123."
+        started_at: Tentativo del %{time}
+        open: Apri nel punto trovato
