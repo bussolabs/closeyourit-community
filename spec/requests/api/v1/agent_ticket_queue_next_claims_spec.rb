@@ -60,6 +60,7 @@ RSpec.describe "Api::V1::AgentTicketQueueNextClaims (automator)", type: :request
       "execution_phase" => "triage", "review_depth" => "result"
     )
     expect(data.fetch("attempt_id")).to eq(Agents::Attempt.sole.id)
+    expect(response.parsed_body.dig("data", "conversation_enabled")).to be(true)
     # CYRA-921: the machine learns with the work which engine reviews it.
     expect(data.fetch("review_mode")).to eq("cross")
     # CYAU-226: the reviewer by name; review_mode stays for automators that only know it.

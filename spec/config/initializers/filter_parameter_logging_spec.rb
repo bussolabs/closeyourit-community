@@ -62,6 +62,20 @@ RSpec.describe "Filtro dei parametri sensibili nei log" do
     end
   end
 
+  it "protects conversation fields and query strings before authentication" do
+    body = { "private-1210@example.test" => "private-value" }
+    env = Rack::MockRequest.env_for("/api/v1/agent_attempts/attempt-id/conversation.json?private-query",
+      method: "POST", input: body.to_json, "CONTENT_TYPE" => "application/json")
+    app = lambda do |request_env|
+      request = ActionDispatch::Request.new(request_env)
+      expect(request.filtered_parameters).to eq("payload" => "[FILTERED]")
+      expect(request.filtered_path).to eq("/api/v1/agent_attempts/attempt-id/conversation.json?[FILTERED]")
+      expect(request.request_parameters).to eq(body)
+      [ 200, {}, [] ]
+    end
+    Ingest::PrivateRequest.new(app).call(env)
+  end
+
   it "also hides field names and bare query strings on the formatted routes" do
     body = { "private-1210@example.test" => "private-value" }
     env = Rack::MockRequest.env_for("/api/v1/projects/project-id/logs.json?private-query",

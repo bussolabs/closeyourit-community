@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.289.0] - 2026-12-17
+
+### Added
+
+- **Conversazione del tentativo**: nella scheda Automazione del ticket puoi aprire la cronologia di messaggi e strumenti di ogni tentativo, anche fallito. I segreti sono oscurati e la cronologia resta 30 giorni. (CYAU-283)
+
 ## [0.288.0] - 2026-12-17
 
 ### Added

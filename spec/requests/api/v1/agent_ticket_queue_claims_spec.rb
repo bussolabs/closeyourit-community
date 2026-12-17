@@ -35,6 +35,7 @@ RSpec.describe "Api::V1::AgentTicketQueueClaims (automator)", type: :request do
     post path, params:, headers:, as: :json
 
     expect(response).to have_http_status(:created)
+    expect(response.parsed_body.dig("data", "conversation_enabled")).to be(true)
     # Host-first (CYAU-84): nessuno slug agent (agent = null); l'identità autoritativa è execution_phase +
     # profile_digest, che Deliver rivalida.
     expect(response.parsed_body.fetch("data")).to include(

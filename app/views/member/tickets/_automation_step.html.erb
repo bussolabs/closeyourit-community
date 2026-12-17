@@ -90,4 +90,8 @@
       <%= render "member/tickets/automation_step_header", attempt:, outcome:, expandable: false %>
     </div>
   <% end %>
+  <% if @conversation_ids&.include?(attempt.id) %>
+    <%= link_to t("attempt_conversation.title"), member_ticket_path(@ticket, tab: "automation", conversation: attempt.id, anchor: "conversation"),
+          class: "text-sm text-indigo-600 underline dark:text-indigo-400", data: { test: "conversation-link" } %>
+  <% end %>
 </li>

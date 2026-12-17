@@ -148,6 +148,7 @@ namespace :api do
       # Canale del fallimento (CYRA-282): la macchina riporta che la sessione è morta, col motivo.
       resource :failure, only: :create, module: :agents, controller: "attempt_failures"
       # CYAU-282 — the agent's steps while it works, from the machine running the attempt.
+      resource :conversation, only: :create, module: :agents, controller: "attempt_conversations"
       resource :live_events, only: :create, module: :agents, controller: "attempt_live_events"
     end
     post "leases", to: "leases/acquisitions#create"

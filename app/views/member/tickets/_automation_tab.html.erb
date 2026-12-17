@@ -5,6 +5,22 @@
     <p class="text-[13px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.automation.none") %></p>
   </div>
 <% else %>
+  <% if @conversation %>
+    <section id="conversation" class="space-y-3 rounded-lg border border-stone-200 p-4 dark:border-zinc-800">
+      <h3 class="font-semibold"><%= t("attempt_conversation.title") %></h3>
+      <% if @conversation.truncated? %>
+        <p data-test="conversation-truncated"><%= t("attempt_conversation.omitted") %></p>
+      <% end %>
+      <ol class="max-h-96 space-y-3 overflow-auto">
+        <% @conversation.messages.each do |message| %>
+          <li>
+            <strong><%= t("attempt_conversation.roles.#{message.fetch("role")}") %></strong>
+            <pre class="whitespace-pre-wrap break-words text-sm"><%= message.fetch("text") %></pre>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  <% end %>
   <% cto = ticket.project.effective_cto %>
   <% decides = ticket.automation_decider?(Current.account) %>
 

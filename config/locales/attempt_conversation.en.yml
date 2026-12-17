@@ -1,0 +1,9 @@
+en:
+  attempt_conversation:
+    title: Attempt conversation
+    omitted: Some content was redacted or omitted.
+    roles:
+      user: Request
+      assistant: Agent
+      tool: Tool
+      system: System

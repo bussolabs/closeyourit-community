@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_220100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -186,6 +186,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_220100) do
     t.index ["subject_type", "subject_id", "created_at"], name: "idx_on_subject_type_subject_id_created_at_6ac9fdbec3"
     t.index ["subject_type", "subject_id"], name: "index_activity_events_on_subject"
     t.index ["true_actor_id"], name: "index_activity_events_on_true_actor_id"
+  end
+
+  create_table "agents_attempt_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "attempt_id", null: false
+    t.jsonb "messages", null: false
+    t.boolean "truncated", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["attempt_id"], name: "index_agents_attempt_conversations_on_attempt_id", unique: true
+    t.index ["created_at"], name: "index_agents_attempt_conversations_on_created_at"
   end
 
   create_table "agents_attempt_live_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -5220,6 +5230,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_220100) do
   add_foreign_key "activity_events", "accounts", column: "actor_id"
   add_foreign_key "activity_events", "accounts", column: "true_actor_id"
   add_foreign_key "activity_events", "organizations"
+  add_foreign_key "agents_attempt_conversations", "agents_attempts", column: "attempt_id", on_delete: :cascade
   add_foreign_key "agents_attempt_live_events", "agents_attempts", column: "attempt_id", on_delete: :cascade
   add_foreign_key "agents_attempt_live_events", "organizations", on_delete: :cascade
   add_foreign_key "agents_attempts", "accounts", column: "service_account_id", on_delete: :restrict

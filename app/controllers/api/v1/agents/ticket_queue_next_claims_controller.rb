@@ -46,6 +46,7 @@ module Api
         # e la fase appena presa non è più quella pronta.
         def payload(outcome)
           AgentLeaseSerializer.new(outcome.lease).as_json.merge(
+            "conversation_enabled" => true,
             "attempt_id" => outcome.attempt.id,
             # CYRA-921: which engine the machine must use to review before delivering.
             "review_mode" => outcome.attempt.review_mode, "reviewer" => outcome.attempt.reviewer, "reviewer_model" => outcome.attempt.reviewer_model,

@@ -20,6 +20,33 @@ RSpec.describe "Member ticket automation tab", type: :request do
     post login_path, params: { email: cto.email, password: "Secret123!" }
   end
 
+  it "keeps internal conversations private even when the customer can read the ticket" do
+    customer = create(:account)
+    create(:membership, organization:, account: customer, role: :customer)
+    create(:project_membership, project:, account: customer)
+    attempt = create(:agent_attempt, workflow:, organization:, host:, phase: "triage")
+    Agents::AttemptConversation.create!(attempt:, messages: [ { role: "assistant", text: "Internal note" } ])
+    delete logout_path
+    post login_path, params: { email: customer.email, password: "Secret123!" }
+    get member_ticket_path(ticket, tab: "automation", conversation: attempt.id)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).not_to include("Internal note", "conversation-link")
+  end
+
+  it "opens only this ticket's conversation as plain text with an omission warning" do
+    attempt = create(:agent_attempt, workflow:, organization:, host:, phase: "triage")
+    row = Agents::AttemptConversation.create!(attempt:, messages: [ { role: "assistant", text: "<script>unsafe()</script>" } ], truncated: true)
+    get member_ticket_path(ticket, tab: "automation")
+    expect(response.body).not_to include("unsafe()")
+    link = Nokogiri::HTML(response.body).at_css("[data-test='conversation-link']")
+    get link["href"]
+    expect(response.body).to include("&lt;script&gt;unsafe()&lt;/script&gt;", "conversation-truncated")
+    expect(response.body).not_to include("<script>unsafe()")
+    other = create(:ticket, organization:, project:, with_agent_workflow: true)
+    get member_ticket_path(other, tab: "automation", conversation: row.attempt_id)
+    expect(response.body).not_to include("unsafe()")
+  end
+
   describe "release rule settings" do
     let!(:repository) { create(:github_repository, project:, release_probe: nil) }
     let!(:plan) do

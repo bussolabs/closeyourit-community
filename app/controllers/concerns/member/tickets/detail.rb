@@ -307,6 +307,15 @@ module Member
         @ticket.questions.readable_by(Current.account, organization: Current.organization)
       end
 
+      def load_conversation
+        snapshots = ::Agents::AttemptConversation.visible.where(attempt_id: @attempts.map(&:id))
+        @conversation_ids = snapshots.pluck(:attempt_id).to_set
+        return unless @conversation_ids.include?(params[:conversation])
+
+        @conversation = snapshots.find_by(attempt_id: params[:conversation])
+        response.headers["Cache-Control"] = "private, no-store"
+      end
+
       # Materiale della sola tab Automazione: tentativi con la macchina che li ha eseguiti, chiarimenti,
       # piano corrente. Caricato QUI e non nella show perché la stragrande maggioranza delle aperture è
       # sul dettaglio, e questi tre giri di query non servono a chi legge la descrizione del ticket.
@@ -315,6 +324,7 @@ module Member
         return if @workflow.nil?
 
         @attempts = @workflow.attempts.includes(:host).order(:started_at, :created_at).to_a
+        load_conversation if @changes_allowed
         # CYRA-624 — le prove del rilascio, caricate qui: la vista ne cerca una viva, e senza precarico
         # sarebbe una query in più a ogni apertura della scheda.
         @workflow.probes.load

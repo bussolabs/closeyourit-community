@@ -11,6 +11,8 @@ module Agents
 
       def perform
         ::Agents::AttemptLiveEvent.where(created_at: ...RETENTION.ago).in_batches(&:delete_all)
+        # CYAU-283 — conversations keep their own, longer retention.
+        ::Agents::AttemptConversation.where(created_at: ...::Agents::AttemptConversation::RETENTION.ago).in_batches(&:delete_all)
         with_code.where(attempt_id: code_not_kept).in_batches do |batch|
           batch.update_all(STRIP_TEXT) # rubocop:disable Rails/SkipsModelValidations
         end

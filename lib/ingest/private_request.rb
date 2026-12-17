@@ -5,7 +5,7 @@ require "delegate"
 module Ingest
   # Install before Rails logs the path or instruments the controller, including rejected requests.
   class PrivateRequest
-    PATH = %r{\A/api/v1/(?:projects/[^/]+/(?:events|logs|metrics|pageviews|replays|web_vitals|otlp/(?:logs|metrics|traces))|servers/samples)(?:\.[^/]+)?/?\z}
+    PATH = %r{\A/api/v1/(?:projects/[^/]+/(?:events|logs|metrics|pageviews|replays|web_vitals|otlp/(?:logs|metrics|traces))|servers/samples|agent_attempts/[^/]+/conversation)(?:\.[^/]+)?/?\z}
     PRIVATE_ENV = "closeyourit.private_ingest"
 
     # Hide keys as well as values, and do not parse an oversized body just to log it.
