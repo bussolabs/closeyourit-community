@@ -42,6 +42,7 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R413-INGEST-002` — evento `POST /events` oltre `Errors::Constants::EVENTS_MAX_BYTES` (byte del singolo evento, gate sulla dimensione dichiarata o, senza (chunked), sui byte ricevuti — CYRA-1124 — in testa alla catena via `prepend_before_action` → precede auth e parse; distinto da INGEST-001 che è l'envelope Sentry compresso/decompresso del DSN pubblico) — CYRA-112
 - `R403-INGEST-002` — origine non consentita dall'allowlist del progetto sul public ingest (richiesta browser con header `Origin` non elencato; CYRA-109). Trasversale a tutti i canali di ingest (`IngestAuthentication#enforce_origin_allowlist!`). Difesa AGGIUNTIVA, non autenticazione: senza `Origin` (client non-browser) o con allowlist vuota → passa sempre.
 - (riservato: `R429-INGEST-001` — quota ingest per-progetto, via rack-attack throttle `ingest/project`)
+- `R429-INGEST-002` — the project went over its daily data limit (`IngestAuthentication#enforce_daily_ingest_limit!`, `Ingest::DailyVolume`, CYRA-1249); `Retry-After` = seconds to the next UTC midnight. Every ingest channel, any credential
 
 ### HELPDESK — help desk requests from the sites (CYRA-940)
 - `R422-HELPDESK-001` — request not valid: message missing or too long, email not an address
@@ -414,6 +415,12 @@ Dal CYRA-766 **non esiste più la famiglia `*-CHAT-*` del trasporto AI**: quei c
 - `R422-SERVER-004` — payload malformato (body non parsabile)
 - `R422-SERVER-005` — rename host fallito (validazione: name blank; `Cli::V1::ServersController#update`)
 - `R422-SERVER-006` — link server↔environment fallito (progetto non uptime-capable, environment non dichiarato, host revocato o di altra org, duplicato; `Servers::Links::Attach`)
+
+### PUSH — notifiche sul telefono (registro `Cli::V1::PushDevicesController` + invio `PushNotifications::Send`, CYRA-1137)
+- `R422-PUSH-001` — registrazione del telefono non valida: sistema diverso da ios/android o codice di recapito mancante (`Cli::V1::PushDevicesController#create`)
+- `R422-PUSH-002` — messaggio oltre i 3000 byte: non parte (`PushNotifications::Send`)
+- `R404-PUSH-001` — nessun telefono registrato per la persona (`PushNotifications::Send`; la riga della notifica resta `failed`)
+- `R502-PUSH-001` — nessun telefono ha accettato la notifica: chiavi di Apple o Google mancanti, servizio irraggiungibile o telefono rifiutato (`PushNotifications::Send`, loggato con i soli conteggi)
 
 ### TELEGRAM — bot ufficiale (webhook inbound `Telegram::WebhooksController` + comandi `Telegram::*` + trasporto `Telegram::Send`)
 - `R404-TELEGRAM-001` — token del deep-link /start invalido o scaduto (`Telegram::LinkAccount`; il webhook risponde comunque 200, niente retry)

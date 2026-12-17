@@ -490,6 +490,18 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(project.reload.allowed_origins).to eq([])
     end
+
+    it "saves the project's daily data limit (CYRA-1249)" do
+      patch member_project_settings_path(project), params: { daily_ingest_limit_mb: "750", section: "ingest" }
+      expect(response).to redirect_to(member_project_settings_path(project, section: "ingest"))
+      expect(project.reload.daily_ingest_limit_mb).to eq(750)
+    end
+
+    it "shows the daily data limit in force in the ingest section (CYRA-1249)" do
+      get member_project_settings_path(project)
+      expect(response.body).to include('data-test="project-daily-ingest-limit"')
+      expect(response.body).to include(Ingest::DailyVolume::DEFAULT_LIMIT_MB.to_s)
+    end
   end
 
   describe "gate projects.edit (visibile ma senza permesso)" do

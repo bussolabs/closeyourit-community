@@ -1,6 +1,12 @@
 it:
   valhalla:
     health:
+      ses:
+        title: "Ultime 10 segnalazioni di consegna email"
+        bounce: "Respinta"
+        complaint: "Segnalata come spam"
+        reject: "Rifiutata dal servizio"
+        delivery_delay: "In ritardo"
       title: "Salute sistema"
       help_title: "Diagnostica tecnica interna: backlog e falliti dei job, tabelle in crescita, stato dei servizi esterni collegati."
       section_queues: "Code"
@@ -30,6 +36,7 @@ it:
       empty_tables: "Nessuna tabella trovata."
       section_services: "Servizi esterni"
       service_embedding: "Embedding"
+      service_slack: "Slack"
       service_telegram: "Telegram"
       service_github: "GitHub"
       service_email: "Mittente email"

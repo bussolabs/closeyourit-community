@@ -59,6 +59,8 @@ module Ticketing
       "agent_work_paused" => "pause",
       "agent_work_resumed" => "play",
       "agent_work_stopped" => "square",
+      # The work is finished and whoever follows the ticket is told (CYRA-1137).
+      "work_finished" => "rocket",
       # The supporter approved a low-risk plan (CYRA-1193).
       "plan_supporter_approved" => "life-buoy",
       # Issue sync with GitHub: born there, published there, link broken, and the changes that did

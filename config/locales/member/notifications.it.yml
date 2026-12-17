@@ -54,6 +54,11 @@ it:
         email_hint: "Inviate a %{email}."
         telegram: Telegram
         telegram_hint: Messaggi diretti dal bot CloseYourIt.
+        push: Telefono
+        push_hint: Sui telefoni dove hai fatto l'accesso all'app. Compaiono solo il codice del ticket e una frase breve.
+        push_questions: Domande degli agenti
+        push_work_finished: Lavori finiti
+        push_no_device: Fai l'accesso all'app CloseYourIt sul telefono per ricevere queste notifiche.
       telegram:
         connected: "Collegato come @%{username}"
         connected_generic: Telegram collegato
@@ -163,6 +168,9 @@ it:
         ticket_team_hold_hit:
           title: Cliente in attesa
           description: Un cliente prova a chiudere la revisione di un tuo ticket, ma la lavorazione automatica lo tiene ancora fermo.
+        ticket_work_finished:
+          title: Lavoro finito
+          description: Il lavoro su un ticket che segui è finito e rilasciato, oppure risultava già fatto.
         chat_message:
           title: Nuovo messaggio in chat
           description: Viene inviato un nuovo messaggio in una conversazione a cui partecipi.
@@ -220,6 +228,9 @@ it:
         server_temp:
           title: Temperatura alta
           description: La temperatura di un server supera la soglia.
+        server_port_gone:
+          title: Porta sparita
+          description: Un servizio di un server non è più in ascolto sulla sua porta.
         server_service_failed:
           title: Servizio in errore
           description: Un servizio systemd di un server monitorato va in stato failed.
@@ -331,6 +342,9 @@ it:
         project_token_expiring:
           title: Token di ingest in scadenza
           description: Un token con una data di scadenza sta per scadere o è già scaduto — le app che lo usano smetteranno di inviare.
+        ingest_limit_reached:
+          title: Tetto di dati giornaliero superato
+          description: "Un progetto ha mandato più dati di quelli previsti per la giornata: i dati in più vengono rifiutati fino a mezzanotte."
         agents_stalled:
           title: Automazione bloccata
           description: Le macchine sono attive ma da un'ora nessuna lavorazione automatica si conclude.

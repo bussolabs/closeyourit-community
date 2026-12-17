@@ -102,7 +102,7 @@
       "level": 1,
       "parent": "rails",
       "kind": "area",
-      "summary": "Le porte d'ingresso dei segnali. Log, metriche e visite vengono ripuliti prima della coda; le registrazioni arrivano già mascherate dall'app e vanno in coda come ricevute. I contenuti delle richieste, anche rifiutate, e gli argomenti dei lavori sono esclusi dai registri. Restano identificativi operativi, conteggi, durate ed esiti.",
+      "summary": "Le porte d'ingresso dei segnali. Log, metriche e visite vengono ripuliti prima della coda; le registrazioni arrivano già mascherate dall'app e vanno in coda come ricevute. I contenuti delle richieste, anche rifiutate, e gli argomenti dei lavori sono esclusi dai registri. Restano identificativi operativi, conteggi, durate ed esiti. Ogni progetto ha un tetto di dati al giorno: oltre, i dati sono rifiutati con un motivo chiaro fino a mezzanotte e gli amministratori dell'organizzazione ricevono un avviso.",
       "files": [
         "app/controllers/api/v1/ingest_base_controller.rb",
         "lib/ingest/private_request.rb",
@@ -117,7 +117,9 @@
         "app/controllers/api/v1/web_vitals_controller.rb",
         "app/controllers/api/v1/otlp/**",
         "app/controllers/concerns/ingest_authentication.rb",
-        "app/services/ingest/**"
+        "app/services/ingest/**",
+        "app/services/projects/ingest_limit/**",
+        "app/jobs/projects/ingest_limit_notify_job.rb"
       ]
     },
     {
@@ -963,10 +965,11 @@
       "level": 2,
       "parent": "area_errors",
       "kind": "job",
-      "summary": "Ogni notte alle 3 si cancellano le occorrenze oltre la conservazione del progetto. I contatori dei gruppi e le persone già viste restano. Si buttano anche le righe temporanee rimaste orfane.",
+      "summary": "Ogni notte alle 3 si cancellano le occorrenze oltre la conservazione del progetto. I contatori dei gruppi e le persone già viste restano. Si buttano anche le righe temporanee rimaste orfane. Alle 4 si cancellano gli errori senza più occorrenze e non visti da 90 giorni, salvo quelli legati a un ticket o ignorati.",
       "files": [
         "app/jobs/errors/prune_events_job.rb",
         "app/jobs/errors/prune_ingest_payloads_job.rb",
+        "app/jobs/errors/prune_stale_groups_job.rb",
         "app/services/errors/retention.rb",
         "config/recurring.yml"
       ]
@@ -2847,9 +2850,10 @@
       "level": 3,
       "parent": "crn_data",
       "kind": "data",
-      "summary": "Un segnale del lavoro: ok o fallito, con durata e motivo. Non cambia mai.",
+      "summary": "Un segnale del lavoro: ok o fallito, con durata e motivo. Non cambia mai. Ogni notte si cancellano quelli più vecchi di 90 giorni, ma ogni lavoro tiene sempre gli ultimi 500.",
       "files": [
-        "app/models/crons/check_in.rb"
+        "app/models/crons/check_in.rb",
+        "app/jobs/crons/prune_check_ins_job.rb"
       ]
     },
     {
@@ -3071,7 +3075,7 @@
       "level": 2,
       "parent": "area_servers",
       "kind": "page",
-      "summary": "Elenco delle macchine con chi sta peggio in cima. Il dettaglio ha schede: grafici, container, servizi, dischi, database, operazioni.",
+      "summary": "Elenco delle macchine con chi sta peggio in cima. Il dettaglio ha schede: grafici, container, porte in ascolto, servizi, dischi, database, operazioni. Da una porta si crea un monitor già compilato.",
       "files": [
         "app/controllers/member/monitoring/servers_controller.rb",
         "app/views/member/monitoring/servers/**",
@@ -3244,7 +3248,7 @@
       "level": 3,
       "parent": "srv_data",
       "kind": "data",
-      "summary": "Un server dell'organizzazione con l'ultima foto dei valori e le sue soglie. Stato: in attesa, su, giù, in pausa.",
+      "summary": "Un server dell'organizzazione con l'ultima foto dei valori e le sue soglie, le porte in ascolto e quelle sparite. Stato: in attesa, su, giù, in pausa.",
       "files": [
         "app/models/servers/host.rb"
       ]
@@ -8764,7 +8768,7 @@
       "level": 3,
       "parent": "alr_flow_evaluate",
       "kind": "step",
-      "summary": "La campanella arriva sempre. Telegram ed email seguono le preferenze; se Telegram l'ha già portato, l'email non parte. Doppioni nella stessa finestra bloccati.",
+      "summary": "La campanella arriva sempre. Telegram, email e telefono seguono le preferenze; se Telegram l'ha già portato, l'email non parte. Doppioni nella stessa finestra bloccati.",
       "files": [
         "app/services/alerting/deliver.rb",
         "app/models/alerting/preference.rb"
@@ -8874,7 +8878,7 @@
       "level": 2,
       "parent": "area_alerting",
       "kind": "page",
-      "summary": "Ognuno sceglie, per ogni tipo di avviso, email e Telegram: subito, riepilogo giornaliero o settimanale, o niente. Più ore silenziose e configurazioni pronte.",
+      "summary": "Ognuno sceglie, per ogni tipo di avviso, email e Telegram: subito, riepilogo giornaliero o settimanale, o niente. Il telefono si spegne tutto o solo per domande degli agenti e lavori finiti. Più ore silenziose e configurazioni pronte.",
       "files": [
         "app/controllers/member/alerting_preferences_controller.rb",
         "app/views/member/alerting_preferences/**"
@@ -8997,7 +9001,7 @@
       "level": 3,
       "parent": "alr_data",
       "kind": "data",
-      "summary": "Una riga per persona e canale (campanella, email, Telegram). Stati: in attesa, inviata, fallita, saltata, in coda per il riepilogo, trattenuta dal silenzio.",
+      "summary": "Una riga per persona e canale (campanella, email, Telegram, telefono). Stati: in attesa, inviata, fallita, saltata, in coda per il riepilogo, trattenuta dal silenzio.",
       "files": [
         "app/models/alerting/notification.rb"
       ]
@@ -9075,11 +9079,14 @@
       "level": 1,
       "parent": "rails",
       "kind": "area",
-      "summary": "Il motore unico che consegna ogni notifica personale (campanella, email, Telegram, webhook). Più il bot Telegram, l'app Slack, le pagine che si aggiornano da sole e chi è online.",
+      "summary": "Il motore unico che consegna ogni notifica personale (campanella, email, Telegram, telefono, webhook). Più il bot Telegram, l'app Slack, le pagine che si aggiornano da sole e chi è online.",
       "files": [
         "app/services/notifications/**",
         "app/models/notifications/**",
         "app/jobs/notifications/**",
+        "app/services/push_notifications/**",
+        "app/models/push_notifications/**",
+        "app/jobs/push_notifications/**",
         "app/services/realtime/**",
         "app/services/presence/**",
         "app/services/telegram/**",
@@ -9093,7 +9100,7 @@
       "level": 2,
       "parent": "area_notifications",
       "kind": "flow",
-      "summary": "Avvisi, ticket, vault, chat e credenziali passano tutti da qui. Cambia solo il messaggio che ogni parte prepara.",
+      "summary": "Avvisi, ticket, vault, chat e credenziali passano tutti da qui, per campanella, email, Telegram e telefono. Cambia solo il messaggio che ogni parte prepara.",
       "files": [
         "app/services/notifications/deliver.rb",
         "app/services/notifications/payload.rb"
@@ -9161,6 +9168,23 @@
         "app/services/telegram/send_to_group.rb",
         "app/services/telegram/create_forum_topic.rb",
         "app/models/notifications/telegram_text.rb"
+      ]
+    },
+    {
+      "id": "ntf_step_push",
+      "name": "Telefono con l'app",
+      "level": 3,
+      "parent": "ntf_flow_deliver",
+      "kind": "step",
+      "summary": "Le domande degli agenti e i lavori finiti arrivano sui telefoni registrati, tramite Apple e Google. Il messaggio porta solo il codice del ticket e una frase fissa. Un telefono rifiutato esce dal registro; a domanda chiusa un messaggio invisibile ritira la notifica.",
+      "files": [
+        "app/services/notifications/deliver.rb",
+        "app/services/push_notifications/send.rb",
+        "app/services/push_notifications/apns.rb",
+        "app/services/push_notifications/fcm.rb",
+        "app/services/push_notifications/http2_post.rb",
+        "app/services/push_notifications/withdraw_question.rb",
+        "app/models/push_notifications/message.rb"
       ]
     },
     {
@@ -9439,6 +9463,18 @@
       "files": [
         "app/services/presence/broadcast.rb",
         "app/views/member/presence/_list.html.erb"
+      ]
+    },
+    {
+      "id": "ntf_data_phones",
+      "name": "Registro dei telefoni",
+      "level": 2,
+      "parent": "area_notifications",
+      "kind": "data",
+      "summary": "I telefoni di ogni persona con l'app installata: sistema, nome e codice di recapito cifrato. L'app registra il telefono dopo l'accesso e lo toglie all'uscita; ognuno vede e tocca solo i propri.",
+      "files": [
+        "app/models/push_notifications/device.rb",
+        "app/controllers/cli/v1/push_devices_controller.rb"
       ]
     },
     {
@@ -11104,9 +11140,10 @@
       "level": 3,
       "parent": "acc_data",
       "kind": "data",
-      "summary": "Un accesso da un browser. Sa se ha superato il 2FA e chi si sta impersonando.",
+      "summary": "Un accesso da un browser. Sa se ha superato il 2FA e chi si sta impersonando. Ogni notte una pulizia cancella le sessioni scadute o inattive da troppo; quelle valide restano.",
       "files": [
-        "app/models/accounts/session.rb"
+        "app/models/accounts/session.rb",
+        "app/jobs/jobs/prune_expired_sessions_job.rb"
       ]
     },
     {

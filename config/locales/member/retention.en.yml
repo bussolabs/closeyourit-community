@@ -59,6 +59,8 @@ en:
       ingest_section: Public ingest
       allowed_origins_label: Allowed origins (allowlist)
       allowed_origins_placeholder: "https://www.yoursite.com"
+      daily_ingest_limit_label: Daily data limit (MB)
+      daily_ingest_limit_hint: "Past this amount the day's data is refused and the admins get a notice. Blank = %{megabytes} MB."
       allowed_origins_hint: One origin per line. When set, browser data is accepted only from these sites; leave blank to allow any. It does not protect non-browser clients.
       features_section: Features
       quick_bug_report_enabled_label: Quick problem report

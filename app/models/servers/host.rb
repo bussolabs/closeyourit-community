@@ -78,6 +78,18 @@ module Servers
     validate :ignored_container_patterns_are_short
     validate :groups_within_limits
 
+    # CYAG-25 — a port that stopped listening stays on the page for a week, then it is forgotten.
+    GONE_PORTS_KEPT_FOR = 7.days
+    LOOPBACK_ADDRESS = /\A(127\.|::1\z|::ffff:127\.)/
+
+    # A port bound only to loopback serves the machine itself: it can disappear without an alert.
+    def self.exposed_port?(port) = !port["a"].to_s.match?(LOOPBACK_ADDRESS)
+
+    def self.port_key(port) = [ port["a"].to_s, port["p"].to_i ]
+
+    # The gone ports someone outside the machine was reaching: the ones the alert names.
+    def alerting_gone_ports = Array(gone_ports).select { |port| self.class.exposed_port?(port) }
+
     # Il nome è di un container che questa macchina non considera un servizio?
     def ignored_container?(name)
       value = name.to_s.downcase

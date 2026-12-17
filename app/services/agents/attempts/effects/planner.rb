@@ -83,11 +83,13 @@ module Agents
 
           @already_done_comment = ticket.comments.create!(body: already_done_body(ticket),
                                                           author: attempt_author, kind: :service)
-          Ticketing::RecordActivity.call(
+          event = Ticketing::RecordActivity.call(
             ticket: ticket, actor: attempt_author, action: "already_done",
             data: { summary: already_done.fetch("summary"), sources: already_done.fetch("sources"),
                     comment_id: @already_done_comment.id }
           )
+          # CYRA-1137 — the work turned out already done: whoever follows the ticket is told it is finished.
+          Ticketing::RecordWorkFinished.notify_after_commit(event)
           workflow.update!(completed_at: Time.current)
         end
 

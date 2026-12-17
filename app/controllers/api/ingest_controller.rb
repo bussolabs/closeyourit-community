@@ -10,7 +10,9 @@ module Api
     before_action :authenticate_ingest!
     before_action :validate_content_encoding!
     before_action :enforce_origin_allowlist! # difesa browser aggiuntiva (CYRA-109), dopo l'auth
+    before_action :enforce_daily_ingest_limit!
     before_action :mark_ingest_authorized!
+    before_action :admit_gateway_delivery!
 
     around_action :bound_crash_requests, only: :minidump
 
@@ -33,6 +35,7 @@ module Api
         return render_error("R401-AUTH-001", "Conflicting envelope DSN", status: :unauthorized)
       end
 
+      stamp_delivery_ids(result.value, format: :hex) unless parser.event_id.present?
       if parser.attachments.any?
         admit_attachments(result.value, parser.attachments, event_id: parser.event_id)
       end
@@ -59,6 +62,7 @@ module Api
       # un body JSON valido ma non-oggetto (es. `42`, `[..]`) non è un evento: R422, non un 500 da TypeError.
       return render_error("R422-INGEST-001", "Malformed event", status: :unprocessable_content) unless Errors::Ingest::EventPayload.valid?(payload)
 
+      stamp_delivery_ids([ payload ], format: :hex)
       staged = enqueue(payload)
       render json: { id: staged.payload["event_id"] }
     end
@@ -66,6 +70,7 @@ module Api
     def minidump
       raise ::Crashes::Unavailable unless Rails.configuration.x.crash_ingestion_enabled
       event, items = ::Crashes::Multipart.call(body: request.body, content_type: request.content_type)
+      stamp_delivery_ids([ event ], format: :hex)
       event["event_id"] ||= SecureRandom.hex(16)
       events = event.empty? ? [] : [ event ]
       outcome = admit_attachments(events, items, event_id: event["event_id"])

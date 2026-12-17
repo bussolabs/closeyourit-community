@@ -19,6 +19,7 @@ RSpec.describe "Il registro delle attività è uno solo (CYRA-745)", type: :mode
   # I registri che NON entrano nella vista unificata, con la ragione. Nessuno di questi è un dominio
   # dimenticato: sono cose che non rispondono alla domanda «chi ha fatto cosa nella mia organizzazione».
   FUORI_DAL_REGISTRO = {
+    "ses_events" => "Provider delivery outcomes are transport telemetry, not member actions",
     # Telemetria applicativa: le occorrenze di un errore del software, non l'azione di una persona.
     "errors_events" => "sono gli errori del software, non le azioni delle persone",
     # Audit di PIATTAFORMA (chi entra nei panni di chi): appartiene a Valhalla, non all'organizzazione

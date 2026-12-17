@@ -4,7 +4,7 @@ module Cli
   module V1
     # Preferenze di alert PERSONALI (per organizzazione) via CLI, singleton. Non gated: ognuno gestisce
     # le proprie — specchio di Member::AlertingPreferencesController. Stessi campi permessi del canale
-    # Member (toggle per sorgente + min_level + quiet hours). Ownership: sempre su Current.account.
+    # Member (toggle per sorgente + min_level + quiet hours + phone, CYRA-1137). Ownership: sempre su Current.account.
     class AlertPreferencesController < Cli::V1::BaseController
       def show
         render_ok(AlertPreferenceSerializer.new(current_preference))
@@ -33,6 +33,7 @@ module Cli
       def preference_params
         permitted = params.permit(:in_app_enabled, :email_enabled, :errors_enabled, :uptime_enabled,
                                   :tickets_enabled, :chat_enabled, :servers_enabled, :min_level,
+                                  :push_enabled, :push_questions_enabled, :push_work_finished_enabled,
                                   :quiet_hours_enabled, :quiet_hours_start, :quiet_hours_end, :quiet_hours_tz)
         permitted[:min_level] = nil if permitted[:min_level].blank?
         permitted[:quiet_hours_tz] = nil if permitted[:quiet_hours_tz].blank?

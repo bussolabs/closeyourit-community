@@ -313,4 +313,18 @@ RSpec.describe Metrics::Ingest::Record do
       expect(result.value.group_id).to eq(existing.id)
     end
   end
+
+  it "recovers only missing items when a partial batch is delivered again across months" do
+    first = payload
+    second = payload
+    submit = ->(batch) { described_class.call_batch(project:, payloads: batch).value.accepted }
+    travel_to(Time.current.utc.beginning_of_month + 5.days) do
+      expect(submit.call([ first ])).to eq(1)
+    end
+    travel_to(Time.current.utc.next_month.beginning_of_month + 5.days) do
+      expect(submit.call([ first, second ])).to eq(1)
+      expect(submit.call([ first, second ])).to eq(0)
+    end
+    expect(project.metric_samples.count).to eq(2)
+  end
 end

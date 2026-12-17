@@ -1,0 +1,7 @@
+en:
+  # CYRA-1137 — the fixed sentence the phone shows next to the ticket code. Never the text of the
+  # question or the ticket: it crosses Apple's and Google's servers and shows on a locked screen.
+  push_notifications:
+    messages:
+      question_asked: An agent asked a question.
+      work_finished: The work is finished.

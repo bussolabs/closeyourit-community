@@ -109,7 +109,7 @@ RSpec.describe Alerting::Rule, type: :model do
                             "cache_unavailable", "cluster_down", "cluster_up", "cluster_node_not_ready",
                             "cluster_node_pressure", "cluster_workload_crashloop", "cluster_workload_degraded",
                             "measurement_threshold", "vulnerability_ignore_expired", "release_error_new",
-                            "cron_failed")
+                            "cron_failed", "server_port_gone")
     end
 
     it "predicato di tipo" do

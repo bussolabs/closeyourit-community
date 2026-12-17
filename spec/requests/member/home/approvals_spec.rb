@@ -1348,6 +1348,21 @@ RSpec.describe "Member::Home::Approvals", type: :request do
     end
 
     # Se approvi senza rete di sicurezza, lo fai sapendolo.
+    it "distinguishes unverified results from passing checks in both languages" do
+      workflow = consegna_verificata(stato: :verified_none_configured)
+      sign_in(owner)
+
+      get member_home_approvals_path(state: "awaiting_autopilot_approval", item: "agent_plan:#{workflow.id}")
+
+      outcome = Nokogiri::HTML(response.body).at_css('[data-test="approvals-detail-candidate-outcome"]')
+      expect(outcome.text).to include(I18n.t("member.approvals.candidate.none_configured"))
+      expect(outcome.text).not_to include(I18n.t("member.approvals.candidate.passing", count: 1))
+      %i[it en].each do |locale|
+        expect(I18n.t("member.approvals.candidate.none_configured", locale:).length).to be <= 85
+        expect(I18n.t("member.approvals.delivered.none", locale:).length).to be <= 30
+      end
+    end
+
     it "senza controlli automatici lo dice, in rosso" do
       workflow = consegna_verificata(stato: :verified_none_configured)
       sign_in(owner)

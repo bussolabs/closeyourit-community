@@ -79,6 +79,8 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
     if payload[:execution_phase] == "triage" && workflow.launch_draft&.fetch("state", nil) == "confirmed"
       payload[:confirmed_draft] = workflow.launch_draft.fetch("text")
     end
+    previous = AgentTicketCandidateSerializer.previous_attempt(workflow, payload[:execution_phase])
+    payload[:previous_attempt] = previous if previous
     rework = AgentTicketCandidateSerializer.rework_for(workflow)
     payload[:rework] = rework if rework
     if payload[:execution_phase] == "autopilot" && approved && !rework && !payload[:conflict_resolution]
@@ -86,6 +88,35 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
       payload[:pending_review] = pending if pending
     end
     payload
+  end
+
+  # Only paths from the most recent attempt in the same phase. Never carry commands or file contents.
+  SOURCE_PATH = %r{\A(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*\.(?:rb|ts|js|tsx|jsx|vue|py|dart|go|rs|erb|css|html)\z}
+
+  REJECTION_CODES = %w[R409-ATTEMPT-003 R409-ATTEMPT-004 R409-ATTEMPT-005 R409-ATTEMPT-006 R422-ATTEMPT-001].freeze
+
+  def self.previous_attempt(workflow, phase)
+    return if phase.blank?
+
+    attempt = workflow.attempts.where(phase:, organization_id: workflow.ticket.project.organization_id)
+                      .where.not(status: %w[running awaiting_review])
+                      .reorder(started_at: :desc, id: :desc).first
+    return unless attempt
+    return if workflow.review_budget_from && attempt.started_at < workflow.review_budget_from
+    return unless attempt.runtime.in?(%w[claude codex])
+
+    # Delivery errors are not review findings. Treating them as such can send staging back to coding.
+    if attempt.status_review_failed?
+      return unless REJECTION_CODES.include?(attempt.failure_reason) && review_findings(attempt, 0).empty?
+
+      return { rejection_code: attempt.failure_reason }
+    end
+    return unless phase.in?(%w[triage planner autopilot]) && attempt.status.in?(%w[failed stale])
+
+    paths = attempt.live_events.where(organization_id: attempt.organization_id, kind: %w[file_read file_change])
+                   .reorder(seq: :desc).limit(40).pluck(Arel.sql("payload ->> 'path'"))
+    files = paths.compact.select { |path| path.bytesize <= 160 && SOURCE_PATH.match?(path) }.uniq.first(8)
+    { runtime: attempt.runtime, files: } if files.any?
   end
 
   # CYAU-236 — what the review of the previous attempt asked to fix. Without it a retry after

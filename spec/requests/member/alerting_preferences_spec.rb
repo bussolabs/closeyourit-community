@@ -479,4 +479,30 @@ RSpec.describe "Member::AlertingPreferences", type: :request do
       expect(Alerting::TelegramGroup.count).to eq(1)
     end
   end
+
+  describe "the phone channel (CYRA-1137)" do
+    it "without a phone it only explains how to get one, with no switch to save" do
+      sign_in(account)
+      get member_notification_preferences_path
+
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("[data-test='pref-push']").text).to include(I18n.t("member.notifications.channels.push_no_device"))
+      expect(doc.css("[data-test='pref-push-enabled']")).to be_empty
+    end
+
+    it "with a phone the switches are on by default and each one turns off" do
+      create(:push_device, account: account)
+      sign_in(account)
+      get member_notification_preferences_path
+      doc = Nokogiri::HTML(response.body)
+      expect(doc.at_css("[data-test='pref-push-enabled']")["checked"]).to be_present
+      expect(doc.at_css("[data-test='pref-push-questions-enabled']")["checked"]).to be_present
+
+      patch member_notification_preferences_path,
+            params: { push_enabled: "1", push_questions_enabled: "0", push_work_finished_enabled: "1" }
+
+      preference = Alerting::Preference.find_by(account: account, organization: organization)
+      expect(preference).to have_attributes(push_enabled: true, push_questions_enabled: false, push_work_finished_enabled: true)
+    end
+  end
 end

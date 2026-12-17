@@ -35,6 +35,7 @@ module Agents
             @attempt.update!(
               result: @payload.fetch("result", {}), review: @payload.fetch("review", {}),
               reviewer_runtime: @payload["reviewer_runtime"], review_status: rework ? :changes_requested : :unavailable,
+              failure_reason: (validation.error.code unless rework),
               status: rework ? :rejected : :review_failed, review_cycles: @attempt.review_cycles + 1,
               delivery_digest: digest, finished_at: Time.current, **declared_usage
             )

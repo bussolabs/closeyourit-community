@@ -61,6 +61,8 @@ it:
       ingest_section: Ingest pubblico
       allowed_origins_label: Origini consentite (allowlist)
       allowed_origins_placeholder: "https://www.tuosito.it"
+      daily_ingest_limit_label: Tetto di dati al giorno (MB)
+      daily_ingest_limit_hint: "Oltre questa quantità i dati del giorno vengono rifiutati e gli amministratori ricevono un avviso. Vuoto = %{megabytes} MB."
       allowed_origins_hint: Una origine per riga. Se compilata, i dati inviati dal browser sono accettati solo da questi siti; lascia vuoto per non porre vincoli. Non protegge i client non browser.
       features_section: Funzionalità
       quick_bug_report_enabled_label: Segnalazione rapida di un problema

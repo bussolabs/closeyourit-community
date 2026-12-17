@@ -41,6 +41,19 @@ RSpec.describe "Member::Home::Approvals delivery evidence", type: :request do
       ] }
   end
 
+  it "does not show passing scores for missing tests and criteria" do
+    report = work_report.merge("tests" => [], "acceptance_evidence" => [])
+    workflow = delivered_workflow({ "contract_version" => 2, "work_report" => report })
+    sign_in(owner)
+
+    get member_home_approvals_path(item: "agent_plan:#{workflow.id}")
+
+    evidence = page.at_css("[data-test='approvals-delivery-evidence']").text.squish
+    expect(evidence).not_to include("0/0")
+    expect(evidence).to include(I18n.t!("member.approvals.evidence.no_tests"))
+    expect(evidence).to include(I18n.t!("member.approvals.evidence.no_criteria"))
+  end
+
   it "counts criteria and tests and says they are stated by the agent" do
     workflow = delivered_workflow({ "contract_version" => 2, "work_report" => work_report })
     sign_in(owner)

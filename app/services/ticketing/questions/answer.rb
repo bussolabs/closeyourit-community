@@ -40,8 +40,16 @@ module Ticketing
             ticket: @question.ticket, action: "question_answered", actor: @author,
             data: { question_id: @question.id, answer_id: answer.id }
           )
+          self.class.withdraw_phone_notice(@question)
         end
         Result.ok(answer)
+      end
+
+      # CYRA-1137 — a settled agent question leaves no notice on the phones, once the change has committed.
+      def self.withdraw_phone_notice(question)
+        return unless question.origin_agent?
+
+        ActiveRecord.after_all_transactions_commit { PushNotifications::WithdrawQuestionJob.perform_later(question_id: question.id) }
       end
 
       private

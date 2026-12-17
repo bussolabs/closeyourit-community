@@ -70,11 +70,23 @@ module Agents
       # lavorazione che riprova all'infinito su una consegna valida.
       def write_questions!(clarification)
         @questions.each_with_index do |body, index|
-          Ticketing::Question.new(
+          question = Ticketing::Question.new(
             ticket: @workflow.ticket, round_id: clarification.id, body: body.to_s, position: index + 1,
             blocking: true, audience: :internal, origin: :agent, author: @author, options: options_at(index)
-          ).save(validate: false)
+          )
+          question.save(validate: false)
+          announce!(question)
         end
+      end
+
+      # CYRA-1137 — an agent's question reaches whoever follows the ticket, bell and phone included,
+      # once the delivery has really committed.
+      def announce!(question)
+        event = Ticketing::RecordActivity.call(
+          ticket: @workflow.ticket, action: "question_asked", actor: @author,
+          data: { question_id: question.id, blocking: true, origin: "agent" }
+        )
+        ActiveRecord.after_all_transactions_commit { Ticketing::NotifyJob.perform_later(event_id: event.id) }
       end
 
       def options_at(index)

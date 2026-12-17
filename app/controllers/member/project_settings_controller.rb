@@ -101,7 +101,7 @@ module Member
                     :performance_retention_days, :uptime_retention_days, :traces_retention_days, :artifacts_retention_days, :crashes_retention_days, :session_health_retention_days, :measurements_retention_days,
                     :performance_fast_ms, :performance_slow_ms, :production_hold_hours, :delivery_scope_check, :triage_risk_floor, :staging_deploy_proof, :production_watch, :strict_caps, :fast_lane, :light_phase_engine, :browser_proof_go_ahead, :test_access_url, :test_access_username, :test_access_not_needed, :tester,
                     :default_assignee_id, :cto_id, :owner_id, :allowed_origins, :supporter_reserved_topics,
-                    :supporter_guarded_topics)
+                    :supporter_guarded_topics, :daily_ingest_limit_mb)
     end
 
     def require_edit

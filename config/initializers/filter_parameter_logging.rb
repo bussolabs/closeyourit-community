@@ -11,7 +11,7 @@
 # i valori finiscono in chiaro nei log a ogni salvataggio (CYRA-203). Spec: filter_parameter_logging_spec.
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
-  :value, :values, :variables, :code, :state
+  :value, :values, :variables, :code, :state, :fcm_service_account
 ]
 
 # Worker payloads contain private conversations and memory.
@@ -26,3 +26,6 @@ Rails.application.config.filter_parameters += [ :messages, :input, :query, :docu
 require Rails.root.join("lib/ingest/private_request")
 ActionDispatch::Request.prepend(Ingest::PrivateRequest::Filtering)
 Rails.application.config.middleware.insert_before Rails::Rack::Logger, Ingest::PrivateRequest
+
+# Keep the raw community identifier out of request logs.
+Rails.application.config.filter_parameters += [ /\Ainstallation\z/ ]

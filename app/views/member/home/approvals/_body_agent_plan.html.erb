@@ -15,7 +15,7 @@
      data-test="approvals-detail-candidate-none"><%= t("member.approvals.candidate.none") %></p>
 <% end %>
 <% if card.delivered_work? %>
-  <%= render "member/home/approvals/delivery_evidence", attempt: card.delivery_attempt %>
+  <%= render "member/home/approvals/delivery_evidence", attempt: card.delivery_attempt, candidate: card.candidate %>
   <% if !compact && delivery_decision_card(card.delivery_attempt) %>
     <%= render "member/home/approvals/delivery_more", ticket: card.ticket %>
   <% else %>

@@ -13,7 +13,7 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
        server_replication_down server_replication_up
        server_container_restart_loop server_container_stable
        server_security_updates server_silent server_disk_forecast
-       server_ingest_rejected]
+       server_ingest_rejected server_port_gone]
   end
   # CYAG-22: Kubernetes clusters watched by closeyourit-kube.
   let(:cluster_default_events) do

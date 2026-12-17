@@ -1257,4 +1257,74 @@ RSpec.describe Servers::Ingest::Record do
       expect(Servers::Sample.count).to eq(1)
     end
   end
+
+  # CYAG-25 — listening ports: the page shows them, and an exposed port that disappears alerts once.
+  describe "listening ports" do
+    def push(at, ports)
+      copy = payload.deep_dup
+      copy["recorded_at"] = at
+      ports.nil? ? copy["data"].delete("ports") : copy["data"]["ports"] = ports
+      described_class.call(host: host.reload, payload: copy)
+    end
+
+    let(:caddy) { { "a" => "0.0.0.0", "p" => 443, "n" => "caddy" } }
+    let(:redis) { { "a" => "127.0.0.1", "p" => 6379, "n" => "redis-server" } }
+
+    it "stores the ports the agent sent" do
+      push("2026-07-02T10:00:00Z", [ caddy, redis ])
+
+      expect(host.reload.listening_ports).to eq([ caddy, redis ])
+      expect(host.gone_ports).to eq([])
+    end
+
+    it "keeps the last known ports when the block is absent" do
+      push("2026-07-02T10:00:00Z", [ caddy ])
+      push("2026-07-02T10:01:00Z", nil)
+
+      expect(host.reload.listening_ports).to eq([ caddy ])
+      expect(host.gone_ports).to eq([])
+    end
+
+    it "marks an exposed port that stopped listening as gone and alerts once" do
+      push("2026-07-02T10:00:00Z", [ caddy, redis ])
+
+      expect { push("2026-07-02T10:01:00Z", [ redis ]) }
+        .to have_enqueued_job(Alerting::EvaluateJob)
+        .with(hash_including(event_type: "server_port_gone", episode_ms: episode("2026-07-02T10:01:00Z")))
+      expect(host.reload.gone_ports).to eq([ caddy.merge("since" => "2026-07-02T10:01:00Z") ])
+
+      expect { push("2026-07-02T10:02:00Z", [ redis ]) }
+        .not_to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "server_port_gone"))
+    end
+
+    it "does not alert when only a loopback port disappears, but still shows it as gone" do
+      push("2026-07-02T10:00:00Z", [ caddy, redis ])
+
+      expect { push("2026-07-02T10:01:00Z", [ caddy ]) }
+        .not_to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "server_port_gone"))
+      expect(host.reload.gone_ports.map { |port| port["p"] }).to eq([ 6379 ])
+    end
+
+    it "does not alert on the first collection" do
+      expect { push("2026-07-02T10:00:00Z", [ redis ]) }
+        .not_to have_enqueued_job(Alerting::EvaluateJob).with(hash_including(event_type: "server_port_gone"))
+    end
+
+    it "forgets a gone port when it listens again" do
+      push("2026-07-02T10:00:00Z", [ caddy ])
+      push("2026-07-02T10:01:00Z", [])
+      push("2026-07-02T10:02:00Z", [ caddy ])
+
+      expect(host.reload.gone_ports).to eq([])
+    end
+
+    it "forgets a gone port after a week" do
+      push("2026-07-02T10:00:00Z", [ caddy ])
+      push("2026-07-02T10:01:00Z", [])
+      travel_to Time.zone.parse("2026-07-09T10:05:00Z")
+      push("2026-07-09T10:02:00Z", [])
+
+      expect(host.reload.gone_ports).to eq([])
+    end
+  end
 end

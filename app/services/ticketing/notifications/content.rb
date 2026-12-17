@@ -96,6 +96,8 @@ module Ticketing
         when "review_approved"
           I18n.t("ticketing.notifications.content.review_approved",
                  code: code, to: data.dig("status", "to"))
+        when "work_finished", "already_done"
+          I18n.t("ticketing.notifications.content.work_finished", code: code)
         else
           code
         end

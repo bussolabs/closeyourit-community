@@ -13,6 +13,7 @@ module Valhalla
 
     def show
       @system_health = SystemHealth.new
+      @ses_failures = Ses::Event.recent_failures
       @backlog = sorted_rows(@system_health.ready_backlog, columns: BACKLOG_SORT_COLUMNS, param: :backlog_sort)
       @failed = sorted_rows(@system_health.failed_breakdown, columns: FAILED_SORT_COLUMNS, param: :failed_sort)
       @tables = sorted_rows(@system_health.growing_tables, columns: TABLE_SORT_COLUMNS, param: :tables_sort)

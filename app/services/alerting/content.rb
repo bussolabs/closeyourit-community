@@ -43,6 +43,7 @@ module Alerting
       "server_container_stable" => :server_container_stable,
       "server_threshold_recovered" => :server_threshold_recovered,
       "server_ingest_rejected" => :server_ingest_rejected,
+      "server_port_gone" => :server_port_gone,
       "embedding_down" => :embedding_down,
       "ai_unavailable" => :ai_availability, "ai_available" => :ai_availability,
       "cache_unavailable" => :cache_unavailable,
@@ -243,6 +244,14 @@ module Alerting
         names += "…" if failed.size > 5
         host_alert(host, key: "server_service_failed", details: failed,
                          count: failed.size, host: host.name, names: names)
+      end
+
+      # CYAG-25 — names the ports that stopped listening, read from the host snapshot like the units.
+      def server_port_gone(_event_type, host)
+        gone = host.alerting_gone_ports.map { |port| [ port["p"], port["n"] || port["c"] ].compact.join(" ") }
+        names = gone.first(5).join(", ")
+        names += "…" if gone.size > 5
+        host_alert(host, key: "server_port_gone", details: gone, count: gone.size, host: host.name, names: names)
       end
 
       def server_smart_failing(_event_type, host)

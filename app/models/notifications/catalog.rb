@@ -14,7 +14,7 @@ module Notifications
       { key: :tickets, events: %w[
         ticket_created ticket_assigned ticket_status_changed ticket_milestone_changed
         ticket_commented ticket_mentioned ticket_review_requested ticket_review_rejected ticket_review_approved
-        ticket_question_asked ticket_question_answered ticket_epic_stalled ticket_team_hold_hit
+        ticket_question_asked ticket_question_answered ticket_epic_stalled ticket_team_hold_hit ticket_work_finished
       ] },
       { key: :chat, events: %w[chat_message chat_mentioned] },
       { key: :errors, events: %w[error_new error_regression error_spike] },
@@ -31,7 +31,7 @@ module Notifications
         server_db_down server_db_connections server_db_connection_usage server_replication_lag
         server_replication_down server_replication_up server_data_volume_disk server_inode
         server_security_updates server_silent server_disk_forecast
-        server_ingest_rejected server_threshold_recovered
+        server_ingest_rejected server_threshold_recovered server_port_gone
         cluster_down cluster_up cluster_node_not_ready cluster_node_pressure
         cluster_workload_crashloop cluster_workload_degraded
       ] },
@@ -49,7 +49,8 @@ module Notifications
       # Credenziali di ingest dei progetti (CYRA-716): la chiave che un'applicazione usa per mandare
       # errori e segnali sta per scadere. Gruppo proprio e non dentro :secrets — i destinatari sono
       # chi ha tokens.manage sul progetto, non chi tiene il vault: sono due mestieri diversi.
-      { key: :tokens, events: %w[project_token_expiring] },
+      # CYRA-1249 adds the project that went over its daily data limit: same channel, same people to tell.
+      { key: :tokens, events: %w[project_token_expiring ingest_limit_reached] },
       # Agenti di automazione (CYRA-212, CYRA-282, CYRA-450): allarmi operativi sul sistema che esegue le
       # lavorazioni — l'org che gira a vuoto, la macchina che butta via il lavoro e quella ferma.
       # CYRA-1020 adds the Puck waiting for a person: Puckies are agents too.

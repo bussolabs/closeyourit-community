@@ -1,6 +1,12 @@
 en:
   valhalla:
     health:
+      ses:
+        title: "Last 10 email delivery issues"
+        bounce: "Bounced"
+        complaint: "Marked as spam"
+        reject: "Rejected by provider"
+        delivery_delay: "Delayed"
       title: "System health"
       help_title: "Internal technical diagnostics: job backlog and failures, growing tables, external service status."
       section_queues: "Queues"
@@ -30,6 +36,7 @@ en:
       empty_tables: "No tables found."
       section_services: "External services"
       service_embedding: "Embedding"
+      service_slack: "Slack"
       service_telegram: "Telegram"
       service_github: "GitHub"
       service_email: "Email sender"

@@ -157,6 +157,22 @@ RSpec.describe Github::Client do
     end
   end
 
+  describe "#commits" do
+    it "lists the commits reachable from a ref since a time, page after page" do
+      stub_token
+      base = "https://api.github.test/repos/bussolabs/app/commits?sha=v1.2.0&since=2026-12-01T00:00:00Z&per_page=100"
+      full = Array.new(100) { |i| { sha: "s#{i}", commit: { message: "Commit #{i}" } } }
+      stub_request(:get, "#{base}&page=1").to_return(status: 200, body: full.to_json)
+      stub_request(:get, "#{base}&page=2")
+        .to_return(status: 200, body: [ { sha: "last", commit: { message: "Fix (APP-7)" } } ].to_json)
+
+      commits = client.commits(installation_id, "bussolabs/app", ref: "v1.2.0", since: Time.utc(2026, 12, 1))
+
+      expect(commits.size).to eq(101)
+      expect(commits.last).to eq("sha" => "last", "message" => "Fix (APP-7)")
+    end
+  end
+
   # CYRA-1427 — the finished runs of a repository since a time, to recover the deliveries that never arrived.
   describe "#workflow_run_jobs" do
     it "reads every page before accepting a complete staging history" do

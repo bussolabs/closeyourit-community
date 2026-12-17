@@ -79,4 +79,18 @@ RSpec.describe Analytics::Ingest::Record do
     described_class.call(project:, payload: [ item("properties" => { "plan" => "pro", "email" => "a@b.it" }), item ], context:)
     expect(project.analytics_pageviews.pluck(:properties)).to contain_exactly({ "plan" => "pro" }, {})
   end
+
+  it "recovers only missing items when a partial batch is delivered again across months" do
+    first = item
+    second = item
+    submit = ->(batch) { described_class.call(project:, payload: batch, context:).value }
+    travel_to(Time.current.utc.beginning_of_month + 5.days) do
+      expect(submit.call([ first ])).to eq(1)
+    end
+    travel_to(Time.current.utc.next_month.beginning_of_month + 5.days) do
+      expect(submit.call([ first, second ])).to eq(1)
+      expect(submit.call([ first, second ])).to eq(0)
+    end
+    expect(project.analytics_pageviews.count).to eq(2)
+  end
 end

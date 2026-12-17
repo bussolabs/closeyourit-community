@@ -3,24 +3,25 @@ require "net/http"
 module Coworkers
   # The Slack app of the Puckies (CYRA-1019): signature check, replies in threads and thread history.
   # Alert channels post and edit messages (CYRA-1156); ticket shortcuts use private replies and signed choices (CYRA-1157).
-  # Credentials come from the CYRA vault: SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN; SLACK_USER_TOKEN is optional (thread_history).
+  # Valhalla overrides server credentials per field: SLACK_SIGNING_SECRET and SLACK_BOT_TOKEN; SLACK_USER_TOKEN is optional (thread_history).
   module Slack
     API = "https://slack.com/api/".freeze
     MAX_AGE = 5.minutes
     LINK_PURPOSE = "coworkers-slack-link".freeze
     TICKET_PURPOSE = "coworkers-slack-ticket".freeze
 
-    def self.signing_secret = ENV["SLACK_SIGNING_SECRET"].to_s
-    def self.bot_token = ENV["SLACK_BOT_TOKEN"].to_s
-    def self.user_token = ENV["SLACK_USER_TOKEN"].to_s
+    def self.signing_secret = Settings::Integrations.value(:slack_signing_secret).to_s
+    def self.bot_token = Settings::Integrations.value(:slack_bot_token).to_s
+    def self.user_token = Settings::Integrations.value(:slack_user_token).to_s
     def self.configured? = signing_secret.present? && bot_token.present?
 
     # Slack signs "v0:<timestamp>:<body>" with the app's signing secret; old timestamps are replays.
     def self.verified?(timestamp:, signature:, body:, now: Time.current)
-      return false if signing_secret.blank? || timestamp.to_s !~ /\A\d+\z/
+      secret = signing_secret
+      return false if secret.blank? || timestamp.to_s !~ /\A\d+\z/
       return false if (now.to_i - timestamp.to_i).abs > MAX_AGE
 
-      expected = "v0=" + OpenSSL::HMAC.hexdigest("SHA256", signing_secret, "v0:#{timestamp}:#{body}")
+      expected = "v0=" + OpenSSL::HMAC.hexdigest("SHA256", secret, "v0:#{timestamp}:#{body}")
       ActiveSupport::SecurityUtils.secure_compare(expected, signature.to_s)
     end
 

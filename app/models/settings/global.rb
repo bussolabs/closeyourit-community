@@ -44,15 +44,22 @@ module Settings
 
     encrypts :ai_api_key
     encrypts :ai_rerank_api_key
-    # GitHub App and Telegram secrets set from Valhalla (Settings::Integrations, CYRA-914).
+    # GitHub App, Slack and Telegram secrets set from Valhalla (Settings::Integrations, CYRA-914).
     encrypts :gh_app_client_secret, :gh_app_private_key, :gh_webhook_secret,
-             :telegram_bot_token, :telegram_webhook_secret
+             :telegram_bot_token, :telegram_webhook_secret,
+             :slack_signing_secret, :slack_bot_token, :slack_user_token
+    # Apple and Google keys of the phone channel (CYRA-1137).
+    encrypts :apns_private_key, :fcm_service_account
 
     # Never serialized: a render json, a log line or an error report would carry them (CYRA-914 D13).
     SECRET_COLUMNS = (%w[ai_api_key ai_rerank_api_key] + Settings::Integrations::SECRET_FIELDS.map(&:to_s)).freeze
 
     def serializable_hash(options = nil)
       options = (options || {}).dup
+      # Explicit selections take precedence over exclusions in Active Model.
+      %i[only methods].each do |key|
+        options[key] = Array(options[key]).map(&:to_s) - SECRET_COLUMNS if options[key]
+      end
       options[:except] = Array(options[:except]).map(&:to_s) | SECRET_COLUMNS
       super
     end

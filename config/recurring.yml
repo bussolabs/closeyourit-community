@@ -113,6 +113,17 @@ production: &schedule
     queue: batch
     schedule: every day at 3am
 
+  # CYRA-1234 — expired or idle web sessions, and cron check-ins older than 90 days
+  # (each monitor keeps the window its failure history reads).
+  prune_expired_sessions:
+    class: Jobs::PruneExpiredSessionsJob
+    queue: batch
+    schedule: every day at 3am
+  prune_cron_check_ins:
+    class: Crons::PruneCheckInsJob
+    queue: batch
+    schedule: every day at 3am
+
   # CYRA-1163 — link previews expired for a month go, with their image.
   prune_link_previews:
     class: Ticketing::LinkPreviews::PruneJob
@@ -131,6 +142,12 @@ production: &schedule
     class: Errors::PruneEventsJob
     queue: batch
     schedule: every day at 3am
+
+  # CYRA-1249: errors with no events left and unseen for 90 days. After the events prune, so it sees what is left.
+  prune_stale_error_groups:
+    class: Errors::PruneStaleGroupsJob
+    queue: batch
+    schedule: every day at 4am
 
   # Orfani della staging d'ingest (CYRA-211): il job di ingest cancella la propria riga appena l'evento
   # è persistito, qui restano solo i payload dei job scartati dopo i retry.
@@ -761,6 +778,11 @@ production: &schedule
     class: Alerting::Measurements::PruneJob
     queue: batch
     schedule: every day at 3am
+
+  community_count:
+    class: Instance::CountJob
+    queue: maintenance
+    schedule: every day at 04:15
 
   # CYRA-1035 — a community install asks for the latest release; elsewhere the job returns at once.
   check_instance_release:

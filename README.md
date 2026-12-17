@@ -29,6 +29,16 @@ Full guide: https://closeyour.it/docs
 Before upgrading, read [Security and upgrade requirements](SECURITY-UPGRADE.md), including
 GitHub integration settings, ingest rollout order and client retry behavior.
 
+## Community installation count
+
+We count installations, not people. Once a day the worker sends a random installation ID and the installed
+version to https://app.closeyour.it/community/counts. The message contains no account or project details.
+As with other HTTPS requests, the receiving server sees the source IP. The count table stores a hash of the
+ID, the latest version and the last contact time. Only installations seen within seven days count.
+
+To opt out, set `CLOSEYOURIT_COMMUNITY_COUNT=false` in the server configuration before starting the worker,
+or recreate the worker after changing that setting. No message is sent while disabled.
+
 ## What is inside
 
 - **Error monitoring** — deduplicated groups with stacktrace, breadcrumbs and tags; regressions reopen

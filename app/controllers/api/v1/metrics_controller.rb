@@ -20,6 +20,7 @@ module Api
 
         # UN solo job per richiesta (CYRA-43): il batch raggruppa per fingerprint e applica gli
         # aggregati con un update per gruppo, invece di N job/N transazioni per N campioni.
+        stamp_delivery_ids(list, key: "sample_id")
         list.each do |item|
           item["sample_id"] = SecureRandom.uuid if item.is_a?(Hash) && item["sample_id"].blank?
         end

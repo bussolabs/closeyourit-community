@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Settings
-  # GitHub App and Telegram values (CYRA-914): the one saved in Valhalla (Settings::Global, secrets
+  # GitHub App, Slack, Telegram and push values (CYRA-914): the one saved in Valhalla (Settings::Global, secrets
   # encrypted) wins, the environment variable is the fallback. With nothing saved, every reader gets
   # exactly the environment value it read before.
   module Integrations
@@ -14,11 +14,21 @@ module Settings
       gh_webhook_secret: "GH_WEBHOOK_SECRET",
       telegram_bot_token: "TELEGRAM_BOT_TOKEN",
       telegram_bot_username: "TELEGRAM_BOT_USERNAME",
-      telegram_webhook_secret: "TELEGRAM_WEBHOOK_SECRET"
+      telegram_webhook_secret: "TELEGRAM_WEBHOOK_SECRET",
+      slack_signing_secret: "SLACK_SIGNING_SECRET",
+      slack_bot_token: "SLACK_BOT_TOKEN",
+      slack_user_token: "SLACK_USER_TOKEN",
+      apns_team_id: "APNS_TEAM_ID",
+      apns_key_id: "APNS_KEY_ID",
+      apns_bundle_id: "APNS_BUNDLE_ID",
+      apns_private_key: "APNS_PRIVATE_KEY",
+      fcm_service_account: "FCM_SERVICE_ACCOUNT"
     }.freeze
     SECRET_FIELDS = %i[gh_app_client_secret gh_app_private_key gh_webhook_secret
-                       telegram_bot_token telegram_webhook_secret].freeze
+                       telegram_bot_token telegram_webhook_secret
+                       slack_signing_secret slack_bot_token slack_user_token apns_private_key fcm_service_account].freeze
     GITHUB_REQUIRED = %i[gh_app_id gh_app_private_key gh_app_client_id gh_app_client_secret].freeze
+    APNS_REQUIRED = %i[apns_team_id apns_key_id apns_bundle_id apns_private_key].freeze
 
     module_function
 
@@ -31,6 +41,8 @@ module Settings
     end
 
     def github_configured? = GITHUB_REQUIRED.all? { |field| value(field).present? }
+    def apns_configured? = APNS_REQUIRED.all? { |field| value(field).present? }
+    def fcm_configured? = value(:fcm_service_account).present?
 
     def saved(field)
       FIELDS.fetch(field)

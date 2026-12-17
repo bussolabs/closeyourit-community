@@ -29,7 +29,10 @@ module Servers
         # quando il demone Docker è giù/illeggibile (campo nil senza omitempty), indistinguibile da
         # lista vuota. Il flag separa i due casi: Record non azzera containers_count quando manca e
         # valuta la sparizione dei container solo quando la sezione è davvero presente (CYRA-248).
-        :container_present
+        :container_present,
+        # CYAG-25 — listening TCP ports. ports_present false = block absent (old agent, collection
+        # off, not Linux): Record keeps the last known list instead of reading it as "all gone".
+        :listening_ports, :ports_present
       )
 
       # Vocabolari systemd dell'agent (uint8 → stringa leggibile, vedi entities/systemd).
@@ -62,6 +65,12 @@ module Servers
       # (`fixtures/valid/limits.json` porta `rc` a 4 294 967 295 e lo dimostra).
       INT32_MIN = -2_147_483_648
       INT32_MAX = 2_147_483_647
+
+      # CYAG-25 — the agent caps the list at 200 and the program name at 15 characters (comm).
+      PORTS_MAX = 200
+      PORT_ADDRESS_MAX = 45
+      PORT_PROGRAM_MAX = 15
+      PORT_CONTAINER_MAX = 128
 
       # Tetto dei processi persistiti nel jsonb del campione: la lista arriva già top-N dall'agent.
       PROCESSES_MAX = 40
@@ -106,7 +115,9 @@ module Servers
           systemd_present: systemd_present?,
           database_snapshot: database_snapshot,
           database_present: database_present?,
-          container_present: container_present?
+          container_present: container_present?,
+          listening_ports: listening_ports,
+          ports_present: ports_present?
         )
       end
 
@@ -289,6 +300,26 @@ module Servers
           }
         end
       end
+
+      # CYAG-25 — one entry per address and port; only the short program name is kept, never the
+      # command line, which can carry passwords.
+      def listening_ports
+        list = @payload.dig("data", "ports")
+        return [] unless list.is_a?(Array)
+
+        ports = list.filter_map do |item|
+          next unless item.is_a?(Hash) && item["p"].is_a?(Integer) && item["p"].between?(1, 65_535)
+
+          address = clean_text(item["a"], PORT_ADDRESS_MAX)
+          next if address.blank?
+
+          { "a" => address, "p" => item["p"], "n" => clean_text(item["n"], PORT_PROGRAM_MAX).presence,
+            "c" => clean_text(item["c"], PORT_CONTAINER_MAX).presence, "pub" => (true if item["pub"] == true) }.compact
+        end
+        ports.uniq { |port| [ port["a"], port["p"] ] }.first(PORTS_MAX)
+      end
+
+      def ports_present? = @payload.dig("data", "ports").is_a?(Array)
 
       # Gemello di systemd_present?: distingue "sezione container assente" (motore Docker non
       # interrogabile → data.container null) da "presente ma vuota" (nessun container in esecuzione).

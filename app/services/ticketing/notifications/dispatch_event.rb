@@ -22,8 +22,12 @@ module Ticketing
         # CYRA-782 — senza queste due righe una domanda non avvisa nessuno: la riga di cronologia
         # si scrive, il dispatcher non trova il tipo e la consegna esce zero, in silenzio.
         "question_asked" => :ticket_question_asked,
-        "question_answered" => :ticket_question_answered
+        "question_answered" => :ticket_question_answered,
+        # CYRA-1137 — the work is finished: release seen, marked released, or found already done.
+        "work_finished" => :ticket_work_finished,
+        "already_done" => :ticket_work_finished
       }.freeze
+      WORK_FINISHED_ACTIONS = %w[work_finished already_done].freeze
 
       def initialize(event:, at: Time.current)
         @event = event
@@ -62,6 +66,7 @@ module Ticketing
         generic.each do |account|
           next unless audience.include?(account)
           next if account.id == @event.actor_id || pinged_ids.include?(account.id)
+          next if question_hidden_from?(account, organization)
 
           delivered += deliver_to(account, ticket, organization, event_type, content_for[account.effective_locale])
         end
@@ -83,6 +88,10 @@ module Ticketing
           # simplecov:enable
           Subscription.ensure_for(ticket: ticket, account: ticket.assignee, source: :assignee) if ticket.assignee
         when "assigned"
+          Subscription.ensure_for(ticket: ticket, account: ticket.assignee, source: :assignee) if ticket.assignee
+        when *WORK_FINISHED_ACTIONS
+          # CYRA-1137 — finished work always reaches who opened the ticket and who works on it.
+          Subscription.ensure_for(ticket: ticket, account: ticket.reporter, source: :reporter) if ticket.reporter
           Subscription.ensure_for(ticket: ticket, account: ticket.assignee, source: :assignee) if ticket.assignee
         end
       end
@@ -114,7 +123,37 @@ module Ticketing
         unless ::Notifications::Deliver.reached_by_telegram?(telegram)
           count += deliver_email(account, ticket, organization, event_type, content, pref, channels[:email])
         end
+        count += deliver_push(account, ticket, organization, event_type, content, channels[:push])
         count + (telegram&.ok? ? 1 : 0)
+      end
+
+      # The phone (CYRA-1137): only an agent's question and finished work, never a person's question.
+      def deliver_push(account, ticket, organization, event_type, content, decision)
+        return 0 unless decision[:deliver]
+
+        kind = event_type == :ticket_work_finished ? "work_finished" : "question_asked"
+        return 0 if kind == "question_asked" && !question&.origin_agent?
+
+        message = I18n.with_locale(account.effective_locale) do
+          ::PushNotifications::Message.ticket(kind: kind, ticket: ticket, question: question)
+        end
+        result = Deliver.push(account: account, ticket: ticket, organization: organization, event_type: event_type,
+                              content: content, dedup_key: dedup_key(account, "push"), push_message: message)
+        result.ok? && result.value.status_sent? ? 1 : 0
+      end
+
+      def question
+        return @question if defined?(@question)
+
+        id = @event.data&.dig("question_id")
+        @question = id && Ticketing::Question.find_by(id: id, ticket_id: @event.ticket_id)
+      end
+
+      # An internal question is not news for someone who cannot read it (CYRA-848): not even its notice.
+      def question_hidden_from?(account, organization)
+        return false unless @event.action == "question_asked" && question&.audience_internal?
+
+        !Connections::Membership.internal_actor?(account: account, organization: organization)
       end
 
       def deliver_in_app(account, ticket, organization, event_type, content)

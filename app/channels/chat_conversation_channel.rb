@@ -10,6 +10,9 @@
 # visibile) e crea lazy la riga partecipante (stato). Accesso negato → reject.
 class ChatConversationChannel < ApplicationCable::Channel
   def subscribed
+    # CYRA-1079 — the demo's visitors only look: subscribing writes their read state.
+    return reject if App::PublicDemo.enabled? && current_account&.shared_demo?
+
     conversation = resolve_conversation
     return reject unless conversation
 

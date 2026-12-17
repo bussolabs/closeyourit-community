@@ -50,7 +50,8 @@ module Notifications
       "embedding_down" => ->(r, _s) { r.member_agents_path },
       "agents_stalled" => ->(r, _s) { r.member_agents_path },
       "ai_unavailable" => ->(r, _s) { r.member_integrations_path },
-      "ai_available" => ->(r, _s) { r.member_integrations_path }
+      "ai_available" => ->(r, _s) { r.member_integrations_path },
+      "ingest_limit_reached" => ->(r, s) { r.member_project_settings_path(s, section: "ingest") }
     }.freeze
 
     def self.for(notification)

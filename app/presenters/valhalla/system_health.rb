@@ -13,7 +13,7 @@ module Valhalla
     TOP_TABLES_LIMIT = 10
 
     SERVICE_CACHE_KEY = "valhalla:service_health"
-    SERVICE_KEYS = %i[embedding telegram github email llm].freeze
+    SERVICE_KEYS = %i[embedding telegram slack github email llm].freeze
 
     QueueBacklog = Data.define(:queue_name, :count)
     FailedBreakdown = Data.define(:class_name, :count)

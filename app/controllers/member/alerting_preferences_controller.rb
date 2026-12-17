@@ -34,6 +34,7 @@ module Member
 
     def preference_params(preset: nil)
       permitted = params.permit(:email_enabled, :telegram_enabled, :min_level, :report_cadence,
+                                :push_enabled, :push_questions_enabled, :push_work_finished_enabled,
                                 :quiet_hours_enabled, :quiet_hours_start, :quiet_hours_end, :quiet_hours_tz,
                                 email_cadences: {}, telegram_cadences: {})
       # Riepilogo periodico dei dati (CYRA-160): allowlist sul vocabolario dell'enum. Un valore fuori

@@ -4,4 +4,5 @@
   <%= render "member/monitoring/servers/containers", containers: @containers, host: @host %>
   <%= render "member/monitoring/servers/processes", processes: @processes %>
 </div>
+<%= render "member/monitoring/servers/ports", host: @host %>
 <%= render "member/monitoring/servers/systemd", host: @host %>

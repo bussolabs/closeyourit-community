@@ -7,6 +7,22 @@
         breadcrumb: [ { label: t("valhalla.health.title") } ],
         root_href: valhalla_root_path) %>
 
+  <% if @ses_failures.any? %>
+    <section class="space-y-3" data-test="ses-failures">
+      <h2 class="font-display text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("valhalla.health.ses.title") %></h2>
+      <ul class="divide-y divide-stone-200 rounded-[10px] border border-stone-200 bg-white px-4 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+        <% @ses_failures.each do |event| %>
+          <li class="flex flex-wrap items-baseline gap-2 py-3 text-sm">
+            <time datetime="<%= event.occurred_at.iso8601 %>"><%= l(event.occurred_at, format: :short) %></time>
+            <strong><%= t("valhalla.health.ses.#{event.outcome.underscore}") %></strong>
+            <span><%= event.reason %></span>
+            <code class="break-all text-xs"><%= event.message_id %></code>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
   <section class="space-y-3">
     <h2 class="font-display text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("valhalla.health.section_queues") %></h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

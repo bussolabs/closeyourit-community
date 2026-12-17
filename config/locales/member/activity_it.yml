@@ -40,6 +40,7 @@ it:
           created: Ticket aperto
           updated: Ticket modificato
           status_changed: Stato cambiato
+          work_finished: Lavoro completato
           assigned: Assegnato
           unassigned: Assegnazione tolta
           reviewer_changed: Revisore cambiato

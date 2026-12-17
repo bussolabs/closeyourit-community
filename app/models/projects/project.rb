@@ -412,7 +412,8 @@ module Projects
                    :errors_retention_days, :performance_retention_days, :uptime_retention_days,
                    :performance_fast_ms, :performance_slow_ms,
                    :workspace_path, :vulnerability_auto_ticket, :production_hold_hours, :delivery_scope_check, :triage_risk_floor, :staging_deploy_proof, :production_watch, :strict_caps, :fast_lane, :light_phase_engine, :browser_proof_go_ahead,
-                   :test_access_url, :test_access_username, :test_access_not_needed, :tester
+                   :test_access_url, :test_access_username, :test_access_not_needed, :tester,
+                   :daily_ingest_limit_mb
 
     # Ticket automatico per le vulnerabilità gravi (CYRA-506): acceso salvo scelta contraria. Vive
     # nelle preferenze e non in una colonna perché è un interruttore, non un dato del progetto — e
@@ -442,6 +443,11 @@ module Projects
     end
 
     def uptime_retention_days=(value)
+      super(value.presence&.to_i)
+    end
+
+    # CYRA-1249 — megabytes a day the project may send (Ingest::DailyVolume); blank → nil → the default.
+    def daily_ingest_limit_mb=(value)
       super(value.presence&.to_i)
     end
 
@@ -620,6 +626,7 @@ module Projects
     validates :errors_retention_days, numericality: { only_integer: true, in: 1..365 }, allow_nil: true
     validates :performance_retention_days, numericality: { only_integer: true, in: 1..365 }, allow_nil: true
     validates :uptime_retention_days, numericality: { only_integer: true, in: 1..730 }, allow_nil: true
+    validates :daily_ingest_limit_mb, numericality: { only_integer: true, in: 1..1_000_000 }, allow_nil: true
     validates :performance_alert_threshold, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
     validates :performance_fast_ms, numericality: { only_integer: true, in: 1..600_000 }, allow_nil: true
     validates :performance_slow_ms, numericality: { only_integer: true, in: 1..600_000 }, allow_nil: true

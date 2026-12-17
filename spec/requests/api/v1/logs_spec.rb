@@ -171,6 +171,57 @@ RSpec.describe "Api::V1::Logs (ingest bearer)", type: :request do
     end
   end
 
+  describe "authenticated gateway redelivery (CYRA-1258)" do
+    let(:gateway_secret) { "gateway-shared-secret" }
+    let(:timestamp) { Time.current.iso8601 }
+    let(:gateway_headers) do
+      headers.merge("X-CloseYourIt-Request-Id" => "gw-req-1", "X-CloseYourIt-Gateway-Secret" => gateway_secret)
+    end
+
+    before do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("INGEST_GATEWAY_SECRET").and_return(gateway_secret)
+    end
+
+    def anonymous_logs
+      %w[uno due tre].map { |message| log("message" => message, "timestamp" => timestamp).except("event_id") }
+    end
+
+    def deliver(body, with_headers)
+      perform_enqueued_jobs do
+        post "/api/v1/projects/#{project.id}/logs", params: body.to_json, headers: with_headers
+      end
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it "keeps three entries when a batch is replayed" do
+      deliver(anonymous_logs, gateway_headers)
+      expect(project.logs_entries.count).to eq(3)
+      ids = project.logs_entries.pluck(:event_id)
+      expect(ids).to all(match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/))
+
+      deliver(anonymous_logs, gateway_headers)
+
+      expect(project.logs_entries.count).to eq(3)
+      expect(project.logs_entries.pluck(:event_id)).to match_array(ids)
+    end
+
+    it "does not discard independent public logs" do
+      deliver(anonymous_logs, gateway_headers.except("X-CloseYourIt-Gateway-Secret"))
+      deliver(anonymous_logs, gateway_headers.merge("X-CloseYourIt-Gateway-Secret" => "wrong"))
+
+      expect(project.logs_entries.count).to eq(6)
+    end
+
+    it "respects client identifiers across log batches" do
+      client_id = SecureRandom.uuid
+      deliver([ log("event_id" => client_id) ], gateway_headers.merge("X-CloseYourIt-Request-Id" => "gw-a"))
+      deliver([ log("event_id" => client_id) ], gateway_headers.merge("X-CloseYourIt-Request-Id" => "gw-b"))
+
+      expect(project.logs_entries.pluck(:event_id)).to eq([ client_id ])
+    end
+  end
+
   # Privacy scrubbing now precedes serialization; full normalization still runs only in the job.
   describe "CYRA-58: pre-check leggero (niente doppia Normalize)" do
     it "conta gli accettabili senza invocare Normalize completa nel thread web" do

@@ -16,3 +16,6 @@ post "slack/events" => "slack/events#create", as: :slack_events
 
 # Message shortcuts, project choices and alert buttons share the signature gate (CYRA-1157, CYRA-1156).
 post "slack/interactions" => "slack/interactions#create", as: :slack_interactions
+
+# Dedicated Amazon SES outcome topic. Subscription confirmation remains manual.
+post "ses/events" => "ses/events#create", as: :ses_events

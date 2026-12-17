@@ -116,7 +116,7 @@ RSpec.describe Changelog::Areas do
 
     # Le pagine che non sono un'area del prodotto: la home (una scorciatoia, non un argomento) e la
     # console interna. Le guide sono escluse per costruzione, vedi il commento del modulo.
-    FUORI_AREA = %w[/ /valhalla/settings /valhalla/health].freeze
+    FUORI_AREA = %w[/ /valhalla/settings /valhalla/health /valhalla/integrations].freeze
 
     # Il guard che tiene aggiornato il registro: una voce nuova che rimanda a una pagina mai citata
     # prima fallisce qui, invece di finire nello storico senza area e sparire da ogni filtro.

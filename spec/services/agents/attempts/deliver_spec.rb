@@ -180,6 +180,17 @@ RSpec.describe Agents::Attempts::Deliver do
     questions.each { |question| expect(ticket.comments.sole.body).not_to include(question) }
   end
 
+  it "retains only the server rejection code for retry guidance" do
+    result = described_class.call(
+      organization:, host:, attempt:, payload: payload.deep_merge(review: { status: "changes_requested", summary: "untrusted notes" })
+    )
+
+    expect(result).to be_err
+    expect(attempt.reload.failure_reason).to eq("R409-ATTEMPT-003")
+    expect(attempt).to be_status_review_failed
+    expect(workflow.clarifications).to be_empty
+  end
+
   it "fallisce chiuso senza review corretta e non produce effetti" do
     result = described_class.call(
       organization:, host:, attempt:, payload: payload.deep_merge(review: { status: "changes_requested" })

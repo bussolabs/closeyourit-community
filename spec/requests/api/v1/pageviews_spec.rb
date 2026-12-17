@@ -279,4 +279,53 @@ RSpec.describe "Api::V1::Pageviews (ingest bearer)", type: :request do
     expect(response).to have_http_status(:unprocessable_content)
     expect(response.parsed_body.dig("error", "code")).to eq("R422-PAGEVIEW-001")
   end
+
+  describe "authenticated gateway redelivery (CYRA-1258)" do
+    let(:gateway_secret) { "gateway-shared-secret" }
+    let(:occurred_at) { Time.current.iso8601 }
+    let(:gateway_headers) do
+      headers.merge("X-CloseYourIt-Request-Id" => "gw-req-1", "X-CloseYourIt-Gateway-Secret" => gateway_secret)
+    end
+
+    before do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("INGEST_GATEWAY_SECRET").and_return(gateway_secret)
+    end
+
+    def anonymous_pageviews
+      %w[/a /b].map { |path| pageview("path" => path, "occurred_at" => occurred_at).except("event_id") }
+    end
+
+    def deliver(body, with_headers)
+      perform_enqueued_jobs do
+        post "/api/v1/projects/#{project.id}/pageviews", params: body.to_json, headers: with_headers
+      end
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it "does not add visits on replay" do
+      deliver(anonymous_pageviews, gateway_headers)
+      expect(project.analytics_pageviews.count).to eq(2)
+
+      deliver(anonymous_pageviews, gateway_headers)
+
+      expect(project.analytics_pageviews.count).to eq(2)
+      expect(project.analytics_pageviews.pluck(:event_id)).to all(match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/))
+    end
+
+    it "keeps independent public visits" do
+      deliver(anonymous_pageviews, gateway_headers.except("X-CloseYourIt-Gateway-Secret"))
+      deliver(anonymous_pageviews, gateway_headers.merge("X-CloseYourIt-Gateway-Secret" => "wrong"))
+
+      expect(project.analytics_pageviews.count).to eq(4)
+    end
+
+    it "preserves client pageview identifiers" do
+      client_id = SecureRandom.uuid
+      deliver([ pageview("event_id" => client_id) ], gateway_headers.merge("X-CloseYourIt-Request-Id" => "gw-a"))
+      deliver([ pageview("event_id" => client_id) ], gateway_headers.merge("X-CloseYourIt-Request-Id" => "gw-b"))
+
+      expect(project.analytics_pageviews.pluck(:event_id)).to eq([ client_id ])
+    end
+  end
 end

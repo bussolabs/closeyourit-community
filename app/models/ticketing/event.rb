@@ -28,6 +28,8 @@ module Ticketing
     # `actor_name` di sistema: dietro non c'era una persona.
     # `agent_work_paused`/`agent_work_resumed`/`agent_work_stopped` (CYRA-1134): a person steered a machine's
     # work on the ticket. A stop without actor is the system ending a pause past its limit.
+    # `work_finished` (CYRA-1137): the work closed because its release was seen or a person marked it
+    # released; `data.via` says which. It starts the notice to everyone following the ticket.
     ACTIONS = %w[
       created updated status_changed assigned unassigned reviewer_changed reporter_changed milestone_changed
       comment_deleted attached attachment_removed review_rejected review_approved linked
@@ -38,6 +40,7 @@ module Ticketing
       question_asked question_answered question_closed
       github_issue_imported github_issue_published github_issue_unlinked github_change_superseded
       github_change_declined github_assignee_unknown github_text_kept github_reconciled
+      work_finished
       autopilot_auto_approved plan_council_approved plan_supporter_approved plan_supporter_added_items plan_reopened_items_changed
       agent_work_paused agent_work_resumed agent_work_stopped
       workflow_supporter_retried agent_launch_confirmed agent_safety_stopped release_resumed

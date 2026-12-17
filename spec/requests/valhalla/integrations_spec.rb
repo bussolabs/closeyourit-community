@@ -123,4 +123,51 @@ RSpec.describe "Valhalla::Integrations", type: :request do
 
     expect(response).not_to have_http_status(:not_found)
   end
+
+  it "keeps Slack credentials encrypted, replaceable and write-only" do
+    sign_in_as(god)
+    fields = %i[slack_bot_token slack_signing_secret slack_user_token]
+    inputs = fields.index_with { SecureRandom.hex }
+    patch valhalla_integrations_path, params: inputs
+    expect(response).to be_redirect
+    expect([ Coworkers::Slack.bot_token, Coworkers::Slack.signing_secret, Coworkers::Slack.user_token ]).to eq(inputs.values)
+    settings.reload
+    fields.each do |field|
+      expect(settings.read_attribute_before_type_cast(field)).not_to include(inputs.fetch(field))
+      expect(settings.to_json).not_to include(inputs.fetch(field))
+    end
+
+    replacement = SecureRandom.hex
+    patch valhalla_integrations_path, params: { slack_bot_token: replacement, slack_signing_secret: "", slack_user_token: "" }
+    expect(Coworkers::Slack.bot_token).to eq(replacement)
+    expect(Coworkers::Slack.signing_secret).to eq(inputs[:slack_signing_secret])
+    expect(Coworkers::Slack.user_token).to eq(inputs[:slack_user_token])
+    get valhalla_integrations_path
+    expect(response.body).not_to include(replacement, *inputs.values)
+    expect(Nokogiri::HTML(response.body).css('[data-test="integrations-slack"] input[type="password"]').size).to eq(3)
+  end
+
+  it "keeps existing Slack installations on the server settings" do
+    ENV["SLACK_BOT_TOKEN"] = SecureRandom.hex
+    ENV["SLACK_SIGNING_SECRET"] = SecureRandom.hex
+    expect(Coworkers::Slack).to be_configured
+    expect(Coworkers::Slack.user_token).to be_empty
+    expect(Coworkers::Slack.bot_token).to eq(ENV.fetch("SLACK_BOT_TOKEN"))
+  end
+
+  it "ignores Slack changes from an ordinary account" do
+    sign_in_as(create(:account))
+    patch valhalla_integrations_path, params: { slack_bot_token: SecureRandom.hex }
+    expect(response).to redirect_to(root_path)
+    expect(settings.reload.slack_bot_token).to be_nil
+  end
+
+  it "keeps Slack out of explicit field lists, serializer methods and request logs" do
+    inputs = %i[slack_bot_token slack_signing_secret slack_user_token].index_with { SecureRandom.hex }
+    settings.update!(inputs)
+    expect(settings.serializable_hash(only: inputs.keys).keys & inputs.keys.map(&:to_s)).to be_empty
+    expect(settings.serializable_hash(methods: inputs.keys).keys & inputs.keys.map(&:to_s)).to be_empty
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    expect(filter.filter(inputs.stringify_keys).values.uniq).to eq([ "[FILTERED]" ])
+  end
 end

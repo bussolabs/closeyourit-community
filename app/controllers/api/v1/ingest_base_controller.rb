@@ -35,7 +35,9 @@ module Api
       before_action :authenticate_ingest_credential!
       before_action :enforce_origin_allowlist! # difesa browser aggiuntiva (CYRA-109), dopo l'auth
       before_action -> { require_scope!(:ingest) }
+      before_action :enforce_daily_ingest_limit!
       before_action :mark_ingest_authorized!
+      before_action :admit_gateway_delivery!
 
       private
 

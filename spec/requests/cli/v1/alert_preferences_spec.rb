@@ -64,6 +64,15 @@ RSpec.describe "Cli::V1::AlertPreferences", type: :request do
     expect(response.parsed_body["error"]["code"]).to eq("R422-ALERT-003")
   end
 
+  it "turns the phone off for finished work only, and shows the three phone switches (CYRA-1137)" do
+    put "/cli/v1/alert_preferences", headers: headers, params: { push_work_finished_enabled: false }
+
+    expect(response).to have_http_status(:ok)
+    expect(response.parsed_body["data"]).to include("push_enabled" => true, "push_questions_enabled" => true,
+                                                    "push_work_finished_enabled" => false)
+    expect(stored_preference.push_work_finished_enabled).to be(false)
+  end
+
   it "update quiet hours OFF → azzera la finestra" do
     ::Alerting::Preference.create!(account_id: account.id, organization_id: organization.id,
                                    quiet_hours_start: 1320, quiet_hours_end: 480)

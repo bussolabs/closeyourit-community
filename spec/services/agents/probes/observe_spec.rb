@@ -82,6 +82,20 @@ RSpec.describe Agents::Probes::Observe do
       end
     end
 
+    it "records the finished work for the followers' notice (CYRA-1137)" do
+      osserva(client_che)
+
+      expect(ticket.events.find_by!(action: "work_finished").data).to eq("via" => "release_observed")
+    end
+
+    it "records no finished work when a prerequisite keeps the ticket open (CYRA-1137)" do
+      create(:ticket_dependency, ticket:, blocker: create(:ticket, organization:, project:, status: in_progress))
+
+      osserva(client_che)
+
+      expect(ticket.events.where(action: "work_finished")).not_to exist
+    end
+
     # CYRA-1068 — the Nuxt template names its smoke step smoke-production, the Rails one smoke-prod.
     it "accepts the Nuxt template smoke-production step as the smoke check" do
       jobs = [ { "name" => "ci / deploy-production", "conclusion" => "success" },

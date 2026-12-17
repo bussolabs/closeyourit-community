@@ -224,6 +224,8 @@ namespace :cli do
         post "calls/:call_id", action: :answer, as: :answer
       end
     end
+    # The caller's phones for notifications (CYRA-1137): the app registers after sign-in, removes at sign-out.
+    resources :push_devices, only: %i[index create destroy]
     resources :coworkers, only: :index do
       resources :runs, only: %i[index show create update], module: :coworkers
       resources :proposals, only: [], module: :coworkers do

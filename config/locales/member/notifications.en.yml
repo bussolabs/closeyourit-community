@@ -54,6 +54,11 @@ en:
         email_hint: "Sent to %{email}."
         telegram: Telegram
         telegram_hint: Direct messages from the CloseYourIt bot.
+        push: Phone
+        push_hint: On the phones where you signed in to the app. Only the ticket code and a short sentence show up.
+        push_questions: Agent questions
+        push_work_finished: Work finished
+        push_no_device: Sign in to the CloseYourIt app on your phone to receive these notifications.
       telegram:
         connected: "Connected as @%{username}"
         connected_generic: Telegram connected
@@ -163,6 +168,9 @@ en:
         ticket_team_hold_hit:
           title: Customer waiting
           description: A customer tries to close the review of one of your tickets, but the automated run still holds it.
+        ticket_work_finished:
+          title: Work finished
+          description: The work on a ticket you follow is finished and released, or was already done.
         chat_message:
           title: New chat message
           description: A new message is posted in a conversation you take part in.
@@ -220,6 +228,9 @@ en:
         server_temp:
           title: High temperature
           description: A server's temperature crosses the threshold.
+        server_port_gone:
+          title: Port gone
+          description: A service on a server is no longer listening on its port.
         server_service_failed:
           title: Service failed
           description: A systemd service on a monitored server enters a failed state.
@@ -331,6 +342,9 @@ en:
         project_token_expiring:
           title: Ingest token expiring
           description: A token with an expiry date is due soon or already expired — apps using it will stop sending.
+        ingest_limit_reached:
+          title: Daily data limit reached
+          description: "A project sent more data than allowed for the day: the extra data is refused until midnight."
         agents_stalled:
           title: Automation stalled
           description: Machines are online but no automation work has completed in the last hour.

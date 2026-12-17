@@ -39,8 +39,8 @@ RSpec.describe Alerting::Notification, type: :model do
   end
 
   describe "enum" do
-    it "via in_app/email/telegram" do
-      expect(described_class.via.keys).to contain_exactly("in_app", "email", "telegram")
+    it "via in_app/email/telegram/push" do
+      expect(described_class.via.keys).to contain_exactly("in_app", "email", "telegram", "push")
     end
 
     it "status pending/sent/failed/skipped/queued/held" do

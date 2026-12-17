@@ -42,6 +42,7 @@ it:
         server_disk: Disco server oltre soglia
         server_temp: Temperatura server oltre soglia
         server_service_failed: Servizio systemd failed
+        server_port_gone: Porta sparita
         server_smart_failing: SMART failing
         server_security_updates: Aggiornamenti di sicurezza in attesa
         server_silent: Dati fermi
@@ -257,6 +258,7 @@ it:
             in_app: In app
             email: Email
             telegram: Telegram
+            push: Telefono
         form:
           channels: Canali esterni
           channels_hint: Oltre a in-app ed email, consegna anche su questi canali.

@@ -29,6 +29,7 @@ module Valhalla
         probe_embedding(checked_at),
         probe_chat(checked_at),
         probe_telegram(checked_at),
+        probe_slack(checked_at),
         probe_github(checked_at),
         probe_email(checked_at),
         probe_llm(checked_at),
@@ -98,6 +99,21 @@ module Valhalla
 
     # /meta è pubblico e non richiede auth: verifica solo la raggiungibilità dell'API GitHub, non le
     # credenziali della App (coerente con "unconfigured" = App non impostata più sotto).
+    # auth.test checks token validity without posting a message. The signing
+    # secret can only be verified when an actual signed event arrives.
+    def probe_slack(checked_at)
+      bot = Coworkers::Slack.bot_token
+      return unconfigured(:slack, checked_at) if bot.blank? || Coworkers::Slack.signing_secret.blank?
+
+      probe(:slack, checked_at) do
+        uri = URI.parse("https://slack.com/api/auth.test")
+        [ bot, Coworkers::Slack.user_token.presence ].compact.uniq.all? do |token|
+          response = post(uri, body: {}, headers: { "Authorization" => "Bearer #{token}" })
+          response.code.to_i == 200 && JSON.parse(response.body)["ok"] == true
+        end
+      end
+    end
+
     def probe_github(checked_at)
       app_id = Settings::Integrations.value(:gh_app_id)
       private_key = Settings::Integrations.value(:gh_app_private_key)

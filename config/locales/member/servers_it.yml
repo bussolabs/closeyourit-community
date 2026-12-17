@@ -213,6 +213,14 @@ it:
         processes_hint: top per CPU e memoria
         processes_name: Processo
         processes_mem: Memoria
+        ports: Porte in ascolto
+        ports_counts: "%{open} aperte · %{gone} sparite"
+        ports_empty: "La macchina non riporta ancora le porte: serve un agent aggiornato su Linux."
+        ports_port: Porta
+        ports_address: Indirizzo
+        ports_owner: Programma
+        ports_gone: sparita
+        ports_monitor: Crea monitor
         systemd: Servizi systemd
         systemd_counts: "%{total} servizi · %{failed} in errore"
         systemd_empty: Nessun servizio riportato.

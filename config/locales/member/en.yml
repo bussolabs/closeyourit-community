@@ -790,7 +790,7 @@ en:
         none: This run has no attempt on record.
       delivered:
         title: What was delivered
-        none: No work report. Whoever worked the ticket did not write one.
+        none: No work report.
       compact:
         in_brief: In brief
         open_points: Watch out
@@ -817,7 +817,7 @@ en:
         passing:
           one: "Checked: 1 automated check, all green."
           other: "Checked: %{count} automated checks, all green."
-        none_configured: "Checked, but this repository has no automated checks at all: if you approve, you do it without a safety net."
+        none_configured: "No automated checks configured. Approval will proceed without CI verification."
         unexpected: "The check record is in a state nobody expected here: look at it before deciding."
         verified_at: "recorded on %{at}"
         none: "There is no check record for this delivery: there is no way to know which code you are deciding on."
@@ -2739,6 +2739,7 @@ en:
         agent_work_stopped: "%{actor} stopped the work of %{host}: the ticket is free again"
         agent_work_stopped_pause_limit: "The work of %{host} stayed paused for over an hour: the system stopped it and the ticket is free again"
         a_machine: a machine
+        work_finished: "Work finished: whoever follows the ticket is notified"
         plan_supporter_approved: "The supporter approved this low-risk plan: no one had to sign it"
         github_issue_imported: "Ticket born from issue #%{number} by %{login} on GitHub"
         github_issue_published: "%{actor} published the ticket on GitHub as issue #%{number}"

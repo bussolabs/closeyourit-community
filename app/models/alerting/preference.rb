@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Alerting
-  # Preferenze di notifica PERSONALI, per organizzazione: canali (in-app/email), sorgenti
+  # Preferenze di notifica PERSONALI, per organizzazione: canali (in-app/email/telegram/telefono), sorgenti
   # (errors/uptime), livello minimo errori, quiet hours (le email vengono trattenute, l'in-app no).
   # Chi non ha un record usa il default "tutto abilitato" via .for (non persistito).
   class Preference < ApplicationRecord
@@ -25,6 +25,10 @@ module Alerting
     # quello nella pagina rispondono alla stessa domanda e devono coincidere.
     REPORT_RANGES = { "daily" => "24h", "weekly" => "7d", "monthly" => "30d" }.freeze
 
+    # The phone channel (CYRA-1137) carries two notices only, each with its own switch.
+    PUSH_EVENT_SWITCHES = { "ticket_question_asked" => :push_questions_enabled,
+                            "ticket_work_finished" => :push_work_finished_enabled }.freeze
+
     validates :account_id, uniqueness: { scope: :organization_id }
 
     # Preferenza persistita per la coppia, o un default in-memory (tutto abilitato).
@@ -44,7 +48,7 @@ module Alerting
            "ticket_milestone_changed", "ticket_commented", "ticket_mentioned",
            "ticket_review_requested", "ticket_review_rejected", "ticket_review_approved",
            "ticket_question_asked", "ticket_question_answered", "ticket_epic_stalled",
-           "ticket_team_hold_hit" then tickets_enabled?
+           "ticket_team_hold_hit", "ticket_work_finished" then tickets_enabled?
       when "chat_message", "chat_mentioned" then chat_enabled?
       when "server_down", "server_up", "server_cpu", "server_mem", "server_disk",
            "server_temp", "server_service_failed", "server_smart_failing",
@@ -54,7 +58,7 @@ module Alerting
            "server_container_restart_loop", "server_container_stable", "server_threshold_recovered",
            # CYRA-775: i dati delle sonde respinti dal backend. Sta con gli altri server_* perché è
            # una notizia sul monitoraggio delle macchine — chi ha spento quella sorgente non la vuole.
-           "server_ingest_rejected",
+           "server_ingest_rejected", "server_port_gone",
            # CYAG-22: Kubernetes clusters belong to the same infrastructure source as the servers.
            "cluster_down", "cluster_up", "cluster_node_not_ready", "cluster_node_pressure",
            "cluster_workload_crashloop", "cluster_workload_degraded" then servers_enabled?
@@ -113,8 +117,17 @@ module Alerting
     def channels_for(event_type, connected_telegram: false)
       {
         email: decision_for(email_cadence_for(event_type)),
-        telegram: telegram_decision_for(event_type, connected_telegram: connected_telegram)
+        telegram: telegram_decision_for(event_type, connected_telegram: connected_telegram),
+        push: push_decision_for(event_type)
       }
+    end
+
+    # Phone: channel on, that notice on, and a phone registered. Never deferred (CYRA-1137).
+    def push_decision_for(event_type)
+      switch = PUSH_EVENT_SWITCHES[event_type.to_s]
+      deliver = switch.present? && push_enabled? && public_send(switch) &&
+                PushNotifications::Device.exists?(account_id: account_id)
+      { deliver: deliver, bucket: nil }
     end
 
     # Cadenza SALVATA per la UI (valore memorizzato o default): mostra la scelta dell'utente a
@@ -181,7 +194,10 @@ module Alerting
 
     def cadence_from(map, event_type, default)
       value = map&.dig(event_type.to_s)
-      Notifications::Cadence.valid?(value) ? value : default
+      return value if Notifications::Cadence.valid?(value)
+
+      # A new phone alert must not silently subscribe anyone to email or Telegram.
+      event_type.to_s == "ticket_work_finished" ? Notifications::Cadence::OFF : default
     end
 
     def decision_for(cadence)

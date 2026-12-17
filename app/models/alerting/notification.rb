@@ -16,7 +16,8 @@ module Alerting
 
     # Valori APPESI (mai riordinare): telegram (2) è il canale DM per-utente (bot ufficiale), gemello
     # dell'email. Ogni canale consegnato = una riga distinta (dedup_key include il via → no collisione).
-    enum :via, { in_app: 0, email: 1, telegram: 2 }, prefix: :via
+    # push (3) is the phone with the app installed (CYRA-1137).
+    enum :via, { in_app: 0, email: 1, telegram: 2, push: 3 }, prefix: :via
     # Valori APPESI (mai riordinare): i ticket_* (5-10) entrano nello stesso ledger con rule_id = nil
     # e subject = Ticketing::Ticket. Alerting::Rule resta monitoring-only (errors/uptime/metric).
     enum :event_type, {
@@ -205,7 +206,14 @@ module Alerting
       # CYRA-1257: a scheduled job that ran and failed (subject = Crons::Monitor), through its alerting
       # rule like cron_missed. Value APPENDED (86 is release_error_new).
       cron_failed: 87,
-      ticket_team_hold_hit: 88
+      ticket_team_hold_hit: 88,
+      ticket_work_finished: 89,
+      # CYAG-25: a port exposed beyond the machine stopped listening (subject = Servers::Host), through
+      # its alerting rule. Value APPENDED (89 is ticket_work_finished).
+      server_port_gone: 90,
+      # CYRA-1249: a project went over its daily data limit (subject = Projects::Project, rule_id nil,
+      # direct dispatch). Value APPENDED (90 is server_port_gone).
+      ingest_limit_reached: 91
     }, prefix: :event
     # Valori APPESI (mai riordinare): queued (4) = email/telegram trattenuta per il digest (cadenza
     # daily/weekly), raccolta e marcata :sent dal job digest (digest_bucket dice a quale ciclo appartiene).

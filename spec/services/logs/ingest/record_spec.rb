@@ -269,4 +269,18 @@ RSpec.describe Logs::Ingest::Record do
     neighbour = project.logs_entries.find_by!(event_id: "e-501")
     expect(neighbour).to have_attributes(trace_id: "t-501", message: "log 501", environment: nil)
   end
+
+  it "recovers only missing items when a partial batch is delivered again across months" do
+    first = payload
+    second = payload
+    submit = ->(batch) { described_class.call(project:, payload: batch).value }
+    travel_to(Time.current.utc.beginning_of_month + 5.days) do
+      expect(submit.call([ first ])).to eq(1)
+    end
+    travel_to(Time.current.utc.next_month.beginning_of_month + 5.days) do
+      expect(submit.call([ first, second ])).to eq(1)
+      expect(submit.call([ first, second ])).to eq(0)
+    end
+    expect(project.logs_entries.count).to eq(2)
+  end
 end

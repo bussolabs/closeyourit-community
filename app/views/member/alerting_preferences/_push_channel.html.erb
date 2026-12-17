@@ -1,0 +1,24 @@
+<%# locals: (phone_registered:) %>
+<%# CYRA-1137 — the phone carries only agent questions and finished work. Without a phone the
+    switches are not in the form at all: saving the page must not turn off a channel never seen. %>
+<div class="px-5 py-3.5" data-test="pref-push">
+  <label class="flex items-center gap-3 <%= phone_registered ? "cursor-pointer" : "opacity-70" %>">
+    <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0"><%= render Ui::IconComponent.new(name: "smartphone", class: "text-[14px]") %></span>
+    <div class="min-w-0 flex-1"><p class="text-[13px] font-medium text-zinc-900 dark:text-zinc-100"><%= t("member.notifications.channels.push") %></p><p class="text-[11.5px] text-gray-500 dark:text-zinc-400"><%= t(phone_registered ? "member.notifications.channels.push_hint" : "member.notifications.channels.push_no_device") %></p></div>
+    <% if phone_registered %>
+      <input type="hidden" name="push_enabled" value="0">
+      <input type="checkbox" name="push_enabled" value="1" <%= "checked" if @preference.push_enabled %> data-test="pref-push-enabled" class="w-4 h-4 rounded accent-indigo-600 shrink-0">
+    <% end %>
+  </label>
+  <% if phone_registered %>
+    <div class="mt-2 ml-11 space-y-1.5">
+      <% %i[push_questions_enabled push_work_finished_enabled].each do |field| %>
+        <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <span class="text-[12px] text-gray-600 dark:text-zinc-300"><%= t("member.notifications.channels.#{field.to_s.delete_suffix("_enabled")}") %></span>
+          <input type="hidden" name="<%= field %>" value="0">
+          <input type="checkbox" name="<%= field %>" value="1" <%= "checked" if @preference.public_send(field) %> data-test="pref-<%= field.to_s.dasherize %>" class="w-4 h-4 rounded accent-indigo-600 shrink-0">
+        </label>
+      <% end %>
+    </div>
+  <% end %>
+</div>

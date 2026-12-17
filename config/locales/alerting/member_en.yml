@@ -38,6 +38,7 @@ en:
         server_disk: Server disk above threshold
         server_temp: Server temperature above threshold
         server_service_failed: Systemd service failed
+        server_port_gone: Port gone
         server_smart_failing: SMART failing
         server_security_updates: Security updates pending
         server_silent: Stale data
@@ -253,6 +254,7 @@ en:
             in_app: In app
             email: Email
             telegram: Telegram
+            push: Phone
         form:
           channels: External channels
           channels_hint: Besides in-app and email, also deliver to these channels.

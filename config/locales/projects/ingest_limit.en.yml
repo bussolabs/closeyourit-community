@@ -1,0 +1,6 @@
+en:
+  projects:
+    ingest_limit:
+      notice:
+        title: "Project %{project} went over today's data limit"
+        body: "Until midnight (UTC) the extra data is refused. The limit is %{limit} MB a day: you can change it in the project settings."

@@ -54,6 +54,9 @@ en:
           zero: "no deviations"
           one: "1 deviation"
           other: "%{count} deviations"
+        no_criteria: "No criteria"
+        no_tests: "No tests reported"
+        agent_only: "Agent results without CI verification"
         reported: "stated by the agent"
         deviation: "Deviation"
       clarification:

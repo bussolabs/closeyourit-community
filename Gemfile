@@ -66,6 +66,7 @@ gem "ruby-vips", "~> 2.0"
 
 # Cloud storage S3 per ActiveStorage in produzione/staging — vedi rules/rails/storage.md
 gem "aws-sdk-s3", require: false
+gem "aws-sdk-sns", "~> 1.134.0", require: false
 
 # Geolocalizzazione IP → country per analytics (lettura file GeoLite2 .mmdb, offline, inline nel
 # controller ingest prima di scartare l'IP). Solo il lettore mmdb, nessun web service.

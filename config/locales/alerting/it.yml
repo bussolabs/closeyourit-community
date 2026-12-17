@@ -69,6 +69,11 @@ it:
       server_temp:
         title: "Temperatura alta · %{host}"
         body: "Temperatura a %{value} °C."
+      server_port_gone:
+        title: "Porta sparita · %{host}"
+        body:
+          one: "%{count} porta non è più in ascolto su %{host}: %{names}."
+          other: "%{count} porte non sono più in ascolto su %{host}: %{names}."
       server_service_failed:
         title: "Servizio systemd failed · %{host}"
         body:

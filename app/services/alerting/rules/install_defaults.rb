@@ -36,6 +36,8 @@ module Alerting
         { event_type: :server_service_failed, name: "Servizio in errore" },
         { event_type: :server_smart_failing,  name: "Disco in errore" },
         { event_type: :server_container_down, name: "Contenitore caduto" },
+        # CYAG-25: a port exposed beyond the machine stopped listening.
+        { event_type: :server_port_gone,      name: "Porta sparita" },
         # CYRA-512: gemello di "Macchina ripristinata". Senza una regola default l'avviso di rientro non
         # partirebbe mai e la caduta resterebbe l'ultima parola sul feed, anche a guasto chiuso.
         { event_type: :server_container_up,   name: "Contenitori tornati su" },

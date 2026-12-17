@@ -1,0 +1,6 @@
+it:
+  projects:
+    ingest_limit:
+      notice:
+        title: "Il progetto %{project} ha superato il tetto di dati di oggi"
+        body: "Fino a mezzanotte (UTC) i dati in più vengono rifiutati. Il tetto è di %{limit} MB al giorno: puoi cambiarlo nelle impostazioni del progetto."

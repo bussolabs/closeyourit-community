@@ -1,5 +1,7 @@
 <% groups = { github: %i[gh_app_id gh_app_slug gh_app_client_id gh_app_client_secret gh_app_private_key gh_webhook_secret],
-              telegram: %i[telegram_bot_username telegram_bot_token telegram_webhook_secret] } %>
+              telegram: %i[telegram_bot_username telegram_bot_token telegram_webhook_secret],
+              slack: %i[slack_signing_secret slack_bot_token slack_user_token],
+              push: %i[apns_team_id apns_key_id apns_bundle_id apns_private_key fcm_service_account] } %>
 
 <div id="valhalla-integrations" class="p-7 space-y-6">
   <%= form_with url: valhalla_integrations_path, method: :patch, id: "integrations-form", class: "space-y-6",

@@ -39,6 +39,7 @@ en:
           created: Ticket opened
           updated: Ticket updated
           status_changed: Status changed
+          work_finished: Work finished
           assigned: Assigned
           unassigned: Unassigned
           reviewer_changed: Reviewer changed

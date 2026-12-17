@@ -39,6 +39,13 @@ RSpec.describe Agents::Probes::MarkReleased do
     expect(probe.evidence).to include("closed_by" => "human", "account_id" => cto.id)
   end
 
+  # CYRA-1137 — whoever follows the ticket hears the work is finished.
+  it "records the finished work, which starts the notice to the followers" do
+    expect { described_class.call(workflow:, actor: cto) }.to have_enqueued_job(Ticketing::NotifyJob).at_least(:once)
+
+    expect(ticket.events.find_by!(action: "work_finished")).to have_attributes(actor: cto, data: { "via" => "marked_released" })
+  end
+
   # Chiusa la prova, nessun controllo successivo può più bloccare o far scadere una lavorazione che
   # una persona ha già chiuso.
   it "dopo il clic il controllo non può più bloccare né far scadere" do

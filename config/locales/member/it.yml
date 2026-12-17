@@ -808,7 +808,7 @@ it:
       # che era stato scritto prima che il lavoro cominciasse e poi chiedeva di approvarlo.
       delivered:
         title: Cosa è stato consegnato
-        none: Nessun resoconto del lavoro. Chi ha lavorato il ticket non ne ha scritto uno.
+        none: Resoconto assente.
       # CYRA-702 — la card in coda è compatta: brief, pericoli e conteggi. Il documento per esteso
       # resta sulla scheda a tutta pagina e nel Markdown.
       compact:
@@ -837,7 +837,7 @@ it:
         passing:
           one: "Controllato: 1 controllo automatico, tutto verde."
           other: "Controllato: %{count} controlli automatici, tutti verdi."
-        none_configured: "Controllato, ma su questo archivio non esiste nessun controllo automatico: se approvi, lo fai senza rete di sicurezza."
+        none_configured: "Nessun controllo automatico configurato. Se approvi, lo fai senza verifiche CI."
         unexpected: "Il verbale del controllo è in uno stato che non ci si aspettava qui: guardalo prima di decidere."
         verified_at: "registrato il %{at}"
         none: "Di questa consegna non risulta nessun verbale del controllo: non c'è modo di sapere su quale codice stai decidendo."
@@ -2820,6 +2820,7 @@ it:
         agent_work_stopped: "%{actor} ha fermato il lavoro di %{host}: il ticket torna libero"
         agent_work_stopped_pause_limit: "Il lavoro di %{host} è rimasto in pausa oltre un'ora: il sistema l'ha fermato e il ticket torna libero"
         a_machine: una macchina
+        work_finished: "Lavoro finito: chi segue il ticket riceve l'avviso"
         plan_supporter_approved: "Il supporter ha approvato questo piano a rischio basso: nessuno ha dovuto firmarlo"
         github_issue_imported: "Ticket nato dalla segnalazione GitHub #%{number} di %{login}"
         github_issue_published: "%{actor} ha pubblicato il ticket su GitHub come segnalazione #%{number}"

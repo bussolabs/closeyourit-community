@@ -1,4 +1,5 @@
 require_relative "boot"
+require_relative "../lib/public_demo_guard"
 
 require "rails"
 # Pick the frameworks you want:
@@ -22,6 +23,7 @@ module CloseyouritRails
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
+    config.middleware.insert_after Rack::MethodOverride, PublicDemoGuard
 
     # I path interrogati DALLA RETE DOCKER — kamal-proxy al rollout e il HEALTHCHECK dell'immagine.
     # Arrivano in chiaro e con l'Host interno del contenitore (`closeyourit-web-<versione>`), che non

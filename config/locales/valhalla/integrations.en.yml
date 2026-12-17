@@ -17,7 +17,16 @@ en:
         telegram:
           title: Telegram bot
           hint: The bot that sends personal notifications on Telegram.
+        slack:
+          title: Slack
+          hint: Enter the signing secret and bot token. The optional user token reads threads when the bot cannot.
+        push:
+          title: Phone notifications
+          hint: The keys Apple and Google use to deliver notifications to the app. Without them phones receive nothing and the other channels keep working.
       fields:
+        slack_signing_secret: Signing secret
+        slack_bot_token: Bot token
+        slack_user_token: User token (optional)
         gh_app_id: App ID
         gh_app_slug: App name in the address
         gh_app_client_id: Client ID
@@ -27,6 +36,11 @@ en:
         telegram_bot_username: Bot name
         telegram_bot_token: Bot token
         telegram_webhook_secret: Webhook secret
+        apns_team_id: Apple team ID
+        apns_key_id: Apple key ID
+        apns_bundle_id: iPhone app identifier
+        apns_private_key: Apple private key (.p8)
+        fcm_service_account: Google service account (JSON)
       generate:
         title: Generate a webhook secret
         hint: Creates a new secret and shows it once, to copy right away.

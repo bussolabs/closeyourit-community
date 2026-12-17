@@ -14,6 +14,14 @@ require "rails_helper"
 RSpec.describe "Filtro dei parametri sensibili nei log" do
   subject(:filter) { ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters) }
 
+  it "filters every integration credential in nested form parameters" do
+    fields = Settings::Integrations::SECRET_FIELDS.map(&:to_s)
+    input = { "integrations" => fields.index_with { "marker" } }
+    exposed = filter.filter(input).fetch("integrations").select { |_, value| value != "[FILTERED]" }
+
+    expect(exposed.keys).to be_empty
+  end
+
   it "maschera il valore singolo `value` (create web e CLI dei tre vault)" do
     expect(filter.filter("value" => "s3cr3t")).to eq("value" => "[FILTERED]")
   end

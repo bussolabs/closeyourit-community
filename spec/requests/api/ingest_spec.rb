@@ -277,6 +277,109 @@ RSpec.describe "Api::Ingest (Sentry-compatibile)", type: :request do
     end
   end
 
+  describe "authenticated gateway redelivery (CYRA-1258)" do
+    let(:gateway_secret) { "gateway-shared-secret" }
+
+    before do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("INGEST_GATEWAY_SECRET").and_return(gateway_secret)
+    end
+
+    def anonymous_event(value = "boom")
+      event.except("event_id").deep_merge("exception" => { "values" => [ event.dig("exception", "values", 0).merge("value" => value) ] })
+    end
+
+    def gateway_headers(request_id: "gw-req-1", secret: gateway_secret)
+      auth_header.merge("CONTENT_TYPE" => "application/json", "X-CloseYourIt-Request-Id" => request_id,
+                        "X-CloseYourIt-Gateway-Secret" => secret)
+    end
+
+    def deliver(payload, headers)
+      perform_enqueued_jobs(except: Errors::EmbedGroupJob) do
+        post "/api/#{project.id}/store", params: payload.to_json, headers: headers
+      end
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "keeps identical deliveries distinct even with the same client request ID" do
+      deliver(anonymous_event, gateway_headers(request_id: "delivery-a").merge("X-Request-Id" => "same-client-id"))
+      expect(project.error_events.count).to eq(1)
+      deliver(anonymous_event, gateway_headers(request_id: "delivery-b").merge("X-Request-Id" => "same-client-id"))
+      expect(project.error_events.count).to eq(2)
+    end
+
+    it "counts a replayed error once" do
+      deliver(anonymous_event, gateway_headers)
+      group = project.error_groups.sole
+      first_id = project.error_events.sole.event_id
+      expect(first_id.delete("-")).to match(/\A[0-9a-f]{32}\z/)
+
+      deliver(anonymous_event, gateway_headers)
+
+      expect(project.error_events.count).to eq(1)
+      expect(project.error_events.sole.event_id).to eq(first_id)
+      expect(group.reload.events_count).to eq(1)
+    end
+
+    it "recognizes an envelope replay" do
+      body = ([ {}, { "type" => "event" }, anonymous_event ].map(&:to_json).join("\n")) + "\n"
+      2.times do
+        perform_enqueued_jobs(except: Errors::EmbedGroupJob) do
+          post "/api/#{project.id}/envelope", params: body,
+               headers: gateway_headers.merge("CONTENT_TYPE" => "application/x-sentry-envelope")
+        end
+      end
+
+      expect(project.error_events.count).to eq(1)
+    end
+
+    it "keeps separate public requests with the same header" do
+      deliver(anonymous_event("first"), gateway_headers.except("X-CloseYourIt-Gateway-Secret"))
+      deliver(anonymous_event("second"), gateway_headers.except("X-CloseYourIt-Gateway-Secret"))
+
+      expect(project.error_events.count).to eq(2)
+    end
+
+    it "ignores unauthenticated delivery IDs" do
+      deliver(anonymous_event("first"), gateway_headers(secret: "wrong"))
+      deliver(anonymous_event("second"), gateway_headers(secret: "wrong"))
+
+      expect(project.error_events.count).to eq(2)
+    end
+
+    it "ignores delivery IDs without server configuration" do
+      allow(ENV).to receive(:[]).with("INGEST_GATEWAY_SECRET").and_return(nil)
+
+      deliver(anonymous_event("first"), gateway_headers)
+      deliver(anonymous_event("second"), gateway_headers)
+
+      expect(project.error_events.count).to eq(2)
+    end
+
+    it "isolates projects with the same delivery ID" do
+      other = create(:project, organization:).tap { |p| p.environments << environment }
+      other_key = Projects::Tokens::Issue.call(project: other, name: "SDK", host: "bugs.example.com",
+                                               environment:).value[:token].public_key
+      deliver(anonymous_event, gateway_headers)
+      perform_enqueued_jobs(except: Errors::EmbedGroupJob) do
+        post "/api/#{other.id}/store", params: anonymous_event.to_json,
+             headers: gateway_headers.merge("X-Sentry-Auth" => "Sentry sentry_key=#{other_key}, sentry_version=7")
+      end
+
+      expect(project.error_events.count).to eq(1)
+      expect(other.error_events.count).to eq(1)
+    end
+
+    it "preserves the client identifier across different deliveries" do
+      client_id = "0123456789abcdef0123456789abcdef"
+      deliver(event(event_id: client_id), gateway_headers(request_id: "gw-a"))
+      deliver(event(event_id: client_id), gateway_headers(request_id: "gw-b"))
+
+      expect(project.error_events.count).to eq(1)
+      expect(project.error_events.sole.event_id.delete("-")).to eq(client_id)
+    end
+  end
+
   it "token usato di recente: last_used_at non riscritto (debounce, ramo non-stantio)" do
     post "/api/#{project.id}/envelope", params: envelope, headers: auth_header   # primo uso → set
     used_at = token.reload.last_used_at

@@ -137,6 +137,40 @@ RSpec.describe "Api::V1::Metrics (ingest bearer)", type: :request do
     expect(project.metric_samples.count).to eq(1)
   end
 
+  describe "authenticated gateway redelivery (CYRA-1258)" do
+    let(:gateway_secret) { "gateway-shared-secret" }
+    let(:gateway_headers) do
+      headers.merge("X-CloseYourIt-Request-Id" => "gw-req-1", "X-CloseYourIt-Gateway-Secret" => gateway_secret)
+    end
+    let(:body) { [ sample.except("sample_id"), sample.except("sample_id") ] }
+
+    before do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("INGEST_GATEWAY_SECRET").and_return(gateway_secret)
+    end
+
+    def deliver(with_headers)
+      perform_enqueued_jobs do
+        post "/api/v1/projects/#{project.id}/metrics", params: body.to_json, headers: with_headers
+      end
+      expect(response).to have_http_status(:accepted)
+    end
+
+    it "does not add samples or increment metrics on replay" do
+      2.times { deliver(gateway_headers) }
+
+      expect(project.metric_samples.count).to eq(2)
+      expect(project.metric_groups.sole.samples_count).to eq(2)
+    end
+
+    it "keeps independent public samples" do
+      deliver(gateway_headers.except("X-CloseYourIt-Gateway-Secret"))
+      deliver(gateway_headers.merge("X-CloseYourIt-Gateway-Secret" => "wrong"))
+
+      expect(project.metric_samples.count).to eq(4)
+    end
+  end
+
   it "senza bearer → 401" do
     post "/api/v1/projects/#{project.id}/metrics", params: [ sample ].to_json,
          headers: { "CONTENT_TYPE" => "application/json" }

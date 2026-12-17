@@ -4,7 +4,7 @@
 <% if card.candidate %>
   <%= render "member/home/approvals/verified_candidate", candidate: card.candidate %>
 <% end %>
-<%= render "member/home/approvals/delivery_evidence", attempt: card.delivery_attempt %>
+<%= render "member/home/approvals/delivery_evidence", attempt: card.delivery_attempt, candidate: card.candidate %>
 <% if compact %>
   <%# CYRA-702 — in coda si giudica il lavoro dal suo racconto: primo paragrafo del verbale e
       rimando. Verbale integrale, descrizione, analisi e criteri stanno a tutta pagina. %>

@@ -11,15 +11,18 @@ module Notifications
   #   Serve solo al canale email; ogni dominio ha la sua pagina e il suo nome di metodo.
   # - duplicate_error: cosa torna dentro Result.err quando la dedup_key c'è già. Il simbolo :duplicate
   #   per chi lo tratta come esito atteso, un AppError per chi lo espone a un chiamante HTTP (chat).
+  # - push_message: what the phone shows (PushNotifications::Message), only for the phone channel:
+  #   a code and a fixed sentence, never title or body (CYRA-1137).
   Payload = Data.define(
     :organization, :account, :subject, :event_type, :title, :body, :url, :dedup_key,
-    :project, :rule, :details, :mailer, :duplicate_error
+    :project, :rule, :details, :mailer, :duplicate_error, :push_message
   ) do
     # rule nil = notifica di dispatch diretto (ticket, chat, vault, credenziali): non nasce da una
     # regola di monitoraggio configurabile. details nil = nessun elenco esteso dietro "mostra dettagli".
-    def initialize(project: nil, rule: nil, details: nil, mailer: nil, duplicate_error: :duplicate, **rest)
+    def initialize(project: nil, rule: nil, details: nil, mailer: nil, duplicate_error: :duplicate,
+                   push_message: nil, **rest)
       super(project: project, rule: rule, details: details, mailer: mailer,
-            duplicate_error: duplicate_error, **rest)
+            duplicate_error: duplicate_error, push_message: push_message, **rest)
     end
   end
 end

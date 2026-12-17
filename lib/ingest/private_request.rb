@@ -33,7 +33,7 @@ module Ingest
     end
 
     def call(env)
-      if PATH.match?(env["PATH_INFO"].to_s)
+      if PATH.match?(env["PATH_INFO"].to_s) || %r{\A/ses/events(?:\.[^/]+)?/?\z}.match?(env["PATH_INFO"].to_s)
         env[PRIVATE_ENV] = true
         env["action_dispatch.parameter_filter"] = [ /./ ]
         logger = env["action_dispatch.logger"]

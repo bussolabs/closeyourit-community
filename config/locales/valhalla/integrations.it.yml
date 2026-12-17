@@ -17,7 +17,16 @@ it:
         telegram:
           title: Bot Telegram
           hint: Il bot che manda le notifiche personali su Telegram.
+        slack:
+          title: Slack
+          hint: Usa il segreto di firma e il token del bot. Il token utente serve solo per leggere le conversazioni quando il bot non può farlo.
+        push:
+          title: Notifiche sul telefono
+          hint: Le chiavi con cui Apple e Google consegnano le notifiche all'app. Senza, il telefono non riceve niente e gli altri canali restano attivi.
       fields:
+        slack_signing_secret: Segreto di firma
+        slack_bot_token: Token del bot
+        slack_user_token: Token utente (facoltativo)
         gh_app_id: ID dell'app
         gh_app_slug: Nome dell'app nell'indirizzo
         gh_app_client_id: Client ID
@@ -27,6 +36,11 @@ it:
         telegram_bot_username: Nome del bot
         telegram_bot_token: Token del bot
         telegram_webhook_secret: Segreto del webhook
+        apns_team_id: ID del team Apple
+        apns_key_id: ID della chiave Apple
+        apns_bundle_id: Identificativo dell'app iPhone
+        apns_private_key: Chiave privata Apple (.p8)
+        fcm_service_account: Account di servizio Google (JSON)
       generate:
         title: Genera un segreto per i webhook
         hint: Crea un segreto nuovo e lo mostra una volta sola, da copiare subito.

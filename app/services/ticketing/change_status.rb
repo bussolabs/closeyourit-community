@@ -127,9 +127,23 @@ module Ticketing
       return Result.ok(@ticket) unless held || workflow&.work_in_progress?
       return team_holds_ticket(workflow) if status.category_done? && @channel == :web && customer?
       return Result.ok(@ticket) if @channel == :web && human_holder?(workflow)
+      return close_released(workflow) if status.category_done? && released_work
 
       Result.err(AppError.new(I18n.t("member.tickets.errors.workflow_owns_status"),
                               code: "R409-TICKET-020", status: :conflict))
+    end
+
+    # CYRA-1438 — a stable tag already carries the ticket's work: the run that held the status has
+    # nothing left to release, so the work closes with the tag as evidence, as in CloseAlreadyReleased.
+    def released_work = @released_work ||= Ticketing::StableRelease.call(ticket: @ticket)
+
+    def close_released(workflow)
+      now = Time.current
+      evidence = { "closed_by" => "stable_tag", "release" => released_work["tag"],
+                   "release_sha" => released_work["sha"], "at" => now }
+      workflow.probes.live.each { |probe| probe.update!(closed_at: now, next_check_at: nil, evidence: probe.evidence.merge(evidence)) }
+      workflow.update!(completed_at: now, blocked_at: nil, blocked_phase: nil, blocked_kind: nil, blocked_reason: nil)
+      Result.ok(@ticket)
     end
 
     # The customer cannot unblock the run: preserve the refusal, explain who acts, notify the team.

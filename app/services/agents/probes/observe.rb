@@ -202,6 +202,8 @@ module Agents
           # vale: un ticket portato a «fatto» con un prerequisito ancora aperto non lo guarda più
           # nessuno. Se rifiuta non resta NIENTE — né il lavoro concluso né la prova chiusa —
           # altrimenti resterebbe una lavorazione finita su un ticket fermo.
+          # CYRA-1137 — the release was seen: whoever follows the ticket is told the work is finished.
+          Ticketing::RecordWorkFinished.call(ticket: @workflow.ticket, via: "release_observed") if outcome.ok?
           next if outcome.ok?
 
           rejected = true

@@ -211,8 +211,11 @@ module Member
                       :failure_threshold)
       end
 
+      # CYAG-25 — a listening port on the machine page opens this form with its check already filled.
       def prefill_params
         { check_type: "http", interval_seconds: 60, expected_status: 200, timeout_seconds: 5, http_method: "GET" }
+          .merge(params.permit(:check_type, :url, :host, :port).to_h.symbolize_keys.slice(:check_type, :url, :host, :port))
+          .tap { |prefill| prefill[:check_type] = "http" unless Uptime::Monitor.check_types.key?(prefill[:check_type]) }
       end
 
       def range_param

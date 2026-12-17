@@ -1,0 +1,7 @@
+it:
+  # CYRA-1137 — la frase fissa che il telefono mostra accanto al codice del ticket. Mai il testo della
+  # domanda o del ticket: passa dai server di Apple e Google e si legge a schermo bloccato.
+  push_notifications:
+    messages:
+      question_asked: Un agente ha fatto una domanda.
+      work_finished: Il lavoro è finito.

@@ -493,6 +493,23 @@ module Github
       collected.filter_map { |tag| tag["name"] }
     end
 
+    # CYRA-1438 — the commits reachable from `ref` (a tag, a branch), newest first, back to `since`:
+    # [{ "sha", "message" }]. Capped like the tags: callers look for one recent commit, not the history.
+    COMMITS_PAGE_SIZE = 100
+    COMMITS_MAX_PAGES = 10
+
+    def commits(installation_id, repo_full_name, ref:, since:)
+      collected = []
+      query = "sha=#{URI.encode_www_form_component(ref)}&since=#{URI.encode_www_form_component(since.utc.iso8601)}"
+      (1..COMMITS_MAX_PAGES).each do |page_number|
+        batch = Array(token_request(Net::HTTP::Get, installation_id,
+                                    "/repos/#{repo_full_name}/commits?#{query}&per_page=#{COMMITS_PAGE_SIZE}&page=#{page_number}"))
+        collected.concat(batch)
+        break if batch.size < COMMITS_PAGE_SIZE
+      end
+      collected.map { |commit| { "sha" => commit["sha"], "message" => commit.dig("commit", "message").to_s } }
+    end
+
     # CYRA-620 — «questo commit è dentro quel ramo?».
     #
     # `GET /compare/base...head` risponde con `status` e `behind_by`: quando `head` è contenuto in

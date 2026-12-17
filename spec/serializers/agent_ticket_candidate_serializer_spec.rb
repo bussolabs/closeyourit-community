@@ -3,6 +3,57 @@
 require "rails_helper"
 
 RSpec.describe AgentTicketCandidateSerializer do
+  describe "previous attempt context" do
+    let(:ticket) { create(:ticket, with_agent_workflow: true) }
+    let(:workflow) { ticket.agent_workflow }
+    let(:attempt) { create(:agent_attempt, workflow:, status: :failed, started_at: 5.minutes.ago) }
+
+    before { workflow.update!(triage_requested_at: 10.minutes.ago) }
+
+    def tool(path, seq, kind = "file_read")
+      Agents::AttemptLiveEvent.create!(attempt:, organization: attempt.organization, seq:, recorded_at: Time.current,
+                                      kind:, payload: { "path" => path, "text" => "not for the next run" })
+    end
+
+    def context_data
+      described_class.new(ticket).as_json.dig("workflow", :previous_attempt)
+    end
+
+    it "shares only distinct recent source paths from the last failed attempt" do
+      tool("app/main.rb", 1)
+      tool("lib/index.ts", 2)
+      tool("app/main.rb", 3, "file_change")
+      tool("../unsafe.rb", 4)
+      tool("app/.env", 5)
+      tool("app/other.rb", 6, "command")
+      expect(context_data).to eq(runtime: "claude", files: %w[app/main.rb lib/index.ts])
+    end
+
+    it "caps a failed attempt and ignores a different phase" do
+      create(:agent_attempt, workflow:, phase: "planner", status: :failed)
+      21.times { |i| tool("src/file#{i}.ts", i + 1) }
+      expect(context_data.fetch(:files)).to eq(20.downto(13).map { |i| "src/file#{i}.ts" })
+    end
+
+    it "uses a stale Codex attempt without borrowing another organization's events" do
+      stale = create(:agent_attempt, workflow:, runtime: "codex", status: :stale)
+      [ stale.organization, create(:organization) ].each_with_index do |organization, n|
+        Agents::AttemptLiveEvent.create!(attempt: stale, organization:, seq: n + 1, recorded_at: Time.current,
+                                        kind: "file_read", payload: { "path" => "src/file#{n}.rb" })
+      end
+      expect(context_data).to eq(runtime: "codex", files: [ "src/file0.rb" ])
+    end
+
+    it "does not reuse findings after a fresh start or a newer attempt" do
+      tool("app/main.rb", 1)
+      workflow.update!(review_budget_from: Time.current)
+      expect(context_data).to be_nil
+      workflow.update!(review_budget_from: nil)
+      create(:agent_attempt, workflow:, status: :approved)
+      expect(context_data).to be_nil
+    end
+  end
+
   it "include piano corrente, repository e riferimenti opzionali quando presenti" do
     organization = create(:organization)
     project = create(:project, organization:)
@@ -334,6 +385,50 @@ RSpec.describe AgentTicketCandidateSerializer do
     end
 
     before { workflow.update!(triaged_at: 1.hour.ago, planned_at: 1.hour.ago, approved_at: 1.hour.ago) }
+
+    describe "server rejection guidance" do
+      def rejected_delivery(code, findings: [], phase: "autopilot")
+        create(:agent_attempt, organization: ticket.project.organization, workflow:, phase:,
+                               status: "review_failed", review_status: "unavailable", failure_reason: code,
+                               created_at: 5.minutes.ago, started_at: 5.minutes.ago, review: review(findings))
+      end
+
+      def guidance
+        described_class.new(ticket.reload).as_json.dig("workflow", :previous_attempt)
+      end
+
+      %w[R409-ATTEMPT-003 R409-ATTEMPT-004 R409-ATTEMPT-005 R409-ATTEMPT-006 R422-ATTEMPT-001].each do |code|
+        it "explains #{code} to the next claim without forwarding the old payload" do
+          rejected_delivery(code, findings: [ { "severity" => "info", "title" => "untrusted notes" } ])
+          create(:agent_attempt, organization: ticket.project.organization, workflow:, phase: "autopilot", status: "running")
+
+          expect(guidance).to eq(rejection_code: code)
+          expect(described_class.new(ticket.reload).as_json.dig("workflow", :rework)).to be_nil
+        end
+      end
+
+      it "never forwards arbitrary failure text or a partial match" do
+        rejected_delivery("R409-ATTEMPT-004 untrusted text")
+        expect(guidance).to be_nil
+      end
+
+      it "does not revive a rejection from a previous budget" do
+        rejected_delivery("R409-ATTEMPT-004")
+        workflow.update!(review_budget_from: 1.minute.ago)
+        expect(guidance).to be_nil
+      end
+
+      it "does not use a rejection from another phase" do
+        rejected_delivery("R409-ATTEMPT-004", phase: "planner")
+        expect(guidance).to be_nil
+      end
+
+      it "keeps existing blocking findings instead of adding a generic hint" do
+        rejected_delivery("R409-ATTEMPT-003", findings: [ { "severity" => "major", "title" => "Fix the filter" } ])
+        expect(guidance).to be_nil
+        expect(described_class.rework_for(workflow)[:findings].sole[:title]).to eq("Fix the filter")
+      end
+    end
 
     it "carries the blocking findings of the latest rejected attempt of the ready phase" do
       create(:agent_attempt, organization: ticket.project.organization, workflow:, phase: "autopilot",

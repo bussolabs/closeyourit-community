@@ -7,4 +7,13 @@
   <% if @errors&.dig(:allowed_origins)&.first %>
     <p class="mt-1 text-[11px] text-red-600 dark:text-red-400" data-test="project-allowed-origins-error"><%= @errors.dig(:allowed_origins).first %></p>
   <% end %>
+  <div class="mt-5 max-w-xs">
+    <%= render Ui::InputComponent.new(
+          name: "daily_ingest_limit_mb", type: "number", min: 1, max: 1_000_000,
+          label: t("member.project_settings.daily_ingest_limit_label"), test_id: "project-daily-ingest-limit",
+          value: @project.daily_ingest_limit_mb,
+          placeholder: Ingest::DailyVolume::DEFAULT_LIMIT_MB.to_s,
+          hint: t("member.project_settings.daily_ingest_limit_hint", megabytes: Ingest::DailyVolume::DEFAULT_LIMIT_MB),
+          error: @errors&.dig(:daily_ingest_limit_mb)&.first) %>
+  </div>
 <% end %>

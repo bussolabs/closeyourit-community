@@ -47,7 +47,7 @@ module Servers
           @host.lock!
           transitions = capture_transitions(normalized)
           update_host!(normalized, transitions[:new_container_outage], transitions[:new_replication_outage],
-                       transitions[:new_container_restart_outage])
+                       transitions[:new_container_restart_outage], transitions[:ports])
           inserted = insert_sample(normalized)
           insert_containers(normalized) if inserted
         end
@@ -81,8 +81,36 @@ module Servers
           previous_replication_outage:,
           new_replication_outage: compute_replication_outage(normalized, previous_replication_outage),
           previous_container_restart_outage:,
-          new_container_restart_outage: compute_container_restart_outage(normalized, previous_container_restart_outage)
+          new_container_restart_outage: compute_container_restart_outage(normalized, previous_container_restart_outage),
+          ports: compute_ports(normalized)
         }
+      end
+
+      # CYAG-25 — ports seen on the previous push and missing now become gone, with the instant they
+      # went; a gone port that listens again, or that has been gone for a week, is forgotten. The
+      # first collection (nothing known before) has nothing to compare and marks nothing gone.
+      def compute_ports(normalized)
+        return nil unless normalized.ports_present
+
+        at = normalized.recorded_at
+        current = normalized.listening_ports.map { |port| Servers::Host.port_key(port) }.to_set
+        kept = Array(@host.gone_ports).reject do |port|
+          current.include?(Servers::Host.port_key(port)) || gone_expired?(port, at)
+        end
+        known = kept.map { |port| Servers::Host.port_key(port) }.to_set
+        newly_gone = Array(@host.listening_ports).reject do |port|
+          key = Servers::Host.port_key(port)
+          current.include?(key) || known.include?(key)
+        end.map { |port| port.merge("since" => at.utc.iso8601) }
+
+        { listening: normalized.listening_ports, gone: kept + newly_gone, newly_gone: newly_gone }
+      end
+
+      def gone_expired?(port, at)
+        since = Time.zone.parse(port["since"].to_s)
+        since.nil? || since < at - Servers::Host::GONE_PORTS_KEPT_FOR
+      rescue ArgumentError
+        true
       end
 
       # Broadcast Turbo (sempre dopo il commit): replace riga fleet + pill header + page-refresh della show.
@@ -94,7 +122,7 @@ module Servers
         Servers::Broadcast.refresh(@host)
       end
 
-      def update_host!(normalized, container_outage, replication_outage, container_restart_outage)
+      def update_host!(normalized, container_outage, replication_outage, container_restart_outage, ports)
         sample = normalized.sample_attrs
         attrs = normalized.host_attrs.merge(
           agent_version: normalized.agent_version,
@@ -139,6 +167,7 @@ module Servers
         # preserva l'ultimo conteggio noto, altrimenti un intoppo del demone svuoterebbe il pannello
         # e la macchina resterebbe verde con zero container (CYRA-248).
         attrs[:containers_count] = normalized.containers.count { |container| container[:running] } if normalized.container_present
+        attrs.merge!(listening_ports: ports[:listening], gone_ports: ports[:gone]) if ports
         # paused resta paused (niente alert/staleness); pending/up/down tornano up al push.
         attrs[:status] = :up unless @host.status_paused?
         @host.update!(attrs)
@@ -244,7 +273,7 @@ module Servers
                         previous_failed:, previous_smart:, previous_db_up:,
                         previous_container_outage:, new_container_outage:,
                         previous_replication_outage:, new_replication_outage:,
-                        previous_container_restart_outage:, new_container_restart_outage:)
+                        previous_container_restart_outage:, new_container_restart_outage:, ports:)
         return if @host.status_paused?
 
         enqueue_alert("server_up", episode_at: normalized.recorded_at) if was_down
@@ -255,7 +284,16 @@ module Servers
         notify_containers(normalized, previous_container_outage, new_container_outage)
         notify_replication(normalized, previous_replication_outage, new_replication_outage)
         notify_container_restarts(previous_container_restart_outage, new_container_restart_outage)
+        notify_ports(normalized, ports)
         notify_thresholds(normalized)
+      end
+
+      # CYAG-25 — one alert per push in which an exposed port stops listening; loopback ports only
+      # change the page.
+      def notify_ports(normalized, ports)
+        return unless ports && ports[:newly_gone].any? { |port| Servers::Host.exposed_port?(port) }
+
+        enqueue_alert("server_port_gone", episode_at: normalized.recorded_at)
       end
 
       # Avvisa alla TRANSIZIONE verso un outage container (gemello di notify_smart/notify_database):

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Valhalla
-  # GitHub App and Telegram values of the platform (CYRA-914): saved encrypted in Settings::Global and
+  # GitHub App, Slack and Telegram values of the platform (CYRA-914): saved encrypted in Settings::Global and
   # read through Settings::Integrations, with the environment as fallback. Secrets are never shown
   # back; a webhook secret generated here is shown once, to paste into GitHub or BotFather.
   class IntegrationsController < BaseController

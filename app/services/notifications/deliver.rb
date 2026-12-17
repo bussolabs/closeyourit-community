@@ -23,6 +23,10 @@ module Notifications
     # chiamante garantisce già canale acceso e account collegato (Preference#channels_for).
     def self.telegram(payload:, bucket: nil) = new(payload: payload, via: :telegram, bucket: bucket).call
 
+    # The phone (CYRA-1137): never deferred, never held. The caller has already checked the channel,
+    # the notice switch and that a phone is registered (Preference#channels_for).
+    def self.push(payload:) = new(payload: payload, via: :push).call
+
     # La mail di un avviso che Telegram ha già portato non parte: resta la riserva quando Telegram
     # fallisce o non è stato tentato. Il doppione conta come portato: la finestra l'ha già deciso (CYRA-853).
     def self.reached_by_telegram?(result) = result.present? && (result.err? || result.value.status_sent?)
@@ -124,6 +128,7 @@ module Notifications
       when :in_app then broadcast(notification)
       when :email then deliver_immediate_email(notification) if immediate?
       when :telegram then deliver_telegram(notification) if @bucket.nil?
+      when :push then deliver_push(notification)
       end
     end
 
@@ -133,6 +138,14 @@ module Notifications
       else
         deliver_email(notification)
       end
+    end
+
+    # Like Telegram, the outcome decides the status. Only the result reaches the log, never the text.
+    def deliver_push(notification)
+      message = @payload.push_message
+      outcome = message && ::PushNotifications::Send.call(account: @payload.account, message: message)
+      notification.update!(outcome&.ok? ? { status: :sent, delivered_at: Time.current } : { status: :failed })
+      Rails.logger.info("[notifications] push notification_id=#{notification.id} status=#{notification.status}")
     end
 
     def deliver_email(notification)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_220100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1179,6 +1179,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
     t.boolean "tickets_enabled", default: true, null: false
     t.datetime "updated_at", null: false
     t.boolean "uptime_enabled", default: true, null: false
+    t.boolean "push_enabled", default: true, null: false
+    t.boolean "push_questions_enabled", default: true, null: false
+    t.boolean "push_work_finished_enabled", default: true, null: false
     t.index ["account_id"], name: "index_alerting_preferences_on_account_id"
     t.index ["organization_id", "account_id"], name: "index_alerting_preferences_on_organization_id_and_account_id", unique: true
     t.index ["organization_id"], name: "index_alerting_preferences_on_organization_id"
@@ -1755,6 +1758,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
     t.datetime "updated_at", null: false
     t.index ["cluster_id", "namespace_id", "kind", "name"], name: "index_clusters_workloads_identity", unique: true
     t.index ["namespace_id"], name: "index_clusters_workloads_on_namespace_id"
+  end
+
+  create_table "community_counts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "fingerprint", limit: 64, null: false
+    t.string "version", limit: 48, null: false
+    t.datetime "last_seen_at", null: false
+    t.index ["fingerprint"], name: "index_community_counts_on_fingerprint", unique: true
+    t.index ["last_seen_at"], name: "index_community_counts_on_last_seen_at"
   end
 
   create_table "connections_account_secret_accesses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3435,6 +3446,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
     t.index ["token_digest"], name: "index_projects_tokens_on_token_digest", unique: true
   end
 
+  create_table "push_devices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.integer "platform", null: false
+    t.text "token", null: false
+    t.string "token_digest", null: false
+    t.string "name"
+    t.boolean "sandbox", default: false, null: false
+    t.datetime "last_registered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "api_token_id"
+    t.index ["account_id"], name: "index_push_devices_on_account_id"
+    t.index ["api_token_id"], name: "index_push_devices_on_api_token_id"
+    t.index ["token_digest"], name: "index_push_devices_on_token_digest", unique: true
+  end
+
   create_table "replays_sessions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.datetime "created_at", null: false
     t.integer "duration_ms"
@@ -4125,6 +4152,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
     t.bigint "uptime_seconds"
     t.jsonb "threshold_breaches", default: {}, null: false
     t.datetime "deletion_requested_at", comment: "Quando è stata chiesta l'eliminazione: il server resta nascosto finché la pulizia non finisce"
+    t.jsonb "listening_ports"
+    t.jsonb "gone_ports", default: [], null: false
     t.index ["deletion_requested_at"], name: "index_servers_hosts_pending_deletion", where: "(deletion_requested_at IS NOT NULL)"
     t.index ["enrollment_token_id"], name: "index_servers_hosts_on_enrollment_token_id"
     t.index ["last_push_at"], name: "index_servers_hosts_pending_down_alert", where: "((status = 2) AND (down_alerted_at IS NULL))"
@@ -4203,6 +4232,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
     t.index ["organization_id"], name: "index_servers_samples_on_organization_id"
     t.index ["organization_id"], name: "index_servers_samples_temp_reported", where: "(temp_max IS NOT NULL)"
     t.index ["recorded_at"], name: "index_servers_samples_on_recorded_at"
+  end
+
+  create_table "ses_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "notification_id", null: false
+    t.string "message_id", limit: 128, null: false
+    t.string "outcome", limit: 24, null: false
+    t.string "reason", limit: 48
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id"], name: "index_ses_events_on_message_id"
+    t.index ["notification_id"], name: "index_ses_events_on_notification_id", unique: true
+    t.index ["occurred_at"], name: "index_ses_events_on_occurred_at"
   end
 
   create_table "session_health_aggregates", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -4309,6 +4351,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
     t.datetime "updated_at", null: false
     t.integer "uptime_retention_days"
     t.boolean "ai_wikitech_enabled", default: true, null: false
+    t.uuid "community_count_id"
+    t.date "community_count_day"
+    t.text "slack_signing_secret"
+    t.text "slack_bot_token"
+    t.text "slack_user_token"
+    t.string "apns_team_id"
+    t.string "apns_key_id"
+    t.string "apns_bundle_id"
+    t.text "apns_private_key"
+    t.text "fcm_service_account"
     t.check_constraint "artifacts_retention_days >= 1 AND artifacts_retention_days <= 365", name: "settings_artifacts_retention"
     t.check_constraint "crashes_retention_days >= 1 AND crashes_retention_days <= 365", name: "settings_crashes_retention_range"
     t.check_constraint "measurements_retention_days >= 1 AND measurements_retention_days <= 365", name: "settings_valid_measurement_retention"
@@ -5586,6 +5638,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_15_221000) do
   add_foreign_key "projects_tokens", "accounts", column: "created_by_id"
   add_foreign_key "projects_tokens", "projects"
   add_foreign_key "projects_tokens", "types_environments", column: "environment_id"
+  add_foreign_key "push_devices", "accounts", on_delete: :cascade
+  add_foreign_key "push_devices", "accounts_api_tokens", column: "api_token_id", on_delete: :nullify
   add_foreign_key "replays_sessions", "projects"
   add_foreign_key "saved_views", "accounts", on_delete: :cascade
   add_foreign_key "saved_views", "organizations", on_delete: :cascade

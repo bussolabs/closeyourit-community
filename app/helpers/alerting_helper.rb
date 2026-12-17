@@ -33,6 +33,7 @@ module AlertingHelper
     "ticket_review_requested" => { icon: "clipboard-check", bg: "bg-indigo-50 dark:bg-indigo-500/15", fg: "text-indigo-600 dark:text-indigo-400" },
     "ticket_epic_stalled" => { icon: "hourglass", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
     "ticket_team_hold_hit" => { icon: "clock", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
+    "ticket_work_finished" => { icon: "rocket", bg: "bg-emerald-50 dark:bg-emerald-500/15", fg: "text-emerald-700 dark:text-emerald-300" },
     "metric_threshold" => { icon: "gauge", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
     "log_alert" => { icon: "file-text", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     "uptime_ssl_expiring" => { icon: "lock", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
@@ -51,6 +52,8 @@ module AlertingHelper
     # Container tornati su (CYRA-512): tono rassicurante, come server_up rispetto a server_down.
     "server_container_up" => { icon: "box", bg: "bg-emerald-50 dark:bg-emerald-500/15", fg: "text-emerald-700 dark:text-emerald-300" },
     "server_container_restart_loop" => { icon: "refresh-cw", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
+    # A listening port that disappeared (CYAG-25): failure tone like a fallen container.
+    "server_port_gone" => { icon: "plug", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     "server_container_stable" => { icon: "circle-check", bg: "bg-emerald-50 dark:bg-emerald-500/15", fg: "text-emerald-700 dark:text-emerald-300" },
     # Measurement back under its threshold (CYRA-1256): reassuring tone, like the containers back up.
     "server_threshold_recovered" => { icon: "trending-down", bg: "bg-emerald-50 dark:bg-emerald-500/15", fg: "text-emerald-700 dark:text-emerald-300" },

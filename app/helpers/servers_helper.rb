@@ -25,6 +25,7 @@ module ServersHelper
   include Servers::FilesystemsHelper
   include Servers::SystemdHelper
   include Servers::ContainersHelper
+  include Servers::PortsHelper
   include Servers::DatabasesHelper
   include Servers::FormatHelper
 end

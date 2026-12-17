@@ -15,6 +15,7 @@ module Api
         unless Errors::Ingest::EventPayload.valid?(payload)
           return render_error("R422-INGEST-001", "Malformed event", status: :unprocessable_content)
         end
+        stamp_delivery_ids([ payload ], format: :hex)
         staged = Errors::Ingest::Enqueue.call(project: Current.project, payload: payload)
         render json: { data: { id: staged.payload["event_id"] } }, status: :accepted
       end

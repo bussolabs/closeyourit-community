@@ -42,6 +42,9 @@ module Agents
           outcome = Ticketing::ChangeStatus.call(organization: @workflow.organization, ticket: @workflow.ticket,
                                                status_id: state.id, channel: :workflow, actor: @actor)
           return outcome if outcome.err?
+
+          # CYRA-1137 — whoever follows the ticket is told the work is finished.
+          Ticketing::RecordWorkFinished.call(ticket: @workflow.ticket, via: "marked_released", actor: @actor)
         end
         Result.ok(@workflow)
       end

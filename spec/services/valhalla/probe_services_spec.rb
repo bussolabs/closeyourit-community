@@ -9,6 +9,7 @@ RSpec.describe Valhalla::ProbeServices, type: :service do
   # values (vault in CI/dev) must not leak into the snapshot nor pick the expected branch here.
   around do |example|
     keys = %w[AI_API_KEY EMBED_BASE_URL AI_BASE_URL CHAT_BASE_URL
+              SLACK_BOT_TOKEN SLACK_SIGNING_SECRET SLACK_USER_TOKEN
               TELEGRAM_BOT_TOKEN GH_APP_ID GH_APP_PRIVATE_KEY
               AWS_SES_ACCESS_KEY_ID AWS_SES_SECRET_ACCESS_KEY]
     original = keys.index_with { |key| ENV[key] }
@@ -27,7 +28,7 @@ RSpec.describe Valhalla::ProbeServices, type: :service do
 
       expect(WebMock).not_to have_requested(:get, /./)
       expect(WebMock).not_to have_requested(:post, /./)
-      expect(%i[embedding telegram github email llm].map { |key| snapshot_for(key)[:status] })
+      expect(%i[embedding telegram slack github email llm].map { |key| snapshot_for(key)[:status] })
         .to all(eq(:unconfigured))
     end
   end
@@ -316,6 +317,40 @@ RSpec.describe Valhalla::ProbeServices, type: :service do
       described_class.call
 
       expect(snapshot_for(:geoip)).to include(status: :down, detail: "stale")
+    end
+  end
+
+  describe "Slack" do
+    let(:endpoint) { "https://slack.com/api/auth.test" }
+    let(:bot) { SecureRandom.hex }
+
+    before { Settings::Global.instance.update!(slack_bot_token: bot, slack_signing_secret: SecureRandom.hex) }
+
+    it "checks the bot without posting messages or caching credentials" do
+      stub_request(:post, endpoint).with(headers: { "Authorization" => "Bearer #{bot}" })
+        .to_return(status: 200, body: { ok: true }.to_json)
+      described_class.call
+      expect(snapshot_for(:slack)[:status]).to eq(:up)
+      expect(snapshot_for(:slack).to_s).not_to include(bot)
+    end
+
+    it "recognizes a revoked optional user token even on HTTP 200" do
+      user = SecureRandom.hex
+      Settings::Global.instance.update!(slack_user_token: user)
+      stub_request(:post, endpoint).with(headers: { "Authorization" => "Bearer #{bot}" })
+        .to_return(status: 200, body: { ok: true }.to_json)
+      stub_request(:post, endpoint).with(headers: { "Authorization" => "Bearer #{user}" })
+        .to_return(status: 200, body: { ok: false }.to_json)
+      described_class.call
+      expect(snapshot_for(:slack)[:status]).to eq(:down)
+      expect(snapshot_for(:slack).to_s).not_to include(user)
+    end
+
+    it "does not call Slack with an incomplete configuration" do
+      Settings::Global.instance.update!(slack_signing_secret: nil)
+      described_class.call
+      expect(snapshot_for(:slack)[:status]).to eq(:unconfigured)
+      expect(WebMock).not_to have_requested(:post, endpoint)
     end
   end
 end

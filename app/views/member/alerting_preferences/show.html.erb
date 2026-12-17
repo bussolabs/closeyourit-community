@@ -29,7 +29,8 @@
 
     <div class="mt-6 space-y-5">
       <!-- Channels -->
-      <%= render "member/alerting_preferences/channels_panel", telegram_connected: telegram_connected %>
+      <%= render "member/alerting_preferences/channels_panel", telegram_connected: telegram_connected,
+            phone_registered: ::PushNotifications::Device.exists?(account_id: Current.account.id) %>
 
       <%# CYRA-160 — il riepilogo periodico dei DATI. Sta qui, sotto i canali, perché è un'email in
           più che si sceglie di ricevere: la matrice sotto decide quali AVVISI arrivano, questo

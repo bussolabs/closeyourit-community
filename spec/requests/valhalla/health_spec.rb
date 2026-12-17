@@ -30,6 +30,15 @@ RSpec.describe "Valhalla::Health", type: :request do
   end
 
   describe "GET /valhalla/health — gate" do
+    it "shows the last delivery failures only in the privileged health view" do
+      Ses::Event.create!(notification_id: SecureRandom.uuid, message_id: "mail-123", occurred_at: Time.current,
+                         outcome: "Bounce", reason: "Suppressed")
+      sign_in_as(god)
+      get valhalla_health_path
+      panel = Nokogiri::HTML(response.body).at_css('[data-test="ses-failures"]')
+      expect(panel.text).to include("mail-123", "Suppressed")
+    end
+
     it "god con 2FA verificato → 200 con le quattro sezioni" do
       sign_in_as(god)
       get valhalla_health_path
@@ -155,7 +164,7 @@ RSpec.describe "Valhalla::Health", type: :request do
       doc = Nokogiri::HTML(response.body)
       # `llm` in lista da CYRA-186/CYRA-765: il fornitore dell'assistente era l'unico servizio esterno
       # di prodotto che non compariva qui, ed è rimasto giù per giorni senza che si vedesse.
-      %w[embedding telegram github llm].each do |key|
+      %w[embedding telegram slack github llm].each do |key|
         label = doc.at_css(%([data-test="service-status-#{key}-label"]))
         expect(label.text.strip).to eq(I18n.t("valhalla.health.status_unknown"))
       end

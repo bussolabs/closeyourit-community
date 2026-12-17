@@ -24,6 +24,31 @@ RSpec.describe ChatConversationChannel, type: :channel do
       expect(subscription).to be_confirmed
     end
 
+    # CYRA-1079 — subscribing writes the read state: the demo's visitors only look.
+    it "rejects the demo's visitors, even in a conversation of theirs, and writes nothing" do
+      me = member_seeing(shared)
+      other = member_seeing(shared)
+      conversation = Chat::Conversations::FindOrCreateDirect.call(organization: org, account_a: me, account_b: other).value
+      allow(me).to receive(:shared_demo?).and_return(true)
+      allow(App::PublicDemo).to receive(:enabled?).and_return(true)
+
+      stub_connection(live_account: me, current_account: me, current_organization: org)
+      expect { subscribe(id: conversation.id) }.not_to change(Chat::Participant, :count)
+      expect(subscription).to be_rejected
+    end
+
+    it "allows the shared account to subscribe outside the declared demo" do
+      me = member_seeing(shared)
+      other = member_seeing(shared)
+      conversation = Chat::Conversations::FindOrCreateDirect.call(organization: org, account_a: me, account_b: other).value
+      allow(me).to receive(:shared_demo?).and_return(true)
+      allow(App::PublicDemo).to receive(:enabled?).and_return(false)
+
+      stub_connection(live_account: me, current_account: me, current_organization: org)
+      subscribe(id: conversation.id)
+      expect(subscription).to be_confirmed
+    end
+
     it "rifiuta un estraneo al DM" do
       a = member_seeing(shared)
       b = member_seeing(shared)

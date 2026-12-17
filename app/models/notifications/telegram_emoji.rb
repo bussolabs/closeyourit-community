@@ -22,6 +22,7 @@ module Notifications
       "ticket_review_rejected" => "❌",
       "ticket_epic_stalled" => "⏸️",
       "ticket_team_hold_hit" => "⏳",
+      "ticket_work_finished" => "🚀",
       # chat
       "chat_message" => "💬",
       "chat_mentioned" => "📣",
@@ -73,6 +74,8 @@ module Notifications
       # CYRA-775: i dati delle sonde respinti da noi. Non è un guasto della macchina — il segnale è
       # «frenato», non «rotto».
       "server_ingest_rejected" => "🚦",
+      # a listening port that disappeared (CYAG-25)
+      "server_port_gone" => "🔌",
       # secrets
       "secret_rotation_due" => "🔑",
       "secret_consolidation_suggested" => "🔑",
@@ -126,6 +129,7 @@ module Notifications
       "cluster_workload_degraded" => "🟡",
       # credenziale di ingest in scadenza (CYRA-716): la stessa chiave della rotazione dei secret
       "project_token_expiring" => "🔑",
+      "ingest_limit_reached" => "🚧",
       # a Puck waits for a decision (CYRA-1020)
       "puck_decision_needed" => "🙋",
       "puck_report_ready" => "📋"
@@ -167,6 +171,8 @@ module Notifications
       # CYRA-716: il footer di project_token_expiring porta ai token del progetto, dove si emette la
       # credenziale nuova. È l'unico event_type col prefisso "project".
       "project" => :project_token,
+      # CYRA-1249: the daily data limit is changed in the project settings.
+      "ingest" => :project_settings,
       # CYRA-1196: release_error_new links to the released ticket.
       "release" => :ticket
     }.freeze

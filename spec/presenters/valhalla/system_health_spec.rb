@@ -156,7 +156,7 @@ RSpec.describe Valhalla::SystemHealth do
 
       statuses = described_class.new.service_statuses
 
-      expect(statuses.map(&:key)).to eq(%i[embedding telegram github email llm])
+      expect(statuses.map(&:key)).to eq(%i[embedding telegram slack github email llm])
       # CYRA-186: il server AI giù deve arrivare fino alla pagina, non fermarsi in cache.
       expect(statuses.find { |s| s.key == :llm }.status).to eq(:down)
     end

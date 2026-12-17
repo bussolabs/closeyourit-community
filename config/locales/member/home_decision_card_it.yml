@@ -54,6 +54,9 @@ it:
           zero: "nessuna deviazione"
           one: "1 deviazione"
           other: "%{count} deviazioni"
+        no_criteria: "Criteri assenti"
+        no_tests: "Test non dichiarati"
+        agent_only: "Risultati dell’agente senza verifica CI"
         reported: "dichiarati dall'agente"
         deviation: "Deviazione"
       clarification:

@@ -6,6 +6,7 @@
 module IngestAuthentication
   extend ActiveSupport::Concern
   include OrganizationSuspension
+  include RequestBodyLimit
 
   private
 
@@ -48,9 +49,57 @@ module IngestAuthentication
     render_error("R403-INGEST-002", "Origin not allowed for this project", status: :forbidden)
   end
 
+  # CYRA-1249 — past the project's daily data limit the request is refused and the organization is told
+  # once a day. Mounted after authentication, before the admission header.
+  def enforce_daily_ingest_limit!
+    project = Current.project
+    return if project.blank?
+    return if Ingest::DailyVolume.admit?(project:, bytes: ingest_body_bytes)
+
+    if Ingest::DailyVolume.first_refusal?(project:)
+      Projects::IngestLimitNotifyJob.perform_later(project.id, Time.current.utc.to_date.iso8601)
+    end
+    response.set_header("Retry-After", Ingest::DailyVolume.seconds_until_reset.to_s)
+    render_error("R429-INGEST-002", "Daily data limit reached for this project", status: :too_many_requests)
+  end
+
+  # The declared size, or the bytes received when none is declared (chunked), measured up to 5 MB.
+  def ingest_body_bytes
+    declared = request.get_header("CONTENT_LENGTH")
+    return declared.to_i if declared.present? && !request.has_header?("HTTP_TRANSFER_ENCODING")
+
+    received_body_bytes(5.megabytes)
+  end
+
   # Emitted only after all admission callbacks succeed; never trust a request-side copy.
   def mark_ingest_authorized!
     response.set_header("X-CloseYourIt-Ingest-Authorized", "true")
+  end
+
+  # Only the gateway-generated header identifies a delivery. The ordinary request ID can be client-supplied.
+  GATEWAY_SECRET_HEADER = "X-CloseYourIt-Gateway-Secret"
+  GATEWAY_DELIVERY_HEADER = "X-CloseYourIt-Request-Id"
+  GATEWAY_DELIVERY_ID = /\A[A-Za-z0-9._:-]{1,255}\z/
+
+  def admit_gateway_delivery!
+    delivery_id = request.headers[GATEWAY_DELIVERY_HEADER].to_s
+    @gateway_delivery_id = (delivery_id if GATEWAY_DELIVERY_ID.match?(delivery_id) && trusted_gateway?)
+  end
+
+  def gateway_delivery_id = @gateway_delivery_id
+
+  def stamp_delivery_ids(items, key: "event_id", format: :uuid)
+    ::Ingest::DeliveryIdentity.stamp(items, key:, format:, delivery_id: gateway_delivery_id, project: Current.project)
+  end
+
+  def trusted_gateway?
+    expected = ENV["INGEST_GATEWAY_SECRET"].to_s
+    given = request.headers[GATEWAY_SECRET_HEADER].to_s
+    return false if expected.blank? || given.blank?
+
+    ActiveSupport::SecurityUtils.fixed_length_secure_compare(
+      OpenSSL::Digest::SHA256.digest(given), OpenSSL::Digest::SHA256.digest(expected)
+    )
   end
 
   def resolve_dsn_token

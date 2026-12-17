@@ -341,6 +341,43 @@ RSpec.describe Ticketing::ChangeStatus do
       expect(result.error.code).to eq("R409-TICKET-020")
     end
 
+    # CYRA-1438 — once a stable tag carries the work, the run holding the status has nothing left to do.
+    describe "a ticket whose work is already in a stable tag" do
+      let(:done_status) { create(:ticket_status, :done, organization: org) }
+      let(:released) { { "tag" => "v1.4.0", "sha" => "b" * 40 } }
+
+      before { in_corso! }
+
+      it "moves to done from the terminal and closes the run" do
+        allow(Ticketing::StableRelease).to receive(:call).with(ticket:).and_return(released)
+
+        result = described_class.call(channel: :cli, organization: org, ticket:, status_id: done_status.id,
+                                      actor: persona)
+
+        expect(result).to be_ok
+        expect(ticket.reload.status).to eq(done_status)
+        expect(ticket.agent_workflow.reload.completed_at).to be_present
+      end
+
+      it "still refuses when no stable tag carries the work" do
+        allow(Ticketing::StableRelease).to receive(:call).and_return(nil)
+
+        result = described_class.call(channel: :cli, organization: org, ticket:, status_id: done_status.id,
+                                      actor: persona)
+
+        expect(result.error.code).to eq("R409-TICKET-020")
+        expect(ticket.agent_workflow.reload.completed_at).to be_nil
+      end
+
+      it "does not ask GitHub for a move that is not to done" do
+        allow(Ticketing::StableRelease).to receive(:call)
+
+        described_class.call(channel: :cli, organization: org, ticket:, status_id: altro.id, actor: persona)
+
+        expect(Ticketing::StableRelease).not_to have_received(:call)
+      end
+    end
+
     describe "a customer moving a ticket to Done" do
       let(:done_status) { create(:ticket_status, :done, organization: org) }
       let(:customer) { create(:account).tap { |a| create(:membership, account: a, organization: org, role: :customer) } }

@@ -668,4 +668,53 @@ RSpec.describe Servers::Ingest::Normalize do
       expect(campione[:gpu_watt]).to be_nil
     end
   end
+
+  # CYAG-25 — listening TCP ports: absent block = not collected, [] = collected and none listening.
+  describe "listening ports" do
+    before { travel_to Time.zone.parse("2026-07-02T10:05:00Z") }
+
+    def with_ports(ports)
+      payload.deep_dup.tap { |copy| copy["data"]["ports"] = ports }
+    end
+
+    it "reports the block as absent when the agent did not send it" do
+      payload["data"].delete("ports")
+      normalized = described_class.call(payload:)
+
+      expect(normalized.ports_present).to be(false)
+      expect(normalized.listening_ports).to eq([])
+    end
+
+    it "keeps an empty list as collected" do
+      normalized = described_class.call(payload: with_ports([]))
+
+      expect(normalized.ports_present).to be(true)
+      expect(normalized.listening_ports).to eq([])
+    end
+
+    it "keeps address, port, program, container and published flag" do
+      normalized = described_class.call(payload: with_ports([
+        { "a" => "0.0.0.0", "p" => 443, "n" => "caddy" },
+        { "a" => "::", "p" => 5432, "c" => "postgres", "pub" => true }
+      ]))
+
+      expect(normalized.listening_ports).to eq([
+        { "a" => "0.0.0.0", "p" => 443, "n" => "caddy" },
+        { "a" => "::", "p" => 5432, "c" => "postgres", "pub" => true }
+      ])
+    end
+
+    it "drops malformed entries, duplicates and the command line" do
+      normalized = described_class.call(payload: with_ports([
+        { "a" => "0.0.0.0", "p" => "443" },
+        { "a" => "", "p" => 80 },
+        { "a" => "0.0.0.0", "p" => 70_000 },
+        "garbage",
+        { "a" => "0.0.0.0", "p" => 22, "n" => "sshd", "cmdline" => "sshd -D --password=secret" },
+        { "a" => "0.0.0.0", "p" => 22, "n" => "sshd" }
+      ]))
+
+      expect(normalized.listening_ports).to eq([ { "a" => "0.0.0.0", "p" => 22, "n" => "sshd" } ])
+    end
+  end
 end

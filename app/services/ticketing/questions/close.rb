@@ -25,6 +25,7 @@ module Ticketing
           ticket: @question.ticket, action: "question_closed", actor: @actor,
           data: { question_id: @question.id }
         )
+        Answer.withdraw_phone_notice(@question)
         Result.ok(@question)
       end
 

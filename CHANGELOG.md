@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## [0.288.0] - 2026-12-17
+
+### Added
+
+- **Notifiche**: il server può avvisare i telefoni registrati quando un agente fa una domanda o termina un ticket. I messaggi non includono il testo del ticket. Per le consegne concluse, email e Telegram richiedono una scelta esplicita. (CYRA-1137)
+
+- **Posta**: con la ricezione degli eventi SES configurata, chi gestisce la piattaforma può vedere nello [stato dei servizi](/valhalla/health) gli ultimi dieci ritardi, rifiuti, mancati recapiti e reclami senza esporre gli indirizzi.
+
+- **Slack**: chi gestisce la piattaforma può cambiare le credenziali dalle [integrazioni](/valhalla/integrations) e controllare i token nello [stato dei servizi](/valhalla/health). Le impostazioni del server continuano a funzionare.
+
+- **Edizione Community**: una volta al giorno il server comunica un identificativo casuale e la versione per contare le installazioni attive. Puoi disattivare il segnale con `CLOSEYOURIT_COMMUNITY_COUNT=false`.
+
+- **Tentativi interrotti**: chi riprende la stessa fase può vedere fino a otto percorsi dei file già esaminati. Il passaggio funziona anche cambiando motore, senza trasferire contenuti dei file o comandi.
+
+- **Porte dei server**: la scheda del server mostra le porte in ascolto e quelle sparite. Un avviso ti dice quando una porta aperta all'esterno smette di rispondere, e da lì puoi creare un controllo.
+
+- **Tetto giornaliero dei dati**: ogni progetto può inviare al massimo 2 GB al giorno, valore che cambi nelle impostazioni del progetto. Al primo rifiuto della giornata proprietari e amministratori ricevono un avviso.
+
+### Fixed
+
+- **Ticket rilasciati**: un ticket già contenuto in un rilascio stabile può passare a risolto anche mentre una macchina ci sta ancora lavorando.
+
+- **Pulizia notturna**: ogni notte spariscono i vecchi controlli delle attività pianificate, gli accessi scaduti e gli errori senza eventi non visti da 90 giorni. Restano quelli collegati a un ticket o ignorati.
+
+- Gli avvisi sul telefono richiedono un accesso attivo all’organizzazione del ticket. Il tocco di una domanda può aprire il giro di approvazione corretto (CYRA-1137).
+
+- **Consegne respinte**: quando una consegna viene respinta senza indicazioni di revisione, il server conserva il codice del controllo fallito e lo passa al tentativo successivo della stessa fase. (CYRA-1437)
+
+- **Approvazioni**: quando mancano controlli automatici, la scheda distingue i test dichiarati dalla macchina dalle verifiche della CI. Avvisi più brevi anche quando manca il resoconto. (CYRA-1311)
+
+- **Dati riconsegnati**: i messaggi autenticati del gateway mantengono gli identificativi delle singole voci. Una consegna interrotta può riprendere anche il mese dopo senza ripetere i dati già salvati.
+
 ## [0.287.0] - 2026-12-16
 
 ### Added

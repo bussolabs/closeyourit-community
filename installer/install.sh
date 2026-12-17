@@ -53,6 +53,8 @@ command -v openssl >/dev/null || fail "openssl is missing"
 [ ! -e "$HOME_DIR/.env" ] || fail "$HOME_DIR already has an install: use 'closeyourit update'"
 
 say "CloseYourIt installer"
+say "We count installations, not people. Once a day a random installation ID and version go to app.closeyour.it."
+say "Set CLOSEYOURIT_COMMUNITY_COUNT=false in the server configuration to opt out."
 say ""
 
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then

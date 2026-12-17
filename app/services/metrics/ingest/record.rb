@@ -109,12 +109,7 @@ module Metrics
         end
       end
 
-      # insert_all idempotente (ON CONFLICT DO NOTHING): il RETURNING dà i SOLI sample realmente
-      # inseriti → il bump conta esattamente i nuovi, senza doppiare i replay. Il conflitto non ha
-      # bersaglio (CYRA-750): la tabella è divisa a fette e su una tabella divisa PostgreSQL accetta
-      # un indice unico solo se contiene la colonna del tempo, che renderebbe diversa ogni
-      # riconsegna. L'unicità di [progetto, campione] vive quindi sulla SINGOLA fetta
-      # (Ops::Partitions); resta scoperta solo una riconsegna a cavallo del cambio di mese.
+      # Only inserted samples contribute to group totals, including across monthly partitions.
       # `drop_body` è deciso RIGA PER RIGA con la STESSA regola del tetto del path a campione singolo
       # (::Ingest::GroupedRecord#over_cap_at?), applicata però al posto che la riga occuperà e non al
       # contatore del gruppo: `METRICS_MAX_BATCH` è 1.000, quindi un lotto a cavallo della soglia
@@ -127,7 +122,7 @@ module Metrics
         rows = items.each_with_index.map do |normalized, index|
           batch_sample_attributes(group, normalized, now, drop_body: over_cap_at?(base + index))
         end
-        result = Metrics::Sample::Bulk.insert_all(rows, returning: %w[sample_id])
+        result = ::Ingest::PartitionedBatch.insert(Metrics::Sample, rows, key: :sample_id, returning: %w[sample_id])
         inserted_ids = result.rows.flatten.to_set
         items.select { |normalized| inserted_ids.include?(normalized.sample_id) }
       end

@@ -1,0 +1,47 @@
+<%# locals: host: — CYAG-25: TCP ports listening on the machine (last push) and the ones that stopped.
+    nil listening_ports = the agent never reported them (old agent or not Linux). %>
+<% ports = host.listening_ports %>
+<% gone = Array(host.gone_ports) %>
+<% can_monitor = can?("uptime.manage") %>
+<div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="server-ports">
+  <div class="px-5 py-3.5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between">
+    <h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.servers.show.ports") %></h2>
+    <span class="font-mono text-[11px] <%= gone.any? ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-zinc-400' %>">
+      <%= t("member.servers.show.ports_counts", open: Array(ports).size, gone: gone.size) %>
+    </span>
+  </div>
+  <% if ports.nil? && gone.empty? %>
+    <p class="px-5 py-8 text-center text-[12.5px] text-gray-500 dark:text-zinc-400" data-test="server-ports-empty"><%= t("member.servers.show.ports_empty") %></p>
+  <% else %>
+    <%= render(Ui::TableComponent.new(scroll_y: true, compact: true, stacked: true, label: t("member.servers.show.ports"), test_id: "server-ports-table")) do |t| %>
+      <% t.with_head do %>
+        <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.servers.show.ports_port"), classes: "w-20") %>
+        <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.servers.show.ports_address")) %>
+        <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.servers.show.ports_owner")) %>
+        <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.servers.show.ports_monitor"), label_hidden: true, align: :right) %>
+      <% end %>
+      <% gone.each do |port| %>
+        <%= render Ui::TableComponent::RowComponent.new(test_id: "server-port-gone-row") do %>
+          <%= render(Ui::TableComponent::CellComponent.new(header: true, mono: true, class: "text-red-600 dark:text-red-400")) { port["p"].to_s } %>
+          <%= render(Ui::TableComponent::CellComponent.new(label: t("member.servers.show.ports_address"), mono: true, class: "text-gray-500 dark:text-zinc-400")) { port["a"] } %>
+          <%= render(Ui::TableComponent::CellComponent.new(label: t("member.servers.show.ports_owner"), mono: true, class: "text-gray-500 dark:text-zinc-400")) { server_port_owner(port) } %>
+          <%= render(Ui::TableComponent::CellComponent.new(label: t("member.servers.show.ports_monitor"), align: :right)) { render Ui::BadgeComponent.new(label: t("member.servers.show.ports_gone"), color: :red, size: :sm, dot: true) } %>
+        <% end %>
+      <% end %>
+      <% Array(ports).each do |port| %>
+        <%= render Ui::TableComponent::RowComponent.new(test_id: "server-port-row") do %>
+          <%= render(Ui::TableComponent::CellComponent.new(header: true, mono: true, class: "text-zinc-900 dark:text-zinc-100")) { port["p"].to_s } %>
+          <%= render(Ui::TableComponent::CellComponent.new(label: t("member.servers.show.ports_address"), mono: true, class: "text-gray-500 dark:text-zinc-400")) { port["a"] } %>
+          <%= render(Ui::TableComponent::CellComponent.new(label: t("member.servers.show.ports_owner"), mono: true, class: "text-zinc-900 dark:text-zinc-100")) { server_port_owner(port) } %>
+          <%= render(Ui::TableComponent::CellComponent.new(label: t("member.servers.show.ports_monitor"), align: :right)) do %>
+            <% if can_monitor && Servers::Host.exposed_port?(port) %>
+              <%= link_to t("member.servers.show.ports_monitor"), new_member_monitoring_monitor_path(params: server_port_monitor_params(host, port)),
+                    class: "text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300",
+                    data: { test: "server-port-monitor" } %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

@@ -26,12 +26,7 @@ module Analytics
         rows = Array.wrap(@payload).filter_map { |item| row_for(item) }
         return Result.ok(0) if rows.empty?
 
-        # CYRA-750 — nessun bersaglio sul conflitto: la tabella è divisa a fette e su una tabella
-        # divisa PostgreSQL accetta un indice unico solo se contiene la colonna del tempo, che
-        # renderebbe diversa ogni riconsegna. L'unicità di [progetto, evento] vive quindi sulla SINGOLA
-        # fetta (Ops::Partitions) e «salta ciò che viola un vincolo unico qualsiasi» la rispetta
-        # esattamente come prima. Resta scoperta solo una riconsegna a cavallo del cambio di mese.
-        result = Analytics::Pageview::Bulk.insert_all(rows, returning: %w[id])
+        result = ::Ingest::PartitionedBatch.insert(Analytics::Pageview, rows)
         # Solo se sono state scritte righe nuove (RETURNING) → realtime della dashboard di quel
         # progetto; un batch interamente duplicato (idempotenza) non genera refresh.
         Analytics::Broadcast.refresh(@project) if result.count.positive?

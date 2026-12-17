@@ -182,7 +182,10 @@ module Alerting
       # di cron_missed che copre quello che non parte. Project-scoped come cron_missed; scatta solo
       # quando il lavoro ENTRA in errore, non a ogni check-in fallito. Valore APPESO (il 61 è
       # release_error_new).
-      cron_failed: 62
+      cron_failed: 62,
+      # CYAG-25 (org-scoped, subject = Servers::Host): a TCP port exposed beyond the machine stopped
+      # listening between two pushes. Transition, no threshold. Value APPENDED (62 is cron_failed).
+      server_port_gone: 63
     }, prefix: :event
 
     # Eventi server con soglia numerica (threshold: percent per cpu/mem/disk, °C per temp,

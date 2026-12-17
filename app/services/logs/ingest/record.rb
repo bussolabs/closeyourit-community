@@ -22,13 +22,7 @@ module Logs
         normalized = Array.wrap(@payload).filter_map { |item| normalize_item(item) }
         return Result.ok(0) if normalized.empty?
 
-        # CYRA-750 — nessun bersaglio sul conflitto: la tabella è divisa a fette e su una tabella
-        # divisa PostgreSQL accetta un indice unico solo se contiene la colonna del tempo, che
-        # renderebbe diversa ogni riconsegna. L'unicità di [progetto, evento] vive quindi sulla SINGOLA
-        # fetta (Ops::Partitions) e «salta ciò che viola un vincolo unico qualsiasi» la rispetta
-        # esattamente come prima. Resta scoperta solo una riconsegna a cavallo del cambio di mese.
-        result = Logs::Entry::Bulk.insert_all(normalized.map { |item| attributes_for(item) },
-                                              returning: %w[id])
+        result = ::Ingest::PartitionedBatch.insert(Logs::Entry, normalized.map { |item| attributes_for(item) })
         track_source(normalized)
         Notify.call(project: @project, result: result)
         Result.ok(result.count)
