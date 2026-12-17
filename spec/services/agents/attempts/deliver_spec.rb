@@ -1664,6 +1664,11 @@ RSpec.describe Agents::Attempts::Deliver do
         .with(Agents::DeliveryCandidate.last&.id || anything)
     end
 
+    it "queues the knowledge proposal of the approved attempt (CYAU-286)" do
+      expect { consegna_pr("https://github.com/bussolabs/closeyourit-rails/pull/42") }
+        .to have_enqueued_job(Knowledge::ProposeFromAttemptJob)
+    end
+
     it "una consegna ripetuta non raddoppia la riga" do
       consegna_pr("https://github.com/bussolabs/closeyourit-rails/pull/42")
 

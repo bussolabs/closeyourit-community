@@ -55,6 +55,20 @@ RSpec.describe "Member::Knowledge::Reviews", type: :request do
       expect(riga).to include(I18n.t("member.knowledge.author.on_behalf_of", account: member.name))
     end
 
+    it "links a proposal written from an approved attempt to that attempt's conversation (CYAU-286)" do
+      ticket = create(:ticket, organization: org, project:)
+      attempt = create(:agent_attempt, workflow: create(:agent_workflow, organization: org, ticket:),
+                                       phase: "autopilot", status: :approved)
+      create(:knowledge_page, :in_review, :written_by_agent, organization: org, project:, source_attempt: attempt)
+      sign_in(owner)
+
+      get member_knowledge_reviews_path
+
+      link = Nokogiri::HTML(response.body).at_css('[data-test="knowledge-review-source-attempt"]')
+      expect(link.text.strip).to eq(I18n.t("member.knowledge.reviews.source_attempt", ticket: ticket.code))
+      expect(link["href"]).to eq(member_ticket_path(ticket, tab: "automation", conversation: attempt.id, anchor: "conversation"))
+    end
+
     it "senza origine registrata lo dice, invece di attribuirla a una persona" do
       create(:knowledge_page, :in_review, organization: org, project: project,
                                           title: "Trappola dei worktree", created_by: member)

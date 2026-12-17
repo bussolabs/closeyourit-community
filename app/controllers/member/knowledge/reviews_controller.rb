@@ -119,7 +119,7 @@ module Member
       # Coda filtrata: ricerca sul titolo (ILIKE, come i book — qui si cerca una proposta che si sa
       # di aver visto, non un concetto) e filtro progetto N:N (diretto o via gruppo).
       def filtered_waiting
-        scope = visible.pages_in_review.includes(:projects, :created_by).order(created_at: :desc)
+        scope = visible.pages_in_review.includes(:projects, :created_by, source_attempt: { workflow: :ticket }).order(created_at: :desc)
         scope = scope.for_projects(filter_ids(:project_id)) if filter_ids(:project_id).any?
         scope = scope.where("knowledge_pages.title ILIKE ?", "%#{search_q}%") if search_q.present?
         scope

@@ -5578,6 +5578,19 @@
       ]
     },
     {
+      "id": "kno_inbox_from_attempt",
+      "name": "Proposte dai tentativi",
+      "level": 3,
+      "parent": "kno_flow_inbox",
+      "kind": "step",
+      "summary": "Dopo un lavoro approvato, una lettura della conversazione dell'agente può proporre al massimo una pagina, con il link al tentativo. Niente di nuovo o un doppione: nessuna proposta.",
+      "files": [
+        "app/services/knowledge/propose_from_attempt.rb",
+        "app/jobs/knowledge/propose_from_attempt_job.rb",
+        "app/prompts/knowledge/attempt_proposal.md"
+      ]
+    },
+    {
       "id": "kno_inbox_decide",
       "name": "Accettare o scartare",
       "level": 3,

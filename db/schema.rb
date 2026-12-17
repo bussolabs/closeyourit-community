@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_17_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2936,6 +2936,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
     t.boolean "technical_body", default: false, null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
+    t.uuid "source_attempt_id"
     t.index ["book_id"], name: "index_knowledge_pages_on_book_id"
     t.index ["created_by_id"], name: "index_knowledge_pages_on_created_by_id"
     t.index ["embedding"], name: "index_knowledge_pages_on_embedding", opclass: :vector_cosine_ops, using: :hnsw
@@ -2948,6 +2949,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
     t.index ["organization_id", "status"], name: "index_knowledge_pages_on_organization_id_and_status"
     t.index ["organization_id"], name: "index_knowledge_pages_on_organization_id"
     t.index ["reviewed_by_id"], name: "index_knowledge_pages_on_reviewed_by_id"
+    t.index ["source_attempt_id"], name: "index_knowledge_pages_on_source_attempt_id", unique: true
     t.index ["tags"], name: "index_knowledge_pages_on_tags", using: :gin
   end
 
@@ -5588,6 +5590,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
   add_foreign_key "knowledge_books", "organizations"
   add_foreign_key "knowledge_pages", "accounts", column: "created_by_id"
   add_foreign_key "knowledge_pages", "accounts", column: "reviewed_by_id"
+  add_foreign_key "knowledge_pages", "agents_attempts", column: "source_attempt_id", on_delete: :nullify
   add_foreign_key "knowledge_pages", "knowledge_books", column: "book_id", on_delete: :nullify
   add_foreign_key "knowledge_pages", "organizations"
   add_foreign_key "knowledge_sample_questions", "knowledge_pages", on_delete: :nullify

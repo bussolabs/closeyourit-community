@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.290.0] - 2026-12-17
+
+### Added
+
+- **Proposte dagli agenti**: dopo un lavoro approvato, un agente può proporre alla knowledge base al massimo una pagina con ciò che ha scoperto. La trovi tra le pagine da rivedere, con il link al lavoro da cui nasce. (CYAU-286)
+
 ## [0.289.0] - 2026-12-17
 
 ### Added

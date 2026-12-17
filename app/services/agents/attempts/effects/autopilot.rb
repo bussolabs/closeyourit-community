@@ -15,6 +15,8 @@ module Agents
         # confronto con lo stato vivo della proposta non sta in questo pezzo.
         def after_commit
           Agents::CandidateVerificationJob.perform_later(@candidate.id) if @candidate
+          # CYAU-286 — successful work may teach something worth keeping: one proposal at most, decided by a person.
+          Knowledge::ProposeFromAttemptJob.perform_later(attempt_id: attempt.id) if result_state.in?(ADVANCING_STATES)
         end
 
         private

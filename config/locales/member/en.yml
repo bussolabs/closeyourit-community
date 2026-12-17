@@ -3181,6 +3181,7 @@ en:
         all_pages: All pages
         waiting_title: Waiting for you
         waiting_note: "While they wait here, these pages stay out of search and answers: nobody finds them."
+        source_attempt: "From the work on %{ticket}"
         pages_count:
           one: "%{count} page"
           other: "%{count} pages"

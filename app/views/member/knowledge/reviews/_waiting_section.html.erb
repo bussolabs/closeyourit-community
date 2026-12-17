@@ -57,6 +57,12 @@
             <%= render "member/knowledge/written_by", page: page %>
             <span class="text-gray-500 dark:text-zinc-400"><%= t("member.knowledge.author.on_behalf_of", account: page.created_by&.name || t("member.knowledge.author.account_unknown")) %></span>
           </span>
+          <%# CYAU-286 — a proposal written from an approved attempt links back to that work and its conversation. %>
+          <% if (source_ticket = page.source_attempt&.workflow&.ticket) %>
+            <%= link_to t("member.knowledge.reviews.source_attempt", ticket: source_ticket.code),
+                  member_ticket_path(source_ticket, tab: "automation", conversation: page.source_attempt_id, anchor: "conversation"),
+                  class: "mt-1 block text-[11.5px] text-indigo-600 underline dark:text-indigo-400", data: { test: "knowledge-review-source-attempt" } %>
+          <% end %>
           <% if page.review_note.present? %>
             <p class="mt-2.5 pl-3 border-l-2 border-stone-300 dark:border-zinc-700 text-[12.5px] text-zinc-900 dark:text-zinc-100" data-test="knowledge-review-note">
               <%= page.review_note %>

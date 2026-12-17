@@ -11,12 +11,15 @@ module Knowledge
   # dell'assistente, della skill o del canale). Default nil = origine non registrata: un canale che
   # non la dichiara non fa attribuire la pagina a una persona.
   class CreatePage < ApplicationService
-    def initialize(organization:, author:, params:, authored_by: nil, author_origin: nil)
+    # `source_attempt` (CYAU-286) is set only by the server, never by a payload: the approved attempt
+    # an agent proposal comes from.
+    def initialize(organization:, author:, params:, authored_by: nil, author_origin: nil, source_attempt: nil)
       @organization = organization
       @author = author
       @params = params
       @authored_by = authored_by
       @author_origin = author_origin
+      @source_attempt = source_attempt
     end
 
     def call
@@ -56,6 +59,7 @@ module Knowledge
         kind: @params[:kind].presence || :note,
         status: in_review? ? :in_review : :published,
         review_note: (@params[:review_note] if in_review?),
+        source_attempt: @source_attempt,
         # CYRA-768 — una pagina che nasce già pubblicata (il web) non passa mai da Approve: se il
         # conto non partisse qui, resterebbe vera per sempre. Una proposta invece aspetta: la data
         # gliela mette chi la accetta.

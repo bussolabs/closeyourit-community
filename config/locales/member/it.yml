@@ -3264,6 +3264,7 @@ it:
         all_pages: Tutte le pagine
         waiting_title: In attesa di una tua decisione
         waiting_note: "Finché aspettano qui, queste pagine restano fuori dalla ricerca e dalle risposte: nessuno le trova cercando."
+        source_attempt: "Dal lavoro su %{ticket}"
         pages_count:
           one: "%{count} pagina"
           other: "%{count} pagine"
