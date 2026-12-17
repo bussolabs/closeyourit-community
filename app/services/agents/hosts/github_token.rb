@@ -13,6 +13,8 @@ module Agents
       READ_PERMISSIONS = { contents: "read", **CI_READ }.freeze
       # The closers merge the pull request and push the release tag. CYRA-1063
       WRITING_PHASES = %w[autopilot closer_staging closer_production].freeze
+      # CYRA-1356 — bussolabs/ci-templates is private: a second token, read-only on that repository only.
+      CI_TEMPLATES_TOKEN_SETTING = "GH_CI_TEMPLATES_TOKEN"
 
       def initialize(host:, ticket_reference:, client: Github::Client.new)
         @host = host
@@ -32,7 +34,7 @@ module Agents
         repository = ticket.project.github_repository
         return refuse("The ticket's project has no GitHub repository", "R404-AGENT-008", :not_found) unless repository
 
-        Result.ok(env: "GH_TOKEN", **mint(repository, lease))
+        Result.ok(env: "GH_TOKEN", **mint(repository, lease), **ci_templates)
       rescue Github::Client::Error => e
         refuse(e.message, e.code, e.status)
       end
@@ -58,6 +60,11 @@ module Agents
         permissions = WRITING_PHASES.include?(lease.execution_phase) ? WRITE_PERMISSIONS : READ_PERMISSIONS
         @client.repository_token(repository.github_installation_id,
                                  repository: repository.full_name.split("/").last, permissions:)
+      end
+
+      def ci_templates
+        token = ENV[CI_TEMPLATES_TOKEN_SETTING].presence
+        token ? { ci_templates: { env: "CI_TEMPLATES_TOKEN", token: } } : {}
       end
 
       def refuse(message, code, status)

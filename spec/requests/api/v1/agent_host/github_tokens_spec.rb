@@ -78,6 +78,34 @@ RSpec.describe "Api::V1::AgentHost::GithubTokens", type: :request do
     expect(req).to have_been_requested
   end
 
+  # CYRA-1356 — ci-templates is private: a second, read-only token opens that repository only.
+  context "with the ci-templates read token configured" do
+    before do
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with("GH_CI_TEMPLATES_TOKEN").and_return("github_pat_readonly")
+    end
+
+    it "adds it next to the ticket's token, under its own variable" do
+      hold_lease(phase: "triage")
+      stub_token(contents: "read", checks: "read", statuses: "read", actions: "read")
+
+      post path, params: { ticket: ticket.code }, headers:, as: :json
+
+      expect(response.parsed_body["data"]["ci_templates"]).to eq(
+        "env" => "CI_TEMPLATES_TOKEN", "token" => "github_pat_readonly"
+      )
+    end
+  end
+
+  it "leaves the ci-templates token out when none is configured" do
+    hold_lease(phase: "triage")
+    stub_token(contents: "read", checks: "read", statuses: "read", actions: "read")
+
+    post path, params: { ticket: ticket.code }, headers:, as: :json
+
+    expect(response.parsed_body["data"]).not_to have_key("ci_templates")
+  end
+
   it "refuses a host that does not hold the ticket" do
     hold_lease(phase: "autopilot", holder: create(:agent_host, organization:))
 

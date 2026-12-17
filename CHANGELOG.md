@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.292.1] - 2026-12-17
+
+### Changed
+
+- **Le macchine leggono il modello condiviso dei controlli**: chi lavora un ticket riceve anche un accesso in sola lettura al modello dei controlli, così può aggiornarne il riferimento senza fermarsi.
+
 ## [0.292.0] - 2026-12-17
 
 ### Added
