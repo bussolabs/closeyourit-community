@@ -247,6 +247,7 @@ it:
         descriptions:
           claude: Claude Code lavora i ticket. È la scelta di partenza.
           codex: Codex lavora i ticket, con gli stessi limiti di Claude su comandi, file e rete.
+          opencode: OpenCode lavora i ticket con il modello della macchina, con gli stessi limiti di Claude.
       decertify_confirm: Revocare la certificazione? L'host tornerà ineleggibile.
       pause:
         open: Metti in pausa

@@ -103,7 +103,7 @@ class AgentTicketCandidateSerializer < ApplicationSerializer
                       .reorder(started_at: :desc, id: :desc).first
     return unless attempt
     return if workflow.review_budget_from && attempt.started_at < workflow.review_budget_from
-    return unless attempt.runtime.in?(%w[claude codex])
+    return unless attempt.runtime.in?(Agents::Host::WORK_ENGINES)
 
     # Delivery errors are not review findings. Treating them as such can send staging back to coding.
     if attempt.status_review_failed?

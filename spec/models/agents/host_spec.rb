@@ -303,12 +303,19 @@ RSpec.describe Agents::Host, type: :model do
     end
 
     # CYAU-228
-    it "accepts OpenCode as reviewer but never as the engine that works" do
+    it "accepts OpenCode as reviewer" do
       create(:agent_automator_setting, organization:, opencode_model: "anthropic/claude-sonnet-4.5")
       host.update!(work_engine: "claude", reviewer: "opencode")
       expect(host.reload).to have_attributes(effective_work_engine: "claude", effective_reviewer: "opencode")
+    end
 
-      expect(host.update(work_engine: "opencode")).to be(false)
+    # CYRA-1443 — the machine works with its own model on the local gateway: no OpenRouter model needed.
+    it "accepts OpenCode as the engine that works, without an OpenRouter model" do
+      create(:agent_automator_setting, organization:, work_engine: "claude", reviewer: "codex", opencode_model: nil)
+
+      host.update!(work_engine: "opencode")
+
+      expect(host.reload).to have_attributes(effective_work_engine: "opencode", effective_reviewer: "codex")
     end
 
     it "refuses OpenCode as its reviewer while the organization has no OpenRouter model" do

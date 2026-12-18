@@ -109,7 +109,7 @@ module Member
       end
     end
 
-    # CYRA-921 — which engine does this machine's work: Claude or Codex.
+    # CYRA-921 — which engine does this machine's work: Claude, Codex or OpenCode (CYRA-1443).
     def engine
       if @host.update(work_engine: params[:work_engine])
         redirect_to member_agent_path(@host, tab: "details"), notice: t("member.agents.engine.updated")

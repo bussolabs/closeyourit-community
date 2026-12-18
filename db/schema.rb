@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -287,7 +287,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
     t.check_constraint "council_mode::text = ANY (ARRAY['off'::character varying::text, 'dry_run'::character varying::text, 'on'::character varying::text])", name: "agents_automator_settings_council_mode_valid"
     t.check_constraint "reviewer::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_automator_settings_reviewer_valid"
     t.check_constraint "supporter::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_automator_settings_supporter_valid"
-    t.check_constraint "work_engine::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text])", name: "agents_automator_settings_work_engine_valid"
+    t.check_constraint "work_engine::text = ANY (ARRAY['claude'::character varying, 'codex'::character varying, 'opencode'::character varying]::text[])", name: "agents_automator_settings_work_engine_valid"
   end
 
   create_table "agents_clarifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -512,7 +512,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_130000) do
     t.check_constraint "running >= 0", name: "agents_hosts_running_nonnegative"
     t.check_constraint "slots > 0", name: "agents_hosts_slots_positive"
     t.check_constraint "supporter IS NULL OR (supporter::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text]))", name: "agents_hosts_supporter_valid"
-    t.check_constraint "work_engine::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text])", name: "agents_hosts_work_engine_valid"
+    t.check_constraint "work_engine::text = ANY (ARRAY['claude'::character varying, 'codex'::character varying, 'opencode'::character varying]::text[])", name: "agents_hosts_work_engine_valid"
   end
 
   create_table "agents_leases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

@@ -4,7 +4,7 @@ module Agents
   # Vincolo autoritativo applicabile a tutta l'organizzazione, a un progetto, a un runtime o alla
   # loro intersezione. I livelli applicabili sono cumulativi: vince sempre il limite più restrittivo.
   class LimitPolicy < ApplicationRecord
-    RUNTIMES = %w[claude shell codex].freeze
+    RUNTIMES = %w[claude shell codex opencode].freeze
     COST_SCALE = 4
     MAX_COST = BigDecimal("9999999999.9999")
 

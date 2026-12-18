@@ -7,11 +7,11 @@ module Agents
     HOST_STATUSES = %w[idle busy waiting recovery_required].freeze
     SUPPORTED_PLATFORM = "linux"
     # Which engine does the work (CYRA-921). It overrides the phase profile's runtime for this machine.
-    WORK_ENGINES = %w[claude codex].freeze
+    # OpenCode works with the machine's own model on the local gateway (CYRA-1443).
+    WORK_ENGINES = %w[claude codex opencode].freeze
     # Which engine reviews the work before delivery, by name (CYAU-226). The work engine itself means a
-    # new session of the same engine, for a machine that has only one. OpenCode only reviews (CYAU-228).
-    REVIEW_ONLY_ENGINES = %w[opencode].freeze
-    REVIEWERS = (WORK_ENGINES + REVIEW_ONLY_ENGINES).freeze
+    # new session of the same engine, for a machine that has only one.
+    REVIEWERS = WORK_ENGINES
     # CYRA-1175 — how many jobs one machine may take at once; null keeps it at one.
     PARALLEL_CHOICES = (1..4).freeze
     # CYAU-235 — the supporter may use any engine that can review.

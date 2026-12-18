@@ -189,6 +189,27 @@ RSpec.describe "Api::V1::AgentTicketQueueNextClaims (automator)", type: :request
     expect(Agents::Attempt.sole.runtime).to eq("codex")
   end
 
+  # CYRA-1443 — OpenCode works on the machine's own model: no OpenRouter model travels with the work.
+  it "gives the work to OpenCode on a machine set to work with it" do
+    host.update!(work_engine: "opencode", runtimes: [ { "name" => "opencode", "present" => true } ])
+    create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+
+    post path, params:, headers:, as: :json
+
+    expect(response).to have_http_status(:created)
+    expect(response.parsed_body.fetch("data")).to include("work_engine" => "opencode", "reviewer" => "codex")
+    expect(Agents::Attempt.sole).to have_attributes(runtime: "opencode", work_model: nil)
+  end
+
+  it "keeps work away from a machine set to OpenCode that does not have it" do
+    host.update!(work_engine: "opencode")
+    create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+
+    post path, params:, headers:, as: :json
+
+    expect(Agents::Attempt.count).to eq(0)
+  end
+
   it "risponde «niente lavoro» quando la coda è vuota" do
     post path, params:, headers:, as: :json
 

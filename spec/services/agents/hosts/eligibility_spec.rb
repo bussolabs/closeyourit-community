@@ -68,6 +68,15 @@ RSpec.describe Agents::Hosts::Eligibility do
       expect(described_class.capable?(host:, project:, phase:)).to be(true)
     end
 
+    # CYRA-1443 — a machine set to work with OpenCode needs it installed, not the organization's OpenRouter model.
+    it "needs OpenCode on a machine set to work with OpenCode" do
+      host.update!(work_engine: "opencode")
+      expect(described_class.capable?(host:, project:, phase:)).to be(false)
+
+      host.update!(runtimes: [ { "name" => "opencode", "present" => true, "version" => "1", "required" => true } ])
+      expect(described_class.capable?(host:, project:, phase:)).to be(true)
+    end
+
     # CYAU-228 — OpenCode only reviews; a machine that does not declare it takes no work.
     it "needs OpenCode, the organization's model and its OpenRouter key on a machine that reviews with OpenCode" do
       create(:agent_automator_setting, organization: host.organization, opencode_model: "anthropic/claude-sonnet-4.5")

@@ -10,9 +10,13 @@ RSpec.describe Agents::AutomatorSetting do
   end
 
   # CYAU-228
-  it "accepts OpenCode only as reviewer" do
+  it "accepts OpenCode as reviewer" do
     expect(build(:agent_automator_setting, reviewer: "opencode", opencode_model: "anthropic/claude-sonnet-4.5")).to be_valid
-    expect(build(:agent_automator_setting, work_engine: "opencode")).to be_invalid
+  end
+
+  # CYRA-1443 — on a local gateway the machine works with its own model, so no OpenRouter model is needed.
+  it "accepts OpenCode as the work engine without an OpenRouter model" do
+    expect(build(:agent_automator_setting, work_engine: "opencode", reviewer: "claude", opencode_model: nil)).to be_valid
   end
 
   # CYAU-228 — the OpenRouter model OpenCode reviews with.

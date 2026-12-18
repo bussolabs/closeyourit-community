@@ -957,6 +957,16 @@ RSpec.describe "Member::Agents (host-centric)", type: :request do
       expect(host.reload.max_parallel).to be_nil
     end
 
+    # CYRA-1443
+    it "lets one machine work with OpenCode, after confirmation" do
+      sign_in(owner)
+      host = create(:agent_host, organization:)
+
+      patch engine_member_agent_path(host), params: { work_engine: "opencode", confirm: "1" }
+
+      expect(host.reload.effective_work_engine).to eq("opencode")
+    end
+
     it "refuses an unknown work engine" do
       sign_in(owner)
       host = create(:agent_host, organization:)

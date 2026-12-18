@@ -83,10 +83,10 @@ module Agents
       end
 
       # CYRA-921 — the machine's work engine, not the phase default, must be installed.
-      # CYAU-228 — a review-only engine too: an automator that cannot run it would only see its work rejected.
+      # CYAU-228 — OpenCode as reviewer too: an automator that cannot run it would only see its work rejected.
       def runtime_available?(_profile)
         required = [ @host.effective_work_engine ]
-        required << @host.effective_reviewer if Agents::Host::REVIEW_ONLY_ENGINES.include?(@host.effective_reviewer)
+        required << @host.effective_reviewer if @host.effective_reviewer == "opencode"
         required.all? { |engine| runtime_present?(engine) } && opencode_ready?
       end
 

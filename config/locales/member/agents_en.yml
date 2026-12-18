@@ -242,6 +242,7 @@ en:
         descriptions:
           claude: Claude Code works the tickets. The default.
           codex: Codex works the tickets, with the same limits on commands, files and network as Claude.
+          opencode: OpenCode works the tickets with the machine's own model, with the same limits as Claude.
       decertify_confirm: Revoke certification? The host will become ineligible again.
       pause:
         open: Pause

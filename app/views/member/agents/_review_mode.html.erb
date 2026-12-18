@@ -9,7 +9,7 @@
     <%= form_with url: review_member_agent_path(host), method: :patch, class: "flex flex-wrap items-end gap-3" do %>
       <%= render Ui::SelectComponent.new(name: "reviewer", label: t("member.agents.review.label"), test_id: "host-review-select",
             options: reviewers.map { |engine| [ t("member.agents.engine.engines.#{engine}"), engine ] },
-            descriptions: reviewers.index_with { |engine| t("member.agents.review.descriptions.#{Agents::Host::REVIEW_ONLY_ENGINES.include?(engine) ? engine : (engine == host.effective_work_engine ? 'same' : 'other')}") },
+            descriptions: reviewers.index_with { |engine| t("member.agents.review.descriptions.#{engine == 'opencode' ? engine : (engine == host.effective_work_engine ? 'same' : 'other')}") },
             selected: host.effective_reviewer, wrapper_class: "min-w-0 flex-1") %>
       <%= render Ui::ButtonComponent.new(label: t("member.agents.review.save"), type: "submit", size: :sm, test_id: "host-review-save") %>
     <% end %>

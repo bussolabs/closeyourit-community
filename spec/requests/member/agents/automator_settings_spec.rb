@@ -64,6 +64,17 @@ RSpec.describe "Member::Agents::AutomatorSettings", type: :request do
       expect(organization.reload.automator_setting).to have_attributes(reviewer: "opencode", opencode_model: "anthropic/claude-sonnet-4.5")
     end
 
+    # CYRA-1443
+    it "lets the organization work with OpenCode without an OpenRouter model" do
+      get member_agents_automator_setting_path
+      expect(response.body).to include(ERB::Util.html_escape(I18n.t("member.agents.engine.descriptions.opencode")))
+
+      patch member_agents_automator_setting_path, params: { work_engine: "opencode", reviewer: "claude", confirm: "1" }
+
+      expect(response).to redirect_to(member_agents_automator_setting_path)
+      expect(organization.reload.automator_setting).to have_attributes(work_engine: "opencode", opencode_model: nil)
+    end
+
     it "warns when OpenCode reviews but the organization has no OpenRouter key" do
       create(:agent_automator_setting, organization:, reviewer: "opencode", opencode_model: "anthropic/claude-sonnet-4.5")
 

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.293.0] - 2026-12-18
+
+### Added
+
+- **OpenCode lavora i ticket**: nella pagina Automazione puoi scegliere OpenCode come motore di lavoro dell'organizzazione o di una macchina. Lavora con il modello della macchina; una macchina senza OpenCode non prende lavoro. (CYRA-1443)
+
 ## [0.292.1] - 2026-12-17
 
 ### Changed

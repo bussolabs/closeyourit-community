@@ -14,6 +14,15 @@ RSpec.describe Agents::LimitReservation, type: :model do
     }
   end
 
+  # CYRA-1443 — limits count the engine that really works, OpenCode included.
+  it "accepts every work engine as runtime" do
+    organization = create(:organization)
+
+    Agents::Host::WORK_ENGINES.each do |engine|
+      expect(described_class.new(**reservation_attributes(organization:), runtime: engine)).to be_valid
+    end
+  end
+
   it "rifiuta project e host di tenant differenti" do
     organization = create(:organization)
     foreign = create(:organization)
