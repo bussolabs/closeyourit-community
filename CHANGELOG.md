@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.293.1] - 2026-12-22
+
+### Changed
+
+- **Meno piani fermi per una parola**: un piano che nomina soltanto i permessi non aspetta più una persona. Soldi, dati personali, cancellazioni, password e segreti la chiamano ancora.
+
 ## [0.293.0] - 2026-12-18
 
 ### Added

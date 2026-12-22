@@ -26,7 +26,6 @@ RSpec.describe Agents::Supporters::ReservedTopics do
     expect(topics.match(text: "Change the invoice totals").map(&:topic)).to include("money")
     expect(topics.match(text: "Export the personal data of a customer").map(&:topic)).to include("personal_data")
     expect(topics.match(text: "Rotate the webhook secret").map(&:topic)).to include("security")
-    expect(topics.match(text: "Change who has permission to export").map(&:topic)).to include("security")
     expect(topics.match(text: "Purge the old rows").map(&:topic)).to include("data_deletion")
   end
 
@@ -38,6 +37,22 @@ RSpec.describe Agents::Supporters::ReservedTopics do
   it "does not reserve the word token by itself" do
     expect(topics.match(text: "Rename the CSS design token for the header")).to be_empty
     expect(topics.classify(text: "Tokenize the search query and count each token").tier).to be_nil
+  end
+
+  # CYRA-1445 — a plan that names who may see a page does not change who may see it.
+  it "does not reserve a plan that only names permissions, and still reports the words" do
+    plan = "Mostra il riepilogo solo a chi ha i permessi. It reuses the authorization check and the permission list."
+
+    expect(topics.match(text: plan)).to be_empty
+    expect(topics.classify(text: plan).tier).to be_nil
+    expect(topics.mentions(plan)).to contain_exactly("permission", "permessi", "authorization")
+  end
+
+  it "keeps a declared security change and the access files for a person" do
+    declared = described_class::Entry.new(value: "security", source: :supporter, topic: "security", tier: described_class::PERSON)
+
+    expect(topics.classify(text: "Let members export", declarations: [ declared ]).tier).to eq(described_class::PERSON)
+    expect(topics.classify(text: "Check the permissions", paths: %w[app/services/auth/login.rb]).tier).to eq(described_class::PERSON)
   end
 
   it "matches words whole, in any case" do

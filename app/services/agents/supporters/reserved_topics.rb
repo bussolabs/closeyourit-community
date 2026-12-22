@@ -10,7 +10,7 @@ module Agents
     # access and secrets. The second (GUARDED) may be approved by the supporter, with dedicated tests and a longer
     # staging soak: a data change that only adds, release and CI files. The organization and the project add to
     # both; an entry on both lists counts as the first. What decides is what the plan does, not a word it contains:
-    # ambiguous words ("token") are not here, access is read from its files and from explicit words, a deletion
+    # ambiguous words (AMBIGUOUS_WORDS) are not here, access is read from its files and from explicit words, a deletion
     # from phrases like "drop the column". A data change that says neither what it adds nor what it removes
     # counts as the first list.
     class ReservedTopics
@@ -32,14 +32,16 @@ module Agents
         "money" => %w[price prices pricing prezzo prezzi payment payments pagamento pagamenti vat iva invoice invoices
                       fattura fatture billing refund refunds rimborso rimborsi discount sconto],
         "personal_data" => [ "personal data", "dati personali", "gdpr", "pii", "codice fiscale" ],
-        "security" => %w[password passwords secret secrets segreto segreti credential credentials credenziali permission
-                         permissions permessi authentication autenticazione authorization autorizzazione oauth] +
+        "security" => %w[password passwords secret secrets segreto segreti credential credentials credenziali
+                         authentication autenticazione oauth] +
                       [ "api key", "api keys", "chiave api", "chiavi api", "access token", "access tokens",
                         "private key", "chiave privata" ],
         "data_deletion" => [ "delete data", "cancellare dati", "cancellare i dati", "cancella i dati", "purge", "truncate",
                              "drop table", "drop column", "remove column", "drop_table", "remove_column",
                              "remove_reference", "delete_all", "destroy_all" ]
       }.freeze
+      # Words a plan often names without changing the topic: reported by #mentions, never a stop (CYRA-1445).
+      AMBIGUOUS_WORDS = %w[token tokens permission permissions permessi authorization autorizzazione].freeze
       # CYRA-1333 — the files of secrets and money: a plan that touches them is reserved, whatever words it uses.
       # Listed one by one in the shape of RiskScore::SENSITIVE_PATHS, whose credentials entry they reuse; a file
       # outside the list is not reserved by its name alone (a ticket subscription is not a paid one).
@@ -96,7 +98,7 @@ module Agents
       # a deletion said in words or in a migration's name, and a data change that only adds.
       def mentions(text)
         (hits(text, []).select { |entry| entry.source == :built_in }.map(&:value) +
-          %w[token tokens].select { |word| word?(text, word) }).uniq
+          AMBIGUOUS_WORDS.select { |word| word?(text, word) }).uniq
       end
 
       def classify(text:, paths: [], actions: text, declarations: [])
