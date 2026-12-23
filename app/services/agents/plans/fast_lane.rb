@@ -28,9 +28,11 @@ module Agents
         paths.reject { |path| Agents::Candidates::ScopeCheck::TEST_PATHS.any? { |pattern| path.match?(pattern) } }
       end
 
-      def initialize(workflow:, plan:)
+      # `triage`: the result of a triage still being delivered, not yet on its attempt (CYRA-1452).
+      def initialize(workflow:, plan:, triage: nil)
         @workflow = workflow
         @plan = plan
+        @triage = triage
       end
 
       # True when the plan was approved here.
@@ -79,8 +81,8 @@ module Agents
 
       # The newest triage that delivered a result, read whatever the project does with its risk elsewhere.
       def triage_low?
-        result = @workflow.attempts.where(phase: "triage").order(created_at: :desc)
-                          .filter_map { |attempt| attempt.result.presence }.first.to_h
+        result = @triage || @workflow.attempts.where(phase: "triage").order(created_at: :desc)
+                                     .filter_map { |attempt| attempt.result.presence }.first.to_h
         result["risk"] == LOW_RISK && result["requires_human_approval"] != true
       end
 

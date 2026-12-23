@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.295.0] - 2026-12-23
+
+### Added
+
+- **Partenza diretta per i ticket piccoli**: con la corsia veloce accesa, un ticket semplice e a basso rischio passa dalla lettura al codice, senza la sessione di pianificazione. Negli altri casi il giro non cambia. (CYRA-1452)
+
 ## [0.294.2] - 2026-12-23
 
 ### Fixed
