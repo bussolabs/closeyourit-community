@@ -138,9 +138,23 @@ module Agents
         assignment = Agents::ReleaseAssignment.find_by(workflow_id: @attempt.workflow_id,
                                                       execution_phase: @attempt.phase)
         return false if assignment.nil?
-        return false unless @payload.dig("result", "tag") == assignment.version
+        return shipped_in_newer_release?(assignment) unless @payload.dig("result", "tag") == assignment.version
 
         assignment.sha.blank? || @payload.dig("result", "commit") == assignment.sha
+      end
+
+      # CYRA-1451 — a newer release of the same repository shipped first with this work inside: the machine creates
+      # no tag of its own and names that one. Accepted only when version and commit are the ones the server assigned
+      # to it; that it really contains the work is asked to GitHub by the release proof (Probes::Observe#superseded?).
+      def shipped_in_newer_release?(assignment)
+        return false unless @attempt.phase == "closer_production"
+
+        newer = Agents::ReleaseAssignment.for_phase("closer_production").find_by(
+          github_repository_id: assignment.github_repository_id, version: @payload.dig("result", "tag").to_s
+        )
+        return false if newer.nil? || newer.sha.blank? || newer.sha != @payload.dig("result", "commit")
+
+        Gem::Version.new(newer.version.delete_prefix("v")) > Gem::Version.new(assignment.version.delete_prefix("v"))
       end
 
       def wrong_release

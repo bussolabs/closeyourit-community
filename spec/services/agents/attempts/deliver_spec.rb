@@ -1823,6 +1823,57 @@ RSpec.describe Agents::Attempts::Deliver do
     end
   end
 
+  # CYRA-1451 — a newer release of the same repository shipped first and contains the work: no tag of its own is
+  # created, and the delivery names the release that carries it.
+  describe "production work shipped inside a newer release" do
+    let(:own_sha) { "a" * 40 }
+    let(:newer_sha) { "b" * 40 }
+    let(:newer_repository) { repository }
+    let(:newer_workflow) { create(:ticket, organization:, project:, with_agent_workflow: true).agent_workflow }
+
+    def deliver_with(tag:, commit:, newer: "v0.40.1")
+      scope = build_delivery_scope(phase: "closer_production", organization:, project:, ticket:, workflow:)
+      ticket.update!(status: create(:ticket_status, :in_progress, organization:))
+      workflow.update!(triage_started_at: nil, triaged_at: Time.current, planned_at: Time.current,
+                       approved_at: Time.current, autopilot_started_at: Time.current,
+                       autopilot_completed_at: Time.current, autopilot_approved_at: Time.current,
+                       closer_staging_completed_at: Time.current, closer_staging_verified_at: Time.current,
+                       ticket_snapshot_digest: "snapshot")
+      assigned_version(workflow, "closer_production", version: "v0.40.0", sha: own_sha)
+      assigned_version(newer_workflow, "closer_production", version: newer, sha: newer_sha)
+        .update!(github_repository: newer_repository)
+      payload = { runtime: "claude", reviewer_runtime: "codex",
+                  result: { code: ticket.code, state: "production-released", tag:, commit:, awaiting_human_approval: true },
+                  review: review_for("closer_production"), observed: observed_head }
+      described_class.call(organization:, host: scope[:host], attempt: scope[:attempt], payload:)
+    end
+
+    it "accepts the version and commit assigned to the newer release" do
+      expect(deliver_with(tag: "v0.40.1", commit: newer_sha)).to be_ok
+      expect(workflow.reload.closer_production_completed_at).to be_present
+    end
+
+    it "compares versions as numbers, not as text" do
+      expect(deliver_with(tag: "v0.100.0", commit: newer_sha, newer: "v0.100.0")).to be_ok
+    end
+
+    it "rejects the newer version on another commit" do
+      expect(deliver_with(tag: "v0.40.1", commit: "c" * 40).error.code).to eq("R409-ATTEMPT-005")
+    end
+
+    it "rejects an older release" do
+      expect(deliver_with(tag: "v0.39.0", commit: newer_sha, newer: "v0.39.0").error.code).to eq("R409-ATTEMPT-005")
+    end
+
+    context "when the newer release belongs to another repository" do
+      let(:newer_repository) { create(:github_repository, project: create(:project, organization:)) }
+
+      it "rejects it" do
+        expect(deliver_with(tag: "v0.40.1", commit: newer_sha).error.code).to eq("R409-ATTEMPT-005")
+      end
+    end
+  end
+
   # CYRA-1379 — the trial-release step may declare the work already shipped in a stable tag. The delivery
   # publishes no number, so none is compared; the check after the commit reads the tag and decides.
   describe "work already in production" do

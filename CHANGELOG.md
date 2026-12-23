@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.294.2] - 2026-12-23
+
+### Fixed
+
+- **Lavori già usciti con una versione più nuova**: la consegna viene accettata al primo tentativo, senza fermarsi e senza chiamare una persona. (CYRA-1451)
+
 ## [0.294.1] - 2026-12-23
 
 ### Fixed
