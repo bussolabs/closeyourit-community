@@ -85,8 +85,20 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
     expect(ticket.reload.agent_eligibility).to eq("allowed")
   end
 
-  it "leaves a ticket on a reserved topic to a person" do
-    ticket.update!(title: "Change the invoice totals")
+  # CYRA-1454 — a word says what the ticket talks about, not what it changes: the plan gate decides on the files.
+  it "follows the favourable advice when the text only names a built-in topic" do
+    ticket.update!(title: "Filter the invoice list", description: "Show the paid invoices and the password hint.")
+    advise(ticket, :allowed)
+
+    described_class.call(ticket:)
+
+    expect(ticket.reload.agent_eligibility).to eq("allowed")
+  end
+
+  it "leaves a ticket on a topic the project listed to a person" do
+    project.update!(supporter_reserved_topics: "warehouse")
+    ticket.update!(title: "Change the warehouse totals")
+    advise(ticket, :allowed)
 
     described_class.call(ticket:)
 
@@ -95,13 +107,14 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
 
   # CYRA-1340 — a ticket held for a person says why, instead of waiting in silence.
   it "writes which reserved topic holds the ticket for a person" do
+    project.update!(supporter_reserved_topics: "warehouse")
     ticket.reporter.update!(locale: "en")
-    ticket.update!(title: "Change the invoice totals")
+    ticket.update!(title: "Change the warehouse totals")
     advise(ticket, :allowed)
 
     described_class.call(ticket:)
 
-    expect(ticket.reload.agent_eligibility_reason).to include("money", "invoice")
+    expect(ticket.reload.agent_eligibility_reason).to include("warehouse")
   end
 
   it "writes that the ticket proposes to skip the gates" do
@@ -186,8 +199,10 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
       expect(I18n.with_locale(:it) { Ticketing::ActivityPresenter.new(event).sentence }).to include("ritirato")
     end
 
-    it "goes back to a person when the edited text hits a reserved topic" do
-      ticket.update!(title: "Change the invoice totals")
+    it "goes back to a person when the edited text hits a topic the project listed" do
+      project.update!(supporter_reserved_topics: "warehouse")
+      ticket.update!(title: "Change the warehouse totals")
+      advise(ticket, :allowed)
 
       described_class.call(ticket:)
 
@@ -252,7 +267,8 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
       end
     end
 
-    it "keeps a reserved topic for a person on a ticket the system wrote" do
+    it "keeps a topic the project listed for a person on a ticket the system wrote" do
+      project.update!(supporter_reserved_topics: "refund")
       ticket.update_columns(origin: "logs", created_by_id: nil)
       ticket.update!(description: "The refund job fails on every invoice.")
       advise(ticket, :allowed)

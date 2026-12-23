@@ -160,8 +160,19 @@ RSpec.describe Ticketing::EvaluateAgentEligibilityJob do
       expect(ticket.reload).to be_agent_workable
     end
 
-    # AC-16 — a favourable advice on a reserved topic still waits for a person, and says why.
-    it "holds a team ticket about payments for a person with the reason" do
+    # CYRA-1454 — naming payments is not changing them: the plan gate reads the files.
+    it "lets a team ticket that names payments go on a favourable advice" do
+      ticket.update!(title: "Show how the payment totals are rounded")
+      stub_evaluation(eligibility: "allowed")
+
+      described_class.perform_now(ticket_id: ticket.id)
+
+      expect(ticket.reload.agent_eligibility).to eq("allowed")
+    end
+
+    # AC-16 — a favourable advice on a topic the project listed still waits for a person, and says why.
+    it "holds a team ticket on a topic the project listed for a person with the reason" do
+      ticket.project.update!(supporter_reserved_topics: "payment")
       ticket.reporter.update!(locale: "en")
       ticket.update!(title: "Change how the payment totals are rounded")
       stub_evaluation(eligibility: "allowed")

@@ -63,9 +63,12 @@ module Ticketing
 
     def text = AgentEligibilityText.call(ticket: @ticket)
 
+    # CYRA-1454 — only the entries the organization or the project listed. A built-in word («invoice», «password») says
+    # what the ticket talks about, not what it changes: the advice read the text, and the plan gate reads the files.
     def reserved_matches
       @reserved_matches ||= Agents::Supporters::ReservedTopics
-                            .new(organization: @ticket.project.organization, project: @ticket.project).match(text:)
+                            .new(organization: @ticket.project.organization, project: @ticket.project)
+                            .match_listed(text:)
     end
 
     def bypass_matches = @bypass_matches ||= Agents::Supporters::BypassGuard.match(text)
@@ -75,9 +78,7 @@ module Ticketing
     def hold_reason
       return I18n.t("agents.supporter.held_for_person.bypass") if reserved_matches.empty?
 
-      topics = reserved_matches.map { |entry| I18n.t("agents.supporter.held_for_person.topics.#{entry.topic || "listed"}") }
-      I18n.t("agents.supporter.held_for_person.reserved", topics: topics.uniq.to_sentence,
-                                                          words: reserved_matches.map(&:value).uniq.first(3).join(", "))
+      I18n.t("agents.supporter.held_for_person.reserved", words: reserved_matches.map(&:value).first(3).join(", "))
     end
   end
 end

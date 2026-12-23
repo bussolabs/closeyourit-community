@@ -81,9 +81,7 @@ module Agents
       end
 
       def entries
-        @entries ||= (built_in +
-                      listed(setting&.supporter_reserved_topic_list, :organization, PERSON) +
-                      listed(project&.supporter_reserved_topic_list, :project, PERSON) +
+        @entries ||= (built_in + listed_for_person +
                       listed(setting&.supporter_guarded_topic_list, :organization, GUARDED) +
                       listed(project&.supporter_guarded_topic_list, :project, GUARDED)).uniq(&:value)
       end
@@ -92,6 +90,11 @@ module Agents
       # holds a ticket or a stop for a person: only #classify reads it.
       def match(text:, paths: [])
         (hits(text, clean(paths)).select(&:person?) + built_in_paths(clean(paths))).uniq(&:value)
+      end
+
+      # CYRA-1454 — only the first-list entries the organization or the project wrote, also when a built-in word is the same.
+      def match_listed(text:)
+        listed_for_person.uniq(&:value).select { |entry| !entry.path? && word?(text.to_s, entry.value) }
       end
 
       # CYRA-1221 — what a plan touches, by list: the listed words and paths, the access, CI and release files,
@@ -156,6 +159,11 @@ module Agents
 
       def built_in
         BUILT_IN.flat_map { |topic, words| words.map { |word| built(word, topic, PERSON) } }
+      end
+
+      def listed_for_person
+        listed(setting&.supporter_reserved_topic_list, :organization, PERSON) +
+          listed(project&.supporter_reserved_topic_list, :project, PERSON)
       end
 
       def listed(values, source, tier) = Array(values).map { |value| Entry.new(value:, source:, topic: nil, tier:) }

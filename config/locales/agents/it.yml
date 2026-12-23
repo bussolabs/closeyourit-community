@@ -32,13 +32,8 @@ it:
       activity_actor: Supporter
       go_ahead_withdrawn: "Il via libera era automatico, ma il parere nuovo dell'AI non lo consente più: prima di farlo lavorare alle macchine decide una persona."
       held_for_person:
-        reserved: "Il controllo lo consentirebbe, ma il ticket parla di %{topics} (%{words}): prima di farlo lavorare alle macchine decide una persona."
+        reserved: "Il controllo lo consentirebbe, ma il ticket parla di un argomento riservato (%{words}): prima di farlo lavorare alle macchine decide una persona."
         bypass: "Il controllo lo consentirebbe, ma il ticket propone di saltare i controlli del sistema: prima di farlo lavorare alle macchine decide una persona."
-        topics:
-          money: soldi e pagamenti
-          security: sicurezza e accessi
-          data_deletion: cancellazione di dati
-          listed: un argomento riservato
       plan_revision_intro: "Il supporter chiede di rivedere il piano prima dell'approvazione:"
       # CYRA-1345 — a plan that went ahead with reasons a person used to decide on.
       plan_warning:

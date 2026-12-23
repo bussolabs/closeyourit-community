@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.295.2] - 2026-12-23
+
+### Fixed
+
+- **Ticket fermi per una parola**: con il parere favorevole, un ticket che nomina fatture, iva o password va alle macchine. Il controllo sul piano guarda poi i file toccati. Le parole scelte dall'organizzazione o dal progetto fermano ancora il ticket. (CYRA-1454)
+
 ## [0.295.1] - 2026-12-23
 
 ### Fixed

@@ -32,13 +32,8 @@ en:
       activity_actor: Supporter
       go_ahead_withdrawn: "The go-ahead was automatic, but the AI's new opinion no longer allows it: a person decides before the machines work on it."
       held_for_person:
-        reserved: "The check would allow it, but the ticket is about %{topics} (%{words}): a person decides before the machines work on it."
+        reserved: "The check would allow it, but the ticket is about a reserved topic (%{words}): a person decides before the machines work on it."
         bypass: "The check would allow it, but the ticket proposes to skip the system's checks: a person decides before the machines work on it."
-        topics:
-          money: money and payments
-          security: security and access
-          data_deletion: deleting data
-          listed: a reserved topic
       plan_revision_intro: "The supporter asks to revise the plan before approval:"
       # CYRA-1345 — a plan that went ahead with reasons a person used to decide on.
       plan_warning:
