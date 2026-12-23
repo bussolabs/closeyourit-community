@@ -77,7 +77,8 @@ module Agents
         stop = stop_code(reading, late)
         return block!(stop) if stop
         return look_again if late
-        return held!(reading) if reading.start
+        start = reading.start || (reading.first_held_at if no_wait?)
+        return held!(reading, start) if start
         return replaced!(reading) if reading.interrupted?
 
         look_again(nil, checked: reading.complete)
@@ -92,15 +93,21 @@ module Agents
         MISSING_CODE if !reading.held? && overdue?
       end
 
+      # CYRA-1450 — with no wait to serve, staging has nothing left to prove once it held the work.
+      def no_wait?
+        hold = Workflows::ProductionHold
+        hold.run_window(@workflow, hold.window(@workflow.ticket.project)).zero?
+      end
+
       # Staging already held the work once: the 90-minute window was met, whatever came after.
       def held_before?
         @workflow.closer_staging_deployed_at? || @workflow.closer_staging_last_error_code == REPLACED_CODE
       end
 
-      def held!(reading)
+      def held!(reading, start)
         current! do
           first = @workflow.closer_staging_deployed_at.nil?
-          @workflow.update!(closer_staging_deployed_at: reading.start, closer_staging_last_error_code: nil,
+          @workflow.update!(closer_staging_deployed_at: start, closer_staging_last_error_code: nil,
                             closer_staging_next_check_at: @now + VerifyMerge::DEPLOY_RETRY_EVERY,
                             staging_history_checked_at: (@now if reading.complete))
           Workflows::RequestProductionApproval.call(workflow: @workflow) if first

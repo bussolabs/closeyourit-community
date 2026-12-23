@@ -525,6 +525,33 @@ RSpec.describe Agents::Staging::WatchDeploy do
       expect(reason(now: at("04:00"))).to eq(reason: "staging_soak", until: at("04:57"))
     end
 
+    # CYRA-1450 — with no wait there is no time on staging to prove: having held the work once is enough.
+    it "keeps production open with no wait when a later release replaces the work" do
+      project.update!(production_hold_hours: 0)
+      night!
+      contains["c" * 40] = false
+      delivered(1, declared, at("01:18"))
+      delivered(2, "c" * 40, at("01:20"))
+      check(now: at("01:22"))
+
+      expect(workflow.reload).to have_attributes(closer_staging_deployed_at: at("01:18"), blocked_at: nil,
+                                                 closer_staging_last_error_code: nil)
+      expect(reason(now: at("01:22"))).to be_nil
+    end
+
+    it "still starts the wait again for a run whose approval added hours, with no project wait" do
+      project.update!(production_hold_hours: 0)
+      night!
+      workflow.update!(guarded_hold_hours: 2)
+      contains["c" * 40] = false
+      delivered(1, declared, at("01:18"))
+      delivered(2, "c" * 40, at("01:20"))
+      check(now: at("01:22"))
+
+      expect(workflow.reload).to have_attributes(closer_staging_deployed_at: nil,
+                                                 closer_staging_last_error_code: "staging_deploy_replaced")
+    end
+
     # AC-4 — a first check already counted 01:18 and 02:57; the delivery of an old version finished at 01:47
     # arrives late. The next check rebuilds the history and starts the wait again from 02:57.
     it "takes into account at the next check an old delivery that arrived after a newer one" do

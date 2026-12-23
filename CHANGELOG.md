@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.294.1] - 2026-12-23
+
+### Fixed
+
+- **Rilasci fermi con l'attesa a zero**: un lavoro già arrivato in prova va in produzione anche se un altro rilascio ha sostituito la sua versione di prova. Con un'attesa maggiore di zero non cambia niente.
+
 ## [0.294.0] - 2026-12-23
 
 ### Added
