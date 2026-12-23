@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.295.1] - 2026-12-23
+
+### Fixed
+
+- **Lavori in prova che restavano fermi**: quando un rilascio più vecchio toglie da staging un lavoro in prova, il server ripubblica da solo la versione che lo contiene. L'attesa riparte da lì, come prima. (CYRA-1453)
+
 ## [0.295.0] - 2026-12-23
 
 ### Added

@@ -142,6 +142,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
         allow(client).to receive(:repository_workflow_runs) { { runs: listed, complete: } }
         allow(client).to receive(:workflow_run_jobs) { |_, _, id, **| listed_jobs.fetch(id, []) }
         allow(client).to receive(:commit_contained?) { |_, _, base, _| contains.fetch(base) }
+        allow(client).to receive(:tags).and_return([])
       end
     end
 
@@ -523,6 +524,74 @@ RSpec.describe Agents::Staging::WatchDeploy do
       expect(workflow.reload).to have_attributes(closer_staging_deployed_at: at("02:57"), blocked_at: nil,
                                                  closer_staging_last_error_code: nil)
       expect(reason(now: at("04:00"))).to eq(reason: "staging_soak", until: at("04:57"))
+    end
+
+    # CYRA-1453 — a stable release of older code goes through staging and takes the work away: nobody publishes the trial
+    # version again, so the wait would never start again by itself.
+    describe "when an older release takes the work off staging" do
+      let(:tags) { %w[v0.38.0 v0.39.0-beta.1 v0.40.0-beta.1 v0.40.0-beta.2] }
+      let(:tag_commits) { { "v0.39.0-beta.1" => declared, "v0.40.0-beta.2" => "e" * 40 } }
+      let(:client) do
+        github.tap do |double|
+          allow(double).to receive(:tags) { tags }
+          allow(double).to receive(:tag_commit) { |_, _, tag| tag_commits[tag] }
+          allow(double).to receive(:create_ref)
+        end
+      end
+
+      before do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+        night!
+        contains["c" * 40] = false
+        contains["e" * 40] = true
+        delivered(1, declared, at("01:18"))
+        delivered(2, "c" * 40, at("01:47"))
+      end
+
+      def look(now) = described_class.call(workflow: workflow.reload, client:, now:)
+
+      it "publishes the newest trial version that holds the work again, once" do
+        look(at("01:50"))
+        look(at("01:53"))
+
+        expect(client).to have_received(:create_ref)
+          .once.with(repository.github_installation_id, repository.full_name, "refs/tags/v0.40.0-beta.3", "e" * 40)
+        expect(workflow.reload).to have_attributes(closer_staging_deployed_at: nil, blocked_at: nil,
+                                                   closer_staging_last_error_code: "staging_deploy_replaced")
+      end
+
+      it "skips a newer trial version without the work" do
+        contains["e" * 40] = false
+        look(at("01:50"))
+
+        expect(client).to have_received(:create_ref).with(anything, anything, "refs/tags/v0.39.0-beta.2", declared)
+      end
+
+      it "publishes again after another replacement" do
+        look(at("01:50"))
+        delivered(3, "e" * 40, at("02:10"))
+        delivered(4, "c" * 40, at("02:40"))
+        look(at("02:43"))
+
+        expect(client).to have_received(:create_ref).twice
+      end
+
+      it "publishes nothing below the last stable version" do
+        tags << "v0.41.0"
+        look(at("01:50"))
+
+        expect(client).not_to have_received(:create_ref)
+      end
+
+      it "tries again at the next check when GitHub refuses, and never stops the work" do
+        calls = 0
+        allow(client).to receive(:create_ref) { (calls += 1) == 1 ? raise(Github::Client::Error.new("boom", code: "R502-GITHUB-001")) : {} }
+        look(at("01:50"))
+        look(at("01:53"))
+
+        expect(calls).to eq(2)
+        expect(workflow.reload.blocked_at).to be_nil
+      end
     end
 
     # CYRA-1450 — with no wait there is no time on staging to prove: having held the work once is enough.

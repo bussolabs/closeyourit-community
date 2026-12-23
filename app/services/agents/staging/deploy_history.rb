@@ -29,7 +29,8 @@ module Agents
       # `start`: the beginning of the latest stretch with the work, or nil. `first_held_at`: the first release
       # that ever held it (nil when none did). `failed`: a release of the declared commit went wrong.
       # `complete`: every run GitHub knows was read; only then the check counts as a full one.
-      Reading = Data.define(:start, :first_held_at, :failed, :complete) do
+      # `replaced_by`: the run that ended the latest stretch with the work, while none started after it (CYRA-1453).
+      Reading = Data.define(:start, :first_held_at, :failed, :complete, :replaced_by) do
         def held? = !first_held_at.nil?
 
         def interrupted? = held? && start.nil?
@@ -54,15 +55,18 @@ module Agents
         complete = recover
         start = nil
         first_held_at = nil
+        replaced_by = nil
         releases.each do |release|
           if contains_work?(release.commit)
             start ||= release.finished_at
             first_held_at ||= release.finished_at
           else
+            replaced_by = "#{release.run_id}-#{release.run_attempt}" if start
             start = nil
           end
         end
-        Reading.new(start:, first_held_at:, failed: failed? && first_held_at.nil?, complete:)
+        Reading.new(start:, first_held_at:, failed: failed? && first_held_at.nil?, complete:,
+                    replaced_by: (replaced_by if start.nil?))
       end
 
       # Every trial release finished since a little before the delivery (LOOKBACK: the release of the delivered
@@ -74,6 +78,21 @@ module Agents
 
           Release.new(run_id:, run_attempt:, commit: green.first.head_sha, finished_at: green.map(&:completed_at).max)
         end.sort_by { |release| [ release.finished_at, release.run_id, release.run_attempt ] }
+      end
+
+      # R-5 — GitHub that no longer knows one of the two commits counts as a release without the work.
+      def contains_work?(release_commit)
+        return true if release_commit == @commit
+
+        @contains.fetch(release_commit) do
+          @contains[release_commit] = Rails.cache.fetch(contains_key(release_commit), expires_in: CONTAINS_TTL) do
+            @client.commit_contained?(@repository.github_installation_id, @repository.full_name, release_commit, @commit)
+          end
+        rescue Github::Client::Error => e
+          raise if e.transient?
+
+          @contains[release_commit] = false
+        end
       end
 
       private
@@ -99,21 +118,6 @@ module Agents
       def failed?
         attempts.values.any? do |jobs|
           jobs.any? { |job| job.head_sha == @commit && FAILED_CONCLUSIONS.include?(job.conclusion) }
-        end
-      end
-
-      # R-5 — GitHub that no longer knows one of the two commits counts as a release without the work.
-      def contains_work?(release_commit)
-        return true if release_commit == @commit
-
-        @contains.fetch(release_commit) do
-          @contains[release_commit] = Rails.cache.fetch(contains_key(release_commit), expires_in: CONTAINS_TTL) do
-            @client.commit_contained?(@repository.github_installation_id, @repository.full_name, release_commit, @commit)
-          end
-        rescue Github::Client::Error => e
-          raise if e.transient?
-
-          @contains[release_commit] = false
         end
       end
 

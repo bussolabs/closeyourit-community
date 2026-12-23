@@ -72,14 +72,18 @@ module Agents
       # A check that could not read every run GitHub knows is not a full one: it never stops the work and it
       # leaves production waiting for the next one.
       def watch_history(repository)
-        reading = DeployHistory.read(client:, repository:, commit: @declared, since: @completed)
+        history = DeployHistory.new(client:, repository:, commit: @declared, since: @completed)
+        reading = history.read
         late = reading.held? && reading.first_held_at > @deadline && !held_before?
         stop = stop_code(reading, late)
         return block!(stop) if stop
         return look_again if late
         start = reading.start || (reading.first_held_at if no_wait?)
         return held!(reading, start) if start
-        return replaced!(reading) if reading.interrupted?
+        if reading.interrupted?
+          replaced!(reading)
+          return republish(repository, history, reading)
+        end
 
         look_again(nil, checked: reading.complete)
       end
@@ -120,6 +124,14 @@ module Agents
                             closer_staging_next_check_at: @now + VerifyMerge::DEPLOY_RETRY_EVERY,
                             staging_history_checked_at: (@now if reading.complete))
         end
+      end
+
+      # CYRA-1453 — a refusal of GitHub changes nothing here: the next check tries again.
+      def republish(repository, history, reading)
+        if reading.complete && @workflow.closer_staging_last_error_code == REPLACED_CODE
+          Republish.call(repository:, client:, replaced_by: reading.replaced_by, contains: history.method(:contains_work?))
+        end
+        Result.ok(@workflow)
       end
 
       def check_again
