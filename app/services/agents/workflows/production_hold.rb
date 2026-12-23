@@ -17,7 +17,8 @@ module Agents
     class ProductionHold
       DEFAULT_HOURS = 2
       HOURS_RANGE = 0..72
-      GUARDED_EXTRA_HOURS = 24
+      # CYRA-1448 — two hours, the wait of a release that cannot be rolled back by itself. It was 24.
+      GUARDED_EXTRA_HOURS = 2
       STAGING = "staging"
       PRODUCTION = "production"
       # CYRA-1424 — the reason while the trial release of a project with a staging channel is awaited.

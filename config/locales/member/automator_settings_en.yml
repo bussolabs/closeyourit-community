@@ -43,7 +43,7 @@ en:
       reserved_topics_hint: One per line. On these topics a person always decides, in every project. A line with a slash (/) is a code folder. They add to the built-in topics (money, personal data, access and secrets, deleting data).
       guarded_topics_label: Organization topics with extra proof
       guarded_topics_placeholder: "newsletter\napp/services/exports/"
-      guarded_topics_hint: One per line. The supporter may approve them alone, but the work must bring new tests and waits 24 more hours on staging. A topic also listed as reserved stays reserved.
+      guarded_topics_hint: One per line. The supporter may approve them alone, but the work must bring new tests and waits 2 more hours on staging. A topic also listed as reserved stays reserved.
       council_mode_label: Council
       council_mode_hint: Claude and Codex propose improvements on projects with the council on. In dry run they only write the report.
       council_modes:

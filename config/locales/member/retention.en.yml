@@ -84,7 +84,7 @@ en:
       supporter_reserved_topics_hint: One per line. On these topics a person always decides. They add to the organization's and the built-in topics, never remove them. A line with a slash (/) is a code folder.
       supporter_guarded_topics_label: Project topics with extra proof
       supporter_guarded_topics_placeholder: "newsletter\napp/services/exports/"
-      supporter_guarded_topics_hint: One per line. The supporter may approve them alone, but the work must bring new tests and waits 24 more hours on staging. A topic also listed as reserved, or built in, stays reserved.
+      supporter_guarded_topics_hint: One per line. The supporter may approve them alone, but the work must bring new tests and waits 2 more hours on staging. A topic also listed as reserved, or built in, stays reserved.
       council_section: Council
       council_hint: Every day Claude and Codex look at this project and propose improvements.
       council_enabled_label: Council on

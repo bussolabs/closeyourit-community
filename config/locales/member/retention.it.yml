@@ -86,7 +86,7 @@ it:
       supporter_reserved_topics_hint: Uno per riga. Su questi temi decide sempre una persona. Si sommano a quelli dell'organizzazione e ai temi fissi, senza toglierli. Una riga con la barra (/) indica una cartella del codice.
       supporter_guarded_topics_label: Temi con prove in più del progetto
       supporter_guarded_topics_placeholder: "newsletter\napp/services/exports/"
-      supporter_guarded_topics_hint: Uno per riga. Il supporter può approvarli da solo, ma il lavoro deve portare prove nuove e aspetta 24 ore in più in staging. Un tema scritto anche tra i riservati, o già fisso, resta riservato.
+      supporter_guarded_topics_hint: Uno per riga. Il supporter può approvarli da solo, ma il lavoro deve portare prove nuove e aspetta 2 ore in più in staging. Un tema scritto anche tra i riservati, o già fisso, resta riservato.
       council_section: Consiglio
       council_hint: Ogni giorno Claude e Codex guardano questo progetto e propongono miglioramenti.
       council_enabled_label: Consiglio attivo

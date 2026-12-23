@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.293.3] - 2026-12-23
+
+### Changed
+
+- **Attesa più corta per i lavori sorvegliati**: chi aggiunge qualcosa al database o tocca i file di rilascio aspetta 2 ore in più prima della produzione, non più 24.
+
 ## [0.293.2] - 2026-12-23
 
 ### Fixed

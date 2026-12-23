@@ -143,7 +143,7 @@ RSpec.describe Agents::Supporters::JudgePlan do
                    touched_paths: [ "db/migrate/20261104000000_add_rank.rb", "db/schema.rb" ])
 
     expect(result.value).to include(outcome: "approved", risk_score: 7, reasons: [ "guarded_topic" ])
-    expect(workflow.reload).to have_attributes(guarded_hold_hours: 24, frozen_plan_id: plan.id)
+    expect(workflow.reload).to have_attributes(guarded_hold_hours: 2, frozen_plan_id: plan.id)
     expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence)
       .to include("reserved_tier" => "guarded", "person_matches" => [])
     expect(Ticketing::Event.find_by!(ticket:, action: "plan_supporter_approved").data)
@@ -316,7 +316,7 @@ RSpec.describe Agents::Supporters::JudgePlan do
     ticket.update!(title: "Change the sorting of the list")
 
     expect(judge.value).to include(outcome: "approved", reasons: [ "guarded_topic" ])
-    expect(workflow.reload.guarded_hold_hours).to eq(24)
+    expect(workflow.reload.guarded_hold_hours).to eq(2)
   end
 
   # CYRA-1333 — a built-in word in the text is a mention whatever the confidence: it is no longer cleared.
