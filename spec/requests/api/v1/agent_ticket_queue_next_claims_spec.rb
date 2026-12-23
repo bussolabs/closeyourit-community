@@ -121,6 +121,22 @@ RSpec.describe "Api::V1::AgentTicketQueueNextClaims (automator)", type: :request
     expect(response.parsed_body.fetch("data")).to include("tester" => "dry_run")
   end
 
+  # CYRA-1449
+  it "tells the machine whether the project releases without an AI session" do
+    create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+
+    post path, params:, headers:, as: :json
+    expect(response.parsed_body.fetch("data")).to include("scripted_release" => false)
+  end
+
+  it "tells the machine to run the release script when the project switched it on" do
+    create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    project.update!(scripted_release: true)
+
+    post path, params:, headers:, as: :json
+    expect(response.parsed_body.fetch("data")).to include("scripted_release" => true)
+  end
+
   # CYRA-1133
   it "uses the engine and model the council chose for the ticket" do
     host.update!(runtimes: [ { "name" => "claude", "present" => true }, { "name" => "codex", "present" => true } ])

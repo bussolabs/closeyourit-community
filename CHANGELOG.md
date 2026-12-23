@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.294.0] - 2026-12-23
+
+### Added
+
+- **Rilascio in produzione senza AI**: nelle impostazioni del progetto puoi far pubblicare alla macchina con lo script di rilascio. Se lo script non riesce, parte la sessione di AI come sempre. Spento di serie. (CYRA-1449)
+
 ## [0.293.3] - 2026-12-23
 
 ### Changed

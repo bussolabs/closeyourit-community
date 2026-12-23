@@ -56,6 +56,8 @@ module Api
             "work_model" => outcome.attempt.work_model,
             # CYAU-329: this machine tries the plan's browser proofs on staging before the production tag.
             "browser_proof" => ::Agents::Workflows::BrowserProof.machine_runs?(outcome.attempt),
+            # The machine runs the release script itself; it falls back to a session when the script does not succeed.
+            "scripted_release" => outcome.attempt.workflow.ticket.project.scripted_release?,
             # CYAU-329: the project's choice for the Tester. Off: the machine skips it. Dry run: it runs and never sends work back.
             "tester" => outcome.attempt.workflow.ticket.project.tester_mode,
             "candidate" => AgentTicketCandidateSerializer.new(outcome.ticket).as_json

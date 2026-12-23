@@ -387,6 +387,16 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       expect(Projects::Project.browser_proof_go_ahead).not_to include(project)
     end
 
+    it "switches the production release without an AI session on and off" do
+      expect(project).not_to be_scripted_release
+
+      patch member_project_settings_path(project), params: { scripted_release: "1", section: "delivery" }
+      expect(project.reload).to be_scripted_release
+
+      patch member_project_settings_path(project), params: { scripted_release: "0", section: "delivery" }
+      expect(project.reload).not_to be_scripted_release
+    end
+
     # CYRA-1000 — the wait before production: 0..72 whole hours, blank inherits, 0 stays 0.
     it "saves the wait before production, including 0" do
       patch member_project_settings_path(project), params: { production_hold_hours: "0", section: "production" }

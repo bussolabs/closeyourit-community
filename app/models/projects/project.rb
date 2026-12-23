@@ -411,7 +411,7 @@ module Projects
     store_accessor :preferences, :artifacts_retention_days, :crashes_retention_days, :session_health_retention_days, :measurements_retention_days, :traces_retention_days, :logs_retention_days, :analytics_retention_days, :performance_alert_threshold, :replay_retention_days,
                    :errors_retention_days, :performance_retention_days, :uptime_retention_days,
                    :performance_fast_ms, :performance_slow_ms,
-                   :workspace_path, :vulnerability_auto_ticket, :production_hold_hours, :delivery_scope_check, :triage_risk_floor, :staging_deploy_proof, :production_watch, :strict_caps, :fast_lane, :light_phase_engine, :browser_proof_go_ahead,
+                   :workspace_path, :vulnerability_auto_ticket, :production_hold_hours, :delivery_scope_check, :triage_risk_floor, :staging_deploy_proof, :production_watch, :strict_caps, :fast_lane, :scripted_release, :light_phase_engine, :browser_proof_go_ahead,
                    :test_access_url, :test_access_username, :test_access_not_needed, :tester,
                    :daily_ingest_limit_mb
 
@@ -491,6 +491,13 @@ module Projects
     end
 
     def fast_lane_mode = fast_lane.presence || Agents::Plans::FastLane::MODE_OFF
+
+    # The machine cuts the production release with the release script, without an AI session. Off unless switched on.
+    def scripted_release=(value)
+      super(ActiveModel::Type::Boolean.new.cast(value.presence) || false)
+    end
+
+    def scripted_release? = ActiveModel::Type::Boolean.new.cast(scripted_release) || false
 
     # CYRA-1301 — the engine and model for triage and releases, as "engine:model": blank → nil → the machine's.
     def light_phase_engine=(value)

@@ -20,6 +20,15 @@
           hint: t("member.project_settings.fast_lane_hint"),
           test_id: "project-fast-lane-mode",
           error: @errors&.dig(:fast_lane)&.first) %>
+    <%# The production release run by the script, without an AI session. %>
+    <%= render Ui::SelectComponent.new(
+          name: "scripted_release",
+          label: t("member.project_settings.scripted_release_label"),
+          options: [ [ t("member.project_settings.staging_deploy_proof_off"), "0" ],
+                     [ t("member.project_settings.staging_deploy_proof_on"), "1" ] ],
+          selected: @project.scripted_release? ? "1" : "0",
+          hint: t("member.project_settings.scripted_release_hint"),
+          test_id: "project-scripted-release") %>
     <%# CYRA-1301 — the engine and model for triage and releases; blank keeps the machine's engine. %>
     <%= render Ui::SelectComponent.new(
           name: "light_phase_engine",
