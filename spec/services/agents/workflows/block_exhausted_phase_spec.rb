@@ -18,8 +18,17 @@ RSpec.describe Agents::Workflows::BlockExhaustedPhase do
     expect(workflow.reload).to have_attributes(blocked_at: be_present, blocked_phase: "closer_production", blocked_kind: "attempt_limit")
   end
 
+  # CYRA-1447 — each review of a delivery finds less than the one before: the second rejection is not the last.
+  it "gives a delivery rejected twice a third try, and stops at the third rejection" do
+    2.times { attempt_with(:review_failed) }
+    expect(described_class.call(attempt: workflow.attempts.last)).to be(false)
+
+    attempt_with(:review_failed)
+    expect(described_class.call(attempt: workflow.attempts.last)).to be(true)
+  end
+
   # CYRA-1384 — a failed or stale attempt is the machine failing (lost session, nothing delivered,
-  # quota), not the work being judged: it no longer spends the ticket's budget of two. It has a cap of
+  # quota), not the work being judged: it no longer spends the ticket's budget. It has a cap of
   # its own, higher, so a phase that never delivers still stops instead of being redone for ever (CYRA-504).
   describe "machine faults (CYRA-1384)" do
     let(:fault_limit) { Agents::Constants::PHASE_MACHINE_FAULT_LIMIT }
@@ -212,7 +221,7 @@ RSpec.describe Agents::Workflows::BlockExhaustedPhase do
 
     # AC-4 — the fault does not charge the phase's attempts: two in a row leave the work going.
     it "spends no attempt on a technical fault" do
-      limit.times { |n| fault_with("quota", at: (limit - n).minutes.ago) }
+      2.times { |n| fault_with("quota", at: (2 - n).minutes.ago) }
 
       expect(described_class.call(attempt: last_attempt)).to be(false)
       expect(workflow.reload.blocked_at).to be_nil
@@ -229,8 +238,10 @@ RSpec.describe Agents::Workflows::BlockExhaustedPhase do
 
     # AC-2 — real rejections keep their cap: a fault among them neither counts nor forgives.
     it "counts the rejections around a fault" do
-      create(:agent_attempt, workflow:, organization:, phase: "closer_production",
-                             status: :review_failed, created_at: 30.minutes.ago)
+      (limit - 1).times do |n|
+        create(:agent_attempt, workflow:, organization:, phase: "closer_production",
+                               status: :review_failed, created_at: (30 + n).minutes.ago)
+      end
       fault_with("quota", at: 20.minutes.ago)
       rejected = create(:agent_attempt, workflow:, organization:, phase: "closer_production",
                                         status: :review_failed, created_at: 10.minutes.ago)

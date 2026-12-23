@@ -140,7 +140,8 @@ module Agents
       # migration's name is the second; anything else is the first, because nothing said it only adds.
       def data_hits(text, paths)
         data = paths.select { |path| RiskScore.sensitive?(path, RiskScore::DATA_PATHS) }
-        return [] if data.empty?
+        # The schema file alone is read, not changed: only a migration changes it (CYRA-1446).
+        return [] if (data - [ "db/schema.rb" ]).empty?
 
         removing = data.select { |path| File.basename(path).match?(REMOVING_MIGRATION) }
         return removing.map { |path| built(path, "data_deletion", PERSON) } if removing.any?

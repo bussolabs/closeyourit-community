@@ -141,7 +141,7 @@ RSpec.describe "Le costanti stanno nel file del loro dominio", type: :model do
   # fra quelli che una modifica distratta romperebbe in produzione senza far fallire nient'altro.
   it "i valori spostati restano quelli di prima" do
     expect(Accounts::Constants::OTP_MAX_ATTEMPTS).to eq(5)
-    expect(Agents::Constants::PHASE_REVIEW_LIMIT).to eq(2)
+    expect(Agents::Constants::PHASE_REVIEW_LIMIT).to eq(3)
     expect(Analytics::Constants::RETENTION_DEFAULT_DAYS).to eq(365)
     expect(Errors::Constants::RETENTION_DEFAULT_DAYS).to eq(30)
     expect(Logs::Constants::RETENTION_DEFAULT_DAYS).to eq(14)

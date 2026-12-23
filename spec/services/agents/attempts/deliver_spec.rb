@@ -282,41 +282,41 @@ RSpec.describe Agents::Attempts::Deliver do
       expect(workflow.ready_execution_phase).to eq("triage")
     end
 
-    # Il secondo tentativo è un attempt DIVERSO sulla stessa fase (quello bocciato è terminale e
-    # immutabile): è la storia della fase a contare, non il singolo record.
-    it "alla seconda bocciatura sulla stessa fase ferma la lavorazione e ne scrive il motivo" do
+    # Every try is a DIFFERENT attempt on the same phase (a rejected one is terminal and immutable): the
+    # history of the phase counts, not the single record.
+    def reject_up_to_the_cap!
       described_class.call(organization:, host:, attempt:, payload: rejected)
-      second = build_delivery_scope(phase: "triage", organization:, project:, ticket:, workflow:)
+      (Agents::Constants::PHASE_REVIEW_LIMIT - 1).times { reject_again! }
+    end
 
-      described_class.call(organization:, host: second[:host], attempt: second[:attempt], payload: rejected)
+    def reject_again!
+      scope = build_delivery_scope(phase: "triage", organization:, project:, ticket:, workflow:)
+      described_class.call(organization:, host: scope[:host], attempt: scope[:attempt], payload: rejected)
+    end
+
+    it "stops the work at the last allowed rejection of the same phase and writes why" do
+      reject_up_to_the_cap!
 
       expect(workflow.reload).to have_attributes(blocked_phase: "triage")
       expect(workflow.blocked_at).to be_present
       expect(workflow.blocked_reason).to be_present
     end
 
-    it "la lavorazione bloccata esce dalla coda: nessuna fase resta reclamabile" do
-      described_class.call(organization:, host:, attempt:, payload: rejected)
-      second = build_delivery_scope(phase: "triage", organization:, project:, ticket:, workflow:)
-      described_class.call(organization:, host: second[:host], attempt: second[:attempt], payload: rejected)
+    it "takes the stopped work out of the queue: no phase can be claimed" do
+      reject_up_to_the_cap!
 
       expect(workflow.reload.ready_execution_phase).to be_nil
     end
 
-    # Il budget riparte quando una persona decide di riprovare. Contando tutta la storia della fase, il
-    # tentativo concesso dallo sblocco sarebbe l'unico: bocciato quello, il conteggio storico è già oltre
-    # il tetto e il blocco tornerebbe subito — "Riprova" darebbe un solo colpo invece dei due dichiarati.
-    it "dopo uno sblocco il budget riparte da capo" do
-      described_class.call(organization:, host:, attempt:, payload: rejected)
-      second = build_delivery_scope(phase: "triage", organization:, project:, ticket:, workflow:)
-      described_class.call(organization:, host: second[:host], attempt: second[:attempt], payload: rejected)
+    # The budget starts over when a person decides to retry: counting the whole history, the next
+    # rejection would already be past the cap and the stop would come straight back.
+    it "starts the budget over after an unblock" do
+      reject_up_to_the_cap!
       expect(workflow.reload.blocked_at).to be_present
 
       workflow.update!(blocked_at: nil, blocked_phase: nil, blocked_reason: nil,
                        review_budget_from: Time.current)
-      third = build_delivery_scope(phase: "triage", organization:, project:, ticket:, workflow:)
-
-      described_class.call(organization:, host: third[:host], attempt: third[:attempt], payload: rejected)
+      reject_again!
 
       expect(workflow.reload.blocked_at).to be_nil
     end

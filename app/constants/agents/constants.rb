@@ -19,12 +19,10 @@ module Agents
     # orfano per un tentativo già in corso, bloccando i claim successivi sullo stesso ticket.
     ATTEMPT_STALE_GRACE = 5.minutes
 
-    # Quante volte la revisione incrociata può bocciare la STESSA fase prima che la lavorazione si fermi
-    # e chiami una persona (CYRA-218). Senza tetto il ciclo è infinito per costruzione: la prontezza di una
-    # fase è un predicato sui timestamp (`triaged_at? && planned_at.nil?` per il planner), che una bocciatura
-    # non muove — quindi la fase resta reclamabile e si riprova, uguale, per sempre. Due tentativi sono lo
-    # stesso budget dei chiarimenti: se due giri di revisione non convergono, il terzo non converge da solo.
-    PHASE_REVIEW_LIMIT = 2
+    # How many times the cross review may reject the SAME phase before the work stops (CYRA-218). A rejection moves
+    # no timestamp, so without a cap the phase would be claimed again for ever. Three since CYRA-1447: at two, a
+    # delivery with one fix left was set aside.
+    PHASE_REVIEW_LIMIT = 3
     # CYRA-598 — quante volte di fila una consegna puo' dire «non sono riuscito a guardare» prima che
     # la lavorazione chiami una persona. E' un tetto SUO, separato da quello dei tentativi bocciati:
     # quella consegna e' un tentativo APPROVATO — il formato e' valido, il contenuto e' onesto — e il
@@ -33,12 +31,11 @@ module Agents
     PHASE_UNREACHABLE_LIMIT = 3
     # CYRA-1330 — how many technical faults of the review IN A ROW a phase may take before it stops.
     # A fault spends no attempt (the work was never judged), so without a cap of its own the phase
-    # would wait and retry for ever. Higher than PHASE_REVIEW_LIMIT on purpose: equal or lower, and
-    # leaving the faults out of the attempts count would buy nothing.
+    # would wait and retry for ever.
     PHASE_REVIEW_FAULT_LIMIT = 3
     # CYRA-1384 — how many attempts of a phase the MACHINE may lose (stale, or failed with no verdict) before
-    # the phase stops. Its own cap, twice the review budget: a machine fault spends nothing of the ticket's.
-    PHASE_MACHINE_FAULT_LIMIT = PHASE_REVIEW_LIMIT * 2
+    # the phase stops. Its own cap, above the review budget: a machine fault spends nothing of the ticket's.
+    PHASE_MACHINE_FAULT_LIMIT = 4
 
     # Finestra di osservazione dell'allarme "lavorazioni bloccate" (CYRA-212, Scenario 2): con host attivi,
     # se per questo intervallo il sistema chiude tentativi senza mai concluderne uno con successo, gira a

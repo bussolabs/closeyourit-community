@@ -164,6 +164,14 @@ RSpec.describe Agents::Supporters::ReservedTopics do
       expect(tiers.person.map(&:topic)).to eq([ "data_unclear" ])
     end
 
+    # The schema file changes only through a migration: a plan that cites it alone is reading it.
+    it "does not reserve a plan that only cites the schema file" do
+      expect(topics.classify(text: "Sum the hours of each phase by year.", paths: %w[db/schema.rb]).tier).to be_nil
+      expect(topics.classify(text: "Drop the old table of sessions.", paths: %w[db/schema.rb]).tier).to eq(described_class::PERSON)
+      expect(topics.classify(text: "Rework the orders.", paths: %w[db/migrate/20261104000000_orders.rb db/schema.rb]).tier)
+        .to eq(described_class::PERSON)
+    end
+
     it "keeps the first list when a plan adds a column and drops another" do
       tiers = topics.classify(text: "Add a column rank and remove the column position.",
                               paths: %w[db/migrate/20261104000000_add_rank.rb])

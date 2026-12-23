@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.293.2] - 2026-12-23
+
+### Fixed
+
+- **Un giro di correzione in più**: un lavoro bocciato due volte dalla revisione ha ancora un tentativo prima di fermarsi.
+- **Piani fermi per un file solo letto**: un piano che cita la struttura del database senza cambiarla non aspetta più una persona.
+
 ## [0.293.1] - 2026-12-22
 
 ### Changed
