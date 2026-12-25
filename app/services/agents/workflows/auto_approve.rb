@@ -48,7 +48,8 @@ module Agents
       # its own record.
       DELIVERY_GATES = [ Agents::Candidates::ScopeGate, Agents::Candidates::EvidenceGate,
                          Agents::Candidates::RequiredChecksGate, Agents::Candidates::ReviewerGate,
-                         Agents::Candidates::FastLaneGate, Agents::Candidates::TesterGate ].freeze
+                         Agents::Candidates::FastLaneGate, Agents::Candidates::TesterGate,
+                         Agents::Candidates::SensitiveChangesGate ].freeze
 
       def delivery_gates_stop?
         DELIVERY_GATES.map { |gate| gate.stops?(workflow: @workflow, candidate: @candidate, client: @client) }.any?

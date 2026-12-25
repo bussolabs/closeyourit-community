@@ -29,7 +29,9 @@ module Agents
           when "workable"
             workflow.update!(triaged_at: Time.current)
             # CYRA-1452 — a small ticket may come with its plan: when the fast lane takes it, the planner is skipped.
-            Agents::Plans::Direct.call(workflow:, attempt:, triage: payload.fetch("result"))
+            # CYRA-1457 — on the short route every ready ticket skips it.
+            Agents::Plans::CodeFirst.call(workflow:, attempt:) ||
+              Agents::Plans::Direct.call(workflow:, attempt:, triage: payload.fetch("result"))
           when "needs-clarification"
             @clarification = Agents::Clarifications::Ask.call(
               workflow: workflow, attempt: attempt,

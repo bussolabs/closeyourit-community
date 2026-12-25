@@ -227,6 +227,9 @@ RSpec.describe "Member::ProjectSettings", type: :request do
 
       patch member_project_settings_path(project), params: { fast_lane: "sometimes", section: "delivery" }
       expect(project.reload.fast_lane_mode).to eq("dry_run")
+
+      patch member_project_settings_path(project), params: { fast_lane: "code_first", section: "delivery" }
+      expect(project.reload.fast_lane_mode).to eq("code_first")
     end
 
     # CYRA-1301 — the engine for triage and releases.

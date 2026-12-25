@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.296.0] - 2026-12-25
+
+### Added
+
+- **Dal ticket subito al codice**: un progetto può saltare piano e giudizio. Una persona viene chiamata solo se il codice finito cambia soldi, accessi o segreti, o cancella dati. (CYRA-1457)
+
 ## [0.295.5] - 2026-12-25
 
 ### Fixed

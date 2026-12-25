@@ -113,6 +113,8 @@ module Ticketing
       "plan_fast_lane_approved" => "zap",
       "plan_fast_lane_would_approve" => "flask-conical",
       "delivery_fast_lane_stopped" => "zap-off",
+      "plan_skipped" => "zap",
+      "delivery_sensitive_stopped" => "shield-alert",
       # A person sent a release cancelled after staging back to its closers (CYRA-1285).
       "release_resumed" => "play",
       # A new production error in the 30 minutes after the release (CYRA-1196).
@@ -168,7 +170,7 @@ module Ticketing
       return work_steering_sentence if @event.action.start_with?("agent_work_")
       return github_sentence if @event.action.start_with?("github_")
       return delivery_gate_sentence if @event.action.start_with?("delivery_scope_", "delivery_evidence_", "delivery_checks_", "delivery_review_", "delivery_tester_",
-                                                             "delivery_fast_lane_", "plan_fast_lane_")
+                                                             "delivery_fast_lane_", "plan_fast_lane_", "delivery_sensitive_")
 
       I18n.t("member.tickets.activity.#{@event.action}", **interpolations)
     end
@@ -383,6 +385,7 @@ module Ticketing
       when "delivery_tester_release_passed", "delivery_tester_release_missing" then { criteria: Array(@event.data["criteria"]).join(" · ") }
       when "plan_fast_lane_approved", "plan_fast_lane_would_approve" then { count: @event.data["files"].to_i }
       when "delivery_fast_lane_stopped" then { count: @event.data["files"].to_i, lines: @event.data["lines"].to_i }
+      when "delivery_sensitive_stopped" then { files: activity_file_list(Array(@event.data["files"])) }
       else { files: scope_flagged_files }
       end
     end

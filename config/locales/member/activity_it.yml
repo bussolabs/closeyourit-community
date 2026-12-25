@@ -94,6 +94,8 @@ it:
           plan_fast_lane_approved: Piano passato dalla corsia veloce
           plan_fast_lane_would_approve: Corsia veloce in prova
           delivery_fast_lane_stopped: Corsia veloce tolta alla consegna
+          plan_skipped: "Piano saltato: subito al codice"
+          delivery_sensitive_stopped: "Modifiche delicate: decide una persona"
           release_resumed: Rilascio ripreso
           release_watch_error_found: Errore nuovo dopo il rilascio
           linked: Collegato

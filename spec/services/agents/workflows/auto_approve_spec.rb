@@ -582,6 +582,75 @@ RSpec.describe Agents::Workflows::AutoApprove do
     end
   end
 
+  # CYRA-1457 — with no plan read by anyone, the finished code decides whether a person is needed.
+  describe "checking a delivery that skipped the plan" do
+    def sensitive_events = Ticketing::Event.where(ticket:, action: "delivery_sensitive_stopped")
+
+    def skip_plan
+      plan = Agents::Plan.create!(
+        workflow:, attempt:, contract_version: 3, technical_analysis: "x", scenarios: [], notes: [],
+        content: { "summary" => "x" }, definition_of_done: [], ticket_snapshot_digest: "snapshot"
+      )
+      workflow.update_columns(frozen_plan_id: plan.id)
+      Ticketing::RecordActivity.call(ticket:, action: "plan_skipped", actor_name: "System", data: { plan_id: plan.id })
+    end
+
+    def client_with_code(files, truncated: false)
+      client_su(candidate.head_sha).tap do |fake|
+        rows = files.map { |path, patch| { "filename" => path, "status" => "modified", "patch" => patch } }
+        allow(fake).to receive(:pull_request_files).and_return({ files: rows, truncated: })
+      end
+    end
+
+    before { skip_plan }
+
+    {
+      "ordinary code of any size" => { "app/models/a.rb" => "+x\n" * 400, "app/b.rb" => "+x", "app/c.rb" => "+x", "app/d.rb" => "+x" },
+      "code that only names a delicate word" => { "app/models/report.rb" => "+# invoices, password and secrets" },
+      "a page that shows invoices" => { "app/views/invoices/index.html.erb" => "+<td>" },
+      "tests about payments" => { "spec/models/payment_spec.rb" => "+x" }
+    }.each do |title, files|
+      it "moves on with #{title}" do
+        auto_approve(client: client_with_code(files))
+
+        expect(workflow.reload.autopilot_approved_at).to be_present
+        expect(workflow.guarded_hold_hours).to be_nil
+        expect(sensitive_events).to be_empty
+      end
+    end
+
+    {
+      "money" => { "app/models/invoice.rb" => "+x" },
+      "access" => { "app/controllers/auth/sessions_controller.rb" => "+x" },
+      "secrets" => { "config/credentials/production.yml.enc" => "+x" },
+      "a removed column" => { "db/migrate/20260101000000_add_rank.rb" => "+    remove_column :a, :b" },
+      "a removed column in a table block" => { "db/migrate/20260101000000_add_rank.rb" => "+      t.remove :b" },
+      "rows deleted in SQL" => { "db/migrate/20260101000000_add_rank.rb" => "+    execute 'DELETE FROM a'" },
+      "a migration with no readable content" => { "db/migrate/20260101000000_add_rank.rb" => nil }
+    }.each do |title, files|
+      it "leaves to a person #{title}" do
+        auto_approve(client: client_with_code(files))
+
+        expect(workflow.reload.autopilot_approved_at).to be_nil
+        expect(sensitive_events.sole.data["files"]).to eq(files.keys)
+      end
+    end
+
+    it "lets a column that is only added through, with the longer wait on staging" do
+      patch = "+  def up\n+    add_column :a, :b, :string\n+  end\n+  def down\n+    remove_column :a, :b\n+  end"
+      auto_approve(client: client_with_code({ "db/migrate/20260101000000_add_rank.rb" => patch, "db/schema.rb" => "+x" }))
+
+      expect(workflow.reload.autopilot_approved_at).to be_present
+      expect(workflow.guarded_hold_hours).to eq(Agents::Workflows::ProductionHold::GUARDED_EXTRA_HOURS)
+    end
+
+    it "leaves the delivery to a person when the list of files is cut" do
+      auto_approve(client: client_with_code({ "app/a.rb" => "+x" }, truncated: true))
+
+      expect(workflow.reload.autopilot_approved_at).to be_nil
+    end
+  end
+
   # CYRA-1297 — a delivery re-read by the engine that wrote it had no second pair of eyes.
   describe "checking who re-read the delivery" do
     def review_events = Ticketing::Event.where(ticket:).where("action LIKE 'delivery_review_%'")

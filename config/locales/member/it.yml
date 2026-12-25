@@ -2859,6 +2859,8 @@ it:
         evidence_tests_not_run: "test non eseguiti"
         delivery_checks_stopped: "Il lavoro consegnato aspetta una persona: %{details}"
         delivery_checks_would_stop: "Controllo in prova: questa consegna si sarebbe fermata. %{details}"
+        plan_skipped: "Il ticket è passato subito al codice, senza piano"
+        delivery_sensitive_stopped: "Il codice finito aspetta una persona: cambia soldi, accessi o segreti, cancella dati, oppure non si è potuto leggere. %{files}"
         plan_fast_lane_approved:
           one: "Corsia veloce: piano approvato subito, tocca %{count} file e il triage lo segna a basso rischio"
           other: "Corsia veloce: piano approvato subito, tocca %{count} file e il triage lo segna a basso rischio"

@@ -2778,6 +2778,8 @@ en:
         evidence_tests_not_run: "tests not run"
         delivery_checks_stopped: "The delivered work waits for a person: %{details}"
         delivery_checks_would_stop: "Check in dry run: this delivery would have stopped. %{details}"
+        plan_skipped: "The ticket went straight to the code, without a plan"
+        delivery_sensitive_stopped: "The finished code waits for a person: it changes money, access or secrets, deletes data, or could not be read. %{files}"
         plan_fast_lane_approved:
           one: "Fast lane: plan approved at once, it touches %{count} file and the triage rates it low risk"
           other: "Fast lane: plan approved at once, it touches %{count} files and the triage rates it low risk"

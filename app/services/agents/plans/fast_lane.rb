@@ -7,8 +7,9 @@ module Agents
     # run records the plans that would have passed, on approves them. Review, CI and staging still stand, and
     # the delivery loses the lane when its real changes are larger than promised (Candidates::FastLaneGate).
     class FastLane
-      MODES = Agents::Candidates::ScopeCheck::MODES
-      MODE_OFF, MODE_DRY_RUN, MODE_ON = MODES
+      MODE_OFF, MODE_DRY_RUN, MODE_ON = Agents::Candidates::ScopeCheck::MODES
+      # The short route skips the plan (CodeFirst); a ticket that still gets one keeps the lane on.
+      MODES = [ MODE_OFF, MODE_DRY_RUN, MODE_ON, CodeFirst::MODE ].freeze
       # Counted on the files that are not tests: a test more is never a reason to slow down.
       MAX_FILES = 3
       ACTION_APPROVED = "plan_fast_lane_approved"
@@ -38,7 +39,7 @@ module Agents
       # True when the plan was approved here.
       def call
         return false if mode == MODE_OFF || reasons.any?
-        return approve! if mode == MODE_ON
+        return approve! unless mode == MODE_DRY_RUN
 
         record!(ACTION_WOULD_APPROVE)
         false
