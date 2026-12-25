@@ -19,8 +19,12 @@ module Agents
       end
 
       def offered!(host, digest)
-        Rails.cache.increment(key(host, digest), 1, expires_in: WINDOW)
-        Rails.cache.write(reservation_key(digest), host.id, expires_in: RESERVATION)
+        # CYRA-1456 — a machine that asks again posted no verdict: its session failed, so the item goes back to all.
+        if Rails.cache.increment(key(host, digest), 1, expires_in: WINDOW).to_i > 1
+          Rails.cache.delete(reservation_key(digest))
+        else
+          Rails.cache.write(reservation_key(digest), host.id, expires_in: RESERVATION)
+        end
       end
 
       def reserved_by_another?(host, digest)

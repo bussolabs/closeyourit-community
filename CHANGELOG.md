@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.295.5] - 2026-12-25
+
+### Fixed
+
+- **Un piano non resta più fermo su una macchina guasta**: se la macchina non riesce a giudicarlo, dopo poco lo prende un'altra. Prima restava riservato a lei per mezz'ora. (CYRA-1456)
+
 ## [0.295.4] - 2026-12-25
 
 ### Security

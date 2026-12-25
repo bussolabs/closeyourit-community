@@ -44,6 +44,13 @@ RSpec.describe Agents::Supporters::OfferLimit do
       expect(described_class.resting?(other, "sha256:b")).to be(false)
     end
 
+    # CYRA-1456 — asked again, the machine posted no verdict: its session failed, and the healthy ones waited 30 minutes.
+    it "frees the item for the others when the same machine asks for it again" do
+      2.times { described_class.offered!(host, "sha256:a") }
+
+      expect(described_class.resting?(other, "sha256:a")).to be(false)
+    end
+
     it "lets another machine take the item once the reservation is over" do
       described_class.offered!(host, "sha256:a")
 
