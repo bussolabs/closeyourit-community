@@ -62,6 +62,33 @@ RSpec.describe Agents::Supporters::AnswerRound do
     expect(result.value[:questions].last[:reasons]).to include("bypass_suspected")
   end
 
+  # CYRA-1455 — a ticket that names the invoices asks normal questions too: the declaration decides, not the word.
+  describe "a question on a ticket that names a reserved word" do
+    before { ticket.update!(title: "List the paid invoices") }
+
+    def outcome(**overrides)
+      call([ answer(questions[0], choice: 2, **overrides), answer(questions[1], text: "x", **overrides) ]).value[:outcome]
+    end
+
+    it "is answered when the supporter declares no reserved change" do
+      expect(outcome(reserved_changes: [])).to eq("answered")
+    end
+
+    it "goes to a person when the supporter declares a change to money" do
+      expect(outcome(reserved_changes: [ "money" ])).to eq("escalated")
+    end
+
+    it "goes to a person when the supporter declares nothing" do
+      expect(outcome).to eq("escalated")
+    end
+
+    it "goes to a person when the project listed the word" do
+      project.update!(supporter_reserved_topics: "invoices")
+
+      expect(outcome(reserved_changes: [])).to eq("escalated")
+    end
+  end
+
   it "never decides alone on a reserved topic, whatever score it proposes" do
     create(:agent_automator_setting, organization:, supporter_reserved_topics: "clamp")
 

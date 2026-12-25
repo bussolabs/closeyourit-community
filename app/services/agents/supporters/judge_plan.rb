@@ -89,12 +89,9 @@ module Agents
         { score:, reserved: tiers.values, tiers:, mentions:, bypass:, reasons: reasons(score, tiers, bypass) }
       end
 
-      # The reserved topics the supporter declares the plan really changes. Optional: a supporter that does not
-      # send them is read on the files and the deletions alone.
-      def declared_changes
-        (Array(verdict["reserved_changes"]).map(&:to_s) & ReservedTopics::BUILT_IN.keys)
-          .map { |topic| ReservedTopics::Entry.new(value: topic, source: :supporter, topic:, tier: ReservedTopics::PERSON) }
-      end
+      # The reserved topics the supporter declares the plan really changes. A supporter that does not send them is
+      # read on the words of the work items too (CYRA-1455).
+      def declared_changes = ReservedTopics.declared(verdict["reserved_changes"])
 
       # CYRA-1293 — what the triage said about the ticket: the floor under the supporter's own score.
       def triage = @triage ||= TriageRisk.for(workflow)

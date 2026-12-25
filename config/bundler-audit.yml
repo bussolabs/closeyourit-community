@@ -13,6 +13,9 @@
 # solleva, e il controllo morirebbe nella CI per un errore di forma invece che per una dipendenza
 # vulnerabile.
 #
-# Oggi non c'è nessuna vulnerabilità messa da parte: tutto quello che l'archivio segnala viene
-# risolto aggiornando la dipendenza.
-ignore: []
+# Tutto il resto di quello che l'archivio segnala viene risolto aggiornando la dipendenza.
+ignore:
+  # css_parser <= 3.6.0: a crafted stylesheet keeps the CPU busy. No fixed version exists yet (2026-12-25). Only
+  # Lookbook uses it, in the development group: the production image does not install it (BUNDLE_WITHOUT in the
+  # Dockerfile), and on a workstation it reads our own stylesheets only. Remove once a fixed version is out.
+  - CVE-2026-152881

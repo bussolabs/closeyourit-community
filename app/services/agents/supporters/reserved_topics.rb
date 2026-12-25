@@ -42,6 +42,9 @@ module Agents
       }.freeze
       # Words a plan often names without changing the topic: reported by #mentions, never a stop (CYRA-1445).
       AMBIGUOUS_WORDS = %w[token tokens permission permissions permessi authorization autorizzazione].freeze
+      # CYRA-1455 — the topics whose words stop nothing once the supporter declared what really changes. The words of
+      # a deletion are not here: they always count.
+      DECLARED_TOPICS = %w[money personal_data security].freeze
       # CYRA-1333 — the files of secrets and money: a plan that touches them is reserved, whatever words it uses.
       # Listed one by one in the shape of RiskScore::SENSITIVE_PATHS, whose credentials entry they reuse; a file
       # outside the list is not reserved by its name alone (a ticket subscription is not a paid one).
@@ -75,6 +78,17 @@ module Agents
       ADDING_MIGRATION = /\A\d+_(?:add|create)_/
       REMOVING_MIGRATION = /\A\d+_(?:remove|drop|delete|destroy|purge|truncate)_/
 
+      # CYRA-1455 — the reserved topics a supporter declares its work really changes, as entries. Nil when it declared
+      # nothing readable: the words decide then, as before.
+      def self.declared(value)
+        return unless value.is_a?(Array)
+
+        known = value & BUILT_IN.keys
+        return if known.empty? && value.any?
+
+        known.map { |topic| Entry.new(value: topic, source: :supporter, topic:, tier: PERSON) }
+      end
+
       def initialize(organization:, project: nil)
         @organization = organization
         @project = project
@@ -87,9 +101,10 @@ module Agents
       end
 
       # The first-list entries the text or the touched paths hit; empty when none. A second-list entry never
-      # holds a ticket or a stop for a person: only #classify reads it.
-      def match(text:, paths: [])
-        (hits(text, clean(paths)).select(&:person?) + built_in_paths(clean(paths))).uniq(&:value)
+      # holds a ticket or a stop for a person: only #classify reads it. `declared`: see .declared.
+      def match(text:, paths: [], declared: nil)
+        worded = without_declared_words(hits(text, clean(paths)), declared)
+        (worded.select(&:person?) + built_in_paths(clean(paths)) + Array(declared)).uniq(&:value)
       end
 
       # CYRA-1454 — only the first-list entries the organization or the project wrote, also when a built-in word is the same.
@@ -104,12 +119,12 @@ module Agents
           AMBIGUOUS_WORDS.select { |word| word?(text, word) }).uniq
       end
 
-      def classify(text:, paths: [], actions: text, declarations: [])
+      def classify(text:, paths: [], actions: text, declarations: nil)
         clean_paths = clean(paths)
         # A ticket can mention billing or deletion without changing it. Keep custom rules on the full text.
         listed = hits(text, clean_paths).reject { |entry| entry.source == :built_in }
-        found = listed + hits(actions, clean_paths) + built_in_paths(clean_paths) + path_hits(clean_paths) +
-                deletion_hits(actions) + data_hits(actions, clean_paths) + declarations
+        found = listed + without_declared_words(hits(actions, clean_paths), declarations) + built_in_paths(clean_paths) +
+                path_hits(clean_paths) + deletion_hits(actions) + data_hits(actions, clean_paths) + Array(declarations)
         person = found.select(&:person?).uniq(&:value)
         guarded = found.reject(&:person?).uniq(&:value).reject { |entry| person.any? { |hit| hit.value == entry.value } }
         Tiers.new(person:, guarded:)
@@ -122,6 +137,16 @@ module Agents
       def hits(text, paths)
         entries.select do |entry|
           entry.path? ? paths.any? { |path| path.downcase.start_with?(entry.value) } : word?(text.to_s, entry.value)
+        end
+      end
+
+      def without_declared_words(found, declared)
+        return found if declared.nil?
+
+        # A word the organization or the project listed still counts, also when a built-in word is the same.
+        kept = listed_for_person.map(&:value)
+        found.reject do |entry|
+          entry.source == :built_in && DECLARED_TOPICS.include?(entry.topic) && kept.exclude?(entry.value)
         end
       end
 

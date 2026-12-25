@@ -61,7 +61,7 @@ module Agents
         proposal = Array(@payload["answers"]).find { |a| a.is_a?(Hash) && a["question_id"].to_s == question.id.to_s } || {}
         body, choice = chosen(question, proposal)
         text = [ ticket.title, ticket.description, question.body, body ].join("\n")
-        reserved = topics.match(text: text)
+        reserved = topics.match(text: text, declared: ReservedTopics.declared(proposal["reserved_changes"]))
         score = RiskScore.resolve(previous: triage.applied, proposed: proposal["risk_score"], reserved: reserved.any?)
         { question:, proposal:, body:, choice:, score:, reserved: reserved.map(&:value),
           reasons: reasons(question, proposal, body, choice, score, reserved) }

@@ -30,7 +30,8 @@ RSpec.describe Alerting::ErrorEmailSummary do
   end
 
   it "counts only projects still visible at delivery" do
-    other = create(:project, organization: organization)
+    # Fixed: a random name such as "It" is also part of the text around it.
+    other = create(:project, organization: organization, name: "Checkout service")
     other_access = create(:project_membership, account: account, project: other)
     window.entries.create!(group: create(:error_group, project: other), immediate: false)
     notification = prepare

@@ -255,6 +255,55 @@ RSpec.describe Agents::Supporters::JudgePlan do
       expect(judge(reserved_changes: [ "layout" ]).value).to include(risk_score: 3, reasons: [])
     end
 
+    # CYRA-1455 — the declaration decides, not a word: a plan that names the secrets without changing them goes on.
+    context "when a work item names a reserved word" do
+      before do
+        work_items({ "id" => "WI-1", "title" => "Send the confirmation", "description" => "Upload secrets with --yes." })
+      end
+
+      it "is only a mention when the supporter declares no reserved change" do
+        result = judge(reserved_changes: [])
+
+        expect(result.value).to include(outcome: "approved", risk_score: 3, reasons: [])
+        expect(Agents::SupporterDecision.find_by!(target_id: plan.id).evidence)
+          .to include("reserved_matches" => [], "reserved_mentions" => include("secrets"))
+      end
+
+      it "is reserved when the supporter declares the change" do
+        expect(judge(reserved_changes: [ "security" ]).value).to include(outcome: "escalated", risk_score: 10)
+      end
+
+      it "is reserved when the supporter declares nothing readable" do
+        expect(judge.value).to include(outcome: "escalated", risk_score: 10)
+      end
+
+      it "keeps a declared topic when another one is unknown" do
+        expect(judge(reserved_changes: [ "layout", "money" ]).value).to include(outcome: "escalated", risk_score: 10)
+      end
+
+      it "is reserved when the declaration names an unknown topic" do
+        expect(judge(reserved_changes: [ "layout" ]).value).to include(outcome: "escalated", risk_score: 10)
+      end
+
+      it "is reserved when the project listed the word" do
+        project.update!(supporter_reserved_topics: "secrets")
+
+        expect(judge(reserved_changes: []).value).to include(outcome: "escalated", risk_score: 10)
+      end
+    end
+
+    it "is reserved by a file or a deletion even when the supporter declares no reserved change" do
+      work_items({ "id" => "WI-1", "title" => "Clean up", "description" => "Purge the archived tickets." })
+
+      expect(judge(reserved_changes: []).value).to include(outcome: "escalated", risk_score: 10)
+    end
+
+    it "is reserved by a file of prices even when the supporter declares no reserved change" do
+      result = judge(touched_paths: [ "app/services/pricing/quote.rb" ], reserved_changes: [])
+
+      expect(result.value).to include(outcome: "escalated", risk_score: 10)
+    end
+
     it "waits for a person on a project with strict caps when the plan touches the secrets" do
       project.update!(strict_caps: "1")
 

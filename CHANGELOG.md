@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.295.4] - 2026-12-25
+
+### Security
+
+- **Librerie con falle note aggiornate**: aggiornate le librerie segnalate dal controllo di sicurezza, compreso lo strumento che pubblica il sito. Un difetto permetteva di bloccare il sito dall'esterno con connessioni lente. (CINF-92)
+
+## [0.295.3] - 2026-12-25
+
+### Fixed
+
+- **Piani e domande fermi per una parola**: chi controlla dichiara se il lavoro cambia davvero soldi, dati personali o accessi. Una parola da sola non chiama più una persona. File delicati, cancellazioni e parole scelte da te fermano ancora. (CYRA-1455)
+
 ## [0.295.2] - 2026-12-23
 
 ### Fixed
