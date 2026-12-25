@@ -31,6 +31,7 @@ it:
         consult_stale: La lavorazione si è mossa o è già stata decisa. Riprendi quella aggiornata.
       activity_actor: Supporter
       go_ahead_withdrawn: "Il via libera era automatico, ma il parere nuovo dell'AI non lo consente più: prima di farlo lavorare alle macchine decide una persona."
+      short_route_go_ahead: "Questo progetto passa subito al codice: il controllo si fa sul codice finito, e se manca qualcosa la domanda arriva sul ticket."
       held_for_person:
         reserved: "Il controllo lo consentirebbe, ma il ticket parla di un argomento riservato (%{words}): prima di farlo lavorare alle macchine decide una persona."
         bypass: "Il controllo lo consentirebbe, ma il ticket propone di saltare i controlli del sistema: prima di farlo lavorare alle macchine decide una persona."

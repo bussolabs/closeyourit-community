@@ -217,6 +217,84 @@ RSpec.describe Ticketing::AutoDecideAgentEligibility do
     end
   end
 
+  # CYRA-1458 — on the short route the finished code is judged and the triage asks the reporter what is missing:
+  # an advice that only fears money or a vague text does not keep the ticket at the door.
+  describe "a blocked advice on the short route" do
+    before { project.update!(fast_lane: "code_first") }
+
+    def block_for(record, *risks)
+      Ticketing::SetAgentEligibility.call(ticket: record, source: :automatic, eligibility: :blocked, risks:,
+                                          reason: "A person should look at it.",
+                                          checksum: Ticketing::AgentEligibilityText.checksum(ticket: record))
+    end
+
+    [ %w[payments_billing], %w[underspecified], %w[payments_billing underspecified] ].each do |risks|
+      it "lets the ticket in when the advice only names #{risks.join(' and ')}" do
+        block_for(ticket, *risks)
+
+        described_class.call(ticket:)
+
+        expect(ticket.reload).to have_attributes(agent_eligibility: "allowed", agent_eligibility_source: "automatic",
+                                                 agent_eligibility_reason: I18n.t("agents.supporter.short_route_go_ahead"))
+      end
+    end
+
+    it "keeps the go-ahead when it decides again" do
+      block_for(ticket, "payments_billing")
+      described_class.call(ticket:)
+
+      expect { described_class.call(ticket:) }.not_to change(Ticketing::Event, :count)
+      expect(ticket.reload.agent_eligibility).to eq("allowed")
+    end
+
+    %w[destructive_production secrets_credentials deploy_infrastructure irreversible_data_migration
+       security_auth_change mass_external_communication].each do |risk|
+      it "leaves the ticket to a person when the advice also names #{risk}" do
+        block_for(ticket, "payments_billing", risk)
+
+        described_class.call(ticket:)
+
+        expect(ticket.reload.agent_eligibility).to eq("pending")
+      end
+    end
+
+    it "leaves the ticket to a person when the advice names no risk" do
+      block_for(ticket)
+
+      described_class.call(ticket:)
+
+      expect(ticket.reload.agent_eligibility).to eq("pending")
+    end
+
+    it "reads the risks of the latest advice" do
+      block_for(ticket, "payments_billing")
+      ticket.update!(description: "Rotate the production key.")
+      block_for(ticket, "secrets_credentials")
+
+      described_class.call(ticket:)
+
+      expect(ticket.reload.agent_eligibility).to eq("pending")
+    end
+
+    it "leaves an epic to a person: it still gets a plan" do
+      ticket.update!(kind: :epic)
+      block_for(ticket, "underspecified")
+
+      described_class.call(ticket:)
+
+      expect(ticket.reload.agent_eligibility).to eq("pending")
+    end
+
+    it "leaves the ticket to a person on a project that still judges plans" do
+      project.update!(fast_lane: "on")
+      block_for(ticket, "payments_billing")
+
+      described_class.call(ticket:)
+
+      expect(ticket.reload.agent_eligibility).to eq("pending")
+    end
+  end
+
   describe "a ticket the team did not write" do
     # R-1 of the plan — a ticket born before the origin was recorded waits for a person.
     it "requires a recorded origin instead of trusting the named reporter" do

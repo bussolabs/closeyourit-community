@@ -66,6 +66,19 @@ RSpec.describe Ticketing::RecoverAgentEligibilityJob do
     expect(ticket.reload.agent_eligibility).to eq("pending")
   end
 
+  # CYRA-1458
+  it "lets in a waiting ticket whose negative advice only names money, on the short route" do
+    project.update!(auto_go_ahead_enabled: true, fast_lane: "code_first")
+    ticket = create_ticket(title: "Show the paid total")
+    Ticketing::SetAgentEligibility.call(ticket:, source: :automatic, eligibility: :blocked, reason: "It shows amounts.",
+                                        risks: %w[payments_billing],
+                                        checksum: Ticketing::AgentEligibilityText.checksum(ticket:))
+
+    described_class.perform_now
+
+    expect(ticket.reload.agent_eligibility).to eq("allowed")
+  end
+
   it "does not approve an outdated favourable advice during recovery" do
     project.update!(supporter_enabled: true, auto_go_ahead_enabled: true)
     ticket = create_ticket(title: "Sort the list by name")

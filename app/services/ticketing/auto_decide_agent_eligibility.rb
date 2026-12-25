@@ -5,6 +5,10 @@ module Ticketing
   # Disabling the switch prevents new approvals but preserves earlier ones. Content changes
   # withdraw automatic approvals regardless of that switch. CYRA-1219.
   class AutoDecideAgentEligibility < ApplicationService
+    # CYRA-1458 — what the short route looks at later: money on the finished code (SensitiveChangesGate), missing
+    # details at the triage, which asks the reporter. Any other risk still waits for a person here.
+    SHORT_ROUTE_RISKS = %w[payments_billing underspecified].freeze
+
     def initialize(ticket:)
       @ticket = ticket
     end
@@ -27,7 +31,7 @@ module Ticketing
       return {} unless awaiting_go_ahead? && decidable?
       return { agent_eligibility_reason: in_reporter_locale { hold_reason } } if needs_a_person?
 
-      decision(:allowed, @ticket.agent_eligibility_advice_reason)
+      decision(:allowed, go_ahead_reason)
     end
 
     private
@@ -40,7 +44,22 @@ module Ticketing
     end
 
     def decidable?
-      @ticket.agent_eligibility_advice_allowed? && !@ticket.agent_eligibility_stale? && switched_on? && from_the_team?
+      favourable? && !@ticket.agent_eligibility_stale? && switched_on? && from_the_team?
+    end
+
+    def favourable? = @ticket.agent_eligibility_advice_allowed? || left_to_the_short_route?
+
+    def left_to_the_short_route?
+      return false unless @ticket.agent_eligibility_advice_blocked? && !@ticket.kind_epic?
+      return false unless @ticket.project.fast_lane_mode == Agents::Plans::CodeFirst::MODE
+
+      advice_risks.any? && (advice_risks - SHORT_ROUTE_RISKS).empty?
+    end
+
+    # The risks live only in the history: the latest advice wrote them there.
+    def advice_risks
+      @advice_risks ||= Array(Event.where(ticket: @ticket, action: "agent_eligibility_evaluated")
+                                   .order(:created_at).last&.data&.fetch("risks", nil))
     end
 
     def switched_on? = @ticket.project.reload.auto_go_ahead_enabled?
@@ -49,7 +68,7 @@ module Ticketing
 
     def withdrawable?
       @ticket.agent_eligibility_allowed? &&
-        (@ticket.agent_eligibility_stale? || !@ticket.agent_eligibility_advice_allowed? || needs_a_person?)
+        (@ticket.agent_eligibility_stale? || !favourable? || needs_a_person?)
     end
 
     def decision(eligibility, reason)
@@ -72,6 +91,12 @@ module Ticketing
     end
 
     def bypass_matches = @bypass_matches ||= Agents::Supporters::BypassGuard.match(text)
+
+    def go_ahead_reason
+      return @ticket.agent_eligibility_advice_reason if @ticket.agent_eligibility_advice_allowed?
+
+      in_reporter_locale { I18n.t("agents.supporter.short_route_go_ahead") }
+    end
 
     def in_reporter_locale(&) = I18n.with_locale(@ticket.reporter&.effective_locale || I18n.default_locale, &)
 

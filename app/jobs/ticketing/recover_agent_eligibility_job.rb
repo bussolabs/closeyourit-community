@@ -54,8 +54,13 @@ module Ticketing
     def decide_waiting_advice
       waiting = Ticketing::Ticket.joins(:status, :project)
                                  .where(agent_eligibility: :pending, agent_eligibility_source: :automatic)
-                                 .where(agent_eligibility_advice: :allowed, origin: Ticketing::Ticket::TEAM_ORIGINS)
+                                 .where(origin: Ticketing::Ticket::TEAM_ORIGINS)
                                  .where(projects: { auto_go_ahead_enabled: true })
+      # CYRA-1458: on the short route a negative advice may also let the ticket in; the decision reads its risks.
+      waiting = waiting.where(agent_eligibility_advice: :allowed).or(
+        waiting.where(agent_eligibility_advice: :blocked)
+               .where("projects.preferences->>'fast_lane' = ?", Agents::Plans::CodeFirst::MODE)
+      )
       # CYRA-1414: a fresh assessment and its decision are separate writes. A release can be left between them.
       deliveries = waiting.where(types_ticket_statuses: { category: Types::TicketStatus.categories.fetch("in_progress") })
                           .where(id: Agents::Workflow.closing.where(blocked_at: nil).select(:ticket_id))

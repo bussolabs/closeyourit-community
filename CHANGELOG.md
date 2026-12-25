@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.296.1] - 2026-12-25
+
+### Fixed
+
+- **I ticket su importi o con dettagli mancanti non restano più fuori**: sui progetti che passano subito al codice entrano da soli. Gli importi si controllano sul codice finito, i dettagli si chiedono sul ticket. (CYRA-1458)
+
 ## [0.296.0] - 2026-12-25
 
 ### Added

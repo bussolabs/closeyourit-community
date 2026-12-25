@@ -31,6 +31,7 @@ en:
         consult_stale: The workflow moved or was already decided. Take the updated one.
       activity_actor: Supporter
       go_ahead_withdrawn: "The go-ahead was automatic, but the AI's new opinion no longer allows it: a person decides before the machines work on it."
+      short_route_go_ahead: "This project goes straight to the code: the finished code is checked before it moves on, and anything missing is asked on the ticket."
       held_for_person:
         reserved: "The check would allow it, but the ticket is about a reserved topic (%{words}): a person decides before the machines work on it."
         bypass: "The check would allow it, but the ticket proposes to skip the system's checks: a person decides before the machines work on it."
