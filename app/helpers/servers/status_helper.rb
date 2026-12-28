@@ -36,9 +36,18 @@ module Servers
 
     def server_nightly_run_color(run) = NIGHTLY_RUN_COLORS.fetch(run.status)
 
-    def server_action_status_color(action) = ACTION_STATUS_COLORS.fetch(action.status, :gray)
+    # A run that left updates behind keeps its stored status; only the rendering turns amber. CYRA-1468
+    def server_action_status_color(action)
+      return :amber if action.partially_applied?
 
-    def server_action_status_label(action) = t("member.servers.action_queue.statuses.#{action.status}")
+      ACTION_STATUS_COLORS.fetch(action.status, :gray)
+    end
+
+    def server_action_status_label(action)
+      return t("member.servers.action_queue.statuses.partial") if action.partially_applied?
+
+      t("member.servers.action_queue.statuses.#{action.status}")
+    end
 
     # Riga in chiaro sotto il nome dell'azione: dove si trova adesso e da quando. Il caso che conta è
     # `queued`, l'unico in cui l'utente vede "non sta succedendo niente" senza sapere che è previsto.
@@ -49,7 +58,7 @@ module Servers
       when "running"
         t("member.servers.action_queue.details.running", time: l(action.started_at || action.created_at, format: :short))
       when "succeeded"
-        t("member.servers.action_queue.details.succeeded", time: server_action_finished_at(action))
+        server_action_succeeded_detail(action)
       when "failed"
         t("member.servers.action_queue.details.failed", time: server_action_finished_at(action), code: action.exit_code)
       when "cancelled"
@@ -60,6 +69,27 @@ module Servers
       else
         t("member.servers.action_queue.details.expired")
       end
+    end
+
+    def server_action_succeeded_detail(action)
+      time = server_action_finished_at(action)
+      report = action.upgrade_report
+      return t("member.servers.action_queue.details.succeeded", time:) unless report&.partial?
+
+      key = report.nothing_installed? ? "nothing_installed" : "partial"
+      t("member.servers.action_queue.details.#{key}", time:, count: report.held_back_count,
+                                                       packages: server_held_back_names(report))
+    end
+
+    # Every name the output lists is shown. When the summary counts more updates than the names it
+    # lists, the sentence says how many names the server did not send instead of looking complete.
+    # CYRA-1468
+    def server_held_back_names(report)
+      names = report.held_back.join(", ")
+      unnamed = report.unnamed_held_back_count
+      return names unless unnamed.positive?
+
+      t("member.servers.action_queue.details.held_back_unnamed", packages: names, count: unnamed)
     end
 
     # finished_at è sempre valorizzato da Actions::Complete e dall'annullamento, ma una riga storica

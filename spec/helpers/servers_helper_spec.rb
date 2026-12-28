@@ -361,6 +361,35 @@ RSpec.describe ServersHelper, type: :helper do
       expect(helper.server_action_status_color(build(:server_action, status: :interrupted))).to eq(:amber)
     end
 
+    # CYRA-1468 — held-back updates turn the row amber and every name the output lists is shown.
+    it "renders an all-updates run that left packages behind as partial, in amber" do
+      names = (1..12).map { |n| "pkg#{n}" }
+      output = "The following packages have been kept back:\n  #{names.join(' ')}\n" \
+               "1 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.\n"
+      partial = build(:server_action, kind: "apply_all_updates", status: :succeeded,
+                                      finished_at: Time.current, output:)
+
+      expect(helper.server_action_status_color(partial)).to eq(:amber)
+      I18n.with_locale(:it) do
+        expect(helper.server_action_status_label(partial)).to eq("Completata in parte")
+        detail = helper.server_action_detail(partial)
+        expect(detail).to include("12 aggiornamenti").and include(names.join(", "))
+        expect(detail).not_to include("altri")
+      end
+    end
+
+    it "says how many held-back names the server did not send when the summary counts more" do
+      output = "The following packages have been kept back:\n  pkg1 pkg2 pkg3\n" \
+               "0 upgraded, 0 newly installed, 0 to remove and 5 not upgraded.\n"
+      partial = build(:server_action, kind: "apply_all_updates", status: :succeeded,
+                                      finished_at: Time.current, output:)
+
+      I18n.with_locale(:it) do
+        expect(helper.server_action_detail(partial)).to include("5 aggiornamenti")
+          .and include("pkg1, pkg2, pkg3 e altri 2 di cui il server non ha mandato il nome")
+      end
+    end
+
     it "server_action_detail dice che l'esito di un'azione interrotta non si conosce" do
       interrupted = build(:server_action, status: :interrupted, started_at: Time.current,
                           finished_at: Time.current)

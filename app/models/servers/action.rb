@@ -41,6 +41,20 @@ module Servers
 
     def expired?(now = Time.current) = expires_at <= now
 
+    # Read from the stored output at render time, so past actions are covered too. Only the
+    # all-updates run reports held-back packages; every other kind returns nil. CYRA-1468
+    def upgrade_report
+      return unless kind == "apply_all_updates" && status_succeeded? && output.present?
+
+      @upgrade_report ||= Servers::UpgradeReport.new(output)
+    end
+
+    def held_back_packages = upgrade_report&.held_back || []
+
+    def installed_updates_count = upgrade_report&.upgraded_count
+
+    def partially_applied? = upgrade_report&.partial? || false
+
     private
 
     def same_organization

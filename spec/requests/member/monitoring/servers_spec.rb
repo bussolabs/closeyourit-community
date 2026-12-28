@@ -957,6 +957,136 @@ RSpec.describe "Member::Monitoring::Servers", type: :request do
       expect(response.body).to include("No packages found that can be upgraded unattended")
     end
 
+    # CYRA-1468 — the stored apt output says which updates were held back; the row must say it too.
+    describe "updates held back by the all-updates run" do
+      def all_updates_action(output)
+        create(:server_action, host:, organization:, kind: "apply_all_updates", status: :succeeded,
+                               exit_code: 0, started_at: 2.minutes.ago, finished_at: 1.minute.ago, output:)
+      end
+
+      def action_detail
+        Nokogiri::HTML(response.body).at_css('[data-test="server-action-detail"]').text.squish
+      end
+
+      let(:kernel_held_back) do
+        <<~OUT
+          Calculating upgrade...
+          The following packages have been kept back:
+            linux-generic linux-headers-generic linux-image-generic
+          The following packages will be upgraded:
+            libssl3 openssl
+          2 upgraded, 0 newly installed, 0 to remove and 3 not upgraded.
+          Setting up libssl3:amd64 (3.0.2-0ubuntu1.18) ...
+        OUT
+      end
+
+      before { sign_in(owner) }
+
+      it "shows a partial outcome with how many updates were left behind and their names" do
+        action = all_updates_action(kernel_held_back)
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        expect(response.body).to include(I18n.t("member.servers.action_queue.statuses.partial"))
+        expect(action_detail).to include("3 updates were not installed")
+          .and include("linux-generic, linux-headers-generic, linux-image-generic")
+        expect(action.reload).to have_attributes(status: "succeeded", finished_at: be_present)
+      end
+
+      it "says plainly that nothing was installed and names the 3 updates left behind" do
+        all_updates_action(kernel_held_back.sub("2 upgraded", "0 upgraded"))
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        expect(action_detail).to include("without installing anything")
+          .and include("3 updates were held back")
+          .and include("linux-generic, linux-headers-generic, linux-image-generic")
+      end
+
+      it "names every update left behind, even when the list is long" do
+        names = (1..12).map { |n| "pkg#{n}" }
+        all_updates_action(<<~OUT)
+          The following packages have been kept back:
+            #{names.join(' ')}
+          1 upgraded, 0 newly installed, 0 to remove and 12 not upgraded.
+        OUT
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        expect(action_detail).to include("12 updates were not installed").and include(names.join(", "))
+      end
+
+      it "says when the server did not send the names of some updates left behind" do
+        all_updates_action(kernel_held_back.sub("and 3 not upgraded", "and 5 not upgraded"))
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        expect(action_detail).to include("5 updates were not installed")
+          .and include("linux-generic, linux-headers-generic, linux-image-generic " \
+                       "and 2 more whose names the server did not send")
+      end
+
+      def action_badge
+        Nokogiri::HTML(response.body).at_css('[data-test="server-action-detail"]')
+                .parent.at_css("div > span")
+      end
+
+      it "leaves a security-updates run with the same output as plain completed, in green" do
+        create(:server_action, host:, organization:, kind: "apply_security_updates", status: :succeeded,
+                               exit_code: 0, started_at: 2.minutes.ago, finished_at: 1.minute.ago,
+                               output: kernel_held_back)
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        expect(response.body).not_to include(I18n.t("member.servers.action_queue.statuses.partial"))
+        expect(action_badge.text.squish).to eq(I18n.t("member.servers.action_queue.statuses.succeeded"))
+        expect(action_badge["class"]).to include("emerald")
+        expect(action_badge["class"]).not_to include("amber")
+        expect(action_detail).to start_with("Completed at")
+        expect(action_detail).not_to include("not installed")
+      end
+
+      it "leaves a failed all-updates run with the same output as failed, in red" do
+        create(:server_action, host:, organization:, kind: "apply_all_updates", status: :failed,
+                               exit_code: 100, started_at: 2.minutes.ago, finished_at: 1.minute.ago,
+                               output: kernel_held_back)
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        expect(response.body).not_to include(I18n.t("member.servers.action_queue.statuses.partial"))
+        expect(action_badge.text.squish).to eq(I18n.t("member.servers.action_queue.statuses.failed"))
+        expect(action_badge["class"]).to include("bg-red-50")
+        expect(action_badge["class"]).not_to include("amber")
+        expect(action_detail).to include("Failed at").and include("code 100")
+        expect(action_detail).not_to include("not installed")
+      end
+
+      it "keeps the plain completed outcome when everything was installed" do
+        all_updates_action(<<~OUT)
+          The following packages will be upgraded:
+            curl libcurl4
+          2 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+        OUT
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        expect(response.body).to include(I18n.t("member.servers.action_queue.statuses.succeeded"))
+        expect(response.body).not_to include(I18n.t("member.servers.action_queue.statuses.partial"))
+        expect(action_detail).to start_with("Completed at").and end_with(".")
+        expect(action_detail).not_to include("not installed")
+      end
+
+      it "warns in the confirmation that new packages are not installed" do
+        host.update!(agent_version: "0.8.0")
+
+        get member_monitoring_server_path(host, tab: "operations")
+
+        button = Nokogiri::HTML(response.body).at_css('[data-test="server-action-all-updates"]')
+        expect(button["data-turbo-confirm"]).to eq(I18n.t("member.servers.action_queue.all_updates_confirm"))
+        expect(button["data-turbo-confirm"]).to include("No new packages are installed")
+      end
+    end
+
     # Il conto che spiega perché il totale non scende con i soli aggiornamenti di sicurezza.
     it "distingue gli aggiornamenti di sicurezza dagli altri" do
       host.update!(updates_available: 15, security_updates_available: 0)

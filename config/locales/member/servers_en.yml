@@ -382,7 +382,7 @@ en:
         updates_breakdown: "Pending updates: %{total} in total, %{security} of them security and %{other} regular."
         security_updates: Install security updates
         all_updates: Install all updates
-        all_updates_confirm: This installs every available update, not just the security ones. Continue?
+        all_updates_confirm: "This installs every available update, not just the security ones. No new packages are installed: updates that need them, such as kernel updates, are held back. Continue?"
         submitting: Sending…
         reboot: Reboot server
         reboot_confirm: The server will become temporarily unavailable. Continue?
@@ -403,6 +403,7 @@ en:
           cancelled: Cancelled
           expired: Expired
           interrupted: Interrupted
+          partial: Partly done
         details:
           queued: "Requested at %{time}. The server picks it up at its next check, usually within a minute."
           running: "Running since %{time}."
@@ -411,6 +412,15 @@ en:
           cancelled: "Cancelled at %{time}."
           expired: "Expired before the server picked it up: it was unreachable."
           interrupted: "Started at %{time}. The server never reported how it went: we do not know whether it ran. Check the machine before starting it again."
+          partial:
+            one: "Completed at %{time}, but %{count} update was not installed: %{packages}."
+            other: "Completed at %{time}, but %{count} updates were not installed: %{packages}."
+          nothing_installed:
+            one: "Completed at %{time} without installing anything: %{count} update was held back: %{packages}."
+            other: "Completed at %{time} without installing anything: %{count} updates were held back: %{packages}."
+          held_back_unnamed:
+            one: "%{packages} and %{count} more whose name the server did not send"
+            other: "%{packages} and %{count} more whose names the server did not send"
       tokens:
         title: Agent tokens
         help_title: "The key your servers use to send their data."

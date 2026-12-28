@@ -384,7 +384,7 @@ it:
         updates_breakdown: "Aggiornamenti in attesa: %{total} in tutto, di cui %{security} di sicurezza e %{other} ordinari."
         security_updates: Installa aggiornamenti di sicurezza
         all_updates: Installa tutti gli aggiornamenti
-        all_updates_confirm: Vengono installati tutti gli aggiornamenti disponibili, non solo quelli di sicurezza. Continuare?
+        all_updates_confirm: "Vengono installati tutti gli aggiornamenti disponibili, non solo quelli di sicurezza. Non vengono installati pacchetti nuovi: gli aggiornamenti che li richiedono, come quelli del kernel, restano indietro. Continuare?"
         submitting: Invio…
         reboot: Riavvia server
         reboot_confirm: Il server diventerà temporaneamente irraggiungibile. Continuare?
@@ -405,6 +405,7 @@ it:
           cancelled: Annullata
           expired: Scaduta
           interrupted: Interrotta
+          partial: Completata in parte
         details:
           queued: "Richiesta alle %{time}. Il server la prende in carico al prossimo controllo, di solito entro un minuto."
           running: "In corso dalle %{time}."
@@ -413,6 +414,15 @@ it:
           cancelled: "Annullata alle %{time}."
           expired: "Scaduta prima che il server la prendesse in carico: era irraggiungibile."
           interrupted: "Partita alle %{time}. Il server non ha mai comunicato com'è andata: non sappiamo se sia stata eseguita. Controlla la macchina prima di rilanciarla."
+          partial:
+            one: "Completata alle %{time}, ma %{count} aggiornamento non è stato installato: %{packages}."
+            other: "Completata alle %{time}, ma %{count} aggiornamenti non sono stati installati: %{packages}."
+          nothing_installed:
+            one: "Completata alle %{time} senza installare niente: %{count} aggiornamento è rimasto indietro: %{packages}."
+            other: "Completata alle %{time} senza installare niente: %{count} aggiornamenti sono rimasti indietro: %{packages}."
+          held_back_unnamed:
+            one: "%{packages} e %{count} altro di cui il server non ha mandato il nome"
+            other: "%{packages} e altri %{count} di cui il server non ha mandato il nome"
       tokens:
         title: Token agent
         help_title: "La chiave con cui i server mandano i loro dati."

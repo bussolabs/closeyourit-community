@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.297.6] - 2026-12-28
+
+### Changed
+
+- **«Installa tutti gli aggiornamenti» dice cosa è rimasto indietro**: la coda delle azioni mostra «Completata in parte» con quanti e quali aggiornamenti mancano, e la conferma avvisa che i pacchetti nuovi, come quelli del kernel, non si installano. (CYRA-1468)
+
 ## [0.297.5] - 2026-12-28
 
 ### Fixed

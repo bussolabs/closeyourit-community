@@ -64,8 +64,9 @@ RSpec.describe "Member workload actions", type: :system do
 
   it "filtra per stato via query param (il widget select è JS-enhanced)" do
     sign_in_as(member_account)
-    planned = create(:workload_action, team: team, organization: org, title: "Pianificata", status: :planned)
-    done = create(:workload_action, team: team, organization: org, title: "Completata", status: :done)
+    planned = create(:workload_action, team: team, organization: org, title: "Order the spare disks", status: :planned)
+    # A title no changelog entry can contain: the page also shows the changelog panel.
+    done = create(:workload_action, team: team, organization: org, title: "Archive the 2019 invoices", status: :done)
 
     visit list_member_workload_actions_path(status: [ "planned" ])
 
