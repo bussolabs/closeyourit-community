@@ -38,6 +38,8 @@ module Alerting
         { event_type: :server_container_down, name: "Contenitore caduto" },
         # CYAG-25: a port exposed beyond the machine stopped listening.
         { event_type: :server_port_gone,      name: "Porta sparita" },
+        # CYRA-1460: the nightly updates found a problem and stopped.
+        { event_type: :server_nightly_updates_stopped, name: "Aggiornamenti notturni fermati" },
         # CYRA-512: gemello di "Macchina ripristinata". Senza una regola default l'avviso di rientro non
         # partirebbe mai e la caduta resterebbe l'ultima parola sul feed, anche a guasto chiuso.
         { event_type: :server_container_up,   name: "Contenitori tornati su" },

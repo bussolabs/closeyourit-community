@@ -346,6 +346,36 @@ it:
         conflict_body: "Ultimo tentativo: %{time}. Non abbiamo toccato niente — questa macchina continua a inviare i suoi dati come prima. Se sei stato tu, perché hai reinstallato l'agent qui, autorizzalo da «Altre azioni»."
         reenrollment_open_title: In attesa della nuova installazione
         reenrollment_open_body: "Fino alle %{time} la prima installazione che si presenta prende il posto di quella attuale. Se non si presenta nessuno non cambia niente."
+      nightly_updates:
+        title: Aggiornamenti notturni
+        "on": Accesi
+        "off": Spenti
+        turn_on: Accendi
+        turn_off: Spegni
+        turn_on_confirm: Ogni notte questo server installerà da solo gli aggiornamenti di sicurezza. Continuare?
+        turn_off_confirm: Questo server non verrà più aggiornato di notte da CloseYourIt. Continuare?
+        turned_on: Aggiornamenti notturni accesi.
+        turned_off: Aggiornamenti notturni spenti.
+        hint: "Fra l'1 e le 5 (ora italiana) installa gli aggiornamenti di sicurezza, un server alla volta, con un controllo prima e uno dopo. Al primo problema si ferma e ti avvisa. Non riavvia mai il server."
+        database_excluded: Questo server ospita un database, quindi resta fuori dagli aggiornamenti notturni.
+        statuses:
+          running: In corso
+          succeeded: Riuscita
+          stopped: Fermata
+        reasons:
+          host_unreachable: Il server non manda dati aggiornati.
+          services_failed:
+            one: "%{count} servizio del server è fermo."
+            other: "%{count} servizi del server sono fermi."
+          containers_down:
+            zero: I contenitori del server non rispondono.
+            one: "%{count} contenitore del server è caduto."
+            other: "%{count} contenitori del server sono caduti."
+          sites_down:
+            one: "%{count} sito controllato non è raggiungibile."
+            other: "%{count} siti controllati non sono raggiungibili."
+          updates_failed: L'installazione degli aggiornamenti è fallita.
+          updates_unfinished: Gli aggiornamenti non sono arrivati in fondo.
       action_queue:
         title: Azioni operative
         confirmation_hint: "Per confermare, scrivi il nome del server: %{name}"

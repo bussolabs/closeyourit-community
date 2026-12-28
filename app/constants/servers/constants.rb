@@ -83,5 +83,10 @@ module Servers
     # clic per sbaglio non lasci la macchina sostituibile per il resto della giornata. Scaduta la
     # finestra torna la regola normale: una credenziale viva non si tocca.
     REENROLLMENT_WINDOW_SECONDS = 1.hour.to_i
+    # CYRA-1460 — hours (Rome) in which a nightly update may start: over before the servers' own
+    # unattended upgrades, which run from 06:00 UTC.
+    NIGHTLY_HOURS = (1...5)
+    # How long a server is watched after its updates before it is judged and the next one starts.
+    NIGHTLY_SETTLE_SECONDS = 15.minutes.to_i
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_010100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -4167,6 +4167,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.datetime "deletion_requested_at", comment: "Quando è stata chiesta l'eliminazione: il server resta nascosto finché la pulizia non finisce"
     t.jsonb "listening_ports"
     t.jsonb "gone_ports", default: [], null: false
+    t.boolean "nightly_updates", default: false, null: false
     t.index ["deletion_requested_at"], name: "index_servers_hosts_pending_deletion", where: "(deletion_requested_at IS NOT NULL)"
     t.index ["enrollment_token_id"], name: "index_servers_hosts_on_enrollment_token_id"
     t.index ["last_push_at"], name: "index_servers_hosts_pending_down_alert", where: "((status = 2) AND (down_alerted_at IS NULL))"
@@ -4191,6 +4192,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
     t.index ["host_id"], name: "index_servers_journal_entries_on_host_id"
     t.index ["occurred_at"], name: "index_servers_journal_entries_on_occurred_at"
     t.index ["organization_id"], name: "index_servers_journal_entries_on_organization_id"
+  end
+
+  create_table "servers_nightly_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "organization_id", null: false
+    t.uuid "host_id", null: false
+    t.uuid "action_id"
+    t.date "night", null: false
+    t.integer "status", default: 0, null: false
+    t.string "reason"
+    t.integer "reason_count", default: 0, null: false
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["action_id"], name: "index_servers_nightly_runs_on_action_id"
+    t.index ["host_id", "night"], name: "index_servers_nightly_runs_on_host_id_and_night", unique: true
+    t.index ["organization_id", "night"], name: "index_servers_nightly_runs_on_organization_id_and_night"
+    t.index ["organization_id"], name: "index_servers_nightly_runs_one_running", unique: true, where: "(status = 0)"
   end
 
   create_table "servers_sample_rollups", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -5754,6 +5772,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_18_100000) do
   add_foreign_key "servers_hosts", "servers_enrollment_tokens", column: "enrollment_token_id", on_delete: :nullify
   add_foreign_key "servers_journal_entries", "organizations", on_delete: :cascade
   add_foreign_key "servers_journal_entries", "servers_hosts", column: "host_id", on_delete: :cascade
+  add_foreign_key "servers_nightly_runs", "organizations"
+  add_foreign_key "servers_nightly_runs", "servers_actions", column: "action_id", on_delete: :nullify
+  add_foreign_key "servers_nightly_runs", "servers_hosts", column: "host_id", on_delete: :cascade
   add_foreign_key "servers_sample_rollups", "servers_hosts", column: "host_id", on_delete: :cascade
   add_foreign_key "servers_samples", "organizations", on_delete: :cascade
   add_foreign_key "servers_samples", "servers_hosts", column: "host_id", on_delete: :cascade

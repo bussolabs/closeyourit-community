@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.297.0] - 2026-12-28
+
+### Added
+
+- **Aggiornamenti notturni dei server**: scegli quali server si aggiornano da soli di notte. CloseYourIt installa gli aggiornamenti di sicurezza uno alla volta e controlla prima e dopo. Al primo problema si ferma e ti avvisa. Nasce spento e non riavvia mai. [Server](/member/monitoring/servers) (CYRA-1460)
+
 ## [0.296.3] - 2026-12-28
 
 ### Fixed

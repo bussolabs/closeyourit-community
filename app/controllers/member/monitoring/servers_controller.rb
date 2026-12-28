@@ -272,6 +272,7 @@ module Member
 
       def load_operations_tab(_journal)
         @server_actions = @host.actions.order(created_at: :desc).limit(20)
+        @nightly_runs = @host.nightly_runs.order(night: :desc).limit(7).to_a
       end
 
       # CYRA-458 — the rules about this machine, with the last trigger here (one aggregated query).

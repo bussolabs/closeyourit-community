@@ -44,6 +44,7 @@ module Alerting
       "server_threshold_recovered" => :server_threshold_recovered,
       "server_ingest_rejected" => :server_ingest_rejected,
       "server_port_gone" => :server_port_gone,
+      "server_nightly_updates_stopped" => :server_nightly_updates_stopped,
       "embedding_down" => :embedding_down,
       "ai_unavailable" => :ai_availability, "ai_available" => :ai_availability,
       "cache_unavailable" => :cache_unavailable,
@@ -247,6 +248,12 @@ module Alerting
       end
 
       # CYAG-25 — names the ports that stopped listening, read from the host snapshot like the units.
+      def server_nightly_updates_stopped(_event_type, host)
+        run = host.nightly_runs.status_stopped.order(night: :desc).first
+        reason = I18n.t("member.servers.nightly_updates.reasons.#{run.reason}", count: run.reason_count) if run
+        host_alert(host, key: "server_nightly_updates_stopped", host: host.name, reason: reason)
+      end
+
       def server_port_gone(_event_type, host)
         gone = host.alerting_gone_ports.map { |port| [ port["p"], port["n"] || port["c"] ].compact.join(" ") }
         names = gone.first(5).join(", ")

@@ -344,6 +344,36 @@ en:
         conflict_body: "Last attempt: %{time}. Nothing was touched — this machine keeps sending its data as before. If it was you, because you reinstalled the agent here, authorise it from “More actions”."
         reenrollment_open_title: Waiting for the new installation
         reenrollment_open_body: "Until %{time} the first installation that shows up takes the place of the current one. If none shows up nothing changes."
+      nightly_updates:
+        title: Nightly updates
+        "on": "On"
+        "off": "Off"
+        turn_on: Turn on
+        turn_off: Turn off
+        turn_on_confirm: Every night this server will install the security updates on its own. Continue?
+        turn_off_confirm: CloseYourIt will no longer update this server at night. Continue?
+        turned_on: Nightly updates turned on.
+        turned_off: Nightly updates turned off.
+        hint: "Between 1 and 5 am (Rome time) it installs the security updates, one server at a time, with a check before and one after. It stops at the first problem and alerts you. It never reboots the server."
+        database_excluded: This server hosts a database, so it stays out of the nightly updates.
+        statuses:
+          running: Running
+          succeeded: Done
+          stopped: Stopped
+        reasons:
+          host_unreachable: The server is not sending fresh data.
+          services_failed:
+            one: "%{count} service of the server is down."
+            other: "%{count} services of the server are down."
+          containers_down:
+            zero: The containers of the server do not respond.
+            one: "%{count} container of the server is down."
+            other: "%{count} containers of the server are down."
+          sites_down:
+            one: "%{count} watched site is unreachable."
+            other: "%{count} watched sites are unreachable."
+          updates_failed: The installation of the updates failed.
+          updates_unfinished: The updates did not finish.
       action_queue:
         title: Operational actions
         confirmation_hint: "To confirm, type the server name: %{name}"

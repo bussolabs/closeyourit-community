@@ -770,6 +770,8 @@ namespace :member do
         patch :reenroll
       end
       resources :actions, only: %i[create destroy], controller: "server_actions"
+      # CYRA-1460 — the switch of the nightly security updates.
+      resource :nightly_updates, path: "nightly", only: :update, controller: "server_nightly_updates"
       # CYRA-519 — silenzia una regola di avviso SU QUESTA macchina (POST) o la riattiva (DELETE).
       # Vive sotto la macchina perché è dalla sua scheda che si mette e si toglie: un silenzio che
       # non si vede è un silenzio dimenticato. Gate alerts.manage.

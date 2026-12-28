@@ -76,6 +76,8 @@ module Notifications
       "server_ingest_rejected" => "🚦",
       # a listening port that disappeared (CYAG-25)
       "server_port_gone" => "🔌",
+      # the nightly updates stopped at a server (CYRA-1460)
+      "server_nightly_updates_stopped" => "🌙",
       # secrets
       "secret_rotation_due" => "🔑",
       "secret_consolidation_suggested" => "🔑",

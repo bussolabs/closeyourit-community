@@ -213,7 +213,10 @@ module Alerting
       server_port_gone: 90,
       # CYRA-1249: a project went over its daily data limit (subject = Projects::Project, rule_id nil,
       # direct dispatch). Value APPENDED (90 is server_port_gone).
-      ingest_limit_reached: 91
+      ingest_limit_reached: 91,
+      # CYRA-1460: the nightly updates stopped at this server (subject = Servers::Host), through its
+      # alerting rule. Value APPENDED (91 is ingest_limit_reached).
+      server_nightly_updates_stopped: 92
     }, prefix: :event
     # Valori APPESI (mai riordinare): queued (4) = email/telegram trattenuta per il digest (cadenza
     # daily/weekly), raccolta e marcata :sent dal job digest (digest_bucket dice a quale ciclo appartiene).

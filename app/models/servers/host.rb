@@ -35,6 +35,9 @@ module Servers
              inverse_of: :host, dependent: :destroy
     has_many :excluded_alerting_rules, through: :alerting_rule_exclusions, source: :rule
 
+    # Before the actions: a run points to its action. CYRA-1460
+    has_many :nightly_runs, class_name: "Servers::NightlyRun", foreign_key: :host_id,
+             inverse_of: :host, dependent: :delete_all
     has_many :actions, class_name: "Servers::Action", foreign_key: :host_id,
              inverse_of: :host, dependent: :destroy
 

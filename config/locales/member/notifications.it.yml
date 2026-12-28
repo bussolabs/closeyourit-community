@@ -228,6 +228,9 @@ it:
         server_temp:
           title: Temperatura alta
           description: La temperatura di un server supera la soglia.
+        server_nightly_updates_stopped:
+          title: Aggiornamenti notturni fermati
+          description: Gli aggiornamenti notturni dei server si sono fermati per un problema.
         server_port_gone:
           title: Porta sparita
           description: Un servizio di un server non è più in ascolto sulla sua porta.

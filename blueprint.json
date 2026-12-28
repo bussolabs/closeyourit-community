@@ -3029,6 +3029,20 @@
       ]
     },
     {
+      "id": "srv_step_nightly",
+      "name": "Aggiornamenti notturni",
+      "level": 3,
+      "parent": "srv_flow_actions",
+      "kind": "step",
+      "summary": "Fra l'1 e le 5 chiede gli aggiornamenti di sicurezza ai server accesi, uno alla volta, con un controllo prima e uno dopo. Al primo problema si ferma e avvisa. Nasce spento.",
+      "files": [
+        "app/jobs/servers/nightly_updates_job.rb",
+        "app/services/servers/nightly/**",
+        "app/models/servers/nightly_run.rb",
+        "app/controllers/member/monitoring/server_nightly_updates_controller.rb"
+      ]
+    },
+    {
       "id": "srv_job_stale",
       "name": "Macchine silenziose",
       "level": 2,

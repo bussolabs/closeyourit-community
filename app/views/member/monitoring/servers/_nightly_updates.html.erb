@@ -1,0 +1,33 @@
+<div class="mb-6 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="server-nightly-updates">
+  <div class="px-5 py-3.5 border-b border-stone-200 dark:border-zinc-800 flex flex-wrap items-center gap-2">
+    <h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.servers.nightly_updates.title") %></h2>
+    <%= render Ui::BadgeComponent.new(label: t("member.servers.nightly_updates.#{host.nightly_updates? ? 'on' : 'off'}"),
+                                      color: host.nightly_updates? ? :green : :gray, size: :sm) %>
+    <% if can?("servers.execute") && (host.nightly_updates? || !host.database?) %>
+      <div class="ml-auto">
+        <% switch = host.nightly_updates? ? "turn_off" : "turn_on" %>
+        <%= render Ui::ButtonComponent.new(label: t("member.servers.nightly_updates.#{switch}"),
+              href: member_monitoring_server_nightly_updates_path(host, enabled: host.nightly_updates? ? "0" : "1"),
+              method: :patch, params: { confirm: 1 }, confirm: t("member.servers.nightly_updates.#{switch}_confirm"),
+              variant: :secondary, size: :sm, test_id: "server-nightly-switch") %>
+      </div>
+    <% end %>
+  </div>
+  <p class="px-5 py-4 text-[12px] text-gray-600 dark:text-zinc-400"><%= t("member.servers.nightly_updates.#{host.database? ? 'database_excluded' : 'hint'}") %></p>
+  <% if runs.any? %>
+    <div class="border-t border-stone-200 dark:border-zinc-800 divide-y divide-stone-100 dark:divide-zinc-800">
+      <% runs.each do |run| %>
+        <div class="px-5 py-3 space-y-1" data-test="server-nightly-run">
+          <div class="flex items-center gap-2">
+            <p class="text-[12px] font-medium text-zinc-900 dark:text-zinc-100"><%= l(run.created_at, format: :short) %></p>
+            <%= render Ui::BadgeComponent.new(label: t("member.servers.nightly_updates.statuses.#{run.status}"),
+                                              color: server_nightly_run_color(run), size: :sm) %>
+          </div>
+          <% if run.reason %>
+            <p class="text-[11px] text-gray-500 dark:text-zinc-400"><%= t("member.servers.nightly_updates.reasons.#{run.reason}", count: run.reason_count) %></p>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

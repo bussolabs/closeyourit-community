@@ -143,6 +143,11 @@ RSpec.describe Alerting::Content do
     { event_type: "server_service_failed", subject: -> { host },
       keys: %w[alerting.content.server_service_failed.body alerting.content.server_service_failed.title],
       url: ->(_s) { host_url }, project: ->(_s) { nil }, details: %w[backup.service] },
+    { event_type: "server_nightly_updates_stopped",
+      subject: -> { host.tap { |h| create(:server_nightly_run, :stopped, host: h, organization: h.organization) } },
+      keys: %w[alerting.content.server_nightly_updates_stopped.body alerting.content.server_nightly_updates_stopped.title
+               member.servers.nightly_updates.reasons.services_failed],
+      url: ->(_s) { host_url }, project: ->(_s) { nil }, details: nil },
     { event_type: "server_port_gone",
       subject: -> { host.tap { |h| h.update!(gone_ports: [ { "a" => "0.0.0.0", "p" => 443, "n" => "caddy" } ]) } },
       keys: %w[alerting.content.server_port_gone.body alerting.content.server_port_gone.title],

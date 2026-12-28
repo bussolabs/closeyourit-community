@@ -228,6 +228,9 @@ en:
         server_temp:
           title: High temperature
           description: A server's temperature crosses the threshold.
+        server_nightly_updates_stopped:
+          title: Nightly updates stopped
+          description: The nightly server updates stopped because of a problem.
         server_port_gone:
           title: Port gone
           description: A service on a server is no longer listening on its port.

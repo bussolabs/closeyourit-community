@@ -103,7 +103,8 @@ module Navigation
       "infrastructure" => %w[member/monitoring/monitors member/monitoring/cron_monitors
                              member/monitoring/servers member/monitoring/server_tokens
                              member/monitoring/server_databases member/monitoring/databases
-                             member/monitoring/server_actions member/monitoring/incidents
+                             member/monitoring/server_actions member/monitoring/server_nightly_updates
+                             member/monitoring/incidents
                              member/monitoring/status_pages member/monitoring/uptime_groups
                              member/monitoring/clusters member/monitoring/cluster_nodes
                              member/monitoring/cluster_workloads member/monitoring/cluster_problems

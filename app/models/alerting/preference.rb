@@ -58,7 +58,7 @@ module Alerting
            "server_container_restart_loop", "server_container_stable", "server_threshold_recovered",
            # CYRA-775: i dati delle sonde respinti dal backend. Sta con gli altri server_* perché è
            # una notizia sul monitoraggio delle macchine — chi ha spento quella sorgente non la vuole.
-           "server_ingest_rejected", "server_port_gone",
+           "server_ingest_rejected", "server_port_gone", "server_nightly_updates_stopped",
            # CYAG-22: Kubernetes clusters belong to the same infrastructure source as the servers.
            "cluster_down", "cluster_up", "cluster_node_not_ready", "cluster_node_pressure",
            "cluster_workload_crashloop", "cluster_workload_degraded" then servers_enabled?

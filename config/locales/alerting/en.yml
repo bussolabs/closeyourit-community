@@ -69,6 +69,9 @@ en:
       server_temp:
         title: "High temperature · %{host}"
         body: "Temperature at %{value} °C."
+      server_nightly_updates_stopped:
+        title: "Nightly updates stopped · %{host}"
+        body: "%{reason} Stopped at %{host}: no other server is updated tonight."
       server_port_gone:
         title: "Port gone · %{host}"
         body:

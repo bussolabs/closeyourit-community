@@ -32,6 +32,10 @@ module Servers
       "failed" => :red, "cancelled" => :gray, "expired" => :gray, "interrupted" => :amber
     }.freeze
 
+    NIGHTLY_RUN_COLORS = { "running" => :blue, "succeeded" => :green, "stopped" => :red }.freeze
+
+    def server_nightly_run_color(run) = NIGHTLY_RUN_COLORS.fetch(run.status)
+
     def server_action_status_color(action) = ACTION_STATUS_COLORS.fetch(action.status, :gray)
 
     def server_action_status_label(action) = t("member.servers.action_queue.statuses.#{action.status}")

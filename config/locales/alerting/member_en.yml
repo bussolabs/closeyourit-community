@@ -38,6 +38,7 @@ en:
         server_disk: Server disk above threshold
         server_temp: Server temperature above threshold
         server_service_failed: Systemd service failed
+        server_nightly_updates_stopped: Nightly updates stopped
         server_port_gone: Port gone
         server_smart_failing: SMART failing
         server_security_updates: Security updates pending

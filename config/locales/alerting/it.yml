@@ -69,6 +69,9 @@ it:
       server_temp:
         title: "Temperatura alta · %{host}"
         body: "Temperatura a %{value} °C."
+      server_nightly_updates_stopped:
+        title: "Aggiornamenti notturni fermati · %{host}"
+        body: "%{reason} Fermato a %{host}: stanotte nessun altro server viene aggiornato."
       server_port_gone:
         title: "Porta sparita · %{host}"
         body:
