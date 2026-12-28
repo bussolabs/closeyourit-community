@@ -557,9 +557,15 @@ module Ticketing
       org_id = project&.organization_id
       return if org_id.blank?
 
-      errors.add(:reporter, :not_member) if reporter && !member_of?(reporter, org_id)
-      errors.add(:assignee, :not_member) if assignee && !member_of?(assignee, org_id)
-      errors.add(:reviewer, :not_member) if reviewer && !member_of?(reviewer, org_id)
+      # Only on assignment: someone who later left must not lock the ticket. CYRA-1444
+      errors.add(:reporter, :not_member) if newly_set_outsider?(:reporter, org_id)
+      errors.add(:assignee, :not_member) if newly_set_outsider?(:assignee, org_id)
+      errors.add(:reviewer, :not_member) if newly_set_outsider?(:reviewer, org_id)
+    end
+
+    def newly_set_outsider?(role, org_id)
+      account = public_send(role)
+      account && (new_record? || will_save_change_to_attribute?("#{role}_id")) && !member_of?(account, org_id)
     end
 
     def member_of?(account, org_id)

@@ -344,6 +344,26 @@ RSpec.describe Ticketing::Ticket, type: :model do
       ticket = build(:ticket, organization: org, assignee: member)
       expect(ticket).to be_valid
     end
+
+    it "keeps a ticket editable after its reporter and reviewer left the organization" do
+      org = create(:organization)
+      former = create(:account)
+      membership = create(:membership, account: former, organization: org)
+      ticket = create(:ticket, organization: org, reporter: former, reviewer: former)
+      membership.destroy!
+
+      ticket.title = "Still editable"
+      expect(ticket).to be_valid
+    end
+
+    it "still refuses an outsider set as reviewer on an existing ticket" do
+      org = create(:organization)
+      ticket = create(:ticket, organization: org)
+
+      ticket.reviewer = create(:account)
+      expect(ticket).not_to be_valid
+      expect(ticket.errors.details[:reviewer]).to include(error: :not_member)
+    end
   end
 
   describe "associazioni" do

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.297.5] - 2026-12-28
+
+### Fixed
+
+- **Un ticket si modifica anche se chi l'ha aperto è uscito dall'organizzazione**: prima stato, revisore e segnalatore restavano bloccati. Una persona esterna continua a non poter essere scelta. (CYRA-1444)
+
 ## [0.297.4] - 2026-12-28
 
 ### Fixed
