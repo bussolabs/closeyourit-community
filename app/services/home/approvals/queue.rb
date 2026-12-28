@@ -475,6 +475,7 @@ module Home
                   .where(CANDIDATE_AGENT_PLAN_SQL, review_failed: Agents::Attempt.statuses.fetch("review_failed"))
                   .joins(ticket: [ :project, :status ])
                   .where.not(types_ticket_statuses: { category: DONE_CATEGORY })
+                  .where.not(id: stopped_and_taken_back)
                   # Il progetto del ticket viaggia con la riga: i menu lo leggono senza precaricare
                   # il ticket, che sarebbe un'associazione per lavorazione mai mostrata.
                   .select("agents_workflows.*, ticketing_tickets.project_id AS gated_project_id")
@@ -485,6 +486,13 @@ module Home
         scope = scope.where(projects: { id: project.id }) if project
         scope = scope.where(CANDIDATE_AGENT_HOST_SQL, host: agent.id) if agent
         scope
+      end
+
+      # A stopped run on a ticket a person took from the machines cannot resume, so nothing is left to
+      # decide. It comes back if the ticket is given back. CYRA-1464
+      def stopped_and_taken_back
+        Agents::Workflow.where.not(blocked_at: nil).joins(:ticket)
+                        .merge(Ticketing::Ticket.agent_eligibility_blocked.agent_eligibility_source_human).select(:id)
       end
 
       # Richieste di modifica ai secret in attesa (4-eyes): riusa il service esistente, che

@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.297.3] - 2026-12-28
+
+### Security
+
+- **Libreria con una falla nota aggiornata**: aggiornata la libreria che legge le pagine web. Una pagina preparata apposta poteva occupare troppa memoria.
+
+## [0.297.2] - 2026-12-28
+
+### Fixed
+
+- **Un lavoro fermo che hai preso in mano tu non aspetta più una decisione**: se togli un ticket alle macchine, la sua vecchia richiesta esce dalle Approvazioni. Torna se lo ridai alle macchine. ([Approvazioni](/member/home/approvals)) (CYRA-1464)
+
 ## [0.297.1] - 2026-12-28
 
 ### Fixed

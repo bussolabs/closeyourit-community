@@ -655,6 +655,44 @@ RSpec.describe Home::Approvals::Queue do
     end
   end
 
+  # CYRA-1464 — a person took the ticket from the machines: no machine can resume the stopped run.
+  describe "stopped runs on tickets a person took back" do
+    let(:ticket) { create_ticket }
+
+    before do
+      create(:agent_workflow, ticket:, triage_started_at: Time.current, planned_at: Time.current,
+                              blocked_at: Time.current, blocked_phase: "planner", blocked_kind: "agent_blocked",
+                              blocked_reason: "agent_blocked: a prerequisite is missing")
+    end
+
+    it "leaves out and does not count a stopped run" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
+
+      expect(batch).to have_attributes(total: 0, items: [])
+      expect(batch.totals).not_to have_key("review_blocked")
+    end
+
+    it "shows it again once the ticket is given back to the machines" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
+      ticket.update!(agent_eligibility: :allowed)
+
+      expect(batch.totals).to eq("review_blocked" => 1)
+    end
+
+    it "keeps a stopped run when no person decided on the ticket" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :automatic)
+
+      expect(batch.totals).to eq("review_blocked" => 1)
+    end
+
+    it "keeps a plan waiting for approval on a ticket a person took back" do
+      other = create_ticket(agent_eligibility: :blocked, agent_eligibility_source: :human)
+      create(:agent_workflow, ticket: other, planned_at: Time.current)
+
+      expect(batch.totals).to include("awaiting_approval" => 1)
+    end
+  end
+
   # CYRA-316 — una decisione che aspetta un ticket già concluso (Resolved/Closed = category done) è
   # lavoro morto: fuori dalla pila e fuori dai conteggi, così il numero in testata smette di gonfiarsi
   # di richieste che non servono più. La categoria è fissa (enum), quindi vale per ogni org.
