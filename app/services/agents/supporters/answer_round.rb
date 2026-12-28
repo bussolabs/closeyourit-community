@@ -82,7 +82,8 @@ module Agents
           # CYRA-1197 — an answer that tells the agent to skip the system's gates never stands without a person.
           list << "bypass_suspected" if BypassGuard.match(body).any?
           list << "unknown_source_status" unless SOURCE_STATUSES.include?(proposal["source_status"])
-          list << "low_confidence" unless confident?(proposal)
+          list << "contradicts_decision" if code_first? && proposal["contradicts_decision"] == true
+          list << "low_confidence" unless confident?(proposal) || recommended?(question, proposal, choice)
         end
       end
 
@@ -92,6 +93,15 @@ module Agents
 
         proposal["source_status"] == "written" ? proposal["confidence"] != "low" : proposal["confidence"] == "high"
       end
+
+      # CYRA-1463 — on the short route the answer the triage recommended stands even when the supporter is not sure of
+      # it, once it says that no earlier decision is contradicted. Risk and reserved topics are checked as usual.
+      def recommended?(question, proposal, choice)
+        code_first? && proposal["contradicts_decision"] == false && choice.to_i.positive? &&
+          question.choice_options[choice - 1]&.fetch("recommended") == true
+      end
+
+      def code_first? = project.fast_lane_mode == Agents::Plans::CodeFirst::MODE
 
       def topics = @topics ||= ReservedTopics.new(organization: project.organization, project: project)
 

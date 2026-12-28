@@ -100,6 +100,7 @@ it:
         guarded_topic: "tocca un argomento approvabile con prove in più (una modifica al database che aggiunge soltanto, file di rilascio o di integrazione continua): il lavoro deve portare prove nuove e aspetta di più in staging"
         bypass_suspected: "sembra saltare un controllo del sistema"
         low_confidence: "non era abbastanza sicuro del proprio giudizio"
+        contradicts_decision: "va contro una decisione già presa"
         ticket_concluded: "il ticket è già chiuso"
         epic_split: "divide il ticket in ticket nuovi"
         ticket_items_need_person: "cambia quello che il ticket chiede"

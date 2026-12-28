@@ -96,6 +96,7 @@ en:
         guarded_topic: "it touches a topic approvable with extra proof (a data change that only adds, release or CI files): the work needs new tests and waits longer on staging"
         bypass_suspected: "it looks like it skips a check of the system"
         low_confidence: "it was not sure enough of its own judgement"
+        contradicts_decision: "it goes against a decision already taken"
         ticket_concluded: "the ticket is already closed"
         epic_split: "it splits the ticket into new tickets"
         ticket_items_need_person: "it changes what the ticket asks"

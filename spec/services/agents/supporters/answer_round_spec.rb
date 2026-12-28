@@ -108,6 +108,56 @@ RSpec.describe Agents::Supporters::AnswerRound do
     expect(call([ answer(questions[0], choice: 2), sure ]).value[:outcome]).to eq("answered")
   end
 
+  # CYRA-1463 — on the short route the recommended answer stands even when the supporter is not sure.
+  describe "a recommended answer on a project that goes straight to the code" do
+    before { project.update!(fast_lane: Agents::Plans::CodeFirst::MODE) }
+
+    def outcome(choice: 2, second: {}, **overrides)
+      unsure = { source_status: "no_written_source", confidence: "low", contradicts_decision: false }.merge(overrides)
+      call([ answer(questions[0], choice:, **unsure), answer(questions[1], text: "x", **second) ]).value[:outcome]
+    end
+
+    it "is answered without a written source or high confidence" do
+      expect(outcome).to eq("answered")
+      expect(questions.first.answers.first).to have_attributes(origin: "agent", choice_index: 2)
+    end
+
+    it "goes to a person when it contradicts an earlier decision" do
+      expect(outcome(contradicts_decision: true)).to eq("escalated")
+    end
+
+    it "goes to a person when it is sure but contradicts an earlier decision" do
+      expect(outcome(contradicts_decision: true, source_status: "written", confidence: "high")).to eq("escalated")
+    end
+
+    it "goes to a person when nobody checked the earlier decisions" do
+      expect(outcome(contradicts_decision: nil)).to eq("escalated")
+    end
+
+    it "goes to a person when the answer is not the recommended one" do
+      expect(outcome(choice: 1)).to eq("escalated")
+    end
+
+    it "goes to a person when it changes money" do
+      expect(outcome(reserved_changes: [ "money" ])).to eq("escalated")
+    end
+
+    it "goes to a person when the risk is high" do
+      expect(outcome(risk_score: 9)).to eq("escalated")
+    end
+
+    it "goes to a person when a question without proposed answers is unsure" do
+      expect(outcome(second: { source_status: "no_written_source", confidence: "low", contradicts_decision: false }))
+        .to eq("escalated")
+    end
+
+    it "still needs confidence on the other projects" do
+      project.update!(fast_lane: Agents::Plans::FastLane::MODE_ON)
+
+      expect(outcome).to eq("escalated")
+    end
+  end
+
   it "treats a missing or unreadable score as the highest risk" do
     expect(call([ answer(questions[0], choice: 2), answer(questions[1], text: "x", risk_score: nil) ]).value[:outcome])
       .to eq("escalated")

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.297.1] - 2026-12-28
+
+### Fixed
+
+- **Una domanda con una risposta consigliata non ferma più il ticket**: sui progetti che passano subito al codice la risposta consigliata vale da sola. Decide ancora una persona se contraddice una scelta già fatta o cambia soldi, dati, accessi o segreti.
+
 ## [0.297.0] - 2026-12-28
 
 ### Added
