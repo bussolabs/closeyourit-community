@@ -18,23 +18,26 @@ module Agents
       PRODUCTION_CLEARED = Agents::Workflow::PRODUCTION_CLEARED
       STAGING_PROOF_CLEARED = Agents::Workflow::STAGING_PROOF_CLEARED
 
-      def initialize(workflow:, actor:, now: Time.current, client: nil)
+      # CYRA-1459 — `by_server:` the server redoes a release that failed, without stopping it first.
+      def initialize(workflow:, actor:, now: Time.current, client: nil, by_server: false, reason: "sent_back_to_staging")
         @workflow = workflow
         @actor = actor
         @now = now
         @client = client
+        @by_server = by_server
+        @reason = reason
       end
 
       def call
-        return forbidden unless authorized_cto?
+        return forbidden unless @by_server || authorized_cto?
         return concluded_ticket if concluded_ticket?
-        return not_stopped unless @workflow.stopped_in_production?
+        return not_stopped unless sendable?
 
         # CYRA-1092 — le versioni del deposito si leggono PRIMA di bloccare la lavorazione: una lettura
         # lenta non deve tenerla ferma per gli altri. Senza, il numero di prova non si sceglie: potrebbe
         # ricadere su una prova fatta a mano, e il rilascio sarebbe respinto.
         @rewind = Agents::Releases::Rewind.new(workflow: @workflow, actor: @actor, now: @now, client: @client,
-                                               reason: "sent_back_to_staging")
+                                               reason: @reason)
         return tags_unreadable if @rewind.read_tags.nil?
 
         sent_back = false
@@ -42,7 +45,7 @@ module Agents
           @workflow.lock!
           # Due clic ravvicinati: il secondo trova la lavorazione già in coda per la prova, e non la
           # rimanda indietro una seconda volta.
-          return not_stopped unless @workflow.stopped_in_production?
+          return not_stopped unless sendable?
 
           landed_at = @workflow.closer_staging_verified_at || @now
           @workflow.update!(**Agents::Workflow.cleared_block(@now), **PRODUCTION_CLEARED, **STAGING_PROOF_CLEARED)
@@ -66,6 +69,12 @@ module Agents
       end
 
       private
+
+      def sendable?
+        return @workflow.stopped_in_production? unless @by_server
+
+        !@workflow.terminal? && !@workflow.blocked_at? && @workflow.closer_production_completed_at?
+      end
 
       # La parola sul ticket torna quella della prova. Dopo il commit, come in Staging::VerifyMerge: un
       # ticket senza destinazione configurata non deve annullare un rimando già deciso.

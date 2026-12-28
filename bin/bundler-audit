@@ -2,5 +2,10 @@
 require_relative "../config/boot"
 require "bundler/audit/cli"
 
-ARGV.concat %w[ --config config/bundler-audit.yml ] if ARGV.empty? || ARGV.include?("check")
+if ARGV.empty? || ARGV.include?("check")
+  # The test runners keep the advisory list between runs and the check never refreshes one it finds: without this, a gem
+  # already fixed still blocks a release. A failed refresh does not stop the check.
+  warn "Advisory list not refreshed: checking with the current one" unless Bundler::Audit::Database.update!(quiet: true)
+  ARGV.concat %w[ --config config/bundler-audit.yml ]
+end
 Bundler::Audit::CLI.start

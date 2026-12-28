@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.296.3] - 2026-12-28
+
+### Fixed
+
+- **Un ticket è risolto solo quando la versione è online**: prima si chiudeva appena partiva il rilascio, anche se poi falliva. Ora un rilascio fallito torna da solo alle macchine, una volta. Se fallisce ancora, il ticket resta aperto e messo da parte. (CYRA-1459)
+
+### Security
+
+- **Librerie con falle note aggiornate**: aggiornata la libreria che legge i PDF. Un file preparato apposta poteva tenere occupato il server.
+
 ## [0.296.1] - 2026-12-25
 
 ### Fixed

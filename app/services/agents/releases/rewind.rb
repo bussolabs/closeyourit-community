@@ -64,7 +64,7 @@ module Agents
       def close_live_probes!
         @workflow.probes.live.find_each do |probe|
           probe.update!(closed_at: @now, next_check_at: nil,
-                        evidence: probe.evidence.to_h.merge("closed_by" => "human", "account_id" => @actor&.id,
+                        evidence: probe.evidence.to_h.merge("closed_by" => @actor ? "human" : "server", "account_id" => @actor&.id,
                                                             "at" => @now, "reason" => @reason))
         end
       end

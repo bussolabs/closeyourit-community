@@ -18,7 +18,7 @@ module Agents
         existing = @workflow.probes.live.first
         return Result.ok(existing) if existing
 
-        probe = @workflow.frozen_plan&.completion_probe
+        probe = observable_probe
         kind = probe && probe["kind"]
         # Un progetto che non dichiara come si prova che un rilascio è vivo non deve far aspettare
         # un'ora per niente: si dice subito, e si dice con parole diverse da quelle della scadenza.
@@ -39,12 +39,26 @@ module Agents
                     expected: {
                       "version" => version, "sha" => sealed_sha,
                       "repo" => probe["repo"], "environment_id" => probe["environment_id"],
-                      "registry" => probe["registry"], "package" => probe["package"]
+                      "registry" => probe["registry"], "package" => probe["package"], "asked_by" => probe["asked_by"]
                     }.compact
                   ))
       end
 
       private
+
+      # CYRA-1459 — the merge proves the code is in, not that it is live. Where the CI already recorded a version
+      # seen live in production, that is what this release is looked for with.
+      def observable_probe
+        probe = @workflow.frozen_plan&.completion_probe
+        return probe unless probe&.dig("kind") == "merge" && versions_seen_live?
+
+        probe.merge("kind" => "deploy_smoke", "asked_by" => "merge")
+      end
+
+      def versions_seen_live?
+        @workflow.ticket.project.releases.where(environment: Projects::Release::DEFAULT_ENVIRONMENT)
+                 .where.not(proved_at: nil).where.not(sha: nil).exists?
+      end
 
       # Il numero deciso dal server prima che la fase partisse, non quello che la macchina dichiara di
       # aver pubblicato: è il confronto che rende la prova una prova.

@@ -42,6 +42,9 @@ module Agents
               evidence: evidence.to_h.merge("rearmed_at" => now))
     end
 
+    # CYRA-1459 — the project declares the merge as its proof, but its CI records the versions seen live.
+    def asked_by_merge? = expected["asked_by"] == "merge"
+
     def expected_version = expected["version"]
     def expected_sha = expected["sha"]
     def expected_repo = expected["repo"]

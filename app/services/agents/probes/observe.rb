@@ -45,26 +45,33 @@ module Agents
         # sigillato, e pubblicarlo vorrebbe dire aver messo fuori righe che nessuno ha guardato.
         return not_yet("tag_mismatch", tag_commit: commit) if commit != @probe.expected_sha
 
-        runs = release_runs(commit)
+        check_runs(release_runs(commit))
+      rescue Github::Client::Error => e
+        # Una linea rotta non è un rilascio andato male: si aspetta e si riprova, e non si chiama
+        # nessuno. Confonderle vorrebbe dire svegliare una persona per un timeout.
+        not_yet(e.code, final: !@probe.asked_by_merge?)
+      end
+
+      private
+
+      def check_runs(runs)
         released = runs.any? { |succeeded, _| succeeded }
         # Un rilascio andato male non è «non ancora»: è una cosa che una persona deve guardare, e
         # aspettare un'ora per dirglielo vorrebbe dire tenerla al buio mentre la produzione è ferma.
         # A failed or cancelled run only counts when no other run on the same commit released: a tag
         # pushed again after a cancelled run is a release that went fine.
+        # CYRA-1459 — while a run is still going, an older failed one is not the last word.
+        return not_yet("release_running", final: false) if !released && @run_going && @probe.asked_by_merge?
         if !released && runs.any? { |_, outcome| FAILED_CONCLUSIONS.include?(outcome) }
           return stop!("release_run_failed")
         end
         return not_yet("release_run_missing") unless released
-        return not_yet("release_not_proved") unless row_proved?
+        return close! if row_proved?
+        # CYRA-1459 — both steps went well and only the record is missing: the version is live.
+        return close!({ "closed_by" => "release_run" }) if @probe.asked_by_merge? && @probe.expired?(@now)
 
-        close!
-      rescue Github::Client::Error => e
-        # Una linea rotta non è un rilascio andato male: si aspetta e si riprova, e non si chiama
-        # nessuno. Confonderle vorrebbe dire svegliare una persona per un timeout.
-        not_yet(e.code)
+        not_yet("release_not_proved")
       end
-
-      private
 
       # ── CYRA-625 ────────────────────────────────────────────────────────────────────────────────
       #
@@ -148,7 +155,9 @@ module Agents
       # esito complessivo. Non basta il verde del giro: un giro con quei passaggi SALTATI resta verde,
       # e saltato vuol dire che non è stato fatto niente.
       def release_runs(commit)
-        client.workflow_runs(installation, repo, commit).filter_map do |run|
+        found = client.workflow_runs(installation, repo, commit)
+        @run_going = found.any? { |run| run["conclusion"].nil? }
+        found.filter_map do |run|
           jobs = latest_attempts(client.workflow_run_jobs(installation, repo, run["id"], filter: "all"))
           ours = jobs.select { |job| STEPS.include?(name_tail(job["name"])) }
           next if ours.empty?
@@ -195,7 +204,8 @@ module Agents
           @probe.update!(closed_at: @now, next_check_at: nil, last_error_code: nil,
                          evidence: @probe.evidence.merge(evidence).merge("at" => @now))
           @workflow.update!(completed_at: @now, blocked_at: nil, blocked_phase: nil, blocked_kind: nil,
-                            blocked_reason: nil, **release_watch(evidence))
+                            blocked_reason: nil, set_aside_at: nil, set_aside_automator_version: nil,
+                            **release_watch(evidence))
           outcome = Ticketing::ChangeStatus.call(organization: @workflow.organization, ticket: @workflow.ticket,
                                                status_id: state.id, channel: :workflow)
           # CYRA-597 — il cancello dei prerequisiti vive dentro quella porta, e qui la sua parola
@@ -209,7 +219,7 @@ module Agents
           rejected = true
           raise ActiveRecord::Rollback
         end
-        return not_yet("dependency_blocked") if rejected
+        return not_yet("dependency_blocked", final: !@probe.asked_by_merge?) if rejected
 
         Result.ok(@probe)
       end
@@ -217,18 +227,20 @@ module Agents
       # CYRA-1196 — a release seen live in production opens its 30-minute watch for new errors. Packages
       # and releases superseded by a later one are not watched: no site of this ticket went live here.
       def release_watch(evidence)
-        return {} unless @probe.kind == "deploy_smoke" && evidence["closed_by"] == "probe"
+        # CYRA-1459 — nor those of a project that only declares the merge: it asked for no such watch.
+        return {} unless @probe.kind == "deploy_smoke" && evidence["closed_by"] == "probe" && !@probe.asked_by_merge?
 
         Agents::Workflows::ReleaseWatch.open_attributes(@now)
       end
 
       # Non ancora: si segna cosa si è visto, si conta il tentativo e si torna a guardare fra due
       # minuti. Passata l'ora, non è più «non ancora»: è qualcosa che una persona deve guardare.
-      def not_yet(code, **evidence)
+      # `final: false` — the hour does not apply to this answer: keep looking.
+      def not_yet(code, final: true, **evidence)
         @probe.update!(last_error_code: code, checks_count: @probe.checks_count + 1,
                        next_check_at: @now + Agents::WorkflowProbe::RETRY_EVERY,
                        evidence: @probe.evidence.merge(evidence.transform_keys(&:to_s)))
-        return Result.ok(@probe) unless @probe.expired?(@now)
+        return Result.ok(@probe) unless final && @probe.expired?(@now)
 
         stop!("release_proof_timeout")
       end
@@ -267,12 +279,41 @@ module Agents
           @supersede_checked = true
           return close!(superseded_evidence) if superseded?
         end
+        return redo_or_set_aside!(reason) if @probe.asked_by_merge?
 
         Agents::Workflows::BlockExhaustedPhase.call(
           workflow: @workflow, phase: "closer_production", source: "release_probe",
           kind: "release_probe", reason: "#{reason} on #{repo} #{@probe.expected_version}"
         )
         Result.ok(@probe)
+      end
+
+      # CYRA-1459 — a failed release goes back to the machines once, with a new number. If that one fails too the
+      # work is set aside: the ticket stays open, nobody is called, and the release lane frees itself
+      # (ProductionLock). The probe keeps looking, slowly: a run started again on GitHub still closes the ticket.
+      REDONE = "release_failed_redone"
+      SET_ASIDE_RETRY_EVERY = 1.hour
+
+      def redo_or_set_aside!(reason)
+        return Result.ok(@probe) if redo_release!
+
+        Agents::Workflows::BlockExhaustedPhase.call(
+          workflow: @workflow, phase: "closer_production", source: "release_probe",
+          kind: "release_probe", reason: "#{reason} on #{repo} #{@probe.expected_version}"
+        )
+        @probe.update!(next_check_at: @now + SET_ASIDE_RETRY_EVERY)
+        return Result.ok(@probe) if @workflow.set_aside_at? || @workflow.blocked_kind != "release_probe"
+
+        @workflow.update!(set_aside_at: @now, set_aside_automator_version:
+          Agents::Host.newest_automator_version(@workflow.organization.id))
+        Result.ok(@probe)
+      end
+
+      def redo_release!
+        return false if @workflow.blocked_at? || @workflow.probes.exists?([ "evidence->>'reason' = ?", REDONE ])
+
+        Agents::Workflows::SendBackToStaging.call(workflow: @workflow, actor: nil, by_server: true, reason: REDONE,
+                                                  now: @now, client: @client).ok?
       end
     end
   end

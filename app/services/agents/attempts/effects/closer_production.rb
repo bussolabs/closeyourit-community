@@ -35,14 +35,13 @@ module Agents
           workflow.update!(closer_production_completed_at: Time.current)
           # CYAU-329 — the ticket says whether the browser proofs of the plan ran on staging before this tag.
           Agents::Tester::ReleaseRecord.call(workflow:, block: payload["tester"], commit: payload.dig("result", "commit"))
-          # CYRA-1193 — with the merge as proof of done there is nothing to observe: the stable
-          # release is the last step, so the work is done here.
-          return complete_on_merge! if merge_is_the_proof?
-
           bound = Agents::Probes::Bind.call(workflow:)
           # Un progetto che non dichiara come si prova che un rilascio è vivo non deve far aspettare
           # un'ora per niente: si chiama subito una persona, con parole diverse da quelle della scadenza.
           return if bound.ok?
+          # CYRA-1193, CYRA-1459 — with the merge as proof of done and no version ever seen live by the CI,
+          # there is nothing to observe: the stable release is the last step, so the work is done here.
+          return complete_on_merge! if merge_is_the_proof?
           # The frozen proof cannot be armed, but the project has since declared the merge as its proof:
           # the stable release just delivered is that proof, so the work is done.
           return complete_on_merge! if project_declares_merge?
