@@ -107,6 +107,21 @@ RSpec.describe Github::Client, "leggere una proposta di modifica" do
   end
 
   describe "#pull_request_state" do
+    # CYRA-1465 — other apps leave a suite queued forever, so only GitHub Actions counts.
+    {
+      "a queued GitHub Actions run" => [ "QUEUED", "github-actions", true ],
+      "a finished GitHub Actions run" => [ "COMPLETED", "github-actions", false ],
+      "a suite another app never starts" => [ "QUEUED", "claude", false ]
+    }.each do |label, (status, slug, running)|
+      it "reports workflow_running #{running} for #{label}" do
+        commit = { statusCheckRollup: nil, checkSuites: { nodes: [ { status:, app: { slug: } } ] } }
+        stub_request(:post, graphql)
+          .to_return(status: 200, body: risposta(proposta(commits: { nodes: [ { commit: } ] })))
+
+        expect(client.pull_request_state(installation_id, "acme/api", 7)).to include(checks: [], workflow_running: running)
+      end
+    end
+
     it "riporta il codice esatto dentro la proposta, la base e lo stato" do
       stub_request(:post, graphql).to_return(status: 200, body: risposta(proposta))
 

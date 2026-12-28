@@ -242,6 +242,42 @@ RSpec.describe Agents::Candidates::Verify do
     expect(ticket.reload.status).not_to eq(in_review)
   end
 
+  # CYRA-1465 — with the runners busy a queued run has no check yet, long after the grace window.
+  describe "a workflow run that has not finished" do
+    it "waits when the run is queued and lists no check yet" do
+      described_class.call(candidate:, client: client_con(risposta(checks: []).merge(workflow_running: true)))
+
+      expect(candidate.reload).to be_state_checks_running
+      expect(candidate.next_check_at).to be_present
+      expect(workflow.reload.autopilot_approved_at).to be_nil
+    end
+
+    it "waits when the checks listed so far are green but the run goes on" do
+      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("SUCCESS") ]).merge(workflow_running: true)))
+
+      expect(candidate.reload).to be_state_checks_running
+    end
+
+    it "keeps waiting for hours without calling a person, then moves on when the run ends" do
+      queued = risposta(checks: [], committed_at: 10.hours.ago.iso8601).merge(workflow_running: true)
+      described_class.call(candidate:, client: client_con(queued))
+      described_class.call(candidate:, client: client_che_solleva(Github::Client::Error.new("down", code: "R502-GITHUB-001")))
+
+      expect(candidate.reload).to be_state_unreachable
+      expect(candidate.next_check_at).to be_present
+      expect(workflow.reload).to have_attributes(blocked_at: nil, set_aside_at: nil)
+
+      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("SUCCESS") ]).merge(workflow_running: false)))
+      expect(candidate.reload).to be_state_verified_passing
+    end
+
+    it "does not wait for the end of the run when a check already failed" do
+      described_class.call(candidate:, client: client_con(risposta(checks: [ check_run("FAILURE") ]).merge(workflow_running: true)))
+
+      expect(candidate.reload).to be_state_verified_failing
+    end
+  end
+
   # ── Non sono riuscito a guardare ──────────────────────────────────────────────────────────────
 
   # `unreachable` e `verified_none_configured` sono la coppia che non va mai confusa: la seconda è

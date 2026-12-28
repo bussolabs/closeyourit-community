@@ -103,6 +103,8 @@ module Agents
         return postpone!("checks_running", nil, state:) if checks.any? { |c| still_running?(c) }
         return fail!(state, checks) if checks.any? { |c| failing?(c) }
         return fail!(state, checks, code: "checks_not_run") if checks.any? { |c| not_run?(c) }
+        # A run still queued or going on may add checks: an empty or green list is not final yet. CYRA-1465
+        return postpone!("checks_running", nil, state:) if state[:workflow_running]
         return postpone!("checks_running", nil, state:) if checks.empty? && within_grace?(state)
 
         pass!(state, checks)

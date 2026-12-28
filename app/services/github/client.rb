@@ -51,6 +51,7 @@ module Github
               nodes {
                 commit {
                   committedDate
+                  checkSuites(first: 50) { nodes { status app { slug } } }
                   statusCheckRollup {
                     state
                     contexts(first: 100) {
@@ -430,6 +431,7 @@ module Github
         # distingue dal «non lo so» perché lì siamo già usciti con un errore.
         checks: rollup ? rollup.dig("contexts", "nodes").to_a : [],
         checks_known: true,
+        workflow_running: workflow_running?(commit),
         # CYRA-614 — il ramo di destinazione va confrontato col ramo principale del repository DI
         # DESTINAZIONE, e letto dalla STESSA risposta: prenderlo dal database vorrebbe dire
         # confrontare quello che GitHub dice adesso con quello che noi credevamo ieri, e su una PR da
@@ -441,6 +443,17 @@ module Github
         head_committed_at: commit&.dig("committedDate")
       }
     end
+
+    # A queued run has a suite but no check yet. Other apps can leave theirs queued forever: only GitHub Actions
+    # counts. CYRA-1465
+    RUNNING_SUITE_STATUSES = %w[REQUESTED QUEUED PENDING IN_PROGRESS].freeze
+
+    def workflow_running?(commit)
+      commit&.dig("checkSuites", "nodes").to_a.any? do |suite|
+        suite.dig("app", "slug") == "github-actions" && RUNNING_SUITE_STATUSES.include?(suite["status"])
+      end
+    end
+    private :workflow_running?
 
     # CYRA-1291 — the files a pull request changed, read from GitHub and not from the agent's report. A renamed
     # file counts under both names. Past the page cap the list is `truncated`: the caller must not read it as whole.

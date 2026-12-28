@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.297.4] - 2026-12-28
+
+### Fixed
+
+- **Un lavoro non passa più avanti prima della fine dei controlli**: se i controlli automatici sono in coda o ancora in corso, si aspetta il loro esito. Prima dopo tre minuti il lavoro veniva approvato come se il progetto non ne avesse. (CYRA-1465)
+
 ## [0.297.3] - 2026-12-28
 
 ### Security
