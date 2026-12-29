@@ -20,6 +20,14 @@ RSpec.describe Agents::Supporters::NextRound do
     expect(item[:digest]).to start_with("sha256:")
   end
 
+  # CYRA-1470 — the session that answers has no network: what is already written travels with the round.
+  it "carries what is already written about the project" do
+    allow(Agents::Supporters::WrittenChoices).to receive(:call)
+      .with(ticket:, questions: round.questions.to_a).and_return({ pages: [], past_answers: [ { answer: "Yes" } ] })
+
+    expect(described_class.call(host:).value[:written_choices]).to eq({ pages: [], past_answers: [ { answer: "Yes" } ] })
+  end
+
   it "names the OpenRouter model when the supporter answers with OpenCode" do
     create(:agent_automator_setting, organization:, supporter: "opencode", opencode_model: "anthropic/claude-sonnet-4.5")
     expect(described_class.call(host:).value).to include(engine: "opencode", model: "anthropic/claude-sonnet-4.5")

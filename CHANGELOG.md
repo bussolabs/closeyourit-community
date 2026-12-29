@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.297.7] - 2026-12-29
+
+### Changed
+
+- **Le scelte già scritte rispondono alle domande delle macchine**: chi risponde riceve le pagine di conoscenza del progetto e le risposte già date da una persona sugli stessi lavori. Le scelte di un altro progetto non compaiono mai. (CYRA-1470)
+
 ## [0.297.6] - 2026-12-28
 
 ### Changed

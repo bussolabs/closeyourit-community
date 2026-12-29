@@ -6583,11 +6583,12 @@
       "level": 3,
       "parent": "agt_flow_clarify",
       "kind": "step",
-      "summary": "Il supporter propone risposte, il server decide. Domande rischiose, su temi riservati o senza fonte vanno a una persona; ogni scelta resta scritta. Le domande dei progetti sospesi aspettano la ripresa.",
+      "summary": "Il supporter riceve le pagine di conoscenza e le risposte già date sul progetto, poi propone; il server decide. Domande rischiose, su temi riservati o senza fonte vanno a una persona; ogni scelta resta scritta. Le domande dei progetti sospesi aspettano la ripresa.",
       "files": [
         "app/controllers/api/v1/agent_host/supporter_rounds_controller.rb",
         "app/controllers/api/v1/agent_host/supporter_answers_controller.rb",
         "app/services/agents/supporters/next_round.rb",
+        "app/services/agents/supporters/written_choices.rb",
         "app/services/agents/supporters/answer_round.rb",
         "app/services/agents/supporters/risk_score.rb",
         "app/models/agents/supporter_decision.rb"

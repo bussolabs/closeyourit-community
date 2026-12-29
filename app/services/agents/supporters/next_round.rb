@@ -54,6 +54,7 @@ module Agents
         { round_id: round.id, digest: digest, engine: @host.effective_supporter, project_key: ticket.project.key,
           ticket: { code: ticket.code, title: ticket.title, description: ticket.description.to_s },
           questions: questions.map { |q| { id: q.id, position: q.position, body: q.body, options: q.choice_options } },
+          written_choices: WrittenChoices.call(ticket:, questions:),
           autonomous_max: RiskScore::AUTONOMOUS_MAX, model: model }
       end
     end
