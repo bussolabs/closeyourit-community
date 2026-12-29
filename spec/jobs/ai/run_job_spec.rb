@@ -53,7 +53,8 @@ RSpec.describe Ai::RunJob, type: :job do
         technical_analysis: "gateway a 30s",
         scenarios: [ { title: nil, step_given: "G", step_when: "W", step_then: "T", step_expected: "E" } ],
         conditions: [ "il login funziona" ],
-        knowledge: [ { id: "page-1", title: "Timeout del gateway" } ]
+        knowledge: [ { id: "page-1", title: "Timeout del gateway" } ],
+        warnings: [ "The title and the text name two amounts." ]
       )
       allow(Ticketing::ComposeTicket).to receive(:call)
         .with(project:, text: "il login va in timeout", correction: nil, previous_draft: nil)
@@ -68,6 +69,7 @@ RSpec.describe Ai::RunJob, type: :job do
                                          "conditions" => [ "il login funziona" ])
       expect(request.payload["scenarios"].first).to include("step_expected" => "E")
       expect(request.payload["knowledge"]).to eq([ { "id" => "page-1", "title" => "Timeout del gateway" } ])
+      expect(request.payload["warnings"]).to eq([ "The title and the text name two amounts." ])
     end
 
     # CYRA-632: le richieste già in coda al momento del deploy non portano i due campi nuovi, e non

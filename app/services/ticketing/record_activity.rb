@@ -60,7 +60,16 @@ module Ticketing
           partial: "member/tickets/event",
           locals: { event: event, ticket: @ticket, compact: true }
         )
+        refresh_intake
       end
+    end
+
+    # CYRA-1474 — only the signal travels: the open page reloads its own panel with its own session.
+    def refresh_intake
+      return unless Ticketing::Intake.recent?(@ticket)
+
+      Turbo::StreamsChannel.broadcast_action_to(Realtime::Streams.ticket(@ticket), action: :refresh_frame,
+                                                target: Ticketing::Intake.frame_id(@ticket), render: false)
     end
   end
 end

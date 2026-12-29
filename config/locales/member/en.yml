@@ -1918,6 +1918,7 @@ en:
         knowledge_used:
           one: "Knowledge used · 1 page"
           other: "Knowledge used · %{count} pages"
+        warnings: "Before you send it, something does not add up"
         knowledge_none: "Knowledge used · none"
         knowledge_none_hint: No page of this project turned out relevant to what you wrote. I sent only your text.
         errors:
@@ -2606,6 +2607,14 @@ en:
         errors:
           invalid: Invalid comment. Check the text and attachments.
           too_long: "The comment is over %{count} characters (currently %{actual}). For a long text use the work report."
+      intake:
+        checking_title: Checking whether anything is missing
+        checking_body: It usually takes a couple of minutes. Stay here to answer right away and the work starts sooner. If you leave, you get a notification.
+        questions_title:
+          one: One question before starting
+          other: "%{count} questions before starting"
+        questions_body: You can also answer later. Until then the request waits.
+        clear: Nothing is missing. We will let you know when there is something to try.
       questions:
         title: Questions
         open_title: Open questions

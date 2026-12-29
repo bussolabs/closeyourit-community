@@ -100,6 +100,7 @@ module Member
         # in testa alla pagina lo dice su OGNI scheda, come le segnalazioni di sicurezza: chi apre il
         # dettaglio deve saperlo, non scoprirlo aprendo la scheda giusta.
         @blocking_questions = readable_ticket_questions.blocking_open.count
+        @intake = ::Ticketing::Intake.new(ticket: @ticket, account: Current.account, organization: Current.organization) if @tab == "detail"
         # Resoconto di lavorazione (CYRA-265). `reorder` e non `order`: l'associazione ha già un
         # order(:version) ASCENDENTE e un secondo order ci si ACCODA invece di sostituirlo — la stessa
         # trappola documentata in Ticketing::RecordReport#current, che qui mostrerebbe la stesura numero

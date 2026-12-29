@@ -19,13 +19,13 @@ RSpec.describe "Scrivi il ticket per me — flusso", :js, type: :system do
     create(:account).tap { |account| create(:membership, account:, organization: org, role: :owner) }
   end
 
-  def draft(title:, kind: "bug", knowledge: [])
+  def draft(title:, kind: "bug", knowledge: [], warnings: [])
     Ticketing::ComposeTicket::Draft.new(
       title:, kind:, description: "Il pagamento si pianta con la rete lenta.",
       technical_analysis: "Timeout a 30s sulla conferma.",
       scenarios: [ { title: "Rete lenta", step_given: "Sono da telefono", step_when: "Premo Paga",
                      step_then: "Torno al carrello", step_expected: "Il pagamento riesce" } ],
-      conditions: [ "Con rete lenta il pagamento arriva in fondo." ], knowledge:
+      conditions: [ "Con rete lenta il pagamento arriva in fondo." ], knowledge:, warnings:
     )
   end
 

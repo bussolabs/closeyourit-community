@@ -33,6 +33,8 @@ module Member
             return member_home_approvals_item_path(kind: card[1], id: card[2])
           end
 
+          return member_ticket_path(ticket) if params[:return_tab] == "detail"
+
           member_ticket_path(ticket, tab: params[:return_tab] == "automation" ? "automation" : "questions")
         end
       end

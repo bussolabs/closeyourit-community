@@ -60,6 +60,22 @@ RSpec.describe Ticketing::ComposeTicket do
     end
   end
 
+  # CYRA-1474 — what does not add up is said before the request is sent, in a few short lines.
+  describe "warnings about the request" do
+    it "keeps at most three, without the blank ones" do
+      draft("title" => "x", "kind" => "bug", "description" => "y",
+            "warnings" => [ "Two amounts are named.", " ", "Add the photo.", "Third.", "Fourth." ])
+
+      expect(compose.value.warnings).to eq([ "Two amounts are named.", "Add the photo.", "Third." ])
+    end
+
+    it "is empty when the model reports nothing" do
+      draft("title" => "x", "kind" => "bug", "description" => "y")
+
+      expect(compose.value.warnings).to eq([])
+    end
+  end
+
   describe "come viene chiamato il modello" do
     it "offre i quattro tipi standard, su qualunque progetto" do
       schema = nil

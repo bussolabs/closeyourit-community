@@ -50,7 +50,7 @@ module Agents
       # "nessuna fase pronta", che è falso (la fase è pronta, è il ticket a non essere lavorabile).
       def relation
         filters.reduce(base) { |scope, (_name, filter)| filter.call(scope) }
-               .order(Arel.sql(started_work_first_sql), Arel.sql("types_ticket_priorities.position DESC"), :number)
+               .order(Arel.sql(dispatch_order_sql), Arel.sql("types_ticket_priorities.position DESC"), :number)
       end
 
       # CYRA-1391 — the first filter that keeps this ticket out, from the same list the queue applies: nil when
@@ -112,13 +112,23 @@ module Agents
         ]
       end
 
-      # CYRA-1354 — prima il lavoro avviato (0), poi smistamento e pianificazione (1). CYRA-1389 — viene anche
+      # CYRA-1474 — the triage of a request just sent from the form goes before everything (0): it lasts about a
+      # minute, and its questions reach the person while still on the page.
+      # CYRA-1354 — poi il lavoro avviato (1), poi smistamento e pianificazione (2). CYRA-1389 — viene anche
       # prima della priorità: la priorità decide solo dentro lo stesso gruppo, poi il numero.
       # Le correzioni riaprono lo sviluppo ed entrano da sole; un piano riaperto torna al planner e conta
       # come nuovo. Legge la fase pronta FUORI da READY_EXECUTION_PHASE_SQL, che ha un gemello Ruby.
-      def started_work_first_sql
+      def dispatch_order_sql
         list = STARTED_WORK_PHASES.map { |phase| ActiveRecord::Base.connection.quote(phase) }.join(", ")
-        "CASE WHEN (#{ready_phase_sql}) IN (#{list}) THEN 0 ELSE 1 END"
+        recent = ActiveRecord::Base.connection.quote(@now - Ticketing::Intake::WINDOW)
+        <<~SQL.squish
+          CASE
+            WHEN (#{ready_phase_sql}) = 'triage' AND ticketing_tickets.origin = 'form'
+              AND ticketing_tickets.created_at > #{recent} THEN 0
+            WHEN (#{ready_phase_sql}) IN (#{list}) THEN 1
+            ELSE 2
+          END
+        SQL
       end
 
       # CYRA-781 — la coda non prende un ticket che aspetta la risposta a una domanda bloccante.

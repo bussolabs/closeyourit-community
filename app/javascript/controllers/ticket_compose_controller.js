@@ -228,6 +228,7 @@ export default class extends Controller {
     const labels = this.labelsValue || {}
     const kindLabels = labels.kinds || {}
     this.resultTarget.replaceChildren()
+    this.appendWarnings(labels.warnings, data.warnings || [])
     this.appendField(labels.title, data.title)
     this.appendField(labels.kind, kindLabels[data.kind] || data.kind)
     this.appendField(labels.description, data.description)
@@ -237,6 +238,25 @@ export default class extends Controller {
     if ((data.conditions || []).length) this.appendField(labels.conditions, data.conditions.join("\n"))
     this.appendField(labels.technical_analysis, data.technical_analysis)
     this.resultTarget.hidden = false
+  }
+
+  // CYRA-1474 — what does not add up in the request, above the draft: it can be fixed or sent as it is.
+  appendWarnings(label, warnings) {
+    if (!warnings.length) return
+    const box = document.createElement("div")
+    box.className = "rounded-md border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 px-2.5 py-2 text-[12px] text-amber-800 dark:text-amber-200"
+    box.dataset.test = "ticket-compose-warnings"
+    const heading = document.createElement("p")
+    heading.className = "font-semibold"
+    heading.textContent = label || ""
+    box.appendChild(heading)
+    warnings.forEach((warning) => {
+      const row = document.createElement("p")
+      row.className = "mt-1"
+      row.textContent = warning
+      box.appendChild(row)
+    })
+    this.resultTarget.appendChild(box)
   }
 
   // Le quattro clausole con la loro etichetta. Prima erano un join("\n") in un blocco unico: le

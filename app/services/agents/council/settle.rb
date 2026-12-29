@@ -12,6 +12,7 @@ module Agents
         @run_id = run_id
         @payload = payload.to_h.deep_stringify_keys
         @dry_tickets = 0
+        @accepted_vectors = []
       end
 
       def call
@@ -67,9 +68,20 @@ module Agents
       end
 
       def decide(record)
-        duplicate = duplicate?(record)
+        text = [ record.title, record.problem ].join("\n")
+        embedding = Embeddings::EmbedText.call(text:)
+        return "unchecked" if embedding.err? || !Embeddings::Similarity.norm(embedding.value)
+
+        duplicate = duplicate?(text, embedding)
         return "unchecked" if duplicate.nil?
         return "duplicate" if duplicate
+
+        outcome = allocate_place(record)
+        @accepted_vectors << embedding.value if %w[ticket idea dry_ticket dry_idea].include?(outcome)
+        outcome
+      end
+
+      def allocate_place(record)
         return dry_outcome if run.mode == "dry_run"
 
         room_left? ? open_ticket(record) : open_idea(record)
@@ -84,14 +96,22 @@ module Agents
       end
 
       # nil when the check could not run: without it the council creates nothing.
-      def duplicate?(record)
-        text = [ record.title, record.problem ].join("\n")
-        tickets = Ticketing::FindSimilarTickets.call(scope: unfinished(project.tickets), text:,
-                                                     min_similarity: Ticketing::Constants::DUPLICATE_GATE_SIMILARITY)
+      def duplicate?(text, embedding)
+        threshold = Ticketing::Constants::DUPLICATE_GATE_SIMILARITY
+        tickets = Ticketing::FindSimilarTickets.call(scope: unfinished(project.tickets), text:, embedding:,
+                                                     min_similarity: threshold)
         ideas = Ideas::FindSimilarIdeas.call(scope: project.ideas.status_open, text:)
         return nil if tickets.err? || ideas.err?
 
-        tickets.value.any? || ideas.value.any?
+        return true if tickets.value.any? || ideas.value.any?
+
+        # New tickets and ideas may still be waiting for indexing (CYRA-1472).
+        @accepted_vectors.any? do |previous|
+          similarity = Embeddings::Similarity.percent_between(previous, embedding.value)
+          return nil if similarity.nil?
+
+          similarity >= threshold
+        end
       end
 
       def unfinished(scope)

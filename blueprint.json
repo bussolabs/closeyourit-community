@@ -3987,7 +3987,7 @@
       "level": 3,
       "parent": "tkt_flow_ai_draft",
       "kind": "step",
-      "summary": "Compone titolo, tipo, descrizione, scenari e condizioni. Usa come contesto la scheda del progetto e al massimo due pagine di conoscenza pertinenti. I testi tra virgolette, nelle righe che iniziano con > e nei blocchi ``` restano identici; se non entrano nella descrizione la richiesta viene rifiutata.",
+      "summary": "Compone titolo, tipo, descrizione, scenari e condizioni. Usa come contesto la scheda del progetto e al massimo due pagine di conoscenza pertinenti. I testi tra virgolette, nelle righe che iniziano con > e nei blocchi ``` restano identici; se non entrano nella descrizione la richiesta viene rifiutata. Prima dell'invio segnala fino a tre punti: cose che si contraddicono e allegati citati da aggiungere.",
       "files": [
         "app/services/ticketing/compose_ticket.rb",
         "app/services/ticketing/compose_context.rb"
@@ -4233,6 +4233,20 @@
       "files": [
         "app/services/ticketing/questions/ask.rb",
         "app/controllers/member/tickets/questions_controller.rb"
+      ]
+    },
+    {
+      "id": "tkt_question_intake",
+      "name": "Domande appena inviata la richiesta",
+      "level": 3,
+      "parent": "tkt_flow_questions",
+      "kind": "step",
+      "summary": "Chi ha scritto la richiesta dal modulo legge sulla sua pagina, per un'ora, che la macchina sta controllando; poi le domande con le risposte proposte, o che non manca niente. Il pannello si aggiorna da solo, tranne mentre si risponde. Chi esce risponde dopo.",
+      "files": [
+        "app/presenters/ticketing/intake.rb",
+        "app/controllers/member/tickets/intakes_controller.rb",
+        "app/views/member/tickets/_intake.html.erb",
+        "app/services/ticketing/record_activity.rb"
       ]
     },
     {
@@ -6160,7 +6174,7 @@
       "level": 3,
       "parent": "agt_flow_claim",
       "kind": "step",
-      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola. Un progetto in pausa non assegna ticket, anche se la selezione precede la pausa. La pagina Numeri usa gli stessi filtri per contare i ticket in attesa.",
+      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima lo smistamento di una richiesta inviata dal modulo nell'ultima ora, poi il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola. Un progetto in pausa non assegna ticket, anche se la selezione precede la pausa. La pagina Numeri usa gli stessi filtri per contare i ticket in attesa.",
       "files": [
         "app/controllers/api/v1/agents/ticket_queue_next_claims_controller.rb",
         "app/controllers/api/v1/agents/ticket_queues_controller.rb",
@@ -8445,7 +8459,7 @@
       "level": 2,
       "parent": "area_ai",
       "kind": "job",
-      "summary": "Ogni interruzione temporanea ha una segnalazione per organizzazione e servizio. I lavori restano conservati fino alla ripresa; un giro al minuto riprende quelli pronti sulla corsia originale. Credenziali rifiutate e difetti restano visibili.",
+      "summary": "Ogni interruzione temporanea ha una segnalazione per organizzazione e servizio. I lavori restano conservati fino alla ripresa; un giro al minuto riprende quelli pronti sulla corsia originale. Credenziali rifiutate e difetti restano visibili. Anche un errore momentaneo del database fa ritentare il lavoro.",
       "files": [
         "app/jobs/ai/check_llm_health_job.rb",
         "app/jobs/embeddings/check_service_health_job.rb",
@@ -17045,6 +17059,10 @@
       "from": "agt_page_hosts",
       "to": "agt_page_live",
       "label": "apre in diretta"
+    },
+    {
+      "from": "tkt_question_intake",
+      "to": "tkt_question_reply"
     }
   ]
 }

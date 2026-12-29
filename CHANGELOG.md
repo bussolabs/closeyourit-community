@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.298.0] - 2026-12-29
+
+### Added
+
+- **Le domande arrivano appena invii la richiesta**: resti sulla pagina del ticket, vedi che la macchina sta controllando e rispondi lì con un clic. Se esci, rispondi dopo come sempre. [Ticket](/member/tickets) (CYRA-1474)
+- **«Scrivi per me» segnala cosa non torna**: se la richiesta si contraddice o cita un allegato, la bozza te lo dice prima dell'invio. Puoi correggere o inviare così. (CYRA-1474)
+
+### Changed
+
+- **Le richieste appena inviate passano davanti**: le macchine le leggono prima di riprendere i lavori già iniziati, così le eventuali domande arrivano in un paio di minuti. (CYRA-1474)
+
+### Fixed
+
+- **Il primo controllo di una richiesta non si perde più**: dopo un errore momentaneo il controllo riparte da solo in pochi secondi. Prima poteva restare fermo fino a un'ora. (CYRA-1474)
+
+## [0.297.9] - 2026-12-29
+
+### Fixed
+
+- **Doppioni nel Consiglio**: quando due proposte dello stesso giro descrivono lo stesso problema, il Consiglio le confronta subito. Il doppione lascia spazio a un altro ticket.
+
 ## [0.297.8] - 2026-12-29
 
 ### Fixed

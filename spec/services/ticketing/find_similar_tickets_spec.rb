@@ -7,6 +7,17 @@ RSpec.describe Ticketing::FindSimilarTickets do
   let(:org) { create(:organization) }
   let(:project) { create(:project, organization: org) }
 
+  it "returns the same matches without embedding the text again" do
+    seeded_ticket(0)
+    expect(client).to receive(:embed).once.and_return([ basis_vector(0) ])
+    args = { scope: Ticketing::Ticket.all, text: "query", client: }
+    ordinary = described_class.call(**args)
+    reused = described_class.call(**args, embedding: Result.ok(basis_vector(0)))
+
+    expect(ordinary.value.map(&:similarity)).to eq([ 100 ])
+    expect(reused.value).to eq(ordinary.value)
+  end
+
   def seeded_ticket(index, project: self.project, title: "Ticket #{index}")
     create(:ticket, organization: project.organization, project: project, title: title).tap do |t|
       t.update_columns(embedding: basis_vector(index), embedding_checksum: "x",

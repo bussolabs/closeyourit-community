@@ -14,6 +14,7 @@ RSpec.describe "Api::V1::AgentHost::CouncilSlices", type: :request do
   before do
     create(:agent_host_token, host:, token_digest: Digest::SHA256.hexdigest(plain))
     create(:agent_automator_setting, organization:, council_mode: "dry_run")
+    allow(Embeddings::EmbedText).to receive(:call).and_return(Result.ok(basis_vector(0)))
     allow(Ticketing::FindSimilarTickets).to receive(:call).and_return(Result.ok([]))
     allow(Ideas::FindSimilarIdeas).to receive(:call).and_return(Result.ok([]))
   end

@@ -3,6 +3,24 @@
 require "rails_helper"
 
 RSpec.describe Embeddings::Similarity do
+  describe ".percent_between" do
+    it "normalizes both vectors and clamps negative similarity" do
+      expect(described_class.percent_between([ 3, 4 ], [ 0, 2 ])).to eq(80)
+      expect(described_class.percent_between([ 1 ], [ -1 ])).to eq(0)
+    end
+
+    it "rounds on both sides of the duplicate threshold" do
+      expect(described_class.percent_between(basis_vector(0), blend_vector(0, 1, weight: 0.896))).to eq(90)
+      expect(described_class.percent_between(basis_vector(0), blend_vector(0, 1, weight: 0.894))).to eq(89)
+    end
+
+    it "returns nil for unusable vectors" do
+      [ nil, [], [ 1 ], [ 0, 0 ], [ nil, 1 ], [ Float::NAN, 1 ] ].each do |vector|
+        expect(described_class.percent_between(vector, [ 1, 0 ])).to be_nil
+      end
+    end
+  end
+
   describe ".percent" do
     it "traduce la distanza coseno in somiglianza percentuale" do
       expect(described_class.percent(0.0)).to eq(100)

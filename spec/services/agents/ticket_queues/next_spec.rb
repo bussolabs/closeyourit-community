@@ -166,6 +166,23 @@ RSpec.describe Agents::TicketQueues::Next do
       expect(result.value).to eq(fix)
     end
 
+    # CYRA-1474 — the triage takes about a minute and asks while the person who wrote is still on the page.
+    it "gives the triage of a request just sent from the form before started work" do
+      fix = in_correzione(nuovo)
+      request = create(:ticket, :team_created, :agent_workable, organization:, project:, priority:, with_agent_workflow: true)
+
+      expect(fix.number).to be < request.number
+      expect(result.value).to eq(request)
+    end
+
+    it "leaves started work first once the request is no longer recent" do
+      create(:ticket, :team_created, :agent_workable, organization:, project:, priority:, with_agent_workflow: true,
+                                                      created_at: 61.minutes.ago)
+      fix = in_correzione(nuovo)
+
+      expect(result.value).to eq(fix)
+    end
+
     it "fra due lavori avviati dà ancora il numero più basso" do
       nuovo
       first = in_correzione(nuovo)

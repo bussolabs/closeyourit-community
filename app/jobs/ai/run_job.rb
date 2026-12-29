@@ -168,7 +168,7 @@ module Ai
           # Le pagine lette entrano nel payload perché l'anteprima le mostri: una bozza che non dice
           # su cosa si è basata chiede di essere creduta sulla parola, ed è esattamente ciò che qui
           # non vogliamo. Serve anche a chi legge per capire perché la bozza ha imboccato una strada.
-          knowledge: value.knowledge }
+          knowledge: value.knowledge, warnings: value.warnings }
       when "ticket_ask"
         { answer: value.answer, insufficient: value.insufficient,
           scope_reduced: narrowed_scope(request).reduced?,

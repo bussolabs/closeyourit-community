@@ -1,0 +1,37 @@
+<%# locals: (ticket:, intake:) %>
+<%# CYRA-1474 — `_top`: an answer reloads the page, so tabs and counts stay right. The reload lives inside the
+    checking state only: with the questions open it would wipe the answer being typed. %>
+<%= turbo_frame_tag ::Ticketing::Intake.frame_id(ticket), target: "_top", class: "block" do %>
+  <% case intake.state %>
+  <% when :checking %>
+    <%= tag.div role: "status", class: "flex items-start gap-3 rounded-lg border border-indigo-200 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-500/15 px-4 py-3.5",
+          data: { test: "ticket-intake-checking", controller: "live-frame", live_frame_frame_value: ::Ticketing::Intake.frame_id(ticket),
+                  live_frame_url_value: member_ticket_intake_path(ticket), live_frame_interval_value: 15_000 } do %>
+      <%= render Ui::IconComponent.new(name: "loader-circle", class: "mt-0.5 text-[14px] text-indigo-600 dark:text-indigo-400 motion-safe:animate-spin") %>
+      <div>
+        <p class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.tickets.intake.checking_title") %></p>
+        <p class="mt-0.5 text-[12.5px] text-zinc-700 dark:text-zinc-300 leading-relaxed"><%= t("member.tickets.intake.checking_body") %></p>
+      </div>
+    <% end %>
+  <% when :questions %>
+    <section class="rounded-lg border border-amber-300 dark:border-amber-500/50 bg-white dark:bg-zinc-900" data-test="ticket-intake-questions">
+      <div class="px-4 py-3 border-b border-stone-200 dark:border-zinc-800">
+        <h2 class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.tickets.intake.questions_title", count: intake.questions.size) %></h2>
+        <p class="mt-0.5 text-[12.5px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.intake.questions_body") %></p>
+      </div>
+      <div class="divide-y divide-stone-200 dark:divide-zinc-800">
+        <% intake.questions.each do |question| %>
+          <div class="px-4 py-4" data-test="ticket-intake-question-<%= question.id %>">
+            <%= render Ui::MarkdownComponent.new(text: question.body, class: "text-[13px] font-medium text-zinc-900 dark:text-zinc-100 leading-relaxed") %>
+            <%= render "member/tickets/question_answer_form", ticket: ticket, question: question, can_manage: false, return_tab: "detail" %>
+          </div>
+        <% end %>
+      </div>
+    </section>
+  <% when :clear %>
+    <div role="status" class="flex items-center gap-2.5 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 text-[13px] text-zinc-700 dark:text-zinc-300" data-test="ticket-intake-clear">
+      <%= render Ui::IconComponent.new(name: "circle-check", class: "text-emerald-600 dark:text-emerald-400") %>
+      <%= t("member.tickets.intake.clear") %>
+    </div>
+  <% end %>
+<% end %>

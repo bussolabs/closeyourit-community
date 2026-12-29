@@ -885,6 +885,7 @@ namespace :member do
     # Domande e risposte di primo livello (CYRA-782). Chiedere e rispondere sono baseline di chi vede
     # il ticket: è una conversazione. Marcare una domanda bloccante ferma la coda degli agenti, quindi
     # è una leva sul lavoro e passa da tickets.edit — come il ritiro di una domanda altrui.
+    resource :intake, only: :show, module: :tickets
     resources :questions, only: %i[create destroy], module: :tickets do
       resources :answers, only: :create, module: :questions
       resource :closure, only: :update, module: :questions

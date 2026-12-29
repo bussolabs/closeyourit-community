@@ -13,6 +13,22 @@ module Embeddings
   #
   # Gemello di Embeddings::Relevance (le soglie della ricerca): lì stanno i numeri, qui la scala.
   module Similarity
+    def self.norm(vector)
+      return unless vector.is_a?(Array) && vector.all? { |x| x.is_a?(Numeric) && x.real? && x.finite? }
+
+      length = Math.sqrt(vector.sum { |x| x.to_f ** 2 })
+      length if length.positive? && length.finite?
+    end
+
+    def self.percent_between(left, right)
+      left_norm = norm(left)
+      right_norm = norm(right)
+      return unless left_norm && right_norm && left.size == right.size
+
+      dot = left.each_index.sum { |i| left[i].to_f * right[i] }
+      percent(1.0 - dot / (left_norm * right_norm))
+    end
+
     # Somiglianza 0..1 dalla distanza coseno. Il clamp inferiore serve perché la distanza coseno di
     # pgvector arriva fino a 2 (vettori opposti): senza, si mostrerebbe una percentuale negativa.
     def self.score(distance)

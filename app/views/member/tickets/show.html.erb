@@ -38,6 +38,8 @@
       partita. `@review_evidence_tab` è la scheda che ha DAVVERO il racconto (resoconto, discussione o
       automazione); nil significa che non è stato consegnato niente, e allora si dice — lo stato resta
       modificabile dal pannello Dettagli, per chi sa qualcosa che la pagina non sa. %>
+  <%= render "member/tickets/intake", ticket: @ticket, intake: @intake if @intake&.state %>
+
   <%= render "member/tickets/duplicate_notice", ticket: @ticket, links: @links, visible_ids: @visible_linked_ticket_ids %>
 
   <% if can_manage && @ticket.status.review_gate? %>
@@ -104,4 +106,4 @@
 <%# The toast stack lives here, not in the layout, so the blocking-question notice can join it. Outside the
     page stack: as its last child it kept the footer off the frame edge. %>
 <% content_for :page_flash, "1" %>
-<%= render "shared/flash", extra: (render("member/tickets/blocked_by_questions_notice", ticket: @ticket, count: @blocking_questions) if @blocking_questions.positive?) %>
+<%= render "shared/flash", extra: (render("member/tickets/blocked_by_questions_notice", ticket: @ticket, count: @blocking_questions) if @blocking_questions.positive? && @intake&.state != :questions) %>

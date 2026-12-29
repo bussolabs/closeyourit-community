@@ -14,7 +14,7 @@ module Ticketing
   # Ticketing::AnalyzeBugReport / Ideas::SynthesizeTicket.
   class ComposeTicket < ApplicationService
     Draft = Data.define(:title, :kind, :description, :technical_analysis, :scenarios, :conditions,
-                        :knowledge)
+                        :knowledge, :warnings)
 
     STEP_FIELDS = %i[step_given step_when step_then step_expected].freeze
     SCENARIO_FIELDS = %w[title step_given step_when step_then step_expected].freeze
@@ -34,6 +34,8 @@ module Ticketing
     # tagliando a metà frase una bozza che l'utente si ritrova mozzata senza spiegazione.
     MAX_SCENARIOS = 4
     MAX_CONDITIONS = 6
+    MAX_WARNINGS = 3
+    WARNING_CHARS = 200
     DESCRIPTION_HINT_CHARS = 600
     SCENARIO_TITLE_CHARS = 60
     STEP_CHARS = 200
@@ -83,7 +85,11 @@ module Ticketing
           type: "array", items: { type: "string" },
           description: "Definition of Done: righe semplici e verificabili"
         },
-        technical_analysis: { type: "string", description: "Dettagli tecnici (stack, causa, componenti)" }
+        technical_analysis: { type: "string", description: "Dettagli tecnici (stack, causa, componenti)" },
+        warnings: {
+          type: "array", items: { type: "string" },
+          description: "Punti della richiesta che si contraddicono, o allegati citati da aggiungere"
+        }
       },
       required: %w[title kind description]
     }.freeze
@@ -257,6 +263,9 @@ module Ticketing
           (criteri verificabili). Lascia vuoto se non ricavabili dal testo.
         - technical_analysis: QUI e solo qui i dettagli tecnici (stack, componenti coinvolti, ipotesi di
           causa, file/endpoint). Tienili FUORI da description/scenari/conditions. Vuoto se non pertinenti.
+        - warnings: al massimo #{MAX_WARNINGS} frasi brevi rivolte a chi scrive, SOLO se la richiesta dice due cose
+          che non possono essere vere insieme, o cita un allegato (foto, file, schermata): tu gli allegati
+          non li vedi, quindi ricorda di aggiungerlo. Vuoto in ogni altro caso: niente consigli generici.
         Non inventare requisiti non presenti nel testo.
         #{length_rule}#{VERBATIM_RULE}#{knowledge_rule}#{correction_rule}#{shorter ? SHORTER_RULE : ''}#{Text::ItalianOrthography::PROMPT_RULE}
       PROMPT
@@ -315,7 +324,9 @@ module Ticketing
                   kind:,
                   description: with_missing_quotes(description, scenarios, conditions, technical_analysis),
                   technical_analysis:, scenarios:, conditions:,
-                  knowledge: @knowledge_pages.map { |page| { id: page.id, title: page.title } }
+                  knowledge: @knowledge_pages.map { |page| { id: page.id, title: page.title } },
+                  warnings: self.class.parse_conditions(args["warnings"]).first(MAX_WARNINGS)
+                                .map { |warning| warning.truncate(WARNING_CHARS) }
                 ))
     end
 

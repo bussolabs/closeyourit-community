@@ -1973,6 +1973,7 @@ it:
         knowledge_used:
           one: "Conoscenza usata · 1 pagina"
           other: "Conoscenza usata · %{count} pagine"
+        warnings: "Prima di inviare, qualcosa non torna"
         knowledge_none: "Conoscenza usata · nessuna"
         knowledge_none_hint: Nessuna pagina del progetto è risultata pertinente a quello che hai scritto. Ho mandato solo il tuo testo.
         errors:
@@ -2687,6 +2688,14 @@ it:
         errors:
           invalid: Commento non valido. Controlla il testo e gli allegati.
           too_long: "Il commento supera i %{count} caratteri (adesso sono %{actual}). Per un testo lungo usa il resoconto di lavorazione."
+      intake:
+        checking_title: Controllo se manca qualcosa
+        checking_body: Di solito bastano un paio di minuti. Se resti qui, rispondi subito e il lavoro parte prima. Se esci, ti arriva un avviso.
+        questions_title:
+          one: Una domanda e parto
+          other: "%{count} domande e parto"
+        questions_body: Puoi anche rispondere più tardi. Fino ad allora la richiesta aspetta.
+        clear: Non manca niente. Ti avvisiamo quando c'è qualcosa da provare.
       questions:
         title: Domande
         open_title: Domande aperte

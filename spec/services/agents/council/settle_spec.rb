@@ -14,6 +14,7 @@ RSpec.describe Agents::Council::Settle do
   let(:run) { create(:agent_council_run, organization:, project:, host:, mode: "on") }
 
   before do
+    allow(Embeddings::EmbedText).to receive(:call).and_return(Result.ok(basis_vector(0)))
     allow(Ticketing::FindSimilarTickets).to receive(:call).and_return(Result.ok([]))
     allow(Ideas::FindSimilarIdeas).to receive(:call).and_return(Result.ok([]))
   end
@@ -29,6 +30,21 @@ RSpec.describe Agents::Council::Settle do
   def settle(proposals, critiques, failure: nil)
     described_class.call(host:, run_id: run.id,
                          payload: { "proposals" => proposals, "critiques" => critiques, "failure" => failure })
+  end
+
+  let(:alternative) do
+    proposal("codex-1").merge("proposer" => "codex", "title" => "Speed up status filtering",
+                              "problem" => "Filtering tickets by status takes too long")
+  end
+  let(:votes) { [ approve, approve("codex-1").merge("critic" => "claude") ] }
+
+  it "drops a paraphrase before the first ticket becomes searchable" do
+    allow(Embeddings::EmbedText).to receive(:call).with(text: "Speed up status filtering\nFiltering tickets by status takes too long")
+      .and_return(Result.ok(blend_vector(0, 1, weight: 0.896)))
+
+    expect { settle([ proposal, alternative ], votes) }.to change(Ticketing::Ticket, :count).by(1)
+    expect(Agents::CouncilProposal.find_by!(ref: "codex-1")).to have_attributes(outcome: "duplicate", ticket_id: nil)
+    expect(run.reload.report["outcomes"]).to eq("ticket" => 1, "duplicate" => 1)
   end
 
   it "opens a ticket for an approved proposal and remembers the engine and model" do
@@ -49,12 +65,68 @@ RSpec.describe Agents::Council::Settle do
     expect(Ticketing::Ticket.count).to eq(0)
   end
 
-  it "turns an approved proposal into an idea when three council tickets are open" do
-    3.times do |i|
+  def fill_places(count)
+    count.times do |i|
       ticket = create(:ticket, organization:, project:, status: open_status)
       create(:agent_council_proposal, council_run: run, ref: "old-#{i}", outcome: "ticket", ticket:)
     end
-    settle([ proposal ], [ approve ])
+  end
+
+  let(:distinct) do
+    proposal("codex-2").merge("proposer" => "codex", "title" => "Restore email alerts",
+                              "problem" => "Users receive no email")
+  end
+  let(:distinct_vote) { approve("codex-2").merge("critic" => "claude") }
+
+  it "opens two tickets for distinct issues just below the rounded threshold" do
+    allow(Embeddings::EmbedText).to receive(:call).and_return(Result.ok(basis_vector(0)),
+                                                            Result.ok(blend_vector(0, 1, weight: 0.894)))
+    expect { settle([ proposal, distinct ], [ approve, distinct_vote ]) }.to change(Ticketing::Ticket, :count).by(2)
+    expect(run.reload.report["outcomes"]).to eq("ticket" => 2)
+  end
+
+  it "leaves the last place for a different issue after a duplicate" do
+    fill_places(1)
+    allow(Embeddings::EmbedText).to receive(:call).with(text: "Restore email alerts\nUsers receive no email")
+      .and_return(Result.ok(basis_vector(1)))
+    settle([ proposal, alternative, distinct ], votes + [ distinct_vote ])
+    expect(Agents::CouncilProposal.find_by!(ref: "codex-2").outcome).to eq("ticket")
+    expect(run.reload.report["outcomes"]).to eq("ticket" => 2, "duplicate" => 1)
+  end
+
+  it "does not remember a failed creation" do
+    allow(Ticketing::CreateTicket).to receive(:call).and_call_original
+    allow(Ticketing::CreateTicket).to receive(:call).with(hash_including(params: hash_including(title: proposal["title"])))
+      .and_return(Result.err(AppError.new("failed", code: "R422-TEST-001")))
+    settle([ proposal, alternative ], votes)
+    expect(run.reload.report["outcomes"]).to eq("create_failed" => 1, "ticket" => 1)
+  end
+
+  it "creates nothing for missing or zero-length embeddings" do
+    allow(Embeddings::EmbedText).to receive(:call).and_return(Result.err(AppError.new("down", code: "R503-AI-001")),
+                                                            Result.ok([ 0, 0 ]))
+    expect(Ticketing::FindSimilarTickets).not_to receive(:call)
+    settle([ proposal, alternative ], votes)
+    expect(run.reload.report["outcomes"]).to eq("unchecked" => 2)
+    expect(Ticketing::Ticket.count).to eq(0)
+  end
+
+  it "deduplicates simulated tickets and ideas without consuming extra places" do
+    run.update!(mode: "dry_run")
+    fill_places(2)
+    other = distinct.merge("ref" => "codex-3")
+    allow(Embeddings::EmbedText).to receive(:call).with(text: "Restore email alerts\nUsers receive no email")
+      .and_return(Result.ok(basis_vector(1)))
+    settle([ proposal, alternative, distinct, other ], votes + [ distinct_vote, distinct_vote.merge("ref" => "codex-3") ])
+    expect(run.reload.report["outcomes"]).to eq("dry_ticket" => 1, "dry_idea" => 1, "duplicate" => 2)
+    expect(Ticketing::Ticket.count).to eq(2)
+    expect(Ideas::Idea.count).to eq(0)
+  end
+
+  it "deduplicates new ideas when three council tickets are open" do
+    fill_places(3)
+    settle([ proposal, alternative ], votes)
+    expect(run.reload.report["outcomes"]).to eq("idea" => 1, "duplicate" => 1)
     expect(Agents::CouncilProposal.find_by(ref: "claude-1")).to have_attributes(outcome: "idea", ticket_id: nil)
     expect(Ideas::Idea.where(project:).count).to eq(1)
   end

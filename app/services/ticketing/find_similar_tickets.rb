@@ -23,7 +23,8 @@ module Ticketing
     # inventata. Fuori esce la percentuale, che è la forma in cui se ne parla.
     Match = Data.define(:ticket, :distance, :similarity)
 
-    def initialize(scope:, text:, min_similarity: Constants::DUPLICATE_PANEL_SIMILARITY, client: nil)
+    def initialize(scope:, text:, min_similarity: Constants::DUPLICATE_PANEL_SIMILARITY, client: nil, embedding: nil)
+      @embedding = embedding
       @scope = scope
       @text = text.to_s.strip
       @min_similarity = min_similarity
@@ -31,7 +32,7 @@ module Ticketing
     end
 
     def call
-      vector = Embeddings::EmbedText.call(text: @text, client: @client)
+      vector = @embedding || Embeddings::EmbedText.call(text: @text, client: @client)
       return vector if vector.err?
 
       matches = @scope.reorder(nil).where.not(embedding: nil).current_embedding
