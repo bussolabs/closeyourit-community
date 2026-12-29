@@ -192,7 +192,8 @@ RSpec.describe Agents::ConflictChecks::Run do
     expect(workflow.reload.phase).to eq("awaiting_autopilot_approval")
   end
 
-  it "stops the work with the reason when this proposal already had its resolution round" do
+  # CYRA-1471 — a delivery after the round proves the conflict was solved: a new one comes from a new main.
+  it "sends the work back again when main moves after a resolution round was delivered" do
     run(client_answering("CONFLICTING"))
     expect(check.reload.state).to eq("sent_back")
     redeliver!
@@ -200,12 +201,12 @@ RSpec.describe Agents::ConflictChecks::Run do
 
     described_class.call(check: again, client: client_answering("CONFLICTING"), now: now + 1.hour)
 
-    expect(again.reload).to have_attributes(state: "stopped", handled_at: be_present)
-    expect(workflow.reload).to have_attributes(blocked_phase: "autopilot", blocked_kind: "candidate_check",
-                                               autopilot_completed_at: be_present)
-    expect(workflow.blocked_reason).to include("merge_conflict on bussolabs/closeyourit-rails#7", "c" * 12)
-    expect(ticket.reload.status).to eq(in_review)
-    expect(notices.count).to eq(1)
+    expect(again.reload).to have_attributes(state: "sent_back", handled_at: be_present)
+    expect(workflow.reload).to have_attributes(blocked_at: nil, autopilot_completed_at: nil,
+                                               conflict_resolution_requested_at: now + 1.hour)
+    expect(workflow.ready_execution_phase).to eq("autopilot")
+    expect(ticket.reload.status).to eq(working)
+    expect(notices.count).to eq(2)
   end
 
   it "stops the work when another path asked for the round and it is not delivered yet" do
@@ -217,20 +218,15 @@ RSpec.describe Agents::ConflictChecks::Run do
     expect(workflow.reload.blocked_reason).to include("merge_conflict")
   end
 
-  # The six-hour recheck, the first verification or the agent stopping on a conflict at the staging release
-  # gave the round; its delivery cleared the request. No check row remembers it: the workflow does.
-  it "stops the work when another path gave the round and its delivery already came back" do
+  it "sends the work back when another path gave the round and its delivery already came back" do
     Agents::Candidates::RecheckWaiting.call(client: client_answering("CONFLICTING"), now: 2.hours.ago)
     expect(workflow.reload.conflict_resolution_requested_at).to be_present
     redeliver!
-    expect(Agents::ConflictCheck.where(workflow_id: workflow.id)).to be_empty
 
     run(client_answering("CONFLICTING"))
 
-    expect(check.reload.state).to eq("stopped")
-    expect(workflow.reload).to have_attributes(blocked_phase: "autopilot", conflict_resolution_used_at: be_present)
-    expect(workflow.blocked_reason).to include("merge_conflict on bussolabs/closeyourit-rails#7")
-    expect(notices).to be_empty
+    expect(check.reload.state).to eq("sent_back")
+    expect(workflow.reload).to have_attributes(blocked_at: nil, conflict_resolution_requested_at: be_present)
   end
 
   it "lets a late MERGEABLE read leave the send back alone" do

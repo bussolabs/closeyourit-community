@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.297.8] - 2026-12-29
+
+### Fixed
+
+- **Un secondo conflitto con main torna alla macchina**: se una proposta già rimessa a posto si scontra con lavoro arrivato dopo, la macchina la sistema di nuovo. Prima si fermava e chiamava una persona. (CYRA-1471)
+
 ## [0.297.7] - 2026-12-29
 
 ### Changed

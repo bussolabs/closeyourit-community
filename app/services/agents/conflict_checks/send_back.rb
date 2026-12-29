@@ -3,7 +3,7 @@
 module Agents
   module ConflictChecks
     # CYRA-1154 — the proposal no longer merges: the work goes back to the agent in conflict resolution
-    # mode, once per proposal; a proposal that already had that round stops with the reason. One
+    # mode; only a round asked and not delivered yet stops with the reason. One
     # transaction locks the workflow, then the row, and checks everything again: only the caller that
     # moves the row out of pending resets the work and writes the notice.
     #
@@ -40,12 +40,9 @@ module Agents
 
       private
 
-      # The request covers a round asked and not delivered yet; the used mark outlives the delivery and is
-      # written by every path that grants the round (first verification, six-hour recheck, the agent stopping
-      # on a conflict, as after the staging release, and this check). Further rounds are a person's call.
-      def round_used?(workflow)
-        workflow.conflict_resolution_requested_at.present? || workflow.conflict_resolution_used_at.present?
-      end
+      # CYRA-1471 — the delivery clears the request, so an earlier round that came back does not count: it
+      # solved its conflict, and this one comes from a newer main. The agent solves it again, no person needed.
+      def round_used?(workflow) = workflow.conflict_resolution_requested_at.present?
 
       # The step out of pending is a conditional write: the second guard after the unique index.
       def claim_row!(state)

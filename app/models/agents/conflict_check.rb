@@ -8,7 +8,7 @@ module Agents
 
     # clean: still merges. sent_back: the work went back to the agent, once. gave_up: GitHub never
     # computed the answer. skipped: the work had already moved on, nothing to send back (`last_error_code`
-    # says why). stopped: in conflict again after its resolution round, the work stopped with the reason.
+    # says why). stopped: in conflict with its resolution round still open, the work stopped with the reason.
     enum :state, { pending: 0, clean: 1, sent_back: 2, gave_up: 3, skipped: 4, stopped: 5 }, prefix: true
 
     # The titles the agent reads when it resumes: shortened and capped, they are someone else's text.

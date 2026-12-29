@@ -378,7 +378,7 @@ module Agents
     end
 
     # CYAU-300, CYRA-1154 — the resolution round, asked by any path. The request is cleared at the next
-    # delivery; `conflict_resolution_used_at` stays, so the check after a change of main knows it was used.
+    # delivery; `conflict_resolution_used_at` stays as a record of the last round.
     def self.conflict_round(now = Time.current)
       { conflict_resolution_requested_at: now, conflict_resolution_used_at: now }
     end
