@@ -308,7 +308,7 @@ RSpec.describe Agents::Staging::VerifyMerge do
           client = client_with_run(nil, [])
           allow(client).to receive(:commit_contained?).and_return(true)
           allow(client).to receive(:workflow_runs).and_raise(Github::Client::Error.new("timeout", code: "github_timeout"))
-          workflow.update!(closer_staging_completed_at: 91.minutes.ago, closer_staging_last_error_code: "staging_run_pending")
+          workflow.update!(closer_staging_completed_at: 241.minutes.ago, closer_staging_last_error_code: "staging_run_pending")
           described_class.call(workflow:, client:)
 
           expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_last_error_code: "staging_deploy_unreadable")
@@ -340,7 +340,7 @@ RSpec.describe Agents::Staging::VerifyMerge do
         end
 
         it "calls a person when the release is still without its time at the second answer past the window" do
-          workflow.update!(closer_staging_completed_at: 2.hours.ago, closer_staging_last_error_code: "staging_run_pending")
+          workflow.update!(closer_staging_completed_at: 5.hours.ago, closer_staging_last_error_code: "staging_run_pending")
           client = client_with_run("success", green_jobs)
           allow(client).to receive(:commit_contained?).and_return(true)
 
@@ -354,20 +354,20 @@ RSpec.describe Agents::Staging::VerifyMerge do
         end
 
         it "verifies a release finished within the window even when read after it" do
-          completed = 100.minutes.ago.utc.change(usec: 0)
+          completed = 250.minutes.ago.utc.change(usec: 0)
           workflow.update!(closer_staging_completed_at: completed)
 
-          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 89.minutes)))
+          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 239.minutes)))
 
           expect(workflow.reload).to have_attributes(closer_staging_verified_at: be_present, blocked_at: nil,
-                                                     closer_staging_deployed_at: completed + 89.minutes)
+                                                     closer_staging_deployed_at: completed + 239.minutes)
         end
 
         it "calls a person when the release went through only past the window" do
-          completed = 100.minutes.ago.utc.change(usec: 0)
+          completed = 250.minutes.ago.utc.change(usec: 0)
           workflow.update!(closer_staging_completed_at: completed)
 
-          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 91.minutes)))
+          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 241.minutes)))
 
           expect(workflow.reload).to have_attributes(closer_staging_verified_at: nil, closer_staging_deployed_at: nil,
                                                      blocked_kind: "staging_deploy")
@@ -375,9 +375,9 @@ RSpec.describe Agents::Staging::VerifyMerge do
           expect(described_class.deploy_stop_key(workflow)).to eq("late")
 
           Agents::Workflows::Unblock.call(workflow:, actor: nil, by_supporter: true)
-          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 91.minutes)))
+          described_class.call(workflow:, client: client_with_run("success", released_jobs(completed + 241.minutes)))
           expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_completed_at: completed,
-                                                     closer_staging_deployed_at: completed + 91.minutes)
+                                                     closer_staging_deployed_at: completed + 241.minutes)
         end
       end
 
@@ -432,7 +432,7 @@ RSpec.describe Agents::Staging::VerifyMerge do
       end
 
       it "calls a person when the trial release never shows up" do
-        workflow.update!(closer_staging_completed_at: 91.minutes.ago)
+        workflow.update!(closer_staging_completed_at: 241.minutes.ago)
 
         described_class.call(workflow:, client: client_with_run(nil, []))
 

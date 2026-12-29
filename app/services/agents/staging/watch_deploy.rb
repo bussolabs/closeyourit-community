@@ -2,7 +2,7 @@
 
 module Agents
   module Staging
-    # After merge verification, a configured staging channel needs a timed release within 90 minutes.
+    # After merge verification, a configured staging channel needs a timed release within four hours.
     # Without a channel only an observed failure stops production. CYRA-1424
     #
     # CYRA-1427 — with a staging channel the watch goes on until production starts: every check rebuilds from
@@ -16,7 +16,7 @@ module Agents
       # CYRA-1424 — GitHub says the release went through but not when: the wait cannot start from a guess.
       UNTIMED_CODE = VerifyMerge::UNTIMED_CODE
       # CYRA-1427 — staging held the work, then a release without it replaced it: the next one that holds it
-      # starts the wait again, with no 90-minute stop.
+      # starts the wait again, with no four-hour stop.
       REPLACED_CODE = "staging_deploy_replaced"
 
       def initialize(workflow:, client: nil, now: Time.current)
@@ -68,7 +68,7 @@ module Agents
       def overdue? = @deadline <= @now
 
       # CYRA-1427 — the whole history, read again at every check. Only the first release that ever held the work
-      # is held to the 90-minute window; after a replacement the next release that holds it is simply awaited.
+      # is held to the four-hour window; after a replacement the next release that holds it is simply awaited.
       # A check that could not read every run GitHub knows is not a full one: it never stops the work and it
       # leaves production waiting for the next one.
       def watch_history(repository)
@@ -103,7 +103,7 @@ module Agents
         hold.run_window(@workflow, hold.window(@workflow.ticket.project)).zero?
       end
 
-      # Staging already held the work once: the 90-minute window was met, whatever came after.
+      # Staging already held the work once: the four-hour window was met, whatever came after.
       def held_before?
         @workflow.closer_staging_deployed_at? || @workflow.closer_staging_last_error_code == REPLACED_CODE
       end

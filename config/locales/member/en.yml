@@ -2240,7 +2240,7 @@ en:
             staging_deploy:
               failed: "The trial release failed or was cancelled: production does not start. A person decides how to go on."
               missing: "The trial release never came: production does not start. A person decides how to go on."
-              late: "The trial release arrived after the 90-minute deadline. Production remains on hold."
+              late: "The trial release arrived after the 4-hour deadline. Production remains on hold."
               unreadable: "The trial release time could not be verified. Production is on hold."
             held_by_person: "Held before production: %{name} stopped it. No release of this repository goes to production until it resumes."
             work_stopped_person: "%{name} stopped it while a machine was working on it. It does not restart on its own."
@@ -2340,7 +2340,7 @@ en:
           body_staging_deploy:
             failed: "The trial release failed or was cancelled, and no other run on the same code went through. Production does not start and the work will not retry on its own."
             missing: "The trial release never came. Production does not start and the work will not retry on its own."
-            late: "The trial release arrived after the 90-minute deadline. Production remains on hold."
+            late: "The trial release arrived after the 4-hour deadline. Production remains on hold."
             unreadable: "The trial release time could not be verified. Production is on hold."
           body_held: "%{name} stopped the release before production. The code is already on main: while it stays stopped, no release of this repository goes to production."
           body_work_stopped_person: "%{name} stopped the machine's work. The work does not restart on its own: restart it from here when you want."

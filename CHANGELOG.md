@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.298.1] - 2026-12-29
+
+### Fixed
+
+- **Un lavoro approvato può tornare alla macchina**: se il codice cambia dopo il tuo sì e la prova si ferma, ora puoi rimandarlo alla macchina. Prima restava solo annullarlo. Il lavoro rifatto aspetta di nuovo la tua approvazione. (CYRA-1473)
+- **Una prova lenta non ferma più il lavoro**: se i controlli sono in coda, la versione di prova ha 4 ore per arrivare, non più 90 minuti. Una prova fallita ferma subito, come prima. (CYRA-1475)
+
 ## [0.298.0] - 2026-12-29
 
 ### Added
@@ -864,7 +871,6 @@
 
 - **Le email non si perdono più per un intoppo della posta.** Se il servizio di posta ha un problema di pochi secondi, l'email viene ritentata da sola. Un avviso non resta più «in consegna» per sempre: o arriva, o risulta non consegnato. Gli avvisi di un riepilogo non partito tornano nel riepilogo successivo. (CYRA-1225)
 
-||||||| parent of d8d77a234 (Show machine work In Review only when a person can accept it for production)
 ## [0.260.0] - 2026-11-28
 
 ### Added

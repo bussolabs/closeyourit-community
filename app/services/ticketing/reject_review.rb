@@ -48,7 +48,8 @@ module Ticketing
       # CYRA-1404 — a delivery set aside for a person has left the review status but still waits on a
       # decision: sending it back to the machine is the one rejection it can still take.
       set_aside = set_aside_delivery
-      return not_in_review unless set_aside || (@delivery_key.nil? && @ticket.status&.review_gate?)
+      in_reach = @ticket.status&.review_gate? || stopped_before_staging?(@ticket.agent_workflow)
+      return not_in_review unless set_aside || (@delivery_key.nil? && in_reach)
       if @reason.blank?
         return Result.err(AppError.new(I18n.t("member.tickets.errors.reason_required"), code: "R422-TICKET-007"))
       end
@@ -130,6 +131,13 @@ module Ticketing
     def approved_workflow
       workflow = @ticket.agent_workflow
       workflow if workflow && !workflow.terminal? && workflow.autopilot_approved_at?
+    end
+
+    # CYRA-1473 — approved work stopped before its staging delivery has left the review status, and a retry
+    # repeats the same stop: only a rework takes it, and the next delivery asks for a new approval.
+    def stopped_before_staging?(workflow)
+      @mode == :rework && workflow.present? && !workflow.terminal? && workflow.autopilot_approved_at? &&
+        workflow.blocked_at? && workflow.blocked_phase == "closer_staging" && !workflow.closer_staging_completed_at?
     end
 
     # CYRA-1377 — approved work redone from the start: the yes, the staging delivery, its proof, the go-ahead
@@ -231,7 +239,7 @@ module Ticketing
 
     # Read again under the locks: a second click, a claim or a stop that landed after the first look.
     def changed_meanwhile(workflow)
-      return not_in_review unless @ticket.status&.review_gate?
+      return not_in_review unless @ticket.status&.review_gate? || stopped_before_staging?(workflow)
       return safety_stopped if workflow.blocked_kind == Agents::Workflows::SafetyStop::KIND
       return work_moved if workflow.terminal? || !workflow.autopilot_approved_at? || release_running?(workflow)
 

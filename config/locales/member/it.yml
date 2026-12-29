@@ -2303,7 +2303,7 @@ it:
             staging_deploy:
               failed: "Il rilascio di prova è fallito o è stato annullato: la produzione non parte. Decide una persona come proseguire."
               missing: "Il rilascio di prova non è mai arrivato: la produzione non parte. Decide una persona come proseguire."
-              late: "Il rilascio di prova è arrivato oltre il limite di 90 minuti. La produzione resta ferma."
+              late: "Il rilascio di prova è arrivato oltre il limite di 4 ore. La produzione resta ferma."
               unreadable: "Impossibile verificare l’orario del rilascio di prova. La produzione resta ferma."
             held_by_person: "Ferma prima della produzione: l'ha fermata %{name}. Nessun rilascio di questo repository va in produzione finché non riparte."
             work_stopped_person: "L'ha fermata %{name} mentre una macchina ci lavorava. Non riparte da sola."
@@ -2407,7 +2407,7 @@ it:
           body_staging_deploy:
             failed: "Il rilascio di prova è fallito o è stato annullato, e nessun altro giro sullo stesso codice è riuscito. La produzione non parte e la lavorazione non riprova da sola."
             missing: "Il rilascio di prova non è mai arrivato. La produzione non parte e la lavorazione non riprova da sola."
-            late: "Il rilascio di prova è arrivato oltre il limite di 90 minuti. La produzione resta ferma."
+            late: "Il rilascio di prova è arrivato oltre il limite di 4 ore. La produzione resta ferma."
             unreadable: "Impossibile verificare l’orario del rilascio di prova. La produzione resta ferma."
           body_held: "%{name} ha fermato il rilascio prima della produzione. Il codice è già su main: finché resta ferma, nessun rilascio di questo repository va in produzione."
           body_work_stopped_person: "%{name} ha fermato il lavoro della macchina. La lavorazione non riparte da sola: quando vuoi, falla ripartire da qui."

@@ -22,9 +22,10 @@ module Agents
       RETRY_EVERY = 1.minute
       GRACE_WINDOW = 15.minutes
       # CYRA-1294 — the trial release runs the whole suite before it deploys: it is looked at less often, and
-      # past this window from the delivery a person is called.
+      # past this window from the delivery a person is called. CYRA-1475 — long enough for a run held in the queue:
+      # a failed release stops at once anyway.
       DEPLOY_RETRY_EVERY = 3.minutes
-      DEPLOY_GRACE_WINDOW = 90.minutes
+      DEPLOY_GRACE_WINDOW = 4.hours
       # CYRA-1366 — a trial release that failed or never came is told as such, not as a proposal check.
       DEPLOY_STOP_KIND = "staging_deploy"
       LATE_CODE = "staging_deploy_late"

@@ -89,7 +89,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
 
   # One never seen stops nothing: a project without a trial release keeps going to production.
   it "stops looking, without stopping the work, once the window is over" do
-    workflow.update!(closer_staging_completed_at: 91.minutes.ago)
+    workflow.update!(closer_staging_completed_at: 241.minutes.ago)
 
     described_class.call(workflow:, client: client_with_runs([]))
 
@@ -175,7 +175,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
 
     def at(clock) = Time.zone.parse("2026-12-15 #{clock}:00 UTC")
 
-    # The night of the ticket: delivered at 01:00, the 90-minute window ends at 02:30.
+    # The night of the ticket: delivered at 01:00, the four-hour window ends at 05:00.
     def night!
       workflow.update!(closer_staging_completed_at: at("01:00"), closer_staging_verified_at: at("01:05"))
     end
@@ -195,7 +195,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
     end
 
     it "allows a late release after unblock and still counts from the smoke check" do
-      workflow.update!(closer_staging_completed_at: 2.hours.ago)
+      workflow.update!(closer_staging_completed_at: 5.hours.ago)
       finished = 5.minutes.ago.utc.change(usec: 0)
       delivered(1, declared, finished)
       check
@@ -207,11 +207,11 @@ RSpec.describe Agents::Staging::WatchDeploy do
       expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_deployed_at: finished)
     end
 
-    it "waits another ninety minutes after unblock without inventing a release" do
-      workflow.update!(closer_staging_completed_at: 2.hours.ago)
+    it "waits another four hours after unblock without inventing a release" do
+      workflow.update!(closer_staging_completed_at: 5.hours.ago)
       check
       Agents::Workflows::Unblock.call(workflow:, actor: nil, by_supporter: true)
-      deadline = workflow.reload.closer_staging_next_check_at + 90.minutes
+      deadline = workflow.reload.closer_staging_next_check_at + 4.hours
       check(now: deadline - 1.second)
       expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_deployed_at: nil)
       check(now: deadline)
@@ -219,7 +219,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
     end
 
     it "discards an overdue response from before a concurrent unblock" do
-      workflow.update!(closer_staging_completed_at: 2.hours.ago)
+      workflow.update!(closer_staging_completed_at: 5.hours.ago)
       client = github
       allow(client).to receive(:repository_workflow_runs) do
         other = Agents::Workflow.find(workflow.id)
@@ -232,8 +232,8 @@ RSpec.describe Agents::Staging::WatchDeploy do
       expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_next_check_at: be_present)
     end
 
-    it "stops at exactly ninety minutes without a release" do
-      check(now: workflow.closer_staging_completed_at + 90.minutes)
+    it "stops at exactly four hours without a release" do
+      check(now: workflow.closer_staging_completed_at + 4.hours)
       expect(workflow.reload.blocked_reason).to include("staging_not_deployed")
     end
 
@@ -298,9 +298,9 @@ RSpec.describe Agents::Staging::WatchDeploy do
                                                  closer_staging_last_error_code: "staging_run_failed")
     end
 
-    # AC-3 — none came within 90 minutes: the work stops and says the trial release never arrived.
-    it "stops the work when no trial release came within 90 minutes" do
-      workflow.update!(closer_staging_completed_at: 90.minutes.ago - 1.second)
+    # AC-3 — none came within four hours: the work stops and says the trial release never arrived.
+    it "stops the work when no trial release came within four hours" do
+      workflow.update!(closer_staging_completed_at: 4.hours.ago - 1.second)
 
       check
 
@@ -402,8 +402,8 @@ RSpec.describe Agents::Staging::WatchDeploy do
 
     # Finding: the window is about when the release went through, not when it was read.
     it "records a release finished within the window even when read after it" do
-      workflow.update!(closer_staging_completed_at: 100.minutes.ago)
-      finished = (100.minutes.ago + 89.minutes).utc.change(usec: 0)
+      workflow.update!(closer_staging_completed_at: 250.minutes.ago)
+      finished = (250.minutes.ago + 239.minutes).utc.change(usec: 0)
       delivered(1, declared, finished)
 
       check
@@ -412,9 +412,9 @@ RSpec.describe Agents::Staging::WatchDeploy do
     end
 
     it "stops the work when the release went through only past the window" do
-      completed = 100.minutes.ago.utc.change(usec: 0)
+      completed = 250.minutes.ago.utc.change(usec: 0)
       workflow.update!(closer_staging_completed_at: completed)
-      delivered(1, declared, completed + 91.minutes)
+      delivered(1, declared, completed + 241.minutes)
 
       check
 
@@ -427,7 +427,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
     it "looks again when GitHub cannot be read, and stops only after a second failed read past the window" do
       client = instance_double(Github::Client)
       allow(client).to receive(:repository_workflow_runs).and_raise(Github::Client::Error.new("boom", code: "github_timeout"))
-      workflow.update!(closer_staging_completed_at: 2.hours.ago)
+      workflow.update!(closer_staging_completed_at: 5.hours.ago)
 
       check(client:)
       expect(workflow.reload).to have_attributes(blocked_at: nil, closer_staging_last_error_code: "staging_deploy_unreadable")
@@ -461,7 +461,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
 
     # A check that could not read every run GitHub lists is not a full one: it stamps nothing and stops nothing.
     it "does not stop the work on a check with runs left unread, past the window" do
-      workflow.update!(closer_staging_completed_at: 2.hours.ago)
+      workflow.update!(closer_staging_completed_at: 5.hours.ago)
 
       check(client: github(complete: false))
 
@@ -502,7 +502,7 @@ RSpec.describe Agents::Staging::WatchDeploy do
     end
 
     # AC-1 / AC-2 — a release without the work replaces it: the wait is cleared and production holds, with no
-    # 90-minute stop; the next release that holds the work starts the wait again, without anyone unblocking.
+    # four-hour stop; the next release that holds the work starts the wait again, without anyone unblocking.
     it "clears the wait when staging loses the work, and starts it again from the next release that holds it" do
       night!
       contains["c" * 40] = false

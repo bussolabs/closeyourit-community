@@ -390,6 +390,66 @@ RSpec.describe Ticketing::RejectReview do
                                                  closer_staging_verified_at: be_present)
     end
 
+    # CYRA-1473 — approved work stopped before its staging delivery is out of review: it can still go back.
+    describe "stopped before the staging delivery, with the ticket out of review" do
+      before do
+        approvato!
+        workflow.update!(closer_staging_started_at: Time.current)
+        ticket.update!(status: in_progress)
+      end
+
+      def stop!(phase: "closer_staging", kind: "agent_blocked")
+        Agents::Workflows::Block.call(workflow:, phase:, kind:, reason: "the proposal moved after the approval")
+      end
+
+      it "goes back to the machine and waits for a new approval" do
+        stop!
+
+        expect(reject(mode: :rework)).to be_ok
+
+        expect(workflow.reload).to senza_traccia_del_rilascio
+        expect(workflow.ready_execution_phase).to eq("autopilot")
+        expect(ticket.reload.status).to eq(in_progress)
+        expect(Ticketing::Event.last.data).to include("mode" => "rework", "approval_withdrawn" => true)
+      end
+
+      it "stays out of reach while the release is not stopped" do
+        expect(reject(mode: :rework).error.code).to eq("R422-TICKET-006")
+        expect(workflow.reload.autopilot_approved_at).to be_present
+      end
+
+      it "stays out of reach once delivered to staging" do
+        workflow.update!(closer_staging_completed_at: Time.current)
+        stop!
+
+        expect(reject(mode: :rework).error.code).to eq("R422-TICKET-006")
+      end
+
+      it "cannot be set aside from here" do
+        stop!
+
+        expect(reject(mode: :hold).error.code).to eq("R422-TICKET-006")
+      end
+
+      it "keeps a safety stop" do
+        stop!(kind: Agents::Workflows::SafetyStop::KIND)
+
+        expect(reject(mode: :rework).error.code).to eq("R409-WORKFLOW-020")
+        expect(workflow.reload.autopilot_approved_at).to be_present
+      end
+
+      it "changes nothing when the stop is lifted before the lock" do
+        stop!
+        allow(ticket).to receive(:lock!).and_wrap_original do |original, *args|
+          Agents::Workflow.where(id: workflow.id).update_all(blocked_at: nil, blocked_phase: nil, blocked_kind: nil)
+          original.call(*args)
+        end
+
+        expect(reject(mode: :rework).error.code).to eq("R422-TICKET-006")
+        expect(workflow.reload.autopilot_approved_at).to be_present
+      end
+    end
+
     # R-3 — only a person's Unblock lifts a safety stop.
     it "su una lavorazione ferma per sicurezza non cambia niente" do
       approvato!
