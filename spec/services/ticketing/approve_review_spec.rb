@@ -483,6 +483,36 @@ RSpec.describe Ticketing::ApproveReview do
     expect(ticket.reload.status).to eq(resolved)
   end
 
+  # CYRA-1476 — the delivery went back to the machine while the ticket still waited in review.
+  describe "a delivery back with the machine" do
+    before do
+      actor # the person exists before the machine's account
+      configure_closer_pipeline
+      ticket.agent_workflow.update!(triage_started_at: 1.day.ago)
+      create(:github_pull_request, ticket:, state: :open)
+    end
+
+    it "does not resolve the ticket while its pull request is still open" do
+      expect(approve.error.code).to eq("R409-TICKET-022")
+      expect(ticket.reload.status).to eq(in_review)
+    end
+
+    it "resolves the ticket once the pull request is merged" do
+      ticket.github_pull_requests.each { |pull_request| pull_request.update!(state: :merged) }
+
+      expect(approve).to be_ok
+      expect(ticket.reload.status).to eq(resolved)
+    end
+
+    it "resolves the ticket once a person took the work over" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human,
+                     agent_eligibility_reason: "Worked by hand")
+
+      expect(approve).to be_ok
+      expect(ticket.reload.status).to eq(resolved)
+    end
+  end
+
   it "un ticket review-gate il cui workflow NON è post-autopilot va a resolved come prima" do
     expect(ticket.agent_workflow.phase).to eq("triage_queued")
 

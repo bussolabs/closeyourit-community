@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.298.2] - 2026-12-29
+
+### Fixed
+
+- **Un sì non chiude più un lavoro non finito**: se il lavoro è tornato alla macchina e il codice non è ancora unito, il ticket resta in revisione. Prima diventava risolto senza che la modifica esistesse. (CYRA-1476)
+
 ## [0.298.1] - 2026-12-29
 
 ### Fixed

@@ -143,7 +143,24 @@ module Ticketing
       return give_go_ahead(workflow) if workflow.closing? && Agents::Workflows::StatusProjection::GO_AHEAD_KINDS.include?(workflow.blocked_kind)
       return closing_run if workflow.closing?
 
+      return delivery_not_merged(workflow) if back_with_machine?(workflow)
+
       resume_release(workflow) if workflow.release_interrupted? && closer_pipeline_configured?
+    end
+
+    # CYRA-1476 — the delivery went back to the machine (a conflict, a repair) while the ticket still waited
+    # in review: resolving here would close it with code nobody merged.
+    def back_with_machine?(workflow)
+      !workflow.terminal? && workflow.triage_started_at? && workflow.phase != "awaiting_autopilot_approval" &&
+        @ticket.github_pull_requests.state_open.exists? && closer_pipeline_configured?
+    end
+
+    def delivery_not_merged(workflow)
+      if TeamHolds::Guard.customer?(ticket: @ticket, actor: @actor)
+        return TeamHolds::Guard.refuse(ticket: @ticket, workflow:, actor: @actor, code: "R409-TICKET-022")
+      end
+
+      Result.err(AppError.new(I18n.t("member.tickets.errors.delivery_not_merged"), code: "R409-TICKET-022", status: :conflict))
     end
 
     # CYRA-1376 — a person blocked the machines and did the work by hand: an old run left open no longer owns it.
