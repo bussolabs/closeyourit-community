@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.299.2] - 2026-12-30
+
+### Fixed
+
+- **Un lavoro rifatto non salta più i controlli**: se un lavoro approvato torna alla macchina, il codice nuovo viene controllato e approvato di nuovo prima della prova. Prima poteva partire subito, col vecchio sì. (CYRA-1478)
+
 ## [0.299.1] - 2026-12-30
 
 ### Fixed

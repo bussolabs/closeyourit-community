@@ -576,6 +576,20 @@ RSpec.describe Agents::Workflow, type: :model do
       expect(workflow.phase).to eq("verifying_candidate")
     end
 
+    # CYRA-1478 — with the old approval left, the redone code went straight to the staging release, unchecked.
+    it "takes the approval back with the delivery being redone" do
+      workflow = create(:agent_workflow, **through(*autopilot_done), candidate_verified_at: Time.current,
+                                         autopilot_approved_at: Time.current, autopilot_approved_by: create(:account))
+      expect(workflow.ready_execution_phase).to eq("closer_staging")
+
+      workflow.send_phase_back_to_work!("autopilot")
+      workflow.reload.update!(autopilot_started_at: Time.current, autopilot_completed_at: Time.current)
+
+      expect(workflow).to have_attributes(autopilot_approved_at: nil, autopilot_approved_by_id: nil)
+      expect(workflow.phase).to eq("verifying_candidate")
+      expect(workflow.ready_execution_phase).to be_nil
+    end
+
     it "vale anche su una fase avviata e non ancora conclusa" do
       workflow = create(:agent_workflow, **through(:triage_started_at))
 

@@ -252,8 +252,11 @@ module Agents
 
     # The check of the delivered code belongs to the delivery being redone: kept, the next delivery would
     # count as already looked at, and the ticket would never enter the review status.
+    # CYRA-1478 — so does its approval: kept, the redone code went to the staging release before any check.
     def stale_delivery_check(phase)
-      phase.to_s == "autopilot" ? { candidate_verified_at: nil, review_candidate_id: nil } : {}
+      return {} unless phase.to_s == "autopilot"
+
+      { candidate_verified_at: nil, review_candidate_id: nil, autopilot_approved_at: nil, autopilot_approved_by_id: nil }
     end
 
     # CYRA-1136 — GitHub review comments go back to the autopilot only while its delivery waits for a
