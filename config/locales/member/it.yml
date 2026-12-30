@@ -1538,7 +1538,7 @@ it:
       deleted: Gruppo eliminato.
       form:
         council: Consiglio attivo per tutti i progetti
-        council_hint: Ogni giorno Claude e Codex guardano i progetti del gruppo e propongono miglioramenti.
+        council_hint: Ogni settimana Claude e Codex guardano i progetti del gruppo e propongono miglioramenti.
         new_title: Nuovo gruppo
         edit_title: Modifica gruppo
         back: Torna ai gruppi

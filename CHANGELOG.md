@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.299.0] - 2026-12-30
+
+### Changed
+
+- **Il Consiglio passa una volta a settimana**: Claude e Codex guardano ogni progetto attivo una volta ogni sette giorni, non più ogni giorno. Un giro non riuscito si riprova dal giorno dopo. [Progetti](/member/projects)
+
 ## [0.298.2] - 2026-12-29
 
 ### Fixed

@@ -49,15 +49,39 @@ RSpec.describe Agents::Council::NextSlice do
     expect(slice).to be_nil
   end
 
-  it "skips a project looked at in the last 24 hours" do
-    create(:agent_council_run, organization:, project:, host:, status: "completed", started_at: 5.hours.ago)
+  it "skips a project looked at in the last week" do
+    create(:agent_council_run, organization:, project:, host:, status: "completed", started_at: 6.days.ago)
     expect(slice).to be_nil
+  end
+
+  it "looks at a project again after a week" do
+    create(:agent_council_run, organization:, project:, host:, status: "completed", started_at: 8.days.ago)
+    expect(slice[:project_key]).to eq(project.key)
+  end
+
+  it "tries a failed project again after a day, not after a week" do
+    create(:agent_council_run, organization:, project:, host:, status: "failed", failure_kind: "session",
+                               started_at: 25.hours.ago)
+    expect(slice[:project_key]).to eq(project.key)
+  end
+
+  it "keeps the weekly wait when a later run of the same project failed" do
+    create(:agent_council_run, organization:, project:, host:, status: "completed", started_at: 6.days.ago)
+    create(:agent_council_run, organization:, project:, host:, status: "failed", failure_kind: "session",
+                               started_at: 2.days.ago)
+    expect(slice).to be_nil
+  end
+
+  it "works again a day after a quota failure" do
+    create(:agent_council_run, organization:, project: create(:project, organization:), host:,
+                               status: "failed", failure_kind: "quota", started_at: 25.hours.ago)
+    expect(slice[:project_key]).to eq(project.key)
   end
 
   it "picks the project looked at least recently" do
     newer = create(:project, organization:, council_enabled: true)
-    create(:agent_council_run, organization:, project:, host:, status: "completed", started_at: 30.hours.ago)
-    create(:agent_council_run, organization:, project: newer, host:, status: "completed", started_at: 26.hours.ago)
+    create(:agent_council_run, organization:, project:, host:, status: "completed", started_at: 10.days.ago)
+    create(:agent_council_run, organization:, project: newer, host:, status: "completed", started_at: 8.days.ago)
     expect(slice[:project_key]).to eq(project.key)
   end
 

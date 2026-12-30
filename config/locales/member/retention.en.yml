@@ -86,7 +86,7 @@ en:
       supporter_guarded_topics_placeholder: "newsletter\napp/services/exports/"
       supporter_guarded_topics_hint: One per line. The supporter may approve them alone, but the work must bring new tests and waits 2 more hours on staging. A topic also listed as reserved, or built in, stays reserved.
       council_section: Council
-      council_hint: Every day Claude and Codex look at this project and propose improvements.
+      council_hint: Every week Claude and Codex look at this project and propose improvements.
       council_enabled_label: Council on
       council_enabled_hint: Approved proposals become tickets or ideas. The master switch is in the automator settings.
       council_by_group: On for the whole %{group} group. Switch it off from the group.

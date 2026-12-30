@@ -88,7 +88,7 @@ it:
       supporter_guarded_topics_placeholder: "newsletter\napp/services/exports/"
       supporter_guarded_topics_hint: Uno per riga. Il supporter può approvarli da solo, ma il lavoro deve portare prove nuove e aspetta 2 ore in più in staging. Un tema scritto anche tra i riservati, o già fisso, resta riservato.
       council_section: Consiglio
-      council_hint: Ogni giorno Claude e Codex guardano questo progetto e propongono miglioramenti.
+      council_hint: Ogni settimana Claude e Codex guardano questo progetto e propongono miglioramenti.
       council_enabled_label: Consiglio attivo
       council_enabled_hint: Le proposte approvate diventano ticket o idee. L'interruttore generale sta nelle impostazioni dell'automator.
       council_by_group: Attivo per tutto il gruppo %{group}. Si spegne dal gruppo.

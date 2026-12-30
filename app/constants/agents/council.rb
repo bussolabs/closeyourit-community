@@ -11,7 +11,8 @@ module Agents
     RISKS = %w[low medium serious].freeze
     KINDS = %w[error code product].freeze
     TICKET_KINDS = { "error" => "bug", "code" => "task", "product" => "story" }.freeze
-    RUN_INTERVAL = 24.hours
+    RUN_INTERVAL = 7.days
+    RETRY_INTERVAL = 24.hours
     RUN_STALE_AFTER = 2.hours
   end
 end

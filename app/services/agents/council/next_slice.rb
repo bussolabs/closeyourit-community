@@ -4,7 +4,8 @@
 module Agents
   module Council
     # The next project the council should look at, and the data it reads (CYRA-1133). One slice at a time
-    # per organization; each project at most once a day; the least recently seen goes first.
+    # per organization; each project at most once a week, a failed one again after a day;
+    # the least recently seen goes first.
     class NextSlice < ApplicationService
       SIGNAL_LIMIT = 10
       OPEN_LIMIT = 50
@@ -49,14 +50,16 @@ module Agents
 
       def busy?
         runs.running.exists? ||
-          runs.where(status: "failed", failure_kind: "quota", started_at: (@now - RUN_INTERVAL)..).exists?
+          runs.where(status: "failed", failure_kind: "quota", started_at: (@now - RETRY_INTERVAL)..).exists?
       end
 
       def next_project
         candidates = Authorization::VisibleScope.new(account: @host.service_account, organization: @organization)
                                                 .projects.operational.council_active.to_a
-        last_seen = runs.where(project_id: candidates.map(&:id)).group(:project_id).maximum(:started_at)
-        candidates.reject { |p| last_seen[p.id]&.after?(@now - RUN_INTERVAL) }
+        seen = runs.where(project_id: candidates.map(&:id))
+        last_seen = seen.group(:project_id).maximum(:started_at)
+        last_completed = seen.where(status: "completed").group(:project_id).maximum(:started_at)
+        candidates.reject { |p| last_seen[p.id]&.after?(@now - RETRY_INTERVAL) || last_completed[p.id]&.after?(@now - RUN_INTERVAL) }
                   .min_by { |p| [ last_seen[p.id] || Time.zone.at(0), p.created_at ] }
       end
 
