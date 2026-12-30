@@ -260,6 +260,25 @@ RSpec.describe Ticketing::RecoverAgentEligibilityJob do
         .not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
     end
 
+    # CYRA-1477 — the short route lets such a ticket in, so a comment must not leave it out of the queue for ever.
+    it "asks again for a negative advice too on the short route" do
+      project.update!(fast_lane: "code_first")
+      ticket = withdrawn_in_progress
+      ticket.update!(agent_eligibility_advice: :blocked)
+
+      expect { described_class.perform_now }
+        .to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ticket.id)
+    end
+
+    it "leaves a person's decision alone on the short route" do
+      project.update!(fast_lane: "code_first")
+      ticket = withdrawn_in_progress
+      ticket.update!(agent_eligibility_source: :human, agent_eligibility_advice: :blocked)
+
+      expect { described_class.perform_now }
+        .not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+    end
+
     it "leaves it alone when its advice is current" do
       ticket = withdrawn_in_progress
       mark_evaluated(ticket)

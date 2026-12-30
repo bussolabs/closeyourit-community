@@ -2330,6 +2330,7 @@ it:
             completed: "È arrivata in fondo."
             inactive: "Non è mai partita: su questo ticket non l'ha chiesta nessuno."
             queued: "Aspetta una macchina libera."
+            not_allowed: "Ora questo ticket non ha il permesso per le macchine: la coda lo salta finché non torna."
             production_busy: "Aspetta che finisca il rilascio di %{code}. Sullo stesso repository ne esce uno alla volta, così la produzione non torna indietro."
             production_busy_anonymous: "Aspetta che finisca un altro rilascio su questo repository. Ne esce uno alla volta, così la produzione non torna indietro."
             production_soak: "Il codice è in prova in staging. Se non compaiono errori nuovi, va in produzione dalle %{at}."

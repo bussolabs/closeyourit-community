@@ -353,6 +353,7 @@ RSpec.describe Member::AutomationSummary do
     end
 
     it "soddisfatto il prerequisito la riga torna quella di prima" do
+      workflow.ticket.update!(agent_eligibility: :allowed)
       expect(summary(blocking_codes: [], blocking_count: 0).stopped).to eq(summary.stopped)
       expect(summary.stopped).to include("Aspetta una macchina libera")
     end
@@ -395,6 +396,16 @@ RSpec.describe Member::AutomationSummary do
 
       expect(summary(pending_questions: 1).stopped)
         .to eq(I18n.t("member.tickets.automation.summary.stopped.waiting_answer", count: 1))
+    end
+
+    # CYRA-1477
+    it "says the ticket is not allowed, not that it waits for a free machine" do
+      allow(workflow).to receive(:phase).and_return("autopilot_queued")
+      workflow.ticket.update!(agent_eligibility: :pending)
+      expect(summary.stopped).to eq(I18n.t("member.tickets.automation.summary.stopped.not_allowed"))
+
+      workflow.ticket.update!(agent_eligibility: :allowed)
+      expect(summary.stopped).to eq(I18n.t("member.tickets.automation.summary.stopped.queued"))
     end
 
     it "asks a person to act when a question is open or a decision is theirs" do

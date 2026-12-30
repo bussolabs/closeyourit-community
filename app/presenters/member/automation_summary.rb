@@ -98,6 +98,8 @@ module Member
       if @workflow.phase == "verifying_staging" && ::Agents::Staging::VerifyMerge.waiting_for_deploy?(@workflow)
         return t("stopped.production_staging_deploy")
       end
+      # CYRA-1477 — the queue only offers tickets the machines are allowed to work: without that no machine comes.
+      return t("stopped.not_allowed") if @workflow.phase.end_with?("_queued") && !@workflow.ticket.agent_eligibility_allowed?
       return production_queue_line if @workflow.phase == "closer_production_queued"
 
       # CYRA-626 — `fetch` senza ripiego: una fase nuova senza riga propria fa rosso qui invece di

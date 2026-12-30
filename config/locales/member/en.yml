@@ -2267,6 +2267,7 @@ en:
             completed: "It reached the end."
             inactive: "It never started: nobody requested it on this ticket."
             queued: "It is waiting for a free machine."
+            not_allowed: "This ticket is not allowed to the machines right now: the queue skips it until it is."
             production_busy: "Waiting for the release of %{code} to finish. One release at a time per repository, so production never goes backwards."
             production_busy_anonymous: "Waiting for another release on this repository to finish. One at a time, so production never goes backwards."
             production_soak: "The code is being tried on staging. If no new errors show up, it goes to production from %{at}."

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.299.1] - 2026-12-30
+
+### Fixed
+
+- **Un commento non ferma più un ticket che parla di soldi**: dopo un tuo commento o un sì con nota, la macchina riprende il lavoro da sola. Se un ticket non ha il permesso per le macchine, la pagina ora lo dice. (CYRA-1477)
+
 ## [0.299.0] - 2026-12-30
 
 ### Changed

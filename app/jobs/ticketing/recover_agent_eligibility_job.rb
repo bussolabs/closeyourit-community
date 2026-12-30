@@ -71,14 +71,19 @@ module Ticketing
 
     # CYRA-1397 — a change took the go-ahead back while the work was under way. Nothing else asks for a new
     # advice once the ticket left Open, so without this it stays out of the queue for ever. Narrow on purpose:
-    # a favourable advice the change made old, never the whole stale backlog (see #recoverable).
+    # an advice the change made old that could let the ticket in, never the whole stale backlog (see #recoverable).
+    # CYRA-1477 — on the short route a negative advice can let it in too, as in #decide_waiting_advice.
     def withdrawn_in_progress
-      Ticketing::Ticket
-        .joins(:status)
+      tickets = Ticketing::Ticket
+        .joins(:status, :project)
         .includes(:scenarios, :conditions, comments: :author)
         .with_attached_files
         .where(types_ticket_statuses: { category: Types::TicketStatus.categories.fetch("in_progress") })
-        .where(agent_eligibility: :pending, agent_eligibility_source: :automatic, agent_eligibility_advice: :allowed)
+        .where(agent_eligibility: :pending, agent_eligibility_source: :automatic)
+      tickets.where(agent_eligibility_advice: :allowed).or(
+        tickets.where(agent_eligibility_advice: :blocked)
+               .where("projects.preferences->>'fast_lane' = ?", Agents::Plans::CodeFirst::MODE)
+      )
     end
 
     # Solo i ticket APERTI: quelli in lavorazione hanno già qualcuno addosso, i chiusi non entrano
