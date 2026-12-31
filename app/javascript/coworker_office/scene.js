@@ -214,7 +214,7 @@ export function createOffice({
   const available = rooms
     .map((_, i) => i)
     .filter((i) => i < 12 || i > 14 || active.includes(["archive", "observatory", "workshop"][i - 12]))
-  for (const i of available) select.add(new Option(rooms[i][0], i))
+  for (const i of available) select.add(rooms[i][0], i)
   function adjacent(offset) {
     visit(available[(available.indexOf(index) + offset + available.length) % available.length])
   }
@@ -565,11 +565,11 @@ export function createOffice({
 
   $("turn").onclick = flip
   $("lamp").onclick = () => toggle(nearest)
-  $("light").onchange = (e) => atmosphere(e.target.value)
-  $("people").onchange = (e) => (e.target.value ? choose(e.target.value) : clear())
+  $("light").onchange = (value) => atmosphere(value)
+  $("people").onchange = (value) => (value ? choose(value) : clear())
   $("next").onclick = () => adjacent(1)
   $("prev").onclick = () => adjacent(-1)
-  select.onchange = () => visit(+select.value)
+  select.onchange = (value) => visit(+value)
   if (native) {
     $("reset").onclick = () => visit(1)
     $("chat").onclick = () => onChat(selected.puck.id)
@@ -689,6 +689,7 @@ export function createOffice({
       onDiscover(id)
     },
     dispose() {
+      for (const id of ["where", "people", "light"]) $(id).close()
       cancelAnimationFrame(frame)
       lifetime.abort()
       observer.disconnect()

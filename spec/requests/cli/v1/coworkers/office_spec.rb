@@ -30,7 +30,9 @@ RSpec.describe "Puckies office", type: :request do
     expect(data.fetch("puckies")).to contain_exactly("id" => puck.id, "name" => puck.name, "busy" => true)
     expect(data.fetch("rooms")).to eq([ "archive" ])
     expect(data.fetch("library")).to eq([ { "id" => page.id, "title" => page.title } ])
-    expect(data.fetch("imports").keys).to include("coworker_office/scene", "three")
+    expect(data.fetch("imports").keys).to include("coworker_office/scene", "coworker_office/controls", "coworker_office/menu", "three")
+    expect(data.fetch("stylesheet")).to eq(ApplicationController.helpers.asset_path("office.css"))
+    expect(data.fetch("labels").values_at("search", "no_results")).to all(be_present)
     expect(data.fetch("imports").values).to all(start_with("/assets/"))
     expect(data.fetch("labels").fetch("lamp")).to be_present
     expect(response.body).not_to include("Private request")

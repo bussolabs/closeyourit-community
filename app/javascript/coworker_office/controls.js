@@ -1,3 +1,5 @@
+import { officeMenu } from "coworker_office/menu"
+
 // Shared by the member page and the native app. Keep all user content in text nodes.
 export function officeControls(stage, labels, puckies, native, library, onRead) {
   function add(parent, tag, className = "") {
@@ -21,20 +23,19 @@ export function officeControls(stage, labels, puckies, native, library, onRead) 
     node.title = label
     node.setAttribute("aria-label", label)
   }
+  // CYRA-1508 — the office's own menu instead of the browser's <select>.
   function select(id, label) {
-    const node = (nodes[id] = add(bar, "select"))
-    node.setAttribute("aria-label", label)
-    return node
+    return (nodes[id] = officeMenu(bar, id, label, labels))
   }
   button(bar, "prev", labels.previous, "‹")
   select("where", labels.select)
   button(bar, "next", labels.next, "›")
   button(bar, "detail", labels.near)
   const people = select("people", labels.characters)
-  people.add(new Option(labels.characters, ""))
-  for (const puck of puckies) people.add(new Option(puck.name, puck.id))
+  people.add(labels.characters, "")
+  for (const puck of puckies) people.add(puck.name, puck.id)
   const light = select("light", labels.light)
-  for (const time of ["auto", "day", "night"]) light.add(new Option(labels[time], time))
+  for (const time of ["auto", "day", "night"]) light.add(labels[time], time)
   button(bar, "lamp", labels.lamp)
   if (library.length) {
     button(rail, "books", "Knowledge", "☷")

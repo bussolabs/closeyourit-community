@@ -17,6 +17,12 @@ No account credential, run input or Knowledge body is passed to the WebView.
   place of each inactive wing.
 - `figures.js`: seating, plush figure and gallery choices, walks, and mascot preference changes.
 - `controls.js`: shared navigation, lighting, chair, library and zoom controls.
+- `menu.js`: the office's own menu for place, Puckies and light, used instead of the browser's
+  `<select>` on the member page and in the app. It copies the look and keys of the site's menu
+  (`controllers/ui/select_controller.js`) without Stimulus, which the app does not load: Arrow Down or
+  Up opens it, typing filters the list, arrows, Home and End move the highlight, Enter chooses, Escape and Tab close.
+  Keys pressed inside it never reach the scene. Setting `value` only shows the entry; `onchange`
+  runs when the person chooses. Its style lives in `office.css`, light and dark.
 - `details.js`: furniture-scale stationery, mail, photographs, headphones, pastries and seven
   interactive secrets. Each reaction lasts 3.2 seconds, then returns to its resting pose.
 - `rooms.js`: archive, observatory and workshop geometry, built only for room IDs supplied by Rails;
@@ -94,5 +100,10 @@ local clock and overrides as the member page. The web controls follow the docume
 Run `mise exec -- node --test test/javascript/coworker_*_test.mjs`.
 With a dedicated TEST_SLOT, run `bundle exec rspec spec/requests/member/coworker_office_spec.rb
 spec/requests/cli/v1/coworkers/office_spec.rb spec/models/coworkers/office/rooms_spec.rb`.
+With Chrome, `spec/system/member/coworker_office_controls_spec.rb` checks that no browser menu is left,
+chooses place, Puck and light from the keyboard, and presses the arrows with each menu open to prove
+the framed place does not change. It runs on the `cyi_chrome_headless_webgl` driver, which draws WebGL in
+software (SwiftShader), because the shared driver disables the GPU. When the scene still does not draw, it
+fails with the browser console in the message.
 Verify day and night, chair rotation, special rooms, pan at maximum zoom out, and opening a book in
 a real WebGL context. Verify the app against the same Rails build before release.

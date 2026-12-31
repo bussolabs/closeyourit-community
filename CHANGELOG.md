@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.299.4] - 2026-12-31
+
+### Changed
+
+- **Menu dell’ufficio 3D**: cerca un ambiente, un Puck o una modalità di illuminazione anche da tastiera. Con le frecce scorri le opzioni e la scena cambia solo quando confermi. [Ufficio](/member/coworkers/office)
+
 ## [0.299.3] - 2026-12-31
 
 ### Added

@@ -25,6 +25,24 @@ Capybara.register_driver(:cyi_chrome_headless) do |app|
   Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
 end
 
+# CYRA-1508 — the same browser, but able to draw WebGL in software. The driver above starts with
+# --disable-gpu and, on a runner without a graphics card, Chrome then refuses WebGL: the 3D office shows
+# its fallback and every spec about the scene fails before it begins. SwiftShader draws on the CPU, and
+# recent Chrome only allows it as the WebGL fallback when asked explicitly. Kept apart so the other
+# system specs keep the browser they were written against: opt in with `driven_by(:cyi_chrome_headless_webgl)`.
+Capybara.register_driver(:cyi_chrome_headless_webgl) do |app|
+  options = Selenium::WebDriver::Chrome::Options.new
+  options.add_argument("--headless=new")
+  options.add_argument("--no-sandbox")
+  options.add_argument("--use-gl=angle")
+  options.add_argument("--use-angle=swiftshader")
+  options.add_argument("--enable-unsafe-swiftshader")
+  options.add_argument("--ignore-gpu-blocklist")
+  options.add_argument("--window-size=#{FINESTRA_PREDEFINITA.join(',')}")
+  options.logging_prefs = { browser: "ALL" }
+  Capybara::Selenium::Driver.new(app, browser: :chrome, options: options)
+end
+
 module JsSystemSupport
   # Chrome/Chromium disponibile? (app bundle macOS o binario nel PATH). Opt-in via JS_SYSTEM_SPECS=1.
   def chrome_available?

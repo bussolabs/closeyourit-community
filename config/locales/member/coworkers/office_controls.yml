@@ -18,6 +18,8 @@ it:
           zoom_out: Allontana
           visit: Visita
           select: Scegli un ambiente
+          search: Cerca…
+          no_results: Nessun risultato
           characters: Puckies
           desk: Al lavoro
           cafe: Caffè Puck
@@ -56,6 +58,8 @@ en:
           zoom_out: Zoom out
           visit: Visit
           select: Choose a location
+          search: Search…
+          no_results: No results
           characters: Puckies
           desk: Working
           cafe: Puck Café
