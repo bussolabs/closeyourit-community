@@ -2174,7 +2174,6 @@ it:
           production_slot: "Aspetta il suo turno: un altro rilascio in produzione dello stesso progetto è in corso."
           staging_deploy: "Aspetta il rilascio di prova in staging: l'attesa prima della produzione parte da lì."
           staging_soak: "È in prova: va in produzione quando finisce l'attesa senza errori nuovi."
-          file_overlap: "Aspetta: un altro lavoro in corso tocca gli stessi file."
           no_machine: "Le macchine non lo prendono: nessuna macchina lavora su questo progetto."
         closed_run:
           set_aside: "Il ticket è lavorabile, ma le macchine non sono riuscite a finire il lavoro due volte e la lavorazione è chiusa: nessuna macchina la prende. Deve riavviarla un amministratore dalla scheda Automazione."

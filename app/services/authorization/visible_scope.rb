@@ -81,7 +81,6 @@ module Authorization
     def logs = of_visible_projects(Logs::Entry)
     def vulnerabilities = of_visible_projects(Vulnerabilities::Finding)
     def runtime_statuses = of_visible_projects(Vulnerabilities::RuntimeStatus)
-    def datasets = of_visible_projects(Datasets::Dataset)
 
     # I lockfile noti dei progetti visibili: dicono su quale pezzo del progetto l'elenco delle
     # vulnerabilità non ha nulla da dire (CYRA-810).

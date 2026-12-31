@@ -23,7 +23,6 @@ RSpec.describe "review demo data" do
     expect(Knowledge::Page.where(organization:, status: :in_review).count).to be_positive
     expect(Ticketing::Ticket.awaiting_review_by(admin).count).to be_positive
     expect(Product::Feature.where(organization:).count).to be_positive
-    expect(Datasets::Dataset.joins(:project).where(projects: { organization_id: organization.id }).count).to be_positive
     expect(Crons::Monitor.where(slug: "codex-test-ok").count).to eq(1)
     expect(Seo::Issue.joins(site: :project).where(projects: { organization_id: organization.id }).count).to eq(2)
     expect(Alerting::Channel.where(organization:, enabled: false).count).to be_positive
@@ -39,10 +38,10 @@ RSpec.describe "review demo data" do
     list.items.first.update!(done: true)
     page = Knowledge::Page.find_by!(organization:, publication_key: "codex-test-review-in_review")
     page.update!(body: "A human edited this page.", status: :published)
-    counts = [ Todos::Item.count, Knowledge::Page.count, Chat::Message.count, Datasets::Row.count, Seo::Issue.count ]
+    counts = [ Todos::Item.count, Knowledge::Page.count, Chat::Message.count, Seo::Issue.count ]
     load_review_data
 
-    expect([ Todos::Item.count, Knowledge::Page.count, Chat::Message.count, Datasets::Row.count, Seo::Issue.count ]).to eq(counts)
+    expect([ Todos::Item.count, Knowledge::Page.count, Chat::Message.count, Seo::Issue.count ]).to eq(counts)
     expect(list.items.first.reload).to be_done
     expect(page.reload.body).to eq("A human edited this page.")
     expect(page).to be_status_published

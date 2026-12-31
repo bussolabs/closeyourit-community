@@ -17,7 +17,6 @@ module Search
       "features" => [ "member.project_settings.features_section", "toggle-right", %w[projects.edit] ],
       "supporter" => [ "member.project_settings.supporter_section", "life-buoy", %w[projects.edit] ],
       "council" => [ "member.project_settings.council_section", "users", %w[projects.edit] ],
-      "automator-live" => [ "member.project_settings.automator_live_section", "code", %w[projects.edit] ],
       "dashboard" => [ "member.dashboards.settings.title", "gauge", %w[projects.edit] ],
       "danger" => [ "member.projects.show.danger_title", "triangle-alert", %w[projects.edit projects.delete] ]
     }.freeze

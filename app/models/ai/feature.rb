@@ -23,7 +23,6 @@ module Ai
       triage
       embeddings
       ticket_composition
-      dataset_predictions
       comment_compaction
       analysis_relabel
       knowledge_review

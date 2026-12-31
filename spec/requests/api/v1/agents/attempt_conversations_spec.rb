@@ -73,12 +73,12 @@ RSpec.describe "Api::V1::Agents::AttemptConversations", type: :request do
     send_snapshot
     travel 29.days do
       expect(Agents::AttemptConversation.visible.count).to eq(1)
-      Agents::LiveEvents::PruneJob.perform_now
+      Agents::PruneConversationsJob.perform_now
       expect(Agents::AttemptConversation.count).to eq(1)
     end
     travel 31.days do
       expect(Agents::AttemptConversation.visible).to be_empty
-      Agents::LiveEvents::PruneJob.perform_now
+      Agents::PruneConversationsJob.perform_now
       expect(Agents::AttemptConversation.count).to eq(0)
     end
   end

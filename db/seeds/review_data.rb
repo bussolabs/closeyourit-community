@@ -76,28 +76,6 @@ if Rails.env.development?
       end
     end
 
-    dataset = Datasets::Dataset.find_or_create_by!(project:, name: "Codex test classificazione richieste") do |record|
-      record.created_by = admin
-      record.description = "Distinguere un problema da una richiesta di miglioramento."
-    end
-    dataset.columns.find_or_create_by!(code: "message") do |column|
-      column.label = "Messaggio"
-      column.kind = :text
-      column.role = :input
-    end
-    dataset.columns.find_or_create_by!(code: "category") do |column|
-      column.label = "Categoria"
-      column.kind = :category
-      column.role = :target
-      column.options = %w[Problema Miglioramento]
-      column.position = 1
-    end
-    [ [ "Il pagamento si blocca", "Problema" ], [ "Vorrei salvare il carrello", "Miglioramento" ] ].each_with_index do |(message, category_name), position|
-      dataset.rows.find_or_create_by!(position:) do |row|
-        row.cell_values = { "message" => message, "category" => category_name }
-      end
-    end
-
     %i[ok missed failing].each do |status|
       monitor = Crons::Monitor.find_or_create_by!(project:, slug: "codex-test-#{status}") do |record|
         record.name = "Codex test job #{status}"

@@ -7,7 +7,7 @@ module Datasets
   class Dataset < ApplicationRecord
     belongs_to :project,
                class_name: "Projects::Project",
-               inverse_of: :datasets
+               inverse_of: false
     belongs_to :created_by,
                class_name: "Accounts::Account",
                optional: true

@@ -307,18 +307,6 @@ module Organizations
             inverse_of: :organization,
             dependent: :destroy
     has_one :skill_release_pin, class_name: "Agents::SkillReleasePin", inverse_of: :organization, dependent: :destroy
-    # The Claude credential lent to the automator machines (CYAU-224); a machine's own one is not it (CYRA-1052).
-    has_one :claude_credential, -> { where(host_id: nil) },
-            class_name: "Agents::ClaudeCredential",
-            foreign_key: :organization_id,
-            inverse_of: :organization,
-            dependent: :destroy
-    # The OpenRouter key OpenCode reviews with on the automator machines (CYAU-228).
-    has_one :openrouter_credential,
-            class_name: "Agents::OpenrouterCredential",
-            foreign_key: :organization_id,
-            inverse_of: :organization,
-            dependent: :destroy
     # Who works and who reviews for every machine without a choice of its own (CYAU-227).
     has_one :automator_setting,
             class_name: "Agents::AutomatorSetting",

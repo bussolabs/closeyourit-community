@@ -35,7 +35,7 @@ RSpec.describe "Member sidebar — raggiungibilità", type: :request do
     get root_path
 
     fisse = %w[member-nav-home member-nav-approvals member-nav-conversations
-               member-nav-automator-live member-nav-guides]
+               member-nav-guides]
     dentro_blocchi = fisse.select { |voce| doc.at_css("#member-sidebar details a[data-test='#{voce}']") }
 
     expect(dentro_blocchi).to be_empty

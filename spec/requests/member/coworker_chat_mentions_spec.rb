@@ -120,10 +120,12 @@ RSpec.describe "Local Coworkers routing controls", type: :request do
     event = Coworkers::RoomEvent.sole
     expect(event.action).to eq("status_v1")
     expect(event.recipient_id).to eq(@specialist.id)
-    observed_at = Time.current.utc.iso8601
+    # The Mac observes after the event arrives: an earlier second would be refused.
+    observed_at = nil
     %w[arrive accept accept].each do |action|
       Prosopite.finish
       Prosopite.scan
+      observed_at ||= Time.current.utc.iso8601 if action == "accept"
       proof = action == "accept" ? { action: "status_v1", reply: "standing_by", observed_at: } : {}
       post "/cli/v1/coworkers/macs/#{device.id}/#{action}", params: { device_token: secret, **event.envelope, **proof },
                                                            headers:, as: :json

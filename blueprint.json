@@ -4650,7 +4650,7 @@
       "level": 2,
       "parent": "area_projects",
       "kind": "page",
-      "summary": "Conservazione dei dati, assegnatario di default, funzioni attive, ambienti, piattaforme e documenti allegati. Si sceglie se i passi in diretta dell'automator tengono anche il codice. Nella sezione Dashboard si collega il servizio: indirizzo, chiave mostrata una volta, ultima lettura, pausa, leggi adesso, scollega.",
+      "summary": "Conservazione dei dati, assegnatario di default, funzioni attive, ambienti, piattaforme e documenti allegati. Nella sezione Dashboard si collega il servizio: indirizzo, chiave mostrata una volta, ultima lettura, pausa, leggi adesso, scollega.",
       "files": [
         "app/services/projects/test_access/requirement.rb",
         "app/services/projects/test_access/save_password.rb",
@@ -6112,11 +6112,10 @@
       "level": 3,
       "parent": "agt_flow_host_setup",
       "kind": "step",
-      "summary": "Il server le dice quali repository clonare, quale versione delle skill usare e le presta le credenziali di Claude e del revisore.",
+      "summary": "Il server le dice quali repository clonare e quale versione delle skill usare.",
       "files": [
         "app/controllers/api/v1/agent_host/**",
         "app/services/agents/hosts/workspace_manifest.rb",
-        "app/services/agents/hosts/lent_credential.rb",
         "app/services/agents/skill_releases/resolve.rb"
       ]
     },
@@ -6188,8 +6187,7 @@
         "app/services/agents/workflows/production_lock.rb",
         "app/services/agents/workflows/production_hold.rb",
         "app/services/agents/ticket_queues/defer.rb",
-        "app/models/agents/ticket_queue_deferral.rb",
-        "app/services/agents/ticket_queues/overlap_hold.rb"
+        "app/models/agents/ticket_queue_deferral.rb"
       ]
     },
     {
@@ -6363,20 +6361,6 @@
         "app/services/agents/attempts/report_failure.rb",
         "app/services/agents/attempts/pending_review.rb",
         "app/serializers/agent_ticket_candidate_serializer.rb"
-      ]
-    },
-    {
-      "id": "agt_dl_live",
-      "name": "Passi in diretta della sessione",
-      "level": 3,
-      "parent": "agt_flow_deliver",
-      "kind": "step",
-      "summary": "Mentre lavora, la macchina manda i passi dell'agente: file letti e cambiati, ricerche, comandi. Il codice resta solo se il progetto lo permette, e si toglie quando il ticket è concluso. Dopo 14 giorni i passi si cancellano.",
-      "files": [
-        "app/controllers/api/v1/agents/attempt_live_events_controller.rb",
-        "app/services/agents/live_events/record.rb",
-        "app/jobs/agents/live_events/prune_job.rb",
-        "app/services/agents/live_events/broadcast.rb"
       ]
     },
     {
@@ -6702,10 +6686,9 @@
       "level": 3,
       "parent": "agt_data",
       "kind": "data",
-      "summary": "Un giro di lavoro di una macchina su una fase. Stati: in corso, approvato, bocciato, fallito, scaduto, annullato. Se la revisione non ha potuto giudicare il lavoro, porta scritto di che guasto si è trattato. Chiuso non si modifica più. Tiene i passi in diretta che la macchina ha mandato.",
+      "summary": "Un giro di lavoro di una macchina su una fase. Stati: in corso, approvato, bocciato, fallito, scaduto, annullato. Se la revisione non ha potuto giudicare il lavoro, porta scritto di che guasto si è trattato. Chiuso non si modifica più.",
       "files": [
-        "app/models/agents/attempt.rb",
-        "app/models/agents/attempt_live_event.rb"
+        "app/models/agents/attempt.rb"
       ]
     },
     {
@@ -12669,7 +12652,7 @@
       "level": 3,
       "parent": "use_data",
       "kind": "data",
-      "summary": "Cosa è successo a progetti, documenti, idee, dataset e lavori, chi l'ha fatto e se in impersonazione. Scritto insieme alla modifica.",
+      "summary": "Cosa è successo a progetti, documenti, idee e lavori, chi l'ha fatto e se in impersonazione. Scritto insieme alla modifica.",
       "files": [
         "app/models/activity/event.rb",
         "app/services/activity/record.rb"

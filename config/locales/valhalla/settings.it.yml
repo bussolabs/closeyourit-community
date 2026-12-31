@@ -56,9 +56,6 @@ it:
           ticket_composition:
             label: Scrittura assistita dei ticket
             hint: Analisi della segnalazione rapida, composizione dei ticket e sintesi delle idee. I form restano compilabili a mano.
-          dataset_predictions:
-            label: Training e predizioni dataset
-            hint: Allenamento dei prompt e predizioni sui dataset. Spento, i lavori in corso falliscono subito invece di restare in attesa.
           comment_compaction:
             label: Riassunto dei commenti storici
             hint: Riduce i commenti lunghi dei ticket vecchi a una frase, tenendo il testo integrale nel resoconto allegato. Spento, i commenti storici restano lunghi e le compattazioni in coda si fermano senza perdere nulla.

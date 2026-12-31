@@ -3,57 +3,6 @@
 require "rails_helper"
 
 RSpec.describe AgentTicketCandidateSerializer do
-  describe "previous attempt context" do
-    let(:ticket) { create(:ticket, with_agent_workflow: true) }
-    let(:workflow) { ticket.agent_workflow }
-    let(:attempt) { create(:agent_attempt, workflow:, status: :failed, started_at: 5.minutes.ago) }
-
-    before { workflow.update!(triage_requested_at: 10.minutes.ago) }
-
-    def tool(path, seq, kind = "file_read")
-      Agents::AttemptLiveEvent.create!(attempt:, organization: attempt.organization, seq:, recorded_at: Time.current,
-                                      kind:, payload: { "path" => path, "text" => "not for the next run" })
-    end
-
-    def context_data
-      described_class.new(ticket).as_json.dig("workflow", :previous_attempt)
-    end
-
-    it "shares only distinct recent source paths from the last failed attempt" do
-      tool("app/main.rb", 1)
-      tool("lib/index.ts", 2)
-      tool("app/main.rb", 3, "file_change")
-      tool("../unsafe.rb", 4)
-      tool("app/.env", 5)
-      tool("app/other.rb", 6, "command")
-      expect(context_data).to eq(runtime: "claude", files: %w[app/main.rb lib/index.ts])
-    end
-
-    it "caps a failed attempt and ignores a different phase" do
-      create(:agent_attempt, workflow:, phase: "planner", status: :failed)
-      21.times { |i| tool("src/file#{i}.ts", i + 1) }
-      expect(context_data.fetch(:files)).to eq(20.downto(13).map { |i| "src/file#{i}.ts" })
-    end
-
-    it "uses a stale Codex attempt without borrowing another organization's events" do
-      stale = create(:agent_attempt, workflow:, runtime: "codex", status: :stale)
-      [ stale.organization, create(:organization) ].each_with_index do |organization, n|
-        Agents::AttemptLiveEvent.create!(attempt: stale, organization:, seq: n + 1, recorded_at: Time.current,
-                                        kind: "file_read", payload: { "path" => "src/file#{n}.rb" })
-      end
-      expect(context_data).to eq(runtime: "codex", files: [ "src/file0.rb" ])
-    end
-
-    it "does not reuse findings after a fresh start or a newer attempt" do
-      tool("app/main.rb", 1)
-      workflow.update!(review_budget_from: Time.current)
-      expect(context_data).to be_nil
-      workflow.update!(review_budget_from: nil)
-      create(:agent_attempt, workflow:, status: :approved)
-      expect(context_data).to be_nil
-    end
-  end
-
   it "include piano corrente, repository e riferimenti opzionali quando presenti" do
     organization = create(:organization)
     project = create(:project, organization:)

@@ -54,7 +54,7 @@ RSpec.describe "La visibilità è un oggetto, non quaranta metodi ereditati", ty
     %i[
       projects groups tickets ideas pages pages_in_review books error_groups replay_sessions
       monitors metric_groups cron_monitors logs vulnerabilities runtime_statuses
-      vulnerability_manifests seo_sites seo_issues seo_pages datasets teams workload_actions
+      vulnerability_manifests seo_sites seo_issues seo_pages teams workload_actions
       servers uptime_groups
     ].each { |dominio| expect(scope).to respond_to(dominio) }
   end

@@ -16,7 +16,6 @@ en:
         triage: "error and metric triage"
         embeddings: "semantic search"
         ticket_composition: "assisted ticket writing"
-        dataset_predictions: "dataset training and predictions"
         comment_compaction: "summarising historical comments"
         analysis_relabel: "relabelling technical analyses"
         knowledge_review: "the knowledge page reviewer"

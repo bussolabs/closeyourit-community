@@ -16,7 +16,6 @@ it:
         triage: "il triage di errori e metriche"
         embeddings: "la ricerca semantica"
         ticket_composition: "la scrittura assistita dei ticket"
-        dataset_predictions: "training e predizioni sui dataset"
         comment_compaction: "il riassunto dei commenti storici"
         analysis_relabel: "la riscrittura delle analisi tecniche"
         knowledge_review: "il revisore delle pagine di conoscenza"

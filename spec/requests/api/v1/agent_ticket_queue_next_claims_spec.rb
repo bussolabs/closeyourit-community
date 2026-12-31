@@ -84,23 +84,6 @@ RSpec.describe "Api::V1::AgentTicketQueueNextClaims (automator)", type: :request
     expect(Agents::Attempt.sole).to have_attributes(runtime: "codex", expected_reviewer: "codex")
   end
 
-  # CYAU-228
-  it "names the OpenRouter model when OpenCode reviews" do
-    create(:agent_automator_setting, organization:, reviewer: "opencode", opencode_model: "anthropic/claude-sonnet-4.5")
-    create(:agent_openrouter_credential, organization:)
-    host.update!(runtimes: host.runtimes + [ { "name" => "opencode", "present" => true } ])
-    create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
-
-    post path, params:, headers:, as: :json
-
-    expect(response).to have_http_status(:created)
-    expect(response.parsed_body.fetch("data")).to include("reviewer" => "opencode", "reviewer_model" => "anthropic/claude-sonnet-4.5")
-
-    # The model is fixed with the work: a later change on the Automator page does not reach this attempt.
-    Agents::AutomatorSetting.for(organization).update!(opencode_model: "openai/gpt-oss-20b")
-    expect(Agents::Attempt.sole.reload.reviewer_model).to eq("anthropic/claude-sonnet-4.5")
-  end
-
   # CYRA-1409 — the third engine that settles a disagreement is OpenCode, whoever reviews.
   it "names the OpenCode model even when Claude or Codex reviews" do
     create(:agent_automator_setting, organization:, reviewer: "codex", opencode_model: "anthropic/claude-sonnet-4.5")

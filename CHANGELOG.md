@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.302.0] - 2026-12-31
+
+### Removed
+
+- **Ultimi pezzi di Automazione**: spariscono la scelta di mostrare il codice in diretta, nelle impostazioni di ogni progetto, e l’interruttore AI dei Dataset, nel pannello di amministrazione. Le chiavi Claude e OpenRouter non vengono più prestate alle macchine.
+
 ## [0.301.0] - 2026-12-31
 
 ### Added

@@ -12,7 +12,7 @@ module Activity
   # progetti visibili e la forma delle righe del Vault restano scritti in un posto solo.
   #
   # Quattro sorgenti, tutte org-scoped:
-  #   work        Activity::Event        progetti, documenti, milestone, dataset, idee, carico di lavoro
+  #   work        Activity::Event        progetti, documenti, milestone, idee, carico di lavoro
   #   tickets     Ticketing::Event       cronologia dei ticket dei progetti visibili
   #   permissions Authorization::Event   ruoli, permessi, team, conferme di azioni pericolose
   #   secrets     Secrets::AuditQuery    variabili di progetto, variabili condivise, file (3 registri)
@@ -203,7 +203,6 @@ module Activity
       "Projects::Project" => :self,
       "Projects::Document" => [ Projects::Document, :project_id ],
       "Projects::Milestone" => [ Projects::Milestone, :project_id ],
-      "Datasets::Dataset" => [ Datasets::Dataset, :project_id ],
       "Ideas::Idea" => [ Ideas::Idea, :project_id ]
     }.freeze
 

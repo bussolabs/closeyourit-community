@@ -43,8 +43,7 @@ RSpec.describe Authorization::VisibleScope do
     vulnerabilities: :vulnerability_finding,
     runtime_statuses: :vulnerability_runtime_status,
     vulnerability_manifests: :vulnerability_manifest,
-    seo_sites: :seo_site,
-    datasets: :dataset
+    seo_sites: :seo_site
   }.each do |dominio, fabbrica|
     it "#{dominio}: solo quelli dei progetti visibili" do
       mio = crea_su(fabbrica, visibile)

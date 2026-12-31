@@ -56,9 +56,6 @@ en:
           ticket_composition:
             label: Assisted ticket writing
             hint: Quick bug report analysis, ticket composition and idea synthesis. Forms stay usable by hand.
-          dataset_predictions:
-            label: Dataset training and predictions
-            hint: Prompt training and dataset predictions. Off, running jobs fail immediately instead of waiting.
           comment_compaction:
             label: Historical comment summaries
             hint: Shortens long comments on old tickets to one sentence, keeping the full text in the attached report. Off, historical comments stay long and queued compactions stop without losing anything.

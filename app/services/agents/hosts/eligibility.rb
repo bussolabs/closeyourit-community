@@ -83,20 +83,9 @@ module Agents
       end
 
       # CYRA-921 — the machine's work engine, not the phase default, must be installed.
-      # CYAU-228 — OpenCode as reviewer too: an automator that cannot run it would only see its work rejected.
+      # CYRA-1512 — OpenCode cannot review: the app no longer keeps the OpenRouter key it needed.
       def runtime_available?(_profile)
-        required = [ @host.effective_work_engine ]
-        required << @host.effective_reviewer if @host.effective_reviewer == "opencode"
-        required.all? { |engine| runtime_present?(engine) } && opencode_ready?
-      end
-
-      # CYAU-228 — OpenCode reviews with the organization's OpenRouter model and key: without either the
-      # review cannot run, so the machine waits instead of working a ticket it cannot deliver.
-      def opencode_ready?
-        return true unless @host.effective_reviewer == "opencode"
-
-        organization = @host.organization
-        Agents::AutomatorSetting.for(organization).opencode_model.present? && organization.openrouter_credential.present?
+        @host.effective_reviewer != "opencode" && runtime_present?(@host.effective_work_engine)
       end
 
       def runtime_present?(engine)

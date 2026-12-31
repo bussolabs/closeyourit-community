@@ -108,8 +108,7 @@ module Agents
           [ :prerequisite, ->(scope) { scope.where(prerequisites_met_sql) } ],
           [ :production_slot, ->(scope) { scope.where(production_slot_free_sql) } ],
           [ :staging_deploy, ->(scope) { deploy_gated? ? scope.where(staging_deployed_sql) : scope } ],
-          [ :staging_soak, ->(scope) { scope.where(production_hold_released_sql) } ],
-          [ :file_overlap, ->(scope) { scope.where(OverlapHold.sql(project: @project, now: @now)) } ]
+          [ :staging_soak, ->(scope) { scope.where(production_hold_released_sql) } ]
         ]
       end
 

@@ -9,9 +9,8 @@ module Projects
     include Iconable
     include SupporterReservedTopics
 
-    # CYAU-282 — switching the code view off drops the code already kept, not only the code still to come.
-    after_update_commit -> { Agents::LiveEvents::PruneJob.perform_later },
-                        if: -> { saved_change_to_automator_live_code_enabled?(from: true, to: false) }
+    # CYRA-1512 — dropped by the next release; no process may still name it by then.
+    self.ignored_columns += %w[automator_live_code_enabled]
 
     belongs_to :organization,
                class_name: "Organizations::Organization",
@@ -147,13 +146,6 @@ module Projects
     has_many :guidance_procedures,
              class_name: "Guidance::Procedure",
              as: :owner,
-             dependent: :destroy
-
-    # Dataset AI del progetto (colonne dinamiche + foto + result → prompt ottimizzato). Vedi Datasets::.
-    has_many :datasets,
-             class_name: "Datasets::Dataset",
-             foreign_key: :project_id,
-             inverse_of: :project,
              dependent: :destroy
 
     # Release del progetto (tag/sha da CI o dedotte dall'ingest errori).

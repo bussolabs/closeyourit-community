@@ -106,9 +106,6 @@ namespace :api do
       # Bundle skill versionato pinnato (repo/ref/version/digest) servito all'host cyi_ah_ per il clone del plugin.
       resource :skill_manifest, only: :show
       resource :skill_release, only: :show # CYRA-912: cyi skills version to run (replaces skill_manifest with CYAU-216)
-      # The organization's Claude credential for the host's Claude sessions (CYAU-224).
-      resource :claude_credential, only: :show
-      resource :openrouter_credential, only: :show # CYAU-228 — the key OpenCode reviews with
       # CYRA-1058 — a GitHub token for the only repository of the ticket the host holds.
       resource :github_token, only: :create
       # CYAU-235 — the next question round for the machine's supporter, and its answers to it.
@@ -147,9 +144,7 @@ namespace :api do
       resource :result, only: :update, module: :agents, controller: "attempt_results"
       # Canale del fallimento (CYRA-282): la macchina riporta che la sessione è morta, col motivo.
       resource :failure, only: :create, module: :agents, controller: "attempt_failures"
-      # CYAU-282 — the agent's steps while it works, from the machine running the attempt.
       resource :conversation, only: :create, module: :agents, controller: "attempt_conversations"
-      resource :live_events, only: :create, module: :agents, controller: "attempt_live_events"
     end
     post "leases", to: "leases/acquisitions#create"
     post "leases/:ticket/renew", to: "leases/renewals#create", format: false
