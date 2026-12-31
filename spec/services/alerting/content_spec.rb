@@ -229,25 +229,6 @@ RSpec.describe Alerting::Content do
     expect(content.project).to be_nil
   end
 
-  # CYRA-147: addestramento dataset finito/fallito. subject = Datasets::Training, project via il dataset.
-  it "costruisce title/body/url/project per dataset_training_completed (subject = training)" do
-    training = create(:dataset_training, :done)
-    content = described_class.for(event_type: "dataset_training_completed", subject: training)
-    expect(content.title).to include(training.dataset.name)
-    expect(content.body).to be_present
-    expect(content.url).to eq("/member/projects/#{training.dataset.project.to_param}")
-    expect(content.project).to eq(training.dataset.project)
-  end
-
-  it "per dataset_training_failed il body è il messaggio d'errore snapshottato" do
-    training = create(:dataset_training, :failed, error_message: "gateway LLM irraggiungibile")
-    content = described_class.for(event_type: "dataset_training_failed", subject: training)
-    expect(content.title).to include(training.dataset.name)
-    expect(content.body).to eq("gateway LLM irraggiungibile")
-    expect(content.url).to eq("/member/projects/#{training.dataset.project.to_param}")
-    expect(content.project).to eq(training.dataset.project)
-  end
-
   it "solleva ArgumentError per un event_type non supportato" do
     expect { described_class.for(event_type: "bogus_event", subject: create(:error_group)) }
       .to raise_error(ArgumentError)

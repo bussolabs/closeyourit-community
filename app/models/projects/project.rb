@@ -9,9 +9,6 @@ module Projects
     include Iconable
     include SupporterReservedTopics
 
-    # CYRA-1512 — dropped by the next release; no process may still name it by then.
-    self.ignored_columns += %w[automator_live_code_enabled]
-
     belongs_to :organization,
                class_name: "Organizations::Organization",
                inverse_of: :projects

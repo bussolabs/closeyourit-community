@@ -32,7 +32,6 @@ it:
         seo: "vai al rilievo SEO"
         idea: "vai all'idea"
         workload: "vai all'attività"
-        dataset: "vai al dataset"
         vulnerability: "vai alla vulnerabilità"
         # CYRA-712: il servizio generativo si rimette a posto dai servizi collegati, non dagli agenti.
         ai: "vai ai servizi collegati"

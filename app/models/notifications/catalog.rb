@@ -72,8 +72,6 @@ module Notifications
       { key: :ideas, events: %w[idea_created idea_commented] },
       # Attività da fare / carico di lavoro (CYRA-147): scadenza imminente o superata.
       { key: :workload, events: %w[workload_due_soon] },
-      # Dataset (CYRA-147): addestramento finito o fallito.
-      { key: :datasets, events: %w[dataset_training_completed dataset_training_failed] },
       # Servizi interni (CYEM-2): componenti da cui dipendono funzioni che degradano in silenzio.
       # CYRA-712 aggiunge le due metà dell'AI nello stesso gruppo: chi segue la ricerca per
       # significato segue anche l'assistente — sono lo stesso pezzo di prodotto per chi lo usa.
@@ -92,7 +90,7 @@ module Notifications
     NATURES = [
       { key: :tickets, groups: %i[tickets chat ideas workload] },
       { key: :systems, groups: %i[errors logs performance uptime crons servers secrets tokens
-                                   vulnerabilities analytics seo datasets services] },
+                                   vulnerabilities analytics seo services] },
       { key: :agents, groups: %i[agents] }
     ].freeze
 

@@ -453,17 +453,6 @@ Dal CYRA-766 **non esiste più la famiglia `*-CHAT-*` del trasporto AI**: quei c
 - `R422-HOMEDEFERRAL-001` — salvataggio del rimando fallito (validazione: chiave o scadenza mancante)
 - `R422-HOMEDEFERRAL-002` — nessuna decisione indicata da rimandare (chiave vuota)
 
-### DATASET — dataset AI (`Datasets::*`, area Member)
-- `R422-DATASET-001` — salvataggio dataset/colonne fallito (validazione: nome/label vuoti, code duplicato o non valido, category senza valori, due colonne result; `Datasets::Save`)
-- `R404-DATASET-001` — progetto non trovato o non gestibile dall'attore (`Datasets::Save`, anti-BOLA via VisibleScope)
-- `R422-DATASET-003` — salvataggio riga fallito (validazione: required mancante, immagine non ammessa; `Datasets::Rows::Save`)
-- `R422-DATASET-004` — training non avviabile (righe sample insufficienti o nessun target; `Datasets::Trainings::Run`)
-- `R422-DATASET-005` — predizione senza un training completato (`Datasets::Predictions::Predict`)
-- `R500-DATASET-001` — addestramento interrotto: il processo che lo eseguiva è morto senza esito (SIGKILL, deploy interrotto, worker riavviato) e nessun segno di vita è arrivato per oltre `Datasets::Constants::TRAINING_STALE_AFTER` (`Datasets::Trainings::MarkStale`, CYRA-791). Esito recuperabile: un nuovo avvio riparte, niente viene rilanciato da solo
-- `R409-DATASET-001` — addestramento non avviabile: un altro è già pending/running sullo stesso dataset (`Datasets::Trainings::Start`, guardia atomica sotto lock — il doppio avvio è doppio costo AI)
-- `R502-DATASET-001` — storico: era «LLM non disponibile durante build/predict». Dal CYRA-548 quel caso è `R503-INTEGRATION-006` (servizio non collegato) oppure un codice `R50x-AI-00x` propagato dal gateway. Resta scritto sui training e sulle previsioni fallite prima di allora.
-- `R502-DATASET-002` — risposta LLM illeggibile durante build/predict (`Datasets::Ai::{BuildPrompt,Predict}`, `Datasets::Predictions::Predict`)
-
 ### AGENT — Agent Host e coda (`Agents::*`, canali Member + `Api::V1::Agents*`/`agent_host` automator)
 - `R401-AGENT-001` — token automator mancante/non valido o autorità errata: cyi_a_ solo bootstrap,
   cyi_ah_ solo pull/report (anche host/token revocati; `AutomatorAuthentication`)

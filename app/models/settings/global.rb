@@ -6,9 +6,6 @@ module Settings
   # interruttori per-servizio delle funzioni AI (vedi Ai::Feature), il canale degli aggiornamenti e
   # l'ultimo elenco verificato delle versioni insicure di un'installazione autonoma (CYRA-1160).
   class Global < ApplicationRecord
-    # CYRA-1512 — dropped by the next release; no process may still name it by then.
-    self.ignored_columns += %w[ai_dataset_predictions_enabled]
-
     self.table_name = "settings_global"
 
     # Le colonne degli interruttori AI, una per servizio di Ai::Feature::KEYS. Elencate qui perché

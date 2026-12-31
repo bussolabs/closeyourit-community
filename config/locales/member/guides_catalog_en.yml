@@ -25,7 +25,6 @@ en:
         book: "Collections that put several knowledge pages in order, like a manual."
         crons: "The jobs that must run on their own at a set time: here you see whether they actually ran."
         databases: "The state of your machines' databases: space, connections, copies."
-        datasets: "A choice you always make the same way: show it the cases you decided, then ask it instead."
         environments: "Project environments — development, staging, production — and what they are called."
         errors: "The errors your applications report, grouped by problem instead of one by one."
         feature_matrix: "What each product does, feature by feature, and how far along it is."

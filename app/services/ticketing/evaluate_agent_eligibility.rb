@@ -5,7 +5,7 @@ require "base64"
 module Ticketing
   # Gate di sicurezza del sistema agenti (CYRA-184): decide se un ticket può essere lavorato da un
   # agente AI autonomo, leggendo corpo E allegati (immagini, PDF, testo). Stesso pattern di
-  # Errors::TriageWithAi e Datasets::Ai::Predict: server AI con `response_schema` via Ai::Structured.
+  # Errors::TriageWithAi: server AI con `response_schema` via Ai::Structured.
   #
   # UN MOTORE SOLO (CYRA-594). Fino a qui erano due: il testo andava sul gateway Proxanything, che non
   # aveva tetti di quota ma non leggeva le immagini, e le immagini andavano al fornitore generativo,

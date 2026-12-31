@@ -112,9 +112,6 @@ module Notifications
       "idea_commented" => "💬",
       # attività da fare / carico di lavoro (CYRA-147)
       "workload_due_soon" => "📅",
-      # dataset (CYRA-147)
-      "dataset_training_completed" => "🎓",
-      "dataset_training_failed" => "❌",
       # servizi interni irraggiungibili (CYEM-2)
       "embedding_down" => "🧠",
       # servizio generativo (CYRA-712): giù = allarme, rientro = tono rassicurante come server_up
@@ -151,12 +148,11 @@ module Notifications
       "cluster" => :server,
       "secret" => :secret,
       "agents" => :agents,
-      # CYRA-147: statistiche, idee, attività, dataset
+      # CYRA-147: statistiche, idee, attività
       "analytics" => :analytics,
       "seo" => :seo,
       "idea" => :idea,
       "workload" => :workload,
-      "dataset" => :dataset,
       # CYRA-506: il prefisso è la prima parola dell'event_type — "vulnerability_new" e
       # "runtime_eol" ne hanno due diversi, quindi due voci per lo stesso dominio.
       "vulnerability" => :vulnerability,

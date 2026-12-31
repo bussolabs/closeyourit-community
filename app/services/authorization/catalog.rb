@@ -95,10 +95,6 @@ module Authorization
       # Moderazione del canale chat di un progetto (eliminare messaggi altrui). L'autore può sempre
       # eliminare i propri; nei DM/canali-team non c'è moderazione (solo l'autore).
       { key: "chat.moderate",              area: "chat",       scoped: true, dangerous: true },
-      # Datasets (sezione AI): lettura = visibilità del progetto (nessuna chiave .view). manage =
-      # creare/modificare dataset, colonne, righe. train = lanciare training + predizioni (costa LLM).
-      { key: "datasets.manage",            area: "datasets",   scoped: true },
-      { key: "datasets.train",             area: "datasets",   scoped: true, dangerous: true },
       # --- Org-level (senza scope progetto) --------------------------------------------------
       # Per le pagine org-level: `*.view` gata la LETTURA (index/show), `*.manage` la gestione.
       # Pattern manage-implies-view nei gate (vedi PermissionGates#can_view_*?).

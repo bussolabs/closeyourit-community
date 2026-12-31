@@ -78,15 +78,13 @@ module Alerting
         { event_type: :agents_host_stale,     name: "Macchina silenziosa", throttle_seconds: 3600 },
         # CYRA-1196: without a rule the new production error after a release would reach nobody.
         { event_type: :release_error_new,     name: "New error after a release" },
-        # CYRA-147: statistiche, idee, attività, dataset — senza una regola default nessuno riceverebbe
+        # CYRA-147: statistiche, idee, attività — senza una regola default nessuno riceverebbe
         # questi avvisi appena creata l'org. Il PICCO di traffico (analytics_traffic_spike) resta opt-in:
         # spesso è benigno (campagna, bot), lo attiva chi lo vuole. Tutti senza soglia.
         { event_type: :analytics_traffic_drop,     name: "Traffic drop" },
         { event_type: :idea_created,               name: "New idea" },
         { event_type: :idea_commented,             name: "New idea comment" },
         { event_type: :workload_due_soon,          name: "Task due soon" },
-        { event_type: :dataset_training_completed, name: "Training completed" },
-        { event_type: :dataset_training_failed,    name: "Training failed" },
         # CYRA-506: una vulnerabilità nuova senza regola non avviserebbe nessuno. Il filtro di
         # gravità NON sta qui ma su min_level della regola, che l'utente alza se vuole solo le
         # critiche; il ticket automatico invece parte solo da high in su, sempre.

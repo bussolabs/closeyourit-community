@@ -40,8 +40,6 @@ en:
       "knowledge.edit": "Change pages written by other people. Your own are always yours to edit."
       "knowledge.delete": "Delete knowledge pages written by other people."
       "chat.moderate": "Delete messages other people wrote in the project channel."
-      "datasets.manage": "Create and edit the example collections used to tune the automations."
-      "datasets.train": "Launch training and predictions. It burns credit on every run."
       "projects.create": "Open a new project in the organisation."
       "project_groups.view": "Read the list of groups of projects and what they hold."
       "project_groups.manage": "Create, edit and delete groups of projects."

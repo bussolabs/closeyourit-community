@@ -95,9 +95,6 @@ module AlertingHelper
     "idea_commented" => { icon: "message-circle", bg: "bg-stone-100 dark:bg-zinc-800", fg: "text-gray-600 dark:text-zinc-400" },
     # Attività in scadenza (CYRA-147): promemoria temporale — tono attenzione.
     "workload_due_soon" => { icon: "clock", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
-    # Dataset (CYRA-147): addestramento completato = positivo, fallito = errore.
-    "dataset_training_completed" => { icon: "circle-check", bg: "bg-emerald-50 dark:bg-emerald-500/15", fg: "text-emerald-700 dark:text-emerald-300" },
-    "dataset_training_failed" => { icon: "triangle-alert", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     # Servizio di embedding irraggiungibile (CYEM-2): funzioni intere ferme — tono allarme.
     "embedding_down" => { icon: "brain", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     # Generative service (CYRA-712): down = alarm tone like embedding_down, back = positive like server_up.

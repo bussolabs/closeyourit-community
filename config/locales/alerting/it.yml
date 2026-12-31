@@ -201,12 +201,6 @@ it:
       workload_due_soon:
         title: "Attività in scadenza · %{title}"
         body: "Questa attività ha la scadenza vicina o superata."
-      dataset_training_completed:
-        title: "Addestramento completato · %{dataset}"
-        body: "Il modello è pronto."
-      dataset_training_failed:
-        title: "Addestramento fallito · %{dataset}"
-        body: "L'addestramento non è andato a buon fine."
       vulnerability_new:
         title: "%{severity} · %{package}"
         body: "Aggiorna alla versione %{fixed_version} per chiudere il problema (%{advisory})."

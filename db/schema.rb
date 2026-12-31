@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -198,21 +198,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["created_at"], name: "index_agents_attempt_conversations_on_created_at"
   end
 
-  create_table "agents_attempt_live_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "organization_id", null: false
-    t.uuid "attempt_id", null: false
-    t.integer "seq", null: false
-    t.string "kind", null: false
-    t.jsonb "payload", default: {}, null: false
-    t.datetime "recorded_at", null: false
-    t.datetime "created_at", null: false
-    t.index ["attempt_id", "seq"], name: "index_agents_attempt_live_events_on_attempt_id_and_seq", unique: true
-    t.index ["created_at"], name: "index_agents_attempt_live_events_on_created_at"
-    t.index ["organization_id"], name: "index_agents_attempt_live_events_on_organization_id"
-    t.check_constraint "kind::text = ANY (ARRAY['file_change'::character varying::text, 'file_read'::character varying::text, 'search'::character varying::text, 'command'::character varying::text, 'truncated'::character varying::text])", name: "agents_attempt_live_events_kind_valid"
-    t.check_constraint "seq > 0", name: "agents_attempt_live_events_seq_positive"
-  end
-
   create_table "agents_attempts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "agent_id"
     t.jsonb "allowed_tools", default: [], null: false
@@ -305,24 +290,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["workflow_id"], name: "index_agents_clarifications_on_workflow_id"
   end
 
-  create_table "agents_claude_credentials", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.string "kind"
-    t.uuid "organization_id", null: false
-    t.uuid "set_by_id"
-    t.text "token"
-    t.datetime "updated_at", null: false
-    t.uuid "host_id"
-    t.uuid "personal_variable_id"
-    t.uuid "shared_value_id"
-    t.index ["host_id"], name: "index_agents_claude_credentials_on_host_id", unique: true
-    t.index ["organization_id"], name: "index_agents_claude_credentials_on_organization_id"
-    t.index ["organization_id"], name: "index_agents_claude_credentials_on_organization_id_org_level", unique: true, where: "(host_id IS NULL)"
-    t.index ["personal_variable_id"], name: "index_agents_claude_credentials_on_personal_variable_id"
-    t.index ["set_by_id"], name: "index_agents_claude_credentials_on_set_by_id"
-    t.index ["shared_value_id"], name: "index_agents_claude_credentials_on_shared_value_id"
-  end
-
   create_table "agents_conflict_checks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "workflow_id", null: false
     t.uuid "delivery_candidate_id", null: false
@@ -392,32 +359,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["project_id", "started_at"], name: "index_agents_council_runs_on_project_id_and_started_at"
     t.index ["project_id"], name: "index_agents_council_runs_on_project_id"
     t.check_constraint "status::text = ANY (ARRAY['running'::character varying::text, 'completed'::character varying::text, 'failed'::character varying::text])", name: "agents_council_runs_status_valid"
-  end
-
-  create_table "agents_daily_summaries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "organization_id", null: false
-    t.date "day", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["day"], name: "index_agents_daily_summaries_on_day"
-    t.index ["organization_id", "day"], name: "index_agents_daily_summaries_identity", unique: true
-  end
-
-  create_table "agents_daily_summary_lines", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "summary_id", null: false
-    t.uuid "ticket_id", null: false
-    t.uuid "project_id", null: false
-    t.string "kind", null: false
-    t.string "phase"
-    t.text "reason"
-    t.boolean "hands_off", default: false, null: false
-    t.boolean "marked_by_person", default: false, null: false
-    t.datetime "occurred_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["project_id"], name: "index_agents_daily_summary_lines_on_project_id"
-    t.index ["summary_id"], name: "index_agents_daily_summary_lines_on_summary_id"
-    t.index ["ticket_id"], name: "index_agents_daily_summary_lines_on_ticket_id"
   end
 
   create_table "agents_delivery_candidates", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -623,16 +564,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["policy_id"], name: "index_agents_limit_usages_on_policy_id"
     t.check_constraint "cost >= 0::numeric", name: "agents_limit_usage_cost_nonnegative"
     t.check_constraint "runs >= 0", name: "agents_limit_usage_runs_nonnegative"
-  end
-
-  create_table "agents_openrouter_credentials", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.uuid "organization_id", null: false
-    t.uuid "set_by_id"
-    t.text "token", null: false
-    t.datetime "updated_at", null: false
-    t.index ["organization_id"], name: "index_agents_openrouter_credentials_on_organization_id", unique: true
-    t.index ["set_by_id"], name: "index_agents_openrouter_credentials_on_set_by_id"
   end
 
   create_table "agents_plans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2118,7 +2049,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.datetime "created_at", null: false
     t.index ["assignment_id", "position"], name: "idx_on_assignment_id_position_b5d1768acd", unique: true
     t.index ["attempt_id"], name: "index_coworkers_assignment_events_on_attempt_id", unique: true, where: "(attempt_id IS NOT NULL)"
-    t.check_constraint "\"position\" > 0 AND (kind::text = ANY (ARRAY['approved'::character varying, 'reserved'::character varying, 'cancelled'::character varying, 'superseded'::character varying]::text[])) OR \"position\" = 3 AND kind::text = 'delivered'::text AND reason IS NOT NULL AND (reason::text = ANY (ARRAY['passed'::character varying, 'failed'::character varying]::text[])) OR \"position\" = 3 AND kind::text = 'stopped'::text AND reason IS NOT NULL AND (reason::text = ANY (ARRAY['before_effect'::character varying, 'after_effect'::character varying]::text[]))", name: "assignment_event"
+    t.check_constraint "\"position\" > 0 AND (kind::text = ANY (ARRAY['approved'::character varying::text, 'reserved'::character varying::text, 'cancelled'::character varying::text, 'superseded'::character varying::text])) OR \"position\" = 3 AND kind::text = 'delivered'::text AND reason IS NOT NULL AND (reason::text = ANY (ARRAY['passed'::character varying::text, 'failed'::character varying::text])) OR \"position\" = 3 AND kind::text = 'stopped'::text AND reason IS NOT NULL AND (reason::text = ANY (ARRAY['before_effect'::character varying::text, 'after_effect'::character varying::text]))", name: "assignment_event"
     t.check_constraint "kind::text = 'reserved'::text AND attempt_id IS NOT NULL AND expires_at IS NOT NULL OR kind::text <> 'reserved'::text AND attempt_id IS NULL AND expires_at IS NULL", name: "assignment_attempt_receipt"
   end
 
@@ -2153,11 +2084,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["proposal_id"], name: "index_coworkers_assignments_on_proposal_id", unique: true
     t.index ["responsible_puck_id"], name: "index_coworkers_assignments_on_responsible_puck_id"
     t.index ["ticket_id", "version"], name: "index_coworkers_assignments_on_ticket_id_and_version", unique: true
-    t.index ["ticket_id"], name: "one_open_assignment_per_ticket", unique: true, where: "((status)::text = ANY ((ARRAY['waiting'::character varying, 'reserved'::character varying])::text[]))"
-    t.check_constraint "(status::text = ANY (ARRAY['waiting'::character varying, 'reserved'::character varying, 'cancelled'::character varying, 'superseded'::character varying]::text[])) OR status::text = 'delivered'::text AND check_device_id IS NOT NULL OR status::text = 'stopped'::text AND check_device_id IS NOT NULL", name: "assignment_status"
-    t.check_constraint "(stop_requested_at IS NULL OR check_device_id IS NOT NULL AND (status::text = ANY (ARRAY['reserved'::character varying, 'stopped'::character varying]::text[]))) AND (recovery_phase IS NULL OR check_device_id IS NOT NULL AND (status::text = ANY (ARRAY['reserved'::character varying, 'stopped'::character varying, 'delivered'::character varying]::text[])) AND (recovery_phase::text = ANY (ARRAY['before_effect'::character varying, 'after_effect'::character varying, 'uncertain'::character varying]::text[]))) AND (status::text <> 'stopped'::text OR stop_requested_at IS NOT NULL AND recovery_phase IS NOT NULL AND recovery_phase::text <> 'uncertain'::text)", name: "mac_recovery_state"
+    t.index ["ticket_id"], name: "one_open_assignment_per_ticket", unique: true, where: "((status)::text = ANY (ARRAY[('waiting'::character varying)::text, ('reserved'::character varying)::text]))"
+    t.check_constraint "(status::text = ANY (ARRAY['waiting'::character varying::text, 'reserved'::character varying::text, 'cancelled'::character varying::text, 'superseded'::character varying::text])) OR status::text = 'delivered'::text AND check_device_id IS NOT NULL OR status::text = 'stopped'::text AND check_device_id IS NOT NULL", name: "assignment_status"
+    t.check_constraint "(stop_requested_at IS NULL OR check_device_id IS NOT NULL AND (status::text = ANY (ARRAY['reserved'::character varying::text, 'stopped'::character varying::text]))) AND (recovery_phase IS NULL OR check_device_id IS NOT NULL AND (status::text = ANY (ARRAY['reserved'::character varying::text, 'stopped'::character varying::text, 'delivered'::character varying::text])) AND (recovery_phase::text = ANY (ARRAY['before_effect'::character varying::text, 'after_effect'::character varying::text, 'uncertain'::character varying::text]))) AND (status::text <> 'stopped'::text OR stop_requested_at IS NOT NULL AND recovery_phase IS NOT NULL AND recovery_phase::text <> 'uncertain'::text)", name: "mac_recovery_state"
     t.check_constraint "handoff_reason IS NULL AND responsible_puck_id IS NULL AND reassigned_at IS NULL AND reassigned_by_id IS NULL OR handoff_reason IS NOT NULL AND reassigned_at IS NOT NULL AND reassigned_by_id IS NOT NULL AND (handoff_reason::text = 'supervisor'::text AND responsible_puck_id IS NOT NULL OR handoff_reason::text = 'requester'::text AND responsible_puck_id IS NULL)", name: "coworkers_assignment_handoff"
-    t.check_constraint "renewals = 0 AND renewed_at IS NULL AND status::text <> 'delivered'::text OR renewals > 0 AND renewed_at IS NOT NULL AND check_device_id IS NOT NULL AND (status::text = ANY (ARRAY['reserved'::character varying, 'delivered'::character varying]::text[])) OR status::text = 'stopped'::text AND renewals > 0 AND renewed_at IS NOT NULL", name: "mac_check_renewals"
+    t.check_constraint "renewals = 0 AND renewed_at IS NULL AND status::text <> 'delivered'::text OR renewals > 0 AND renewed_at IS NOT NULL AND check_device_id IS NOT NULL AND (status::text = ANY (ARRAY['reserved'::character varying::text, 'delivered'::character varying::text])) OR status::text = 'stopped'::text AND renewals > 0 AND renewed_at IS NOT NULL", name: "mac_check_renewals"
     t.check_constraint "version > 0 AND token_limit > 0 AND runtime_seconds > 0", name: "assignment_limits"
   end
 
@@ -2237,7 +2168,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["organization_id"], name: "index_coworkers_devices_on_organization_id"
     t.index ["organization_id"], name: "one_active_mac_per_organization", unique: true, where: "(((purpose)::text = 'mac'::text) AND (revoked_at IS NULL))"
     t.index ["token_digest"], name: "index_coworkers_devices_on_token_digest", unique: true
-    t.check_constraint "purpose::text = ANY (ARRAY['terminal'::character varying, 'mac'::character varying]::text[])", name: "coworkers_device_purpose"
+    t.check_constraint "purpose::text = ANY (ARRAY['terminal'::character varying::text, 'mac'::character varying::text])", name: "coworkers_device_purpose"
   end
 
   create_table "coworkers_file_proofs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2268,7 +2199,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["message_id"], name: "index_coworkers_goals_on_message_id"
     t.index ["organization_id", "account_id", "status"], name: "idx_on_organization_id_account_id_status_438b54956e"
     t.check_constraint "(status::text = 'proposed'::text) = (decided_at IS NULL)", name: "goal_decision"
-    t.check_constraint "status::text = ANY (ARRAY['proposed'::character varying, 'approved'::character varying, 'declined'::character varying, 'stopped'::character varying, 'completed'::character varying]::text[])", name: "goal_status"
+    t.check_constraint "status::text = ANY (ARRAY['proposed'::character varying::text, 'approved'::character varying::text, 'declined'::character varying::text, 'stopped'::character varying::text, 'completed'::character varying::text])", name: "goal_status"
   end
 
   create_table "coworkers_knowledge_entries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2300,13 +2231,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.text "review_note"
     t.uuid "source_attempt_id"
     t.index ["team_id", "team_project_id", "status", "created_at"], name: "knowledge_room_scope"
-    t.index ["topic_id", "status"], name: "knowledge_current", unique: true, where: "((status)::text = ANY ((ARRAY['pending'::character varying, 'active'::character varying])::text[]))"
+    t.index ["topic_id", "status"], name: "knowledge_current", unique: true, where: "((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('active'::character varying)::text]))"
     t.index ["topic_id", "version"], name: "index_coworkers_knowledge_entries_on_topic_id_and_version", unique: true
     t.check_constraint "(project_id IS NULL) = (team_project_id IS NULL)", name: "knowledge_project"
     t.check_constraint "(status::text = 'retired'::text) = (retired_by_id IS NOT NULL) AND (retired_by_id IS NULL) = (retired_at IS NULL)", name: "knowledge_retirement"
     t.check_constraint "num_nonnulls(source_run_id, source_attempt_id) =\nCASE\n    WHEN author_puck_id IS NULL THEN 0\n    ELSE 1\nEND", name: "knowledge_origin"
     t.check_constraint "reviewer_puck_id IS NULL OR reviewed_at IS NOT NULL AND NOT external", name: "knowledge_lead_review"
-    t.check_constraint "status::text = 'pending'::text AND reviewer_id IS NULL AND reviewer_name IS NULL AND reviewed_at IS NULL OR (status::text = ANY (ARRAY['active'::character varying, 'rejected'::character varying, 'superseded'::character varying, 'retired'::character varying]::text[])) AND reviewer_id IS NOT NULL AND reviewer_name IS NOT NULL AND reviewed_at IS NOT NULL", name: "knowledge_review"
+    t.check_constraint "status::text = 'pending'::text AND reviewer_id IS NULL AND reviewer_name IS NULL AND reviewed_at IS NULL OR (status::text = ANY (ARRAY['active'::character varying::text, 'rejected'::character varying::text, 'superseded'::character varying::text, 'retired'::character varying::text])) AND reviewer_id IS NOT NULL AND reviewer_name IS NOT NULL AND reviewed_at IS NOT NULL", name: "knowledge_review"
     t.check_constraint "version > 0 AND (version = 1) = (previous_id IS NULL)", name: "knowledge_revision"
   end
 
@@ -2375,8 +2306,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["organization_id"], name: "index_coworkers_plan_branches_on_organization_id"
     t.index ["proposal_id"], name: "index_coworkers_plan_branches_on_proposal_id", unique: true
     t.index ["ticket_id", "version"], name: "index_coworkers_plan_branches_on_ticket_id_and_version", unique: true
-    t.check_constraint "(status::text = ANY (ARRAY['pending'::character varying, 'superseded'::character varying]::text[])) AND decided_at IS NULL AND decision_source IS NULL OR (status::text = ANY (ARRAY['approved'::character varying, 'rejected'::character varying, 'revision_requested'::character varying, 'revoked'::character varying]::text[])) AND decided_at IS NOT NULL AND decision_source IS NOT NULL AND (decision_source::text = ANY (ARRAY['web'::character varying, 'mac'::character varying]::text[]))", name: "plan_branch_decision"
-    t.check_constraint "status::text = 'revoked'::text AND revoked_at IS NOT NULL AND revocation_source IS NOT NULL AND (revocation_source::text = ANY (ARRAY['web'::character varying, 'mac'::character varying]::text[])) OR status::text <> 'revoked'::text AND revoked_at IS NULL AND revocation_source IS NULL", name: "plan_branch_revocation"
+    t.check_constraint "(status::text = ANY (ARRAY['pending'::character varying::text, 'superseded'::character varying::text])) AND decided_at IS NULL AND decision_source IS NULL OR (status::text = ANY (ARRAY['approved'::character varying::text, 'rejected'::character varying::text, 'revision_requested'::character varying::text, 'revoked'::character varying::text])) AND decided_at IS NOT NULL AND decision_source IS NOT NULL AND (decision_source::text = ANY (ARRAY['web'::character varying::text, 'mac'::character varying::text]))", name: "plan_branch_decision"
+    t.check_constraint "status::text = 'revoked'::text AND revoked_at IS NOT NULL AND revocation_source IS NOT NULL AND (revocation_source::text = ANY (ARRAY['web'::character varying::text, 'mac'::character varying::text])) OR status::text <> 'revoked'::text AND revoked_at IS NULL AND revocation_source IS NULL", name: "plan_branch_revocation"
     t.check_constraint "version > 0 AND jsonb_typeof(terms) = 'object'::text AND length(fingerprint::text) = 64", name: "plan_branch_snapshot"
   end
 
@@ -2436,8 +2367,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["device_id", "created_at", "id"], name: "coworker_room_inbox", where: "((accepted_at IS NULL) AND (withdrawn_at IS NULL))"
     t.index ["message_id"], name: "index_coworkers_room_events_on_message_id", unique: true
     t.check_constraint "accepted_at IS NULL OR arrived_at IS NOT NULL AND withdrawn_at IS NULL AND accepted_at >= arrived_at", name: "coworker_room_receipt"
-    t.check_constraint "action IS NULL AND reply IS NULL AND observed_at IS NULL OR action IS NOT NULL AND action::text = 'status_v1'::text AND (accepted_at IS NULL AND reply IS NULL AND observed_at IS NULL OR accepted_at IS NOT NULL AND observed_at IS NOT NULL AND observed_at <= accepted_at AND reply IS NOT NULL AND (reply::text = ANY (ARRAY['reading'::character varying, 'standing_by'::character varying, 'paused'::character varying]::text[])))", name: "coworker_room_status"
-    t.check_constraint "routing::text = ANY (ARRAY['lead'::character varying, 'mention'::character varying, 'direct'::character varying]::text[])", name: "coworker_room_routing"
+    t.check_constraint "action IS NULL AND reply IS NULL AND observed_at IS NULL OR action IS NOT NULL AND action::text = 'status_v1'::text AND (accepted_at IS NULL AND reply IS NULL AND observed_at IS NULL OR accepted_at IS NOT NULL AND observed_at IS NOT NULL AND observed_at <= accepted_at AND reply IS NOT NULL AND (reply::text = ANY (ARRAY['reading'::character varying::text, 'standing_by'::character varying::text, 'paused'::character varying::text])))", name: "coworker_room_status"
+    t.check_constraint "routing::text = ANY (ARRAY['lead'::character varying::text, 'mention'::character varying::text, 'direct'::character varying::text])", name: "coworker_room_routing"
   end
 
   create_table "coworkers_room_files", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2582,7 +2513,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["task_id", "created_at"], name: "index_coworkers_task_attempts_on_task_id_and_created_at"
     t.index ["task_id"], name: "working_task_attempt", unique: true, where: "((status)::text = 'working'::text)"
     t.check_constraint "(status::text = 'working'::text) = (finished_at IS NULL)", name: "task_attempt_end"
-    t.check_constraint "status::text = ANY (ARRAY['working'::character varying, 'delivered'::character varying, 'blocked'::character varying, 'failed'::character varying, 'lost'::character varying]::text[])", name: "task_attempt_status"
+    t.check_constraint "status::text = ANY (ARRAY['working'::character varying::text, 'delivered'::character varying::text, 'blocked'::character varying::text, 'failed'::character varying::text, 'lost'::character varying::text])", name: "task_attempt_status"
   end
 
   create_table "coworkers_task_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2625,9 +2556,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["puck_id", "status"], name: "index_coworkers_tasks_on_puck_id_and_status"
     t.index ["team_id", "status"], name: "index_coworkers_tasks_on_team_id_and_status"
     t.index ["ticket_id"], name: "index_coworkers_tasks_on_ticket_id", unique: true
-    t.check_constraint "(status::text = ANY (ARRAY['proposed'::character varying, 'cancelled'::character varying]::text[])) OR ticket_id IS NOT NULL", name: "task_ticket"
-    t.check_constraint "status::text = ANY (ARRAY['proposed'::character varying, 'open'::character varying, 'working'::character varying, 'delivered'::character varying, 'blocked'::character varying, 'done'::character varying, 'failed'::character varying, 'cancelled'::character varying]::text[])", name: "task_status"
-    t.check_constraint "waits_for::text = ANY (ARRAY['lead'::character varying, 'director'::character varying, 'owner'::character varying]::text[])", name: "task_waits_for"
+    t.check_constraint "(status::text = ANY (ARRAY['proposed'::character varying::text, 'cancelled'::character varying::text])) OR ticket_id IS NOT NULL", name: "task_ticket"
+    t.check_constraint "status::text = ANY (ARRAY['proposed'::character varying::text, 'open'::character varying::text, 'working'::character varying::text, 'delivered'::character varying::text, 'blocked'::character varying::text, 'done'::character varying::text, 'failed'::character varying::text, 'cancelled'::character varying::text])", name: "task_status"
+    t.check_constraint "waits_for::text = ANY (ARRAY['lead'::character varying::text, 'director'::character varying::text, 'owner'::character varying::text])", name: "task_waits_for"
   end
 
   create_table "coworkers_team_changes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2655,7 +2586,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.check_constraint "(message_id IS NULL) <> (turn_id IS NULL)", name: "team_change_source"
     t.check_constraint "(status::text = 'refused'::text) = (refusal IS NOT NULL)", name: "team_change_refusal"
     t.check_constraint "(status::text = 'undone'::text) = (undone_at IS NOT NULL AND undone_by_id IS NOT NULL)", name: "team_change_undo"
-    t.check_constraint "status::text = ANY (ARRAY['applied'::character varying, 'refused'::character varying, 'undone'::character varying]::text[])", name: "team_change_status"
+    t.check_constraint "status::text = ANY (ARRAY['applied'::character varying::text, 'refused'::character varying::text, 'undone'::character varying::text])", name: "team_change_status"
   end
 
   create_table "coworkers_teams", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2705,7 +2636,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.check_constraint "(attempts = 0) = (attempt_id IS NULL)", name: "turn_attempt"
     t.check_constraint "(status::text = 'answered'::text) = (reply IS NOT NULL AND answered_at IS NOT NULL)", name: "turn_answer"
     t.check_constraint "num_nonnulls(message_id, knowledge_entry_id, goal_id) = 1", name: "turn_subject"
-    t.check_constraint "status::text = ANY (ARRAY['waiting'::character varying, 'answered'::character varying, 'failed'::character varying]::text[])", name: "turn_status"
+    t.check_constraint "status::text = ANY (ARRAY['waiting'::character varying::text, 'answered'::character varying::text, 'failed'::character varying::text])", name: "turn_status"
   end
 
   create_table "crashes_attachments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2799,92 +2730,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.datetime "checked_at"
     t.string "last_error"
     t.index ["project_id"], name: "index_dashboards_feeds_on_project_id", unique: true
-  end
-
-  create_table "datasets_cells", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "column_id", null: false
-    t.datetime "created_at", null: false
-    t.uuid "row_id", null: false
-    t.datetime "updated_at", null: false
-    t.index ["column_id"], name: "index_datasets_cells_on_column_id"
-    t.index ["row_id", "column_id"], name: "index_datasets_cells_on_row_id_and_column_id", unique: true
-    t.index ["row_id"], name: "index_datasets_cells_on_row_id"
-  end
-
-  create_table "datasets_columns", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.string "code", null: false
-    t.datetime "created_at", null: false
-    t.uuid "dataset_id", null: false
-    t.integer "kind", default: 0, null: false
-    t.string "label", null: false
-    t.jsonb "options", default: [], null: false
-    t.integer "position", default: 0, null: false
-    t.boolean "required", default: false, null: false
-    t.integer "role", default: 0, null: false
-    t.datetime "updated_at", null: false
-    t.index ["dataset_id", "code"], name: "index_datasets_columns_on_dataset_id_and_code", unique: true
-    t.index ["dataset_id", "position"], name: "index_datasets_columns_on_dataset_id_and_position"
-    t.index ["dataset_id", "role"], name: "index_datasets_columns_on_dataset_id_and_role"
-    t.index ["dataset_id"], name: "index_datasets_columns_on_dataset_id"
-  end
-
-  create_table "datasets_datasets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.uuid "created_by_id"
-    t.text "description"
-    t.string "name", null: false
-    t.uuid "project_id", null: false
-    t.integer "status", default: 0, null: false
-    t.datetime "updated_at", null: false
-    t.index ["created_by_id"], name: "index_datasets_datasets_on_created_by_id"
-    t.index ["project_id", "status"], name: "index_datasets_datasets_on_project_id_and_status"
-    t.index ["project_id"], name: "index_datasets_datasets_on_project_id"
-  end
-
-  create_table "datasets_predictions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.uuid "created_by_id"
-    t.uuid "dataset_id", null: false
-    t.string "error_code"
-    t.string "error_message"
-    t.uuid "input_row_id", null: false
-    t.jsonb "predicted_values", default: {}, null: false
-    t.integer "status", default: 0, null: false
-    t.uuid "training_id"
-    t.datetime "updated_at", null: false
-    t.index ["created_by_id"], name: "index_datasets_predictions_on_created_by_id"
-    t.index ["dataset_id", "created_at"], name: "index_datasets_predictions_on_dataset_id_and_created_at"
-    t.index ["dataset_id"], name: "index_datasets_predictions_on_dataset_id"
-    t.index ["input_row_id"], name: "index_datasets_predictions_on_input_row_id"
-    t.index ["training_id"], name: "index_datasets_predictions_on_training_id"
-  end
-
-  create_table "datasets_rows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.jsonb "cell_values", default: {}, null: false
-    t.datetime "created_at", null: false
-    t.uuid "dataset_id", null: false
-    t.integer "position", default: 0, null: false
-    t.integer "purpose", default: 0, null: false
-    t.datetime "updated_at", null: false
-    t.index ["dataset_id", "purpose"], name: "index_datasets_rows_on_dataset_id_and_purpose"
-    t.index ["dataset_id"], name: "index_datasets_rows_on_dataset_id"
-  end
-
-  create_table "datasets_trainings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.jsonb "config", default: {}, null: false
-    t.datetime "created_at", null: false
-    t.uuid "created_by_id"
-    t.uuid "dataset_id", null: false
-    t.string "error_code"
-    t.string "error_message"
-    t.datetime "heartbeat_at"
-    t.jsonb "metrics", default: {}, null: false
-    t.integer "status", default: 0, null: false
-    t.text "system_prompt"
-    t.datetime "updated_at", null: false
-    t.index ["created_by_id"], name: "index_datasets_trainings_on_created_by_id"
-    t.index ["dataset_id", "status"], name: "index_datasets_trainings_on_dataset_id_and_status"
-    t.index ["dataset_id"], name: "index_datasets_trainings_on_dataset_id"
   end
 
   create_table "errors_events", primary_key: ["id", "created_at"], options: "PARTITION BY RANGE (created_at)", force: :cascade do |t|
@@ -3701,7 +3546,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.datetime "updated_at", null: false
     t.uuid "owner_id"
     t.boolean "council_enabled", default: false, null: false
-    t.boolean "automator_live_code_enabled", default: false, null: false
     t.boolean "production_approval_required", default: false, null: false
     t.boolean "auto_go_ahead_enabled", default: true, null: false
     t.boolean "reviewer_can_decide", default: false, null: false
@@ -4817,7 +4661,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.string "ai_base_url"
     t.string "ai_chat_model"
     t.boolean "ai_comment_compaction_enabled", default: true, null: false
-    t.boolean "ai_dataset_predictions_enabled", default: true, null: false
     t.integer "ai_embedding_dimensions"
     t.string "ai_embedding_model"
     t.boolean "ai_embeddings_enabled", default: true, null: false
@@ -5181,7 +5024,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
     t.index ["reporter_id"], name: "index_ticketing_tickets_on_reporter_id"
     t.index ["reviewer_id"], name: "index_ticketing_tickets_on_reviewer_id"
     t.index ["status_id"], name: "index_ticketing_tickets_on_status_id"
-    t.check_constraint "(execution_destination::text = 'legacy'::text AND execution_version = 0 AND execution_proposal_id IS NULL OR (execution_destination::text = ANY (ARRAY['automator'::character varying, 'manual'::character varying, 'puckies'::character varying]::text[])) AND execution_version > 0 AND execution_proposal_id IS NOT NULL) AND (execution_claim_id IS NULL AND execution_claim_until IS NULL OR execution_destination::text = 'puckies'::text AND execution_claim_id IS NOT NULL AND execution_claim_until IS NOT NULL)", name: "ticket_execution_route"
+    t.check_constraint "(execution_destination::text = 'legacy'::text AND execution_version = 0 AND execution_proposal_id IS NULL OR (execution_destination::text = ANY (ARRAY['automator'::character varying::text, 'manual'::character varying::text, 'puckies'::character varying::text])) AND execution_version > 0 AND execution_proposal_id IS NOT NULL) AND (execution_claim_id IS NULL AND execution_claim_until IS NULL OR execution_destination::text = 'puckies'::text AND execution_claim_id IS NOT NULL AND execution_claim_until IS NOT NULL)", name: "ticket_execution_route"
   end
 
   create_table "ticketing_work_context_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -5748,8 +5591,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
   add_foreign_key "activity_events", "accounts", column: "true_actor_id"
   add_foreign_key "activity_events", "organizations"
   add_foreign_key "agents_attempt_conversations", "agents_attempts", column: "attempt_id", on_delete: :cascade
-  add_foreign_key "agents_attempt_live_events", "agents_attempts", column: "attempt_id", on_delete: :cascade
-  add_foreign_key "agents_attempt_live_events", "organizations", on_delete: :cascade
   add_foreign_key "agents_attempts", "accounts", column: "service_account_id", on_delete: :restrict
   add_foreign_key "agents_attempts", "agents_hosts", column: "host_id", on_delete: :restrict
   add_foreign_key "agents_attempts", "agents_workflows", column: "workflow_id", on_delete: :cascade
@@ -5759,11 +5600,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
   add_foreign_key "agents_clarifications", "agents_workflows", column: "workflow_id", on_delete: :cascade
   add_foreign_key "agents_clarifications", "ticketing_comments", column: "question_comment_id", on_delete: :nullify
   add_foreign_key "agents_clarifications", "ticketing_comments", column: "response_comment_id", on_delete: :nullify
-  add_foreign_key "agents_claude_credentials", "accounts", column: "set_by_id", on_delete: :nullify
-  add_foreign_key "agents_claude_credentials", "agents_hosts", column: "host_id", on_delete: :cascade
-  add_foreign_key "agents_claude_credentials", "organizations", on_delete: :cascade
-  add_foreign_key "agents_claude_credentials", "secrets_personal_variables", column: "personal_variable_id", on_delete: :cascade
-  add_foreign_key "agents_claude_credentials", "secrets_shared_values", column: "shared_value_id", on_delete: :cascade
   add_foreign_key "agents_conflict_checks", "agents_delivery_candidates", column: "delivery_candidate_id", on_delete: :cascade
   add_foreign_key "agents_conflict_checks", "agents_workflows", column: "workflow_id", on_delete: :cascade
   add_foreign_key "agents_council_proposals", "agents_council_runs", column: "council_run_id", on_delete: :cascade
@@ -5774,10 +5610,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
   add_foreign_key "agents_council_runs", "agents_hosts", column: "host_id"
   add_foreign_key "agents_council_runs", "organizations", on_delete: :cascade
   add_foreign_key "agents_council_runs", "projects", on_delete: :cascade
-  add_foreign_key "agents_daily_summaries", "organizations", on_delete: :cascade
-  add_foreign_key "agents_daily_summary_lines", "agents_daily_summaries", column: "summary_id", on_delete: :cascade
-  add_foreign_key "agents_daily_summary_lines", "projects", on_delete: :cascade
-  add_foreign_key "agents_daily_summary_lines", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "agents_delivery_candidates", "agents_attempts", column: "attempt_id"
   add_foreign_key "agents_delivery_candidates", "agents_workflows", column: "workflow_id"
   add_foreign_key "agents_delivery_candidates", "github_repositories", column: "repository_id"
@@ -5803,8 +5635,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
   add_foreign_key "agents_limit_reservations", "organizations", on_delete: :cascade
   add_foreign_key "agents_limit_reservations", "projects", on_delete: :nullify
   add_foreign_key "agents_limit_usages", "agents_limit_policies", column: "policy_id", on_delete: :cascade
-  add_foreign_key "agents_openrouter_credentials", "accounts", column: "set_by_id", on_delete: :nullify
-  add_foreign_key "agents_openrouter_credentials", "organizations", on_delete: :cascade
   add_foreign_key "agents_plans", "accounts", column: "approved_by_id", on_delete: :nullify
   add_foreign_key "agents_plans", "agents_attempts", column: "attempt_id", on_delete: :restrict
   add_foreign_key "agents_plans", "agents_workflows", column: "workflow_id", on_delete: :cascade
@@ -6087,18 +5917,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_060000) do
   add_foreign_key "crons_monitors", "projects", on_delete: :cascade
   add_foreign_key "crons_monitors", "types_environments", column: "environment_id", on_delete: :nullify
   add_foreign_key "dashboards_feeds", "projects", on_delete: :cascade
-  add_foreign_key "datasets_cells", "datasets_columns", column: "column_id", on_delete: :cascade
-  add_foreign_key "datasets_cells", "datasets_rows", column: "row_id", on_delete: :cascade
-  add_foreign_key "datasets_columns", "datasets_datasets", column: "dataset_id", on_delete: :cascade
-  add_foreign_key "datasets_datasets", "accounts", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "datasets_datasets", "projects", on_delete: :cascade
-  add_foreign_key "datasets_predictions", "accounts", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "datasets_predictions", "datasets_datasets", column: "dataset_id", on_delete: :cascade
-  add_foreign_key "datasets_predictions", "datasets_rows", column: "input_row_id", on_delete: :cascade
-  add_foreign_key "datasets_predictions", "datasets_trainings", column: "training_id", on_delete: :nullify
-  add_foreign_key "datasets_rows", "datasets_datasets", column: "dataset_id", on_delete: :cascade
-  add_foreign_key "datasets_trainings", "accounts", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "datasets_trainings", "datasets_datasets", column: "dataset_id", on_delete: :cascade
   add_foreign_key "errors_events", "errors_groups", column: "group_id", on_delete: :cascade
   add_foreign_key "errors_events", "projects", on_delete: :cascade
   add_foreign_key "errors_group_users", "errors_groups", column: "group_id", on_delete: :cascade

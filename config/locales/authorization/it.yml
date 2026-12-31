@@ -14,7 +14,6 @@ it:
       chat: Conversazioni
       settings: Impostazioni
       people: Persone
-      datasets: Dataset
       automation: Automazione
       product: Prodotto
     permissions:
@@ -69,8 +68,6 @@ it:
       "permissions.manage": Gestisci ruoli e permessi
       "organization.manage": Gestisci impostazioni org
       "ai.manage": Gestisci l'AI dell'organizzazione
-      "datasets.manage": Gestisci dataset (AI)
-      "datasets.train": Allena dataset (AI)
       "agents.view": Vedi agenti di automazione
       "agents.manage": Gestisci agenti di automazione
       "product_features.view": Vedi la matrice funzionalità

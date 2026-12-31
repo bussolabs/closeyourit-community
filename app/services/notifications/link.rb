@@ -26,7 +26,6 @@ module Notifications
       "Ideas::Idea" => ->(r, s) { r.member_idea_path(s) },
       "Ideas::Comment" => ->(r, s) { r.member_idea_path(s.idea_id) },
       "Workload::Action" => ->(r, s) { r.member_workload_action_path(s) },
-      "Datasets::Training" => ->(r, s) { r.member_project_path(s.dataset.project_id) },
       "Ticketing::Ticket" => ->(r, s) { r.member_ticket_path(s) },
       "Chat::Message" => ->(r, s) { r.member_chat_conversation_path(s.conversation_id) },
       "Secrets::Variable" => ->(r, _s) { r.member_vault_attention_path },

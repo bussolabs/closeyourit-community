@@ -37,8 +37,6 @@ module Projects
         "agents_council_proposals" => "project_id IN (:projects)",
         "agents_attempts" => "workflow_id IN (SELECT id FROM agents_workflows WHERE ticket_id IN (:tickets))",
         "agents_supporter_decisions" => "workflow_id IN (SELECT id FROM agents_workflows WHERE ticket_id IN (:tickets))",
-        "agents_attempt_live_events" => "attempt_id IN (SELECT agents_attempts.id FROM agents_attempts JOIN agents_workflows " \
-                                        "ON agents_workflows.id = agents_attempts.workflow_id WHERE agents_workflows.ticket_id IN (:tickets))",
         "connections_account_secret_accesses" => "project_id IN (:projects)",
         "knowledge_sample_questions" => "project_id IN (:projects)",
         "knowledge_pages" => "id IN (:pages)",
@@ -67,7 +65,6 @@ module Projects
         "Ticketing::Ticket" => ":tickets",
         "Projects::Document" => "SELECT id FROM projects_documents WHERE project_id IN (:projects)",
         "Projects::Milestone" => "SELECT id FROM projects_milestones WHERE project_id IN (:projects)",
-        "Datasets::Dataset" => "SELECT id FROM datasets_datasets WHERE project_id IN (:projects)",
         "Ideas::Idea" => "SELECT id FROM ideas_ideas WHERE project_id IN (:projects)"
       }.freeze
 
@@ -89,8 +86,6 @@ module Projects
         "agents_limit_reservations" => :delete,
         "agents_leases_tombstones" => :delete,
         "agents_ticket_queue_deferrals" => :delete,
-        # A morning summary stays with the source organization; the lines of a moved project leave it (CYRA-1223).
-        "agents_daily_summary_lines" => :delete,
         # Only the references that cross organizations; the rest follow their message in Execute#follow_chat! (CYRA-879).
         "chat_message_references" => :delete,
         # A Coworkers team stays in the source organization: a moved project leaves it, with its role grants.
@@ -161,8 +156,6 @@ module Projects
       # the guard (CYRA-879).
       IGNORED = {
         "agents_leases" => "a move is blocked while a lease exists",
-        "agents_claude_credentials" => "a Claude credential stays with its organization and machine; " \
-                                       "it is only served from secrets of that same organization (CYRA-1052)",
         "alerting_rule_channels" => "deleted by cascade with their rule",
         "alerting_rule_host_exclusions" => "deleted with their rule in Execute",
         "assistant_messages" => "a message stays with its conversation in the source organization",

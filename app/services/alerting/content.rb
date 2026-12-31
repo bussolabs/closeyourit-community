@@ -62,9 +62,7 @@ module Alerting
       "analytics_traffic_drop" => :analytics_traffic, "analytics_traffic_spike" => :analytics_traffic,
       "idea_created" => :idea_created,
       "idea_commented" => :idea_commented,
-      "workload_due_soon" => :workload_due_soon,
-      "dataset_training_completed" => :dataset_training_completed,
-      "dataset_training_failed" => :dataset_training_failed
+      "workload_due_soon" => :workload_due_soon
     }.freeze
 
     # Unit of each measurement with a threshold; the ones not listed are percentages (CYRA-1256).
@@ -557,23 +555,6 @@ module Alerting
             body: I18n.t("alerting.content.workload_due_soon.body"),
             url: routes.member_workload_action_path(action),
             project: nil)
-      end
-
-      def dataset_training_completed(_event_type, training)
-        # Addestramento completato (CYRA-147): project via il dataset.
-        new(title: I18n.t("alerting.content.dataset_training_completed.title", dataset: training.dataset.name),
-            body: I18n.t("alerting.content.dataset_training_completed.body"),
-            url: routes.member_project_path(training.dataset.project),
-            project: training.dataset.project)
-      end
-
-      def dataset_training_failed(_event_type, training)
-        # Addestramento fallito (CYRA-147): body = il messaggio d'errore snapshottato sul training.
-        new(title: I18n.t("alerting.content.dataset_training_failed.title", dataset: training.dataset.name),
-            body: training.error_message.presence ||
-                  I18n.t("alerting.content.dataset_training_failed.body"),
-            url: routes.member_project_path(training.dataset.project),
-            project: training.dataset.project)
       end
     end
   end

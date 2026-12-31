@@ -25,7 +25,6 @@ it:
         book: "Le raccolte che mettono in fila più pagine di conoscenza, come un manuale."
         crons: "I lavori che devono partire da soli a un'ora prevista: qui vedi se sono partiti davvero."
         databases: "Lo stato dei database delle tue macchine: spazio, connessioni, copie."
-        datasets: "Una scelta che rifai sempre allo stesso modo: gli mostri i casi già decisi e poi la chiedi a lui."
         environments: "Gli ambienti dei progetti — sviluppo, prova, produzione — e come si chiamano."
         errors: "Gli errori che le tue applicazioni segnalano, raggruppati per problema invece che uno per uno."
         feature_matrix: "Cosa fa ogni prodotto, funzione per funzione, e a che punto è."

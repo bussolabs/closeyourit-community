@@ -201,12 +201,6 @@ en:
       workload_due_soon:
         title: "Task due soon · %{title}"
         body: "This task is due soon or overdue."
-      dataset_training_completed:
-        title: "Training completed · %{dataset}"
-        body: "The model is ready."
-      dataset_training_failed:
-        title: "Training failed · %{dataset}"
-        body: "The training did not complete successfully."
       vulnerability_new:
         title: "%{severity} · %{package}"
         body: "Update to version %{fixed_version} to close the issue (%{advisory})."

@@ -77,8 +77,6 @@ it:
         idea_created: Nuova idea
         idea_commented: Nuovo commento a un'idea
         workload_due_soon: Attività in scadenza
-        dataset_training_completed: Addestramento completato
-        dataset_training_failed: Addestramento fallito
         embedding_down: Servizio di ricerca per significato giù
         ai_unavailable: Intelligenza artificiale non raggiungibile
         ai_available: Intelligenza artificiale ripristinata

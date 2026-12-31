@@ -126,7 +126,7 @@ module Navigation
     # Gata la voce sidebar "Ricerca variabili" (Vault, CYRA-137): la ricerca è cross-progetto tra i
     # visibili — zero progetti visibili = niente da cercare. Nessun permesso richiesto (a differenza
     # di vault_audit, gated secrets_audit.view): la ricerca non espone valori, solo la presenza del
-    # nome, quindi il gate è la sola visibilità progetti come per datasets_nav_visible?. Memoizzato.
+    # nome, quindi il gate è la sola visibilità progetti. Memoizzato.
     def vault_variable_search_nav_visible?
       return @vault_variable_search_nav_visible if defined?(@vault_variable_search_nav_visible)
 

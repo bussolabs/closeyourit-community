@@ -28,10 +28,9 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
     server_default_events + capacity_default_events + cluster_default_events +
       %w[agents_stalled agents_host_failing agents_host_stale]
   end
-  # CYRA-147: statistiche (solo crollo, il picco è opt-in), idee, attività, dataset.
+  # CYRA-147: statistiche (solo crollo, il picco è opt-in), idee, attività.
   let(:cyra147_default_events) do
-    %w[analytics_traffic_drop idea_created idea_commented workload_due_soon
-       dataset_training_completed dataset_training_failed]
+    %w[analytics_traffic_drop idea_created idea_commented workload_due_soon]
   end
   # CYRA-506: sicurezza delle dipendenze. Project-scoped come gli errori, senza soglia — il filtro di
   # gravità sta su min_level della regola, non sull'elenco dei default.
@@ -68,7 +67,7 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
     expect(types).to contain_exactly(*all_default_events)
   end
 
-  it "crea le regole di default per statistiche, idee, attività e dataset (CYRA-147), attive" do
+  it "crea le regole di default per statistiche, idee e attività (CYRA-147), attive" do
     described_class.call(organization: organization)
 
     cyra147_default_events.each do |event|

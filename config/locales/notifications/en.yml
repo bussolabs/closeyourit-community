@@ -32,7 +32,6 @@ en:
         seo: "Open SEO finding"
         idea: "Open idea"
         workload: "Open task"
-        dataset: "Open dataset"
         vulnerability: "Open vulnerability"
         # CYRA-712: the generative service is fixed from the connected services page, not from agents.
         ai: "Open connected services"

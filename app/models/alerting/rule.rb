@@ -84,14 +84,11 @@ module Alerting
       # action sono team-scoped (nessun progetto), i destinatari sono i partecipanti. Valore APPESO
       # (il 27 è idea_commented).
       workload_due_soon: 28,
-      # Addestramento dataset finito o fallito (CYRA-147, subject = Datasets::Training): project-scoped
-      # via il dataset. Valori APPESI (il 28 è workload_due_soon).
-      dataset_training_completed: 29,
-      dataset_training_failed: 30,
+      # 29 and 30 were the dataset trainings (CYRA-1512): never reuse them.
       # Una macchina di automazione è ferma (CYRA-450, org-scoped, subject = Agents::Host): non batte da oltre
       # la soglia di allarme mentre l'arretrato invecchia. Distinto da agents_host_failing (macchina che gira
       # ma butta via il lavoro): questa non risponde proprio. Senza soglia (la applica il detector). Valore
-      # APPESO (il 30 è dataset_training_failed).
+      # APPESO.
       agents_host_stale: 31,
       # Vulnerabilità di una dipendenza (CYRA-506, subject = Vulnerabilities::Finding): project-scoped
       # come gli errori. La gravità si filtra con min_level, che per questo evento legge la scala GHSA

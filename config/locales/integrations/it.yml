@@ -14,7 +14,6 @@ it:
       quick_bug_report: Segnalazione rapida di un problema
       triage: Triage assistito
       duplicates: Doppioni fra errori
-      datasets: Previsioni sui dati
     errors:
       not_connected: "%{service} non è collegato a questa organizzazione, quindi questa funzione non parte. Chi amministra l'organizzazione può collegarlo dalle Integrazioni."
       invalid_key: La chiave non è valida. Controlla di averla copiata per intero.

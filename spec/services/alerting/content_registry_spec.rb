@@ -360,22 +360,7 @@ RSpec.describe Alerting::Content do
       url: ->(s) { "/member/ideas/#{s.idea.id}" }, project: ->(s) { s.idea.project }, details: nil },
     { event_type: "workload_due_soon", subject: -> { create(:workload_action) },
       keys: %w[alerting.content.workload_due_soon.body alerting.content.workload_due_soon.title],
-      url: ->(s) { "/member/workload/actions/#{s.id}" }, project: ->(_s) { nil }, details: nil },
-    { event_type: "dataset_training_completed", subject: -> { create(:dataset_training, :done) },
-      keys: %w[alerting.content.dataset_training_completed.body
-               alerting.content.dataset_training_completed.title],
-      url: ->(s) { "/member/projects/#{s.dataset.project_id}" },
-      project: ->(s) { s.dataset.project }, details: nil },
-    { name: "dataset_training_failed (col messaggio d'errore)", event_type: "dataset_training_failed",
-      subject: -> { create(:dataset_training, :failed) },
-      keys: %w[alerting.content.dataset_training_failed.title],
-      url: ->(s) { "/member/projects/#{s.dataset.project_id}" },
-      project: ->(s) { s.dataset.project }, details: nil },
-    { name: "dataset_training_failed (senza messaggio)", event_type: "dataset_training_failed",
-      subject: -> { create(:dataset_training, :failed, error_message: nil) },
-      keys: %w[alerting.content.dataset_training_failed.body alerting.content.dataset_training_failed.title],
-      url: ->(s) { "/member/projects/#{s.dataset.project_id}" },
-      project: ->(s) { s.dataset.project }, details: nil }
+      url: ->(s) { "/member/workload/actions/#{s.id}" }, project: ->(_s) { nil }, details: nil }
   ]
 
   cases.each do |scenario|

@@ -8,7 +8,7 @@ module Assistant
   # Registry dichiarativo FUNCTIONS: per ogni voce il route helper (il path viene dalla ROTTA reale →
   # link non allucinabili, no drift) e la chiave permesso org-level richiesta (nil = baseline, visibile
   # a chiunque veda l'organizzazione). Il gating riusa lo stesso Authorization::Resolver dei controller
-  # (owner/god → tutto). Le funzioni gated da permessi PER-PROGETTO (es. datasets) restano fuori dal v1:
+  # (owner/god → tutto). Le funzioni gated da permessi PER-PROGETTO restano fuori dal v1:
   # richiederebbero uno scope, e un catalogo "in generale" non ne ha uno.
   class BuildCatalog < ApplicationService
     Function = Data.define(:key, :label, :description, :path)

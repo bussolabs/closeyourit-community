@@ -16,7 +16,6 @@ it:
         analytics: Statistiche del sito
         ideas: Idee
         workload: Attività
-        datasets: Dataset
         vulnerabilities: Sicurezza
         seo: SEO
         services: Servizi interni
@@ -375,12 +374,6 @@ it:
         workload_due_soon:
           title: Attività in scadenza
           description: Un'attività a cui partecipi si avvicina alla scadenza o l'ha superata.
-        dataset_training_completed:
-          title: Addestramento completato
-          description: L'addestramento di un dataset finisce con successo.
-        dataset_training_failed:
-          title: Addestramento fallito
-          description: L'addestramento di un dataset non va a buon fine.
         vulnerability_new:
           title: Nuova vulnerabilità
           description: Una libreria usata da un progetto risulta avere un problema di sicurezza noto.

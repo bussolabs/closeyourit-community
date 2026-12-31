@@ -40,8 +40,6 @@ it:
       "knowledge.edit": "Cambiare le pagine scritte da altri. Le proprie si modificano sempre."
       "knowledge.delete": "Cancellare le pagine di conoscenza scritte da altri."
       "chat.moderate": "Eliminare i messaggi scritti da altri nel canale del progetto."
-      "datasets.manage": "Creare e modificare le raccolte di esempi usate per mettere a punto le automazioni."
-      "datasets.train": "Lanciare l'allenamento e le previsioni. Consuma credito a ogni esecuzione."
       "projects.create": "Aprire un progetto nuovo nell'organizzazione."
       "project_groups.view": "Leggere l'elenco dei gruppi di progetti e cosa contengono."
       "project_groups.manage": "Creare, modificare ed eliminare i gruppi di progetti."

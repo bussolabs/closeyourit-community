@@ -88,7 +88,7 @@ RSpec.describe Alerting::Rule, type: :model do
   end
 
   describe "event_type enum" do
-    it "espone i tipi monitoring (storici + server_* + log + database + agents + container + slow + analytics/idea/workload/dataset + vulnerabilità + servizi interni)" do
+    it "espone i tipi monitoring (storici + server_* + log + database + agents + container + slow + analytics/idea/workload + vulnerabilità + servizi interni)" do
       expect(described_class.event_types.keys)
         .to contain_exactly("error_new", "error_regression", "error_spike", "uptime_down", "uptime_up",
                             "metric_threshold", "uptime_ssl_expiring", "cron_missed",
@@ -97,8 +97,7 @@ RSpec.describe Alerting::Rule, type: :model do
                             "server_db_down", "server_db_connections", "server_replication_lag",
                             "agents_stalled", "server_container_down", "agents_host_failing", "uptime_slow",
                             "analytics_traffic_drop", "analytics_traffic_spike", "idea_created",
-                            "idea_commented", "workload_due_soon", "dataset_training_completed",
-                            "dataset_training_failed", "agents_host_stale",
+                            "idea_commented", "workload_due_soon", "agents_host_stale",
                             "vulnerability_new", "runtime_eol", "embedding_down", "server_container_up",
                             "server_db_connection_usage", "server_data_volume_disk", "server_inode",
                             "server_replication_down", "server_replication_up",

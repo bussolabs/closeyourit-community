@@ -73,8 +73,6 @@ en:
         idea_created: New idea
         idea_commented: New comment on an idea
         workload_due_soon: Task due soon
-        dataset_training_completed: Training completed
-        dataset_training_failed: Training failed
         embedding_down: Embedding service down
         ai_unavailable: AI unreachable
         ai_available: AI back online

@@ -16,7 +16,6 @@ en:
         analytics: Site analytics
         ideas: Ideas
         workload: Tasks
-        datasets: Datasets
         vulnerabilities: Security
         seo: SEO
         services: Internal services
@@ -375,12 +374,6 @@ en:
         workload_due_soon:
           title: Task due soon
           description: A task you take part in is approaching its due date or is overdue.
-        dataset_training_completed:
-          title: Training completed
-          description: A dataset's training finishes successfully.
-        dataset_training_failed:
-          title: Training failed
-          description: A dataset's training does not complete successfully.
         vulnerability_new:
           title: New vulnerability
           description: A library used by a project turns out to have a known security problem.

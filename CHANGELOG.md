@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.303.0] - 2026-12-31
+
+### Removed
+
+- **Dati della vecchia Automazione**: Dataset, riassunti del mattino, passi di Live coding e chiavi prestate alle macchine sono stati cancellati e non si possono recuperare. Ticket, approvazioni e storico dei lavori restano.
+
 ## [0.302.0] - 2026-12-31
 
 ### Removed

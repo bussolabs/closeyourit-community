@@ -401,8 +401,8 @@ RSpec.describe Projects::Moves::Execute do
     expect(kept.reload.organization_id).to eq(source.id)
   end
 
-  it "moves the history of the project's documents, milestones, datasets and ideas" do
-    records = [ create(:document, project:), create(:milestone, project:), create(:dataset, project:),
+  it "moves the history of the project's documents, milestones and ideas" do
+    records = [ create(:document, project:), create(:milestone, project:),
                 create(:idea, project:, organization: source) ]
     events = records.map { create(:activity_event, subject: _1, organization: source) }
 

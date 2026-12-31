@@ -98,15 +98,11 @@ module Alerting
       # org da action.team, destinatari = partecipanti), rule_id valorizzato. Valore APPESO (il 44 è
       # idea_commented).
       workload_due_soon: 45,
-      # Addestramento di un dataset finito o fallito (CYRA-147): subject = Datasets::Training, project
-      # valorizzato (via training.dataset.project), rule_id valorizzato. Valori APPESI (il 45 è
-      # workload_due_soon), mai riordinare.
-      dataset_training_completed: 46,
-      dataset_training_failed: 47,
+      # 46 and 47 were the dataset trainings (CYRA-1512): never reuse them.
       # Una macchina di automazione è ferma (CYRA-450): subject = Agents::Host, project nil (org-scoped),
       # rule_id valorizzato (passa da Alerting::Rule come agents_host_failing). Senza questo valore la
-      # consegna in-app (Notifications::Deliver) esploderebbe creando la riga. Valore APPESO (il 47 è
-      # dataset_training_failed), mai riordinare.
+      # consegna in-app (Notifications::Deliver) esploderebbe creando la riga. Valore APPESO,
+      # mai riordinare.
       agents_host_stale: 48,
       # Vulnerabilità di una dipendenza e runtime fuori supporto (CYRA-506): subject =
       # Vulnerabilities::Finding / Vulnerabilities::RuntimeStatus, project valorizzato, rule_id
