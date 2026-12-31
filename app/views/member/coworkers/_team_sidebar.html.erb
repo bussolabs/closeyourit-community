@@ -1,0 +1,6 @@
+<aside class="hidden md:flex w-56 shrink-0 flex-col rounded-xl border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-y-auto p-2" data-test="coworkers-sidebar">
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.back"), path: member_home_path, icon: "chevrons-left") %>
+  <h2 class="px-3 py-3 text-sm font-semibold">Coworkers</h2>
+  <%= render "member/coworkers/team_links", favorites: favorites, mobile: false %>
+  <p class="px-3 py-3 text-xs text-zinc-600 dark:text-zinc-300 border-t border-stone-200 dark:border-zinc-800"><%= t("member.coworkers.navigation.local") %></p>
+</aside>

@@ -9,7 +9,8 @@ module Coworkers
     def self.cap_for(organization) = find_by(organization_id: organization.id)&.monthly_token_cap
 
     def self.used_this_month(organization, at: Time.current)
-      Run.joins(:puck).where(coworkers_puckies: { organization_id: organization.id })
+      reserved = Limits.reservations(organization) * Limits.tokens("task")
+      reserved + Run.joins(:puck).where(coworkers_puckies: { organization_id: organization.id })
          .where(created_at: at.utc.beginning_of_month..)
          .sum(Arel.sql("CASE WHEN coworkers_runs.status IN ('queued', 'running') " \
                        "THEN GREATEST(coworkers_runs.tokens_reserved, coworkers_runs.tokens_used) " \

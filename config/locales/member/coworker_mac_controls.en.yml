@@ -1,0 +1,28 @@
+en:
+  member:
+    coworker_mac_controls:
+      area: Coworkers
+      title: Mac assignments
+      subtitle: Checks authorized with your account. Refresh the status to check for confirmation from the Mac.
+      revoked: Disconnected Mac. Last known status, read only.
+      unconfirmed: Stop requested, confirmation outstanding.
+      refresh: Refresh status
+      empty: No checks assigned to the Mac.
+      stop: Stop
+      cancel: Cancel assignment
+      confirm: "Stop check %{id}?"
+      body: The check will not restart automatically. If the Mac is offline, the stop request will remain pending until confirmed.
+      conflict: The check has changed. Check its current status before trying again.
+      previous: Previous
+      next: Next
+      page: "Page %{number}"
+      states:
+        waiting: Waiting to start
+        reserved: Claimed by the Mac
+        stop_requested: Stop requested. Waiting for confirmation from the Mac.
+        stopped: Stop confirmed by the Mac
+        disconnected: Stop requested before revocation. No confirmation received.
+        review: Review required. Recovery paused.
+        delivered: Result received
+        cancelled: Cancelled before starting
+        superseded: Replaced by a new assignment

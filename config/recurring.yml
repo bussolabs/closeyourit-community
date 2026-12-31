@@ -22,6 +22,10 @@
 # sbaglio su `maintenance` rimette in fila tutti i controlli che arrivano dopo di lui: la coda serve
 # in ordine di arrivo, non di urgenza. spec/config/queue_yml_spec.rb tiene la regola.
 production: &schedule
+  refresh_personal_sources:
+    class: Intake::RefreshJob
+    queue: maintenance
+    schedule: every 15 minutes
   resume_deferred_ai_work:
     class: Ai::ResumeDeferredWorkJob
     queue: maintenance

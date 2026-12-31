@@ -29,6 +29,13 @@ class TestDatabasePruner
     EXISTING_DATABASES = "SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname"
     BUSY_DATABASES = "SELECT DISTINCT datname FROM pg_stat_activity WHERE datname IS NOT NULL"
 
+    # PG_VERSION is written once, when the database is created. A session paused between two runs has
+    # no open connection and may have no SQLite files: its age is the only thing that protects it.
+    RECENT_DATABASES = <<~SQL.squish
+      SELECT datname FROM pg_database
+      WHERE (pg_stat_file('base/' || oid || '/PG_VERSION', true)).modification > now() - interval '3 days'
+    SQL
+
     def self.call(...) = new(...).call
 
     def initialize(connection: nil, root: Rails.root, live_names: nil, dry_run: false, now: Time.current)
@@ -68,6 +75,7 @@ class TestDatabasePruner
         # la potatura potrebbe segare il ramo su cui è seduta, e non dipende da cosa risponde il
         # database.
         busy_databases: connection.select_values(BUSY_DATABASES) + current_databases,
+        recent_databases: connection.select_values(RECENT_DATABASES),
         files: storage_files,
         canonical_databases: current_databases.map { |name| name.delete_suffix(current_suffix) },
         canonical_files: current_files.map { |path| canonical_file(path) },

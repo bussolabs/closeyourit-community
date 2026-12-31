@@ -19,6 +19,10 @@ module Ticketing
       from_project = @ticket.project
       from_code = @ticket.code
       ApplicationRecord.transaction do
+        @project.lock!
+        @ticket.lock!
+        return refuse("R409-TICKET-027", :machine_working) unless @ticket.execution_destination == "legacy" && @ticket.project_id == from_project.id
+
         number = next_number!
         TicketMove.create!(organization: from_project.organization, ticket: @ticket, from_project:,
                            from_number: @ticket.number, to_project: @project, to_number: number, actor: @actor)

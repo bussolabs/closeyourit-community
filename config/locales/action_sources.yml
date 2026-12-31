@@ -1,0 +1,30 @@
+en:
+  action_sources:
+    title: Personal sources
+    help: "Every 15 minutes we check up to 10 inbox threads and 10 Plaud recordings from the last week, and 50 calendar events from yesterday through the next week. Only explicit actions are kept privately. Sharing copies the selected text into project Ideas."
+    gmail: Gmail
+    calendar: Google Calendar
+    plaud: Plaud
+    connect: Connect
+    reconnect: Reconnect and reset previews
+    pending: First check pending
+    unavailable: Check failed. Verify the connection and permissions.
+    disconnect: Disconnect and clear previews
+    share: Share as an idea
+    project: Destination project
+    dismiss: Dismiss
+it:
+  action_sources:
+    title: Fonti personali
+    help: "Ogni 15 minuti controlliamo fino a 10 conversazioni in arrivo e 10 registrazioni Plaud degli ultimi 7 giorni e 50 eventi da ieri ai prossimi 7 giorni. Solo gli impegni espliciti restano nella tua coda privata. Condividendo copi il testo scelto nelle Idee del progetto."
+    gmail: Gmail
+    calendar: Google Calendar
+    plaud: Plaud
+    connect: Collega
+    reconnect: Ricollega e azzera le anteprime
+    pending: Primo controllo in attesa
+    unavailable: Controllo non riuscito. Verifica collegamento e permessi.
+    disconnect: Scollega e cancella le anteprime
+    share: Condividi come idea
+    project: Progetto di destinazione
+    dismiss: Scarta

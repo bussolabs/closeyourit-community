@@ -30,16 +30,23 @@ module Assistant
     scope :chronological, -> { order(:created_at, :id) }
 
     # A Puck's "waiting for your decision" notice stops asking once someone decided, on any channel.
-    after_update_commit :settle_decision_notice, if: -> { coworkers_run_id && saved_change_to_status? && (status_confirmed? || status_discarded?) }
+    after_update_commit :settle_decision_notice, if: -> { coworkers_run_id && !local_plan? && saved_change_to_status? && (status_confirmed? || status_discarded?) }
 
     def confirmable? = status_pending? || status_failed?
 
-    after_update_commit :publish_outcome, if: -> { coworkers_run_id && saved_change_to_status? }
+    after_update_commit :publish_outcome, if: -> { coworkers_run_id && !local_plan? && saved_change_to_status? }
+
+    # A local plan is reviewed only on authenticated plan surfaces, never via legacy chat.
+    def local_plan?
+      coworkers_run_id.present? && kind_start_agent_work? && origin == "user" &&
+        payload["destination"] == "puckies" && payload["device"] == "local_mac" &&
+        payload["plan_id"].present? && payload["plan_digest"].present?
+    end
 
     # The lock reloads status so a stale discard cannot hide an in-flight call (CYRA-1263).
     def discard_safely!
       with_lock do
-        return false unless confirmable?
+        return false unless confirmable? && !local_plan?
 
         update!(status: :discarded)
       end

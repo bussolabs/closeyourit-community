@@ -8,6 +8,7 @@
       assignee, watcher e contatore commenti arrivano live. Stream tenant-prefissato da Realtime::Streams. %>
   <%= turbo_stream_from Realtime::Streams.ticket(@ticket) %>
   <%= render "member/tickets/show_header", can_manage: can_manage %>
+  <%= render "member/tickets/release_response", ticket: @ticket, released_at: @response_release if @response_release %>
 
   <%# CYRA-384 — le segnalazioni di sicurezza della lavorazione automatica: in cima a tutto, prima
       della decisione da prendere. Stavano dentro il testo lungo di una scheda secondaria, e chi

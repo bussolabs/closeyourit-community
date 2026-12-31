@@ -18,5 +18,11 @@ namespace :db do
     rescue TestDatabasePruner::Sweep::Refused => e
       abort e.message
     end
+
+    # Runs in its own process: a connection left open here would block the schema load that follows.
+    task :prune_after_create do
+      pruned = system({ "RAILS_ENV" => "test" }, Rails.root.join("bin/rails").to_s, "db:test:prune")
+      warn "Test database pruning failed: continuing with the suite preparation." unless pruned
+    end
   end
 end

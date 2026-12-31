@@ -6,7 +6,28 @@
 namespace :member do
   # Before the resources: "activity" must not be read as a Puck id (CYRA-1026).
   get "coworkers/activity", to: "coworker_activity#index", as: :coworker_activity
+  get "coworkers/overview", to: "coworker_overview#show", as: :coworker_overview
+  resource :coworker_meeting, only: %i[show update], path: "coworkers/meeting", controller: "coworker_meeting"
   get "coworkers/office", to: "coworker_office#index", as: :coworker_office
+  resources :coworker_macs, only: :destroy, path: "coworkers/macs"
+  resources :coworker_mac_controls, only: %i[index update], path: "coworkers/mac-controls"
+  resources :coworker_plans, only: %i[index create], path: "coworkers/plans" do
+    post :decide, on: :collection
+  end
+  resource :coworker_knowledge, only: %i[show create], path: "coworkers/knowledge", controller: "coworker_knowledge" do
+    post :search
+    post :decide
+    post :forget
+  end
+  resource :coworker_hierarchy, only: %i[show update], path: "coworkers/hierarchy", controller: "coworker_hierarchy"
+  resource :coworker_chat, only: %i[show create], path: "coworkers/chat", controller: "coworker_chat" do
+    put :favorite
+    get :download
+    post :tickets
+    post :undo
+    post :goal
+    post :task
+  end
   resources :coworkers, only: %i[index show create update] do
     resources :runs, only: %i[create update], controller: "coworker_runs" do
       post :approve, on: :member
@@ -901,6 +922,9 @@ namespace :member do
     resources :dependencies, only: %i[create destroy], module: :tickets
     # Voto (upvote) singleton: identità = ticket parent, PUT/DELETE idempotenti.
     resource :vote, only: %i[update destroy], module: :tickets
+    resource :cost_input, path: "cost-input", only: :update, module: :tickets
+    resource :usage_event, path: "usage-event", only: :update, module: :tickets
+    resource :release_response, path: "release-response", only: :create, module: :tickets
     # Watch (sottoscrizione) singleton: PUT iscrive / DELETE disiscrive (idempotenti), come il voto.
     resource :watch, only: %i[update destroy], module: :tickets
     # Presa in carico a termine (CYRA-295): stesso lease server-side di agenti e CLI, titolare
@@ -934,6 +958,10 @@ namespace :member do
   # Idee di progetto: proposte votabili/commentabili, promuovibili a ticket (sintesi AI della
   # discussione + preview editabile). Vedere/creare/votare/commentare = baseline dello scope;
   # gestione idee altrui gated (ideas.*). Controller Member::Ideas::*.
+  resources :action_sources, path: "action-sources", only: %i[index create update destroy] do
+    get :callback, on: :collection
+  end
+
   resources :ideas do
     collection do
       # Idee simili (bozza non persistita): embed del testo → top-k idee simili tra quelle

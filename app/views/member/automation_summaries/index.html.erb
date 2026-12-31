@@ -25,7 +25,8 @@
           <% end %>
         </p>
 
-        <%= render "section", lines: day.released, key: "released", test: "automation-summary-released" %>
+        <%= render "section", lines: day.verified, key: "verified", test: "automation-summary-verified" %>
+        <%= render "section", lines: day.released - day.verified, key: "released", test: "automation-summary-released" %>
         <%= render "section", lines: day.automatic, key: "automatic", test: "automation-summary-automatic" %>
         <%= render "section", lines: day.of("blocked"), key: "blocked", test: "automation-summary-blocked" %>
         <%= render "section", lines: day.of("waiting"), key: "waiting", test: "automation-summary-waiting" %>

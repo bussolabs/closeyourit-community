@@ -1,0 +1,38 @@
+<nav aria-label="Coworkers" class="space-y-1 flex-1 max-md:max-h-[48dvh] max-md:overflow-y-auto max-md:pb-3">
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.overview"), path: member_coworker_overview_path, active: controller_name == "coworker_overview", icon: "layout-dashboard", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.office"), path: member_coworker_office_path, active: controller_name == "coworker_office", icon: "building-2", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.hierarchy"), path: member_coworker_hierarchy_path, active: controller_name == "coworker_hierarchy", icon: "network", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.meeting"), path: member_coworker_meeting_path, active: controller_name == "coworker_meeting", icon: "calendar-clock", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworker_knowledge.title"), path: member_coworker_knowledge_path, active: controller_name == "coworker_knowledge", icon: "book-open", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.activity"), path: member_coworker_activity_path, active: controller_name == "coworker_activity", icon: "list", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworker_plans.title"), path: member_coworker_plans_path, active: controller_name == "coworker_plans", icon: "clipboard-check", class: "max-md:min-h-11") %>
+  <div class="border-t border-stone-200 dark:border-zinc-800 pt-2">
+    <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.chats"), path: member_coworker_chat_path,
+          active: @entry.present? && !@entry.favorite?, icon: "messages-square", class: "max-md:min-h-11") %>
+    <div data-test="coworkers-favorites">
+      <% favorites.each do |entry| %>
+        <%= render Ui::NavLinkComponent.new(label: entry.title, path: member_coworker_chat_path(channel: entry.channel),
+              icon: entry.director? ? "pin" : "star", active: @entry&.channel == entry.channel,
+              detail: entry.kind == "puck" ? entry.team_name : nil, class: "max-md:min-h-11") %>
+      <% end %>
+    </div>
+  </div>
+  <% teams = local_coworker_entries.select(&:team?) %>
+  <% if teams.any? %>
+    <div class="border-t border-stone-200 dark:border-zinc-800 pt-2" data-test="coworkers-teams">
+      <p class="px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300"><%= t("member.coworkers.navigation.teams") %></p>
+      <% teams.each do |entry| %>
+        <%= render Ui::NavLinkComponent.new(label: entry.title, path: member_coworker_hierarchy_path(team_id: entry.team_id), icon: "users", active: false, class: "max-md:min-h-11") %>
+      <% end %>
+    </div>
+  <% end %>
+  <details class="border-t border-stone-200 dark:border-zinc-800 py-2" <%= "open" if controller_name == "coworkers" %>>
+    <summary class="cursor-pointer text-[13px] px-3 py-2 font-medium max-md:min-h-11"><%= t("member.coworkers.navigation.settings") %></summary>
+    <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.personal"), path: member_coworkers_path, icon: "users", class: "max-md:min-h-11") %>
+    <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.mac"), path: member_coworker_mac_controls_path, icon: "laptop", class: "max-md:min-h-11") %>
+    <% if !mobile && controller_name.in?(%w[coworkers coworker_office]) %>
+      <%= render "member/coworkers/new_puck_button" %>
+      <%= render partial: "member/coworkers/puck_link", collection: @puckies, as: :puck %>
+    <% end %>
+  </details>
+</nav>

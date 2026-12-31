@@ -1,0 +1,44 @@
+<% prefix = role ? "hierarchy-edit-#{role.id}" : "hierarchy-add" %>
+<% title = role ? t("#{scope}.edit_role", name: role.name) : t("#{scope}.add") %>
+<div data-controller="ui--dialog">
+  <%= render Ui::ButtonComponent.new(label: role ? t("#{scope}.edit") : title, variant: role ? :secondary : :primary, size: :sm, class: "max-md:min-h-11",
+        icon: role ? "pencil" : "plus", aria: { label: title, haspopup: "dialog" }, test_id: prefix, data: { action: "ui--dialog#open" }) %>
+  <%= render Ui::ModalComponent.new(title: title, test_id: "#{prefix}-dialog",
+        form: { url: member_coworker_hierarchy_path, method: :patch, data: { test: "#{prefix}-form" } },
+        data: { "ui--dialog-target": "dialog", action: "click->ui--dialog#backdrop" }) do |modal| %>
+    <% modal.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.cancel"), variant: :secondary_muted, size: :sm, class: "max-md:min-h-11",
+            test_id: "#{prefix}-cancel", data: { action: "ui--dialog#close" }) %>
+      <% command = role.nil? ? "add_role" : (role.enabled ? "report_to" : "enable") %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.#{command}"), type: "submit", name: "command", value: command, size: :sm, class: "max-md:min-h-11",
+            test_id: "hierarchy-#{command}-#{role&.id || 'new'}") %>
+    <% end %>
+    <%= hidden_field_tag :confirm, 1, id: nil %>
+    <%= hidden_field_tag :team_id, @chart.team_id, id: nil %>
+    <%= hidden_field_tag :expected_version, @chart.version, id: nil %>
+    <%= hidden_field_tag :view, @view, id: nil %>
+    <% if role %><%= hidden_field_tag :puck_id, role.id, id: nil %><% end %>
+    <div class="space-y-4">
+      <% if role.nil? %>
+        <%= render Ui::InputComponent.new(name: "name", label: t("#{scope}.name"), maxlength: 80, required: true, test_id: "hierarchy-name") %>
+        <%= render Ui::InputComponent.new(name: "instructions", label: t("#{scope}.instructions"), maxlength: 8000, required: true,
+              test_id: "hierarchy-instructions") %>
+        <%= render Ui::SelectComponent.new(name: "project_ids", label: t("#{scope}.projects"), options: @chart.projects.map { |id, key| [ key, id ] },
+              multiple: true, required: true, test_id: "hierarchy-projects") %>
+      <% elsif role.enabled %>
+        <% eligible = @rows.select { |other| other.enabled && other.can_edit && other.id != role.id && (role.projects - other.projects).empty? } %>
+        <%= render Ui::SelectComponent.new(name: "supervisor_id", id: "#{prefix}-supervisor", label: t("#{scope}.supervisor_label"),
+              options: [ [ t("#{scope}.none"), "" ] ] + eligible.map { |other| [ other.name, other.id ] },
+              selected: role.supervisor_id, test_id: "#{prefix}-supervisor") %>
+        <p><%= t("#{scope}.report_hint") %></p>
+        <div class="space-y-3 border-t border-stone-200 pt-4 dark:border-zinc-800">
+          <p><%= t("#{scope}.pause_hint") %></p>
+          <%= render Ui::ButtonComponent.new(label: t("#{scope}.disable"), type: "submit", variant: :danger_outline, size: :sm, class: "max-md:min-h-11",
+                name: "command", value: "disable", test_id: "hierarchy-disable-#{role.id}") %>
+        </div>
+      <% else %>
+        <p><%= t("#{scope}.restore_hint") %></p>
+      <% end %>
+    </div>
+  <% end %>
+</div>

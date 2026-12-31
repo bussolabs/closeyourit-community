@@ -4,7 +4,7 @@ export const WORLD_RADIUS = 4
 export const roadZ = x => 35 + Math.sin(x / 55) * 5
 const smooth = value => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t) }
 export function terrainHeight(x, z) {
-  const campusDistance = Math.hypot(Math.max(0, Math.abs(x) - 28), Math.max(0, Math.abs(z + 0.5) - 27.5))
+  const campusDistance = Math.hypot(Math.max(0, Math.abs(x) - 35), Math.max(0, Math.abs(z + 3) - 32))
   const approachDistance = Math.hypot(x + 29, Math.max(0, 11.4 - z, z - roadZ(-29)))
   const roadDistance = Math.abs(z - roadZ(x))
   const hills = 3.8 + Math.sin(x / 23 + z / 31) * 2.2 + Math.sin(x / 47 - z / 19) * 1.6 + Math.cos(z / 13) * 0.7
@@ -29,12 +29,12 @@ export function chunkKeys(x, z) {
   return keys
 }
 
-export function createWorld(THREE) {
+export function createWorld(THREE, { landscaped = false } = {}) {
   const group = new THREE.Group()
   group.name = "surrounding-world"
   const grassPixels = new Uint8Array(64 * 64 * 4)
   for (let i = 0; i < 64 * 64; i++) {
-    const grain = 232 + Math.floor((Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) * 8)
+    const grain = 214 + Math.floor((Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) * 19)
     grassPixels.set([grain, grain, grain, 255], i * 4)
   }
   const grassTexture = new THREE.DataTexture(grassPixels, 64, 64)
@@ -98,14 +98,14 @@ export function createWorld(THREE) {
   }
   function build(cx, cz) {
     const tile = new THREE.Group(), x0 = cx * CHUNK_SIZE, z0 = cz * CHUNK_SIZE
-    const geometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, 32, 32)
+    const geometry = new THREE.PlaneGeometry(CHUNK_SIZE, CHUNK_SIZE, 64, 64)
     geometry.rotateX(-Math.PI / 2)
     const positions = geometry.attributes.position, colors = []
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i) + x0 + CHUNK_SIZE / 2, z = positions.getZ(i) + z0 + CHUNK_SIZE / 2
       positions.setXYZ(i, x, terrainHeight(x, z), z)
-      const variation = (Math.sin(x / 17) * Math.cos(z / 21) + 1) / 2
-      color.set("#9db580").lerp(new THREE.Color("#8fa775"), variation)
+      const variation = 0.36 + 0.23*Math.sin(x*.48+Math.sin(z*.59))*Math.cos(z*.46) + .26*random(9*x+151*z)
+      color.set("#99bf74").lerp(new THREE.Color("#639961"), variation)
       colors.push(color.r, color.g, color.b)
     }
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
@@ -117,6 +117,22 @@ export function createWorld(THREE) {
       tile.add(ribbon(x0, x0 + CHUNK_SIZE, 4.1, shoulderMaterial, -0.035), ribbon(x0, x0 + CHUNK_SIZE, 3.2, roadMaterial, -0.015))
       for (let x = x0; x < x0 + CHUNK_SIZE; x += 8) tile.add(ribbon(x + 1, x + 4, 0.055, markingMaterial, 0.005))
     }
+    if (!landscaped) addVegetation(tile, cx, cz, x0, z0)
+    if (cz === 0) {
+      const posts = [], caps = []
+      for (let x = x0 + 8; x < x0 + CHUNK_SIZE; x += 16) for (const side of [-1, 1]) {
+        if (Math.abs(x + 29) < 5) continue
+        const z = roadZ(x) + side * 4.7
+        posts.push([x, 0.26, z, 0.10, 0.65, 0.10])
+        caps.push([x, 0.54, z, 0.115, 0.13, 0.115])
+      }
+      instances(tile, "world-road-posts", postGeometry, markingMaterial, posts)
+      instances(tile, "world-road-reflectors", postGeometry, shoulderMaterial, caps)
+    }
+    group.add(tile)
+    return tile
+  }
+  function addVegetation(tile, cx, cz, x0, z0) {
     const trunks = [], crowns = [], shrubs = [], stones = [], flowers = [], tufts = []
     const nearCampus = Math.abs(x0 + 32) < 100 && Math.abs(z0 + 32) < 100
     const count = nearCampus ? 24 : 10
@@ -186,20 +202,10 @@ export function createWorld(THREE) {
     instances(tile, "world-stones", stoneGeometry, stoneMaterial, stones)
     instances(tile, "world-wildflowers", crownGeometry, petalMaterial, flowers)
     instances(tile, "world-grass-tufts", bladeGeometry, grassMaterial, tufts)
-    if (cz === 0) {
-      const posts = [], caps = []
-      for (let x = x0 + 8; x < x0 + CHUNK_SIZE; x += 16) for (const side of [-1, 1]) {
-        if (Math.abs(x + 29) < 5) continue
-        const z = roadZ(x) + side * 4.7
-        posts.push([x, 0.26, z, 0.10, 0.65, 0.10])
-        caps.push([x, 0.54, z, 0.115, 0.13, 0.115])
-      }
-      instances(tile, "world-road-posts", postGeometry, markingMaterial, posts)
-      instances(tile, "world-road-reflectors", postGeometry, shoulderMaterial, caps)
-    }
-    group.add(tile)
-    return tile
+
   }
+  // The detailed forest has fixed roots on a 256-unit square, centered on the office.
+  const campusTiles = Array.from({ length: 16 }, (_, i) => [i % 4 - 2, Math.floor(i / 4) - 2])
   function remove(key, tile) {
     tile.traverse(node => { if (node.isInstancedMesh) node.dispose(); else node.geometry?.dispose() })
     group.remove(tile); chunks.delete(key)
@@ -211,7 +217,7 @@ export function createWorld(THREE) {
       const next = `${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`
       if (center === next) return
       center = next
-      const wanted = new Set(chunkKeys(x, z).map(([cx, cz]) => `${cx},${cz}`))
+      const wanted = new Set((landscaped ? campusTiles : chunkKeys(x, z)).map(([cx, cz]) => `${cx},${cz}`))
       for (const [key, tile] of chunks) if (!wanted.has(key)) remove(key, tile)
       for (const key of wanted) if (!chunks.has(key)) { const [cx, cz] = key.split(",").map(Number); chunks.set(key, build(cx, cz)) }
     },

@@ -71,6 +71,18 @@ RSpec.describe "Member coworker office", type: :request do
     expect(office_puckies.map { |puck| puck["name"] }).to contain_exactly("Researcher", "Tester")
   end
 
+  it "only offers published knowledge visible to this account" do
+    page = create(:knowledge_page, :org_wide, organization:)
+    create(:knowledge_page, :org_wide, :in_review, organization:)
+    create(:knowledge_page, :org_wide)
+
+    get member_coworker_office_path
+
+    office = Nokogiri::HTML(response.body).at_css("[data-test='coworkers-office']")
+    library = JSON.parse(office["data-coworker-office-library-value"])
+    expect(library).to eq([ { "id" => page.id, "title" => page.title } ])
+  end
+
   it "says so when there is no Puck yet" do
     Coworkers::Puck.delete_all
 

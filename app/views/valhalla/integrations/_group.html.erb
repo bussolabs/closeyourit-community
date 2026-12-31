@@ -5,6 +5,9 @@
     <h2 class="font-display text-[15px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("#{scope}.groups.#{group}.title") %></h2>
     <p class="mt-1 text-[13px] text-stone-500 dark:text-zinc-400"><%= t("#{scope}.groups.#{group}.hint") %></p>
   </div>
+  <% if group == :google_intake %>
+    <p class="px-6 pt-3 text-sm break-all">Redirect URI · <code><%= callback_member_action_sources_url %></code></p>
+  <% end %>
   <div class="p-6">
     <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5">
       <% fields.each do |field| %>

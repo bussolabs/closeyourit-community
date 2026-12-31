@@ -56,21 +56,6 @@ export function createOfficeDetails(THREE) {
     box(group, cream, x, y * 2 + 0.004, z, 0.06, 0.008, 0.46)
     box(group, paper, x, y * 1.3, z + 0.23, 0.16, 0.08, 0.008)
   })
-  ;[[-7, -8.1], [-2.5, -6.1], [2, -8.1], [-7, -3.1], [-2.5, -3.1], [2, -3.1]].forEach(([x, z], i) => {
-    notebook(group, x - 0.55, 0.9, z + 0.05, colors[i % colors.length], i * 0.12)
-    const photograph = at(x + 0.55, 0.92, z - 0.18)
-    photograph.rotation.x = -0.15
-    box(photograph, wood, 0, 0.11, 0, 0.20, 0.23, 0.035)
-    box(photograph, cream, 0, 0.11, 0.023, 0.16, 0.18, 0.009)
-    oval(photograph, colors[(i + 2) % colors.length], 0, 0.13, 0.034, 0.045, 0.06, 0.012)
-    if (i % 2 === 0) {
-      const headphones = at(x - 0.8, 0.98, z + 0.25)
-      const arc = new THREE.Mesh(remember(new THREE.TorusGeometry(0.10, 0.018, 6, 12, Math.PI)), ink)
-      headphones.add(arc)
-      for (const side of [-1, 1]) oval(headphones, ink, side * 0.1, 0, 0, 0.04, 0.055, 0.035)
-    }
-  })
-
   // A reception lucky cat waves a paw, never the whole sculpture.
   let catPaw
   const cat = secret("lucky_cat", -18.65, 1.06, -6.7, (phase, moving, revealed) => {
@@ -89,7 +74,7 @@ export function createOfficeDetails(THREE) {
   oval(catPaw, cream, 0.02, 0.08, 0, 0.06, 0.13, 0.065)
 
   // Meeting supplies, with one folded paper plane waiting for a short flight.
-  notebook(group, 17.4, 0.9, -7.55, coral, 0.2)
+
   const plane = secret("paper_plane", 14.3, 0.94, -7.0, (phase, moving, revealed) => {
     const lift = moving ? Math.sin(phase * Math.PI) : revealed ? 0.25 : 0
     plane.position.set(14.3 + (moving ? Math.sin(phase * Math.PI * 2) * 0.75 : 0), 0.94 + lift * 0.65, -7.0 + lift * 0.5)
@@ -124,7 +109,7 @@ export function createOfficeDetails(THREE) {
   ;[[-1, 1], [1, 1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, -1], [2, -1]].forEach(([x, y]) => box(invader, cream, x * 0.034, y * 0.034, 0, 0.03, 0.03, 0.009))
 
   // Cafe pastries and a biscuit tin containing a small golden star.
-  const pastry = at(20.8, 1.1, 15.75)
+  const pastry = at(21.155, 1.095, 15.75)
   disk(pastry, cream, 0, 0, 0, 0.26, 0.025)
   for (let i = 0; i < 3; i++) { const roll = oval(pastry, gold, (i - 1) * 0.14, 0.07, 0, 0.10, 0.06, 0.075); roll.rotation.y = i * 0.3 }
   let tinLid, star
@@ -148,7 +133,7 @@ export function createOfficeDetails(THREE) {
 
   // A shy snail lives beside a miniature door and mushroom circle in the park.
   let feelers
-  const snail = secret("garden_snail", -16.8, 0.07, 19.5, (phase, moving, revealed) => {
+  const snail = secret("garden_snail", -16.8, -0.07, 19.5, (phase, moving, revealed) => {
     snail.position.x = -16.8 + (moving ? Math.sin(phase * Math.PI) * 0.32 : 0)
     feelers.rotation.x = revealed ? -0.2 + (moving ? Math.sin(phase * Math.PI * 4) * 0.12 : 0) : 0.3
   })
@@ -193,7 +178,7 @@ export function createOfficeDetails(THREE) {
   box(robot, gold, 0, 0.34, -0.18, 0.045, 0.065, 0.17)
 
   // A loose notebook on the coordination cabinet hides a tiny brass key.
-  box(group, wood, 19, 1.56, -3.7, 2, 0.04, 0.4)
+
   let bookCover, key
   const book = secret("secret_book", 19.6, 1.58, -3.7, (phase, moving, revealed) => {
     bookCover.rotation.z = revealed ? -(moving ? Math.sin(phase * Math.PI) : 0.85) * 1.3 : 0

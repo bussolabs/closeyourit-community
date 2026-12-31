@@ -1,0 +1,19 @@
+<% if request.local? && Current.account == Current.true_account && (mac = Coworkers::Device.recoverable_macs(account: Current.account, organization: Current.organization).first) %>
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-test="coworkers-paired-mac">
+    <div class="min-w-0 text-sm">
+      <p class="font-medium"><%= mac.name %> · <%= mac.id.first(8) %></p>
+      <% if mac.last_seen_at %>
+        <p><%= t("member.coworkers.mac.contact", time: l(mac.last_seen_at, format: :short)) %></p>
+      <% end %>
+    </div>
+    <% if mac.account_id == Current.account.id && !Coworkers.remote? && %w[127.0.0.1 localhost [::1]].include?(request.host) %>
+      <%= render Ui::ButtonComponent.new(label: t("member.coworker_mac_controls.title"), href: member_coworker_mac_controls_path,
+            variant: :secondary, class: "max-md:min-h-11", size: :sm, test_id: "mac-controls-link") %>
+    <% end %>
+    <%= render Ui::ConfirmDialogComponent.new(title: t("member.coworkers.mac.title"), url: member_coworker_mac_path(mac),
+          confirm_label: t("member.coworkers.mac.disconnect"), test_id: "coworkers-mac") do |dialog| %>
+      <% dialog.with_body { t("member.coworkers.mac.body") } %>
+      <%= dialog.button_trigger(label: t("member.coworkers.mac.disconnect"), variant: :secondary, test_id: "coworkers-mac-disconnect") %>
+    <% end %>
+  </div>
+<% end %>

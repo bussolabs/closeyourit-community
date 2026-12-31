@@ -6,6 +6,8 @@ module Settings
   # exactly the environment value it read before.
   module Integrations
     FIELDS = {
+      google_intake_client_id: "GOOGLE_INTAKE_CLIENT_ID",
+      google_intake_client_secret: "GOOGLE_INTAKE_CLIENT_SECRET",
       gh_app_id: "GH_APP_ID",
       gh_app_slug: "GH_APP_SLUG",
       gh_app_client_id: "GH_APP_CLIENT_ID",
@@ -24,7 +26,7 @@ module Settings
       apns_private_key: "APNS_PRIVATE_KEY",
       fcm_service_account: "FCM_SERVICE_ACCOUNT"
     }.freeze
-    SECRET_FIELDS = %i[gh_app_client_secret gh_app_private_key gh_webhook_secret
+    SECRET_FIELDS = %i[google_intake_client_secret gh_app_client_secret gh_app_private_key gh_webhook_secret
                        telegram_bot_token telegram_webhook_secret
                        slack_signing_secret slack_bot_token slack_user_token apns_private_key fcm_service_account].freeze
     GITHUB_REQUIRED = %i[gh_app_id gh_app_private_key gh_app_client_id gh_app_client_secret].freeze

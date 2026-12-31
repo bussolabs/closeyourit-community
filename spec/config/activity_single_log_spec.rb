@@ -33,7 +33,10 @@ RSpec.describe "Il registro delle attività è uno solo (CYRA-745)", type: :mode
     # CYAG-22: Kubernetes warnings of an observed cluster, not actions of people.
     "clusters_events" => "Kubernetes warnings of an observed cluster, not actions of people",
     # CYAU-282: an agent's steps on its own ticket copy, read by the automator live page and kept 14 days.
-    "agents_attempt_live_events" => "an agent's steps while it works, read on the automator live page"
+    "agents_attempt_live_events" => "an agent's steps while it works, read on the automator live page",
+    "coworkers_assignment_events" => "the steps of one assignment, returned with the assignment itself",
+    "coworkers_task_events" => "the hands one Puck task went through, shown on the task inside its goal",
+    "coworkers_room_events" => "delivery receipts of room messages, shown next to each message"
   }.freeze
 
   def tabelle_registro

@@ -75,6 +75,7 @@ module Coworkers
     end
 
     def call
+      guard_local_access! if Rails.env.local? && !Coworkers.remote?
       raise UnknownCall unless self.class.names(@run.puck).include?(@name) && @call_id.length.between?(1, 128)
       raise UnknownCall if @args.to_json.bytesize > MAX_ARGS_BYTES
 
@@ -87,6 +88,14 @@ module Coworkers
     end
 
     private
+
+    def guard_local_access!
+      raise UnknownCall if @run.puck.team_role?
+      raise UnknownCall if @name == REMEMBER[:name] && (@run.parent_run_id || @run.puck.team?)
+      return unless @run.scope.key?("knowledge_member_id") && [ REMEMBER[:name], HAND_OFF[:name] ].include?(@name)
+
+      raise UnknownCall unless Knowledge::LocalPrompt.read(@run)
+    end
 
     # A resent call with the same arguments gets the stored answer; different arguments are refused.
     def claim
@@ -206,8 +215,9 @@ module Coworkers
 
     # Same person, same organization, never a Puck already in the chain.
     def handoff_target(chain)
-      Authorization::VisibleScope.new(account: @run.requester, organization: @run.puck.organization).coworker_puckies
-                                 .where.not(id: chain).find_by("LOWER(name) = ?", @args["puck"].to_s.strip.downcase)
+      visible = Authorization::VisibleScope.new(account: @run.requester, organization: @run.puck.organization).coworker_puckies
+      visible = visible.personal if Rails.env.local? && !Coworkers.remote?
+      visible.where.not(id: chain).find_by("LOWER(name) = ?", @args["puck"].to_s.strip.downcase)
     end
 
     def apply_rules(result)

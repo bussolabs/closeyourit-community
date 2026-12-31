@@ -1,0 +1,40 @@
+<li class="space-y-2 py-4 [overflow-wrap:anywhere]" data-test="knowledge-entry">
+  <div class="flex flex-wrap items-baseline gap-2">
+    <h3 class="font-semibold"><%= entry.title %></h3>
+    <span class="text-xs font-medium text-zinc-600 dark:text-zinc-300"><%= t("#{scope}.states.#{entry.status}") %> · <%= t("#{scope}.version", number: entry.version) %></span>
+  </div>
+  <p class="whitespace-pre-wrap text-sm leading-relaxed"><%= entry.body %></p>
+  <div class="space-y-1 text-xs text-zinc-600 dark:text-zinc-300">
+    <p><%= t("#{scope}.source", text: entry.source) %></p>
+    <p><%= t("#{scope}.#{entry.suggested_by_role ? 'puck' : 'author'}", name: entry.author_name, date: l(entry.created_at, format: :short)) %></p>
+    <% if entry.external %>
+      <p class="font-medium text-amber-700 dark:text-amber-300" data-test="knowledge-external"><%= t("#{scope}.external") %></p>
+    <% end %>
+    <% if entry.reviewed_at %>
+      <p><%= t("#{scope}.#{entry.reviewed_by_role ? 'lead_review' : 'review'}", name: entry.reviewer_name, date: l(entry.reviewed_at, format: :short)) %></p>
+    <% end %>
+    <% if entry.review_note.present? %>
+      <p data-test="knowledge-review-note"><%= t("#{scope}.review_note", text: entry.review_note) %></p>
+    <% end %>
+    <% if entry.retired_at %>
+      <p><%= t("#{scope}.retired", date: l(entry.retired_at, format: :short)) %></p>
+    <% end %>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <% if entry.status == "active" %>
+      <%= render "editor", entry: entry, scope: scope %>
+    <% end %>
+    <% if @page.manager && entry.status.in?(%w[active pending]) %>
+      <%= form_with url: decide_member_coworker_knowledge_path, method: :post, class: "flex flex-wrap gap-2" do %>
+        <% @location.merge(token: @page.token, id: entry.id, version: entry.version, confirm: 1).each do |name, value| %>
+          <%= hidden_field_tag name, value, id: nil %>
+        <% end %>
+        <% (entry.status == "pending" ? %w[approve reject] : %w[retire]).each do |command| %>
+          <%= render Ui::ButtonComponent.new(label: t("#{scope}.commands.#{command}"), type: "submit", name: "command", value: command,
+                size: :sm, variant: command == "approve" ? :primary : :danger_outline, class: "max-md:min-h-11",
+                test_id: "knowledge-#{command}-#{entry.id}") %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+</li>

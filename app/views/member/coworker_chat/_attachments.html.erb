@@ -1,0 +1,15 @@
+<% if (ticket = @page.tickets[message.coworker_ticket_id]) %>
+  <%= link_to member_ticket_path(ticket), class: "flex min-h-11 items-center gap-2 text-sm text-indigo-700 hover:underline dark:text-indigo-300" do %>
+    <%= render Ui::IconComponent.new(name: "clipboard-list", class: "size-4") %>
+    <span class="min-w-0 [overflow-wrap:anywhere]"><span class="font-mono"><%= ticket.code %></span> · <%= ticket.title %></span>
+  <% end %>
+<% end %>
+<% message.room_files.each do |file| %>
+  <%= link_to download_member_coworker_chat_path(channel: @entry.channel, file_id: file.id),
+        class: "flex min-h-11 items-center gap-2 text-sm text-indigo-700 hover:underline dark:text-indigo-300",
+        data: { turbo: false, turbo_prefetch: false }, download: file.filename do %>
+    <%= render Ui::IconComponent.new(name: "download", class: "size-4", label: t("member.coworker_chat.download")) %>
+    <span class="min-w-0 [overflow-wrap:anywhere]"><%= file.filename %></span>
+    <span class="shrink-0 text-xs tabular-nums"><%= number_to_human_size(file.byte_size) %></span>
+  <% end %>
+<% end %>

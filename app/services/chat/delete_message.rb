@@ -11,6 +11,10 @@ module Chat
     end
 
     def call
+      if @message.conversation.kind_coworker?
+        return Result.err(AppError.new("Conversation unavailable", code: "R404-COWORKERS-021", status: :not_found))
+      end
+
       @message.soft_delete!
       broadcast_remove
       Result.ok(@message)

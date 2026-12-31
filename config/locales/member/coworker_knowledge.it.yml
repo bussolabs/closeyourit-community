@@ -1,0 +1,73 @@
+it:
+  member:
+    coworker_knowledge:
+      title: Memoria
+      area: Coworkers
+      subtitle: Le regole della squadra e le decisioni dei progetti diventano disponibili quando il capo squadra o una persona le approva.
+      team: Squadra
+      open: Apri
+      location: Ambito della memoria
+      rules: Regole della squadra
+      learned: Imparato sul lavoro
+      learned_on: "Imparato su %{key}"
+      project: "Decisioni · %{key}"
+      privacy: Le conversazioni private e le preferenze personali restano separate.
+      empty: Nessuna squadra disponibile
+      empty_hint: Entrando in una squadra potrai consultarne le regole.
+      none: Nessuna voce
+      hints:
+        current: Proponi la prima voce da sottoporre a verifica.
+        pending: Qui trovi le proposte che puoi vedere e che attendono una decisione.
+        own: Quando un Puckie consegna un compito può tenere un ricordo per sé. Lo trovi qui.
+        history: Qui trovi le versioni sostituite o ritirate.
+        search: Prova un altro termine o azzera la ricerca.
+      views:
+        current: In vigore
+        pending: Proposte
+        own: Di ognuno
+        history: Storico
+      search: Cerca
+      search_hint: Cerca nel titolo, nel testo o nella fonte
+      clear: Azzera
+      previous: Indietro
+      next: Avanti
+      page: "Pagina %{number}"
+      add_rule: Proponi una regola
+      add_decision: Proponi una decisione
+      replace: Proponi modifica
+      cancel: Annulla
+      submit: Invia proposta
+      notice: La proposta attende conferma. Inserisci solo informazioni condivisibili in questo ambito.
+      fields:
+        title: Titolo
+        body: Testo
+        source: Fonte
+      states:
+        pending: In esame
+        active: In vigore
+        superseded: Sostituita
+        rejected: Respinta
+        retired: Ritirata
+      version: "Versione %{number}"
+      source: "Fonte · %{text}"
+      author: "Proposta da %{name} · %{date}"
+      puck: "Suggerimento del Puckie %{name} · %{date}"
+      review: "Verificata da %{name} · %{date}"
+      lead_review: "Verificata dal capo squadra %{name} · %{date}"
+      review_note: "Perché · %{text}"
+      external: "Nasce da un testo scritto fuori dalla squadra: può approvarla solo una persona."
+      retired: "Ritirata il %{date}"
+      note: "%{name} · Imparato da «%{task}» · %{date}"
+      forget: Togli
+      forgotten: Ricordo tolto. Il Puckie non lo userà più.
+      commands:
+        approve: Approva
+        reject: Respingi
+        retire: Ritira
+      invalid: Controlla i campi e la versione corrente prima di riprovare.
+      saved:
+        pending: Proposta in attesa di conferma.
+        active: Versione approvata.
+        rejected: Proposta respinta.
+        retired: Versione ritirata.
+        superseded: Versione già sostituita.

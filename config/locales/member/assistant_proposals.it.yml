@@ -50,6 +50,8 @@ it:
           assignee_id: "Assegnatario"
           list_id: "Lista"
         errors:
+          assignment_unavailable: "Il ticket non può essere assegnato a questo esecutore."
+          claim_unresolved: "Verifica che il Mac sia fermo prima di eliminare il ticket."
           not_confirmable: "Questa azione è già stata gestita."
           not_visible: "Non vedi più quello su cui agiva questa azione."
           forbidden: "Non hai il permesso per questa azione."

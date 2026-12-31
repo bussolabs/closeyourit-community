@@ -1,0 +1,75 @@
+<% scope = "member.coworker_meeting" %>
+<% content_for :title, t("#{scope}.title") %>
+<% on = @plan.persisted? && !@plan.paused? %>
+<div class="p-7 space-y-3.5">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: on ? t("#{scope}.every_day", time: format("%02d:%02d", @plan.hour, @plan.minute), zone: @plan.time_zone) : t("#{scope}.turned_off"),
+        breadcrumb: [ { label: t("#{scope}.title") } ], test_id: "meeting-header") do |h| %>
+    <% h.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("member.coworker_overview.ask"), href: member_coworker_chat_path(channel: "director"), variant: :secondary_muted, size: :sm, icon: "message-circle", data: { turbo: false }) %>
+    <% end %>
+  <% end %>
+  <div class="grid items-start gap-3.5 xl:grid-cols-3">
+    <div class="min-w-0 space-y-3.5 xl:col-span-2">
+      <% if @meeting.nil? %>
+        <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.empty"), body: t("#{scope}.#{on ? 'empty_on' : 'empty_off'}"), example: t("#{scope}.empty_example"), icon: "calendar-clock", framed: true, test_id: "meeting-empty") %>
+      <% else %>
+        <%# Only tasks the reader can still open: the lines hold identifiers, not titles. %>
+        <% lines = @meeting.lines.select { |line| @tasks.key?(line["task"]) } %>
+        <% decisions, news = lines.partition { |line| line["who"] == "owner" } %>
+        <%= render Ui::SectionComponent.new(title: t("#{scope}.decisions", count: decisions.size), tag: :section, test_id: "meeting-decisions") do %>
+          <p class="mb-3 text-[13px] text-gray-600 dark:text-zinc-400" data-test="meeting-period"><%= t("#{scope}.period", from: l(@meeting.covers_from, format: :short), to: l(@meeting.covers_to, format: :short)) %> <%= t("#{scope}.synced", at: l(@meeting.synced_at, format: :short)) %></p>
+          <% if decisions.empty? %>
+            <%= render Ui::EmptyNoteComponent.new(text: t("#{scope}.no_decisions")) %>
+          <% else %>
+            <ul class="divide-y divide-stone-200 dark:divide-zinc-800"><%= render partial: "member/coworker_meeting/line", collection: decisions, as: :line %></ul>
+          <% end %>
+        <% end %>
+        <% by_team = news.group_by { |line| @tasks[line["task"]].team_id } %>
+        <% @teams.each do |team| %>
+          <%= render Ui::SectionComponent.new(title: team.name, tag: :section, test_id: "meeting-team") do %>
+            <% if by_team[team.id] %>
+              <ul class="divide-y divide-stone-200 dark:divide-zinc-800"><%= render partial: "member/coworker_meeting/line", collection: by_team[team.id], as: :line %></ul>
+            <% else %>
+              <%= render Ui::EmptyNoteComponent.new(text: t("#{scope}.no_news")) %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+    <div class="min-w-0 space-y-3.5">
+      <%= render Ui::SectionComponent.new(title: t("#{scope}.when"), tag: :section, test_id: "meeting-settings") do %>
+        <% if on && @plan.next_run_at.past? %>
+          <p class="mb-3 text-[13px]" data-test="meeting-held"><%= t("#{scope}.held", at: @mac_seen_at ? l(@mac_seen_at, format: :short) : "—") %></p>
+        <% elsif on %>
+          <p class="mb-3 text-[13px]" data-test="meeting-next"><%= t("#{scope}.next", at: l(@plan.next_run_at.in_time_zone(@plan.time_zone), format: :short)) %></p>
+        <% end %>
+        <%= form_with url: member_coworker_meeting_path, method: :patch, scope: :plan, class: "space-y-3" do %>
+          <div class="grid grid-cols-2 gap-2">
+            <%= render Ui::SelectComponent.new(name: "plan[hour]", label: t("member.coworkers.schedules.hour"), selected: @plan.hour, options: (0..23).map { |hour| [ format("%02d", hour), hour ] }) %>
+            <%= render Ui::SelectComponent.new(name: "plan[minute]", label: t("member.coworkers.schedules.minute"), selected: @plan.minute, options: [ 0, 15, 30, 45 ].map { |minute| [ format("%02d", minute), minute ] }) %>
+          </div>
+          <%= hidden_field_tag "plan[time_zone]", @plan.time_zone, id: nil %>
+          <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= @plan.time_zone %></p>
+          <div class="flex flex-wrap gap-2">
+            <%= render Ui::ButtonComponent.new(label: t("#{scope}.#{on ? 'move' : 'start'}"), type: "submit", name: "plan[paused]", value: "0", size: :sm, class: "max-md:min-h-11", test_id: "meeting-save") %>
+            <% if on %>
+              <%= render Ui::ButtonComponent.new(label: t("#{scope}.stop"), type: "submit", name: "plan[paused]", value: "1", variant: :secondary, size: :sm, class: "max-md:min-h-11", test_id: "meeting-stop") %>
+            <% end %>
+          </div>
+        <% end %>
+      <% end %>
+      <% if @meetings.many? %>
+        <%= render Ui::SectionComponent.new(title: t("#{scope}.previous"), tag: :section, test_id: "meeting-previous") do %>
+          <ul class="space-y-1">
+            <% @meetings.each do |meeting| %>
+              <li><%= link_to l(meeting.scheduled_at.in_time_zone(@plan.time_zone), format: :long), member_coworker_meeting_path(meeting: meeting.id), aria: { current: ("page" if meeting == @meeting) },
+                        class: "inline-flex min-h-11 items-center font-mono text-[13px] underline underline-offset-2 aria-[current=page]:font-semibold aria-[current=page]:no-underline md:min-h-0" %></li>
+            <% end %>
+          </ul>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div>
+<%= render "member/coworkers/new_puck", open: false %>
+<%= render partial: "member/coworkers/edit_puck", collection: @puckies, as: :puck %>

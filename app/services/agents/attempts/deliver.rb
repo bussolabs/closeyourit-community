@@ -91,6 +91,7 @@ module Agents
         project = @attempt.workflow.ticket.project
         project.lock!
         @attempt.workflow.ticket.lock!
+        raise ActiveRecord::RecordNotFound unless Coworkers::Assignments::Route::QUEUED.include?(@attempt.workflow.ticket.execution_destination)
         @attempt.workflow.lock!
         Github::Repository.lock.find_by(project_id: project.id)&.lock!
         @lease = Agents::Lease.lock.find_by!(ticket: @attempt.workflow.ticket)

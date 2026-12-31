@@ -33,11 +33,13 @@ RSpec.describe TestDatabasePruner::Sweep do
   # deve nemmeno comparire fra i tenuti.
   let(:existing) { [ canonical, mine, orphan, "closeyourit_development" ].uniq }
   let(:busy) { [ mine ] }
+  let(:recent) { [] }
 
   let(:connection) do
     instance_double(ActiveRecord::ConnectionAdapters::PostgreSQLAdapter).tap do |double|
       allow(double).to receive(:select_values).with(a_string_matching(/pg_database/)).and_return(existing)
       allow(double).to receive(:select_values).with(a_string_matching(/pg_stat_activity/)).and_return(busy)
+      allow(double).to receive(:select_values).with(a_string_matching(/pg_stat_file/)).and_return(recent)
       allow(double).to receive(:quote_table_name) { |name| %("#{name}") }
       allow(double).to receive(:execute)
     end
@@ -58,6 +60,16 @@ RSpec.describe TestDatabasePruner::Sweep do
       sweep
 
       expect(connection).to have_received(:execute).once
+    end
+
+    context "when the database was created recently" do
+      let(:recent) { [ orphan ] }
+
+      it "keeps it, even if nothing else says it is in use" do
+        sweep
+
+        expect(connection).not_to have_received(:execute)
+      end
     end
 
     it "cancella i file di prova rimasti indietro" do

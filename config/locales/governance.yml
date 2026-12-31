@@ -1,0 +1,20 @@
+en:
+  governance:
+    title: Repository checks at publication
+    none: No supported file rules identified. Review manually.
+    remove: "Exclude %{value} from %{file}"
+    add: "Include %{value} in %{file}"
+    pass: Compliant
+    fail: Violation
+    unknown: Unverified
+    fix: Prepare a ticket
+it:
+  governance:
+    title: Controlli sui repository alla pubblicazione
+    none: Nessuna regola sui file riconosciuta. Verifica manuale necessaria.
+    remove: "Escludi %{value} da %{file}"
+    add: "Includi %{value} in %{file}"
+    pass: Conforme
+    fail: Violazione
+    unknown: Non verificato
+    fix: Prepara un ticket

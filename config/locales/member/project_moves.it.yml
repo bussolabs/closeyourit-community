@@ -97,6 +97,9 @@ it:
         chat_message_references:
           one: "Un riferimento in una conversazione viene tolto."
           other: "%{count} riferimenti nelle conversazioni vengono tolti."
+        connections_coworker_projects:
+          one: "Un team di Coworkers si scollega dal progetto."
+          other: "%{count} team di Coworkers si scollegano dai progetti."
         connections_book_projects:
           one: "Una raccolta della Conoscenza si scollega dal progetto."
           other: "%{count} raccolte della Conoscenza si scollegano dai progetti."

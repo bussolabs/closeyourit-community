@@ -10,6 +10,22 @@ module Knowledge
   class Page < ApplicationRecord
     include LengthBudget
 
+    before_save do
+      self.governance = {} if (changes.keys & %w[title body tech_spec status]).any?
+    end
+
+    after_commit on: %i[create update] do
+      if status_published? && (previous_changes.keys & %w[title body tech_spec status]).any?
+        Knowledge::GovernanceJob.perform_later(page_id: id)
+      end
+    end
+
+    def policy_projects
+      return effective_projects if page_projects.exists? || page_groups.exists?
+
+      organization.projects
+    end
+
     PUBLICATION_KEY_FORMAT = /\A[A-Za-z0-9][A-Za-z0-9._~:-]{0,254}\z/
 
     # CYRA-419: etichetta dell'assistente/skill/canale che ha scritto il testo. È un'etichetta di

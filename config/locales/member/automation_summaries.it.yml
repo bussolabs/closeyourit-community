@@ -9,16 +9,19 @@ it:
         not_decider: Il riassunto è per chi decide sui progetti con agenti.
         empty: Ancora nessun riassunto
         empty_body: Ogni mattina alle 7 qui arriva il giorno prima dei tuoi progetti. Nei giorni senza novità non arriva niente.
-        empty_example: "Esempio: 2 su 3 arrivati in produzione senza una persona, 1 lavoro fermo in attesa di te."
+        empty_example: "Esempio: 2 su 3 conclusi senza firma manuale, 1 lavoro fermo in attesa di te."
         written_at: "Scritto il %{time}"
-        hands_off: "%{hands_off} su %{total} arrivati in produzione senza una persona"
+        hands_off: "%{hands_off} su %{total} conclusi senza firma manuale"
         marked_by_person:
           one: "(1 segnato come rilasciato a mano da una persona)"
           other: "(%{count} segnati come rilasciati a mano da una persona)"
         sections:
+          verified:
+            one: "Rilascio verificato"
+            other: "Rilasci verificati"
           released:
-            one: Arrivato in produzione
-            other: Arrivati in produzione
+            one: "Lavoro concluso senza verifica diretta del deploy"
+            other: "Lavori conclusi senza verifica diretta del deploy"
           automatic:
             one: Passaggio fatto da solo
             other: Passaggi fatti da soli

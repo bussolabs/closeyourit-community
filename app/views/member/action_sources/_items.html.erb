@@ -1,0 +1,16 @@
+<% source.items.compact.each do |digest, title| %>
+  <div class="space-y-2" data-test="private-action">
+    <strong><%= title %></strong>
+    <%= form_with url: member_action_source_path(source), method: :patch, class: "flex flex-wrap gap-2 items-end" do %>
+      <%= hidden_field_tag :item, digest, id: nil %>
+      <%= render Ui::SelectComponent.new(name: "project_id", label: t("action_sources.project"), options: @projects,
+            selected: "", include_blank: true, required: true, id: "project_#{digest}") %>
+      <%= render Ui::ButtonComponent.new(label: t("action_sources.share"), size: :sm, type: "submit") %>
+    <% end %>
+    <%= form_with url: member_action_source_path(source), method: :patch do %>
+      <%= hidden_field_tag :item, digest, id: nil %>
+      <%= hidden_field_tag :dismiss, "1", id: nil %>
+      <%= render Ui::ButtonComponent.new(label: t("action_sources.dismiss"), variant: :secondary_muted, size: :sm, type: "submit") %>
+    <% end %>
+  </div>
+<% end %>

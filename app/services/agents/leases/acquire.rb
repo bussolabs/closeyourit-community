@@ -27,6 +27,7 @@ module Agents
             next Result.err(AppError.new("Project is paused", code: "project_paused", status: :conflict)) if project.paused?
           end
           next ticket_not_found unless lock_ticket
+          next Coworkers::Assignments::Route.conflict unless routed_to_holder?
           next ticket_not_found if @holder.host? && @ticket.project_id != project.id
           next released_acquisition if tombstoned?
           if @ticket.agent_workflow&.launch_draft_pending?

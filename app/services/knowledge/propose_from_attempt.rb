@@ -62,8 +62,17 @@ module Knowledge
     private
 
     def proposable?
-      @attempt.status_approved? && @attempt.service_account.present? && messages.any? &&
-        !Knowledge::Page.exists?(source_attempt_id: @attempt.id) && Ai::Feature.enabled?(:knowledge_review)
+      @attempt.status_approved? && @attempt.service_account.present? &&
+        !Knowledge::Page.exists?(source_attempt_id: @attempt.id) && Ai::Feature.enabled?(:knowledge_review) &&
+        (messages.any? || corrections.any?)
+    end
+
+    def corrections
+      @corrections ||= begin
+        scope = Authorization::VisibleScope.new(account: @attempt.service_account, organization: project.organization)
+        events = CorrectionPatterns.events(organization: project.organization, tickets: scope.tickets.where(project:))
+        CorrectionPatterns.new(events).for_attempt(ticket)
+      end
     end
 
     def ticket = @attempt.workflow.ticket
@@ -96,7 +105,7 @@ module Knowledge
     # Role and text only; the closing tag cannot be forged from inside the data.
     def conversation_text
       text = messages.map { |message| "#{message['role']}: #{message['text']}" }.join("\n")
-      text.gsub(%r{</?conversation}i, "[tag]").last(CONVERSATION_CHARS)
+      [ text, *corrections ].join("\n").gsub(%r{</?conversation}i, "[tag]").last(CONVERSATION_CHARS)
     end
 
     def known_titles

@@ -2124,6 +2124,7 @@ en:
         manual_reason: "Decision made manually by %{name}."
         # CYRA-1391 — allowed but not offered: the queue filter that holds it.
         queue_hold:
+          assigned_elsewhere: "The ticket is reserved for a different executor."
           project_paused: The project is paused.
           test_account: "Machines do not take it: the project has a test environment but no test account. Add one in the project settings."
           no_run: "Machines do not take it: the ticket has no run yet."

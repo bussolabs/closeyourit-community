@@ -23,10 +23,33 @@ RSpec.describe "Member::Knowledge::Pages", type: :request do
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 
+  it "shows the last repository check only for projects visible to the reader" do
+    hidden = create(:project, organization: org)
+    page = create(:knowledge_page, project:, body: "README.md must contain `setup`")
+    page.projects << hidden
+    Knowledge::GovernanceJob.perform_now(page_id: page.id)
+    sign_in(member)
+    get member_knowledge_page_path(page)
+    panel = Nokogiri::HTML(response.body).at_css("[data-test='governance']")
+    expect(panel.text).to include(project.name, "setup")
+    expect(panel.text).not_to include(hidden.name)
+    expect(panel.css("a")).to be_empty
+  end
+
   describe "review decisions" do
     def correction(actor: member, true_actor: actor, scope: project, reason: "Always check the empty state")
       ticket = create(:ticket, organization: org, project: scope)
       Ticketing::RecordActivity.call(ticket:, actor:, true_actor:, action: "review_rejected", data: { reason: })
+    end
+
+    it "groups equal corrections across distinct tickets" do
+      correction
+      correction(reason: "always  check the EMPTY state")
+      sign_in(member)
+      get member_knowledge_pages_path
+      page = Nokogiri::HTML(response.body)
+      expect(page.css("[data-test='review-decision']").size).to eq(1)
+      expect(page.at_css("[data-test='review-decision'] + strong").text).to include("2")
     end
 
     it "opens an editable project decision without publishing the correction" do

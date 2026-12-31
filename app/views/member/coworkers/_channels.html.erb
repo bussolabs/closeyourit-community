@@ -4,7 +4,8 @@
   <p class="text-[12.5px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.channels.telegram") %></p>
   <p class="text-[12.5px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.devices.intro") %></p>
   <code class="block rounded-md bg-white px-2 py-1.5 font-mono text-[11px] dark:bg-zinc-900">cyi puck connect --allow-dir .</code>
-  <% Coworkers::Device.live.where(account: Current.account, organization: Current.organization).order(:created_at).each do |device| %>
+  <%= render "member/coworkers/mac" %>
+  <% Coworkers::Device.terminals.live.where(account: Current.account, organization: Current.organization).order(:created_at).each do |device| %>
     <div class="flex items-center gap-2 text-[12.5px]" data-test="coworkers-device" data-online="<%= device.online? %>">
       <span class="font-medium"><%= device.name %></span>
       <span class="text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.devices.#{device.online? ? 'online' : 'offline'}") %></span>

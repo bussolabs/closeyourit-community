@@ -1,0 +1,13 @@
+<li class="space-y-2 py-4 [overflow-wrap:anywhere]" data-test="knowledge-note">
+  <p class="whitespace-pre-wrap text-sm leading-relaxed"><%= note.body %></p>
+  <p class="text-xs text-zinc-600 dark:text-zinc-300"><%= t("#{scope}.note", name: note.puck.name, task: note.task_attempt.task.title, date: l(note.created_at, format: :short)) %></p>
+  <% if @page.manager %>
+    <%= form_with url: forget_member_coworker_knowledge_path, method: :post do %>
+      <% @location.merge(id: note.id).each do |name, value| %>
+        <%= hidden_field_tag name, value, id: nil %>
+      <% end %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.forget"), type: "submit", size: :sm, variant: :danger_outline, class: "max-md:min-h-11",
+            test_id: "knowledge-forget-#{note.id}") %>
+    <% end %>
+  <% end %>
+</li>

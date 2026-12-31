@@ -438,6 +438,12 @@
           "add": "Add site",
           "remove_confirm": "Remove this site and its login?"
         },
+        "mac": {
+          "disconnect": "Disconnect Mac",
+          "title": "Disconnect the organization’s Mac?",
+          "body": "This Mac will stop receiving new tasks. To reconnect it, you’ll need to confirm a new pairing in the app.",
+          "contact": "Last contact %{time}"
+        },
         "devices": {
           "intro": "Your computer: run this command in the terminal. Every request from the Puck asks you yes or no there.",
           "online": "connected",

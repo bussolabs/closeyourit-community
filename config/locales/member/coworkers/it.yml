@@ -438,6 +438,12 @@
           "add": "Aggiungi sito",
           "remove_confirm": "Togliere questo sito e il suo accesso?"
         },
+        "mac": {
+          "disconnect": "Scollega il Mac",
+          "title": "Scollegare il Mac dell’organizzazione?",
+          "body": "Questo Mac non riceverà nuovi incarichi. Per ricollegarlo dovrai confermare una nuova associazione dall’app.",
+          "contact": "Ultimo contatto %{time}"
+        },
         "devices": {
           "intro": "Il tuo computer: lancia questo comando nel terminale. Ogni richiesta del Puck ti chiede sì o no lì.",
           "online": "collegato",

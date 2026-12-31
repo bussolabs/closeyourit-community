@@ -2,6 +2,10 @@
 
 module Agents
   class Workflow < ApplicationRecord
+    def verified_deployment_at
+      release_watch_ends_at.utc - Agents::Workflows::ReleaseWatch::WINDOW if release_watch_ends_at
+    end
+
     belongs_to :ticket, class_name: "Ticketing::Ticket", inverse_of: :agent_workflow
     # Host-first (CYAU-83, expand-only): CHI (host + service account) ha eseguito ogni fase, denormalizzato
     # accanto ai *_by_agent (che restano). Pointer di comodo per l'audit; la scrittura è nel claim (CYAU-82).

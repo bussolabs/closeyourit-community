@@ -1,0 +1,59 @@
+<div class="mx-auto flex min-h-full w-full max-w-[68ch] flex-col gap-3" data-chat-revision="<%= @page.revision %>"
+     data-channel="<%= @entry.channel %>" data-before="<%= params[:before] %>" data-query="<%= @page.query %>">
+  <% if @page.before || params[:before].present? || @page.query.present? %>
+    <div class="flex flex-wrap justify-center gap-2">
+      <% if @page.before %>
+        <%= form_with url: member_coworker_chat_path, method: :post, data: { action: "submit->coworker-chat#read", turbo: false } do %>
+          <%= hidden_field_tag :channel, @entry.channel, id: nil %>
+          <%= hidden_field_tag :before, @page.before, id: nil %>
+          <%= hidden_field_tag :query, @page.query, id: nil %>
+          <%= hidden_field_tag :read, "1", id: nil %>
+          <%= render Ui::ButtonComponent.new(label: t("member.coworker_chat.older"), variant: :secondary, size: :sm, type: "submit") %>
+        <% end %>
+      <% end %>
+      <% if params[:before].present? || (@page.query.present? && @page.messages.any?) %>
+        <%= render Ui::ButtonComponent.new(label: t("member.coworker_chat.latest"), variant: :secondary, size: :sm,
+              href: member_coworker_chat_path(channel: @entry.channel)) %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if @page.messages.empty? && @page.query.present? %>
+    <%= render Ui::NoResultsComponent.new(query: @page.query, reset_href: member_coworker_chat_path(channel: @entry.channel), compact: true) %>
+  <% elsif @page.messages.empty? %>
+    <%= render Ui::EmptyStateComponent.new(title: t("member.coworker_chat.empty"), body: t("member.coworker_chat.start.#{@entry.kind}"),
+          icon: "messages-square", class: "my-auto py-5!") %>
+  <% end %>
+  <% @page.messages.group_by { |message| message.created_at.to_date }.each do |date, messages| %>
+    <time datetime="<%= date.iso8601 %>" class="mx-auto text-xs text-zinc-600 dark:text-zinc-300">
+      <%= date.today? ? t("member.coworker_chat.today") : date.yesterday? ? t("member.coworker_chat.yesterday") : l(date, format: "%d %b %Y") %>
+    </time>
+    <% messages.each do |message| %>
+      <% mine = message.author_id == Current.account.id %>
+      <article class="max-w-[90%] min-w-0 <%= mine ? 'self-end' : 'self-start' %>" data-test="room-message">
+        <div class="mb-1 flex items-baseline gap-2 text-xs text-zinc-600 dark:text-zinc-300 <%= 'justify-end' if mine %>">
+          <span class="truncate"><%= mine ? t("member.coworker_chat.you") : message.author&.name.presence || t("member.coworker_chat.former") %></span>
+          <time class="tabular-nums" datetime="<%= message.created_at.iso8601 %>"><%= l(message.created_at, format: "%H:%M") %></time>
+        </div>
+        <% if message.body.present? %>
+          <p dir="auto" class="rounded-lg px-3 py-2 text-sm whitespace-pre-wrap [overflow-wrap:anywhere] <%= mine ? 'bg-indigo-50 text-indigo-950 dark:bg-indigo-950 dark:text-indigo-50' : 'bg-stone-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100' %>"><%= message.body %></p>
+        <% end %>
+        <%= render "attachments", message: message %>
+        <% turn = @page.turns[message.id] %>
+        <% if turn %>
+          <%= render "director", message: message, turn: turn %>
+        <% end %>
+        <% if mine && @entry.team_id && turn.nil? %>
+          <%= render "receipt", message: message, event: @page.events[message.id], routing: @page.routing %>
+        <% end %>
+      </article>
+    <% end %>
+  <% end %>
+  <% if @page.lead_goals.any? %>
+    <section class="space-y-3 text-sm [overflow-wrap:anywhere]" aria-labelledby="lead-goals" data-test="lead-goals">
+      <h2 id="lead-goals" class="font-semibold"><%= t("member.coworker_goals.from_leads") %></h2>
+      <% @page.lead_goals.each do |goal| %>
+        <div class="rounded-lg border border-stone-200 px-3 py-2 dark:border-zinc-800"><%= render "goal", goal: goal %></div>
+      <% end %>
+    </section>
+  <% end %>
+</div>

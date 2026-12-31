@@ -6,18 +6,22 @@ module Chat
   # visibilità dell'audience → "in comune"), aggiorna last_message_at. Il broadcast realtime (Fase 4)
   # e l'enqueue delle notifiche (Fase 5) sono agganciati in #after_post. Clone di Ticketing::AddComment.
   class PostMessage < ApplicationService
-    def initialize(conversation:, author:, params:)
+    def initialize(conversation:, author:, params:, coworker_post: nil)
       @conversation = conversation
       @author = author
       @params = params
+      @coworker_post = coworker_post
     end
 
     def call
+      if @conversation.kind_coworker? && !(@coworker_post.is_a?(Coworkers::Rooms::Post) && @coworker_post.permits?(@conversation, @author))
+        return Result.err(AppError.new("Conversation unavailable", code: "R404-COWORKERS-021", status: :not_found))
+      end
       message = build_message
       persisted = persist(message)
       return Result.err(invalid(message)) unless persisted
 
-      after_post(message)
+      after_post(message) unless @conversation.kind_coworker?
       Result.ok(message)
     end
 
@@ -27,7 +31,11 @@ module Chat
       message = @conversation.messages.new(
         body: @params[:body], author: @author, organization_id: @conversation.organization_id
       )
-      message.files.attach(files) if files.present?
+      if @conversation.kind_coworker?
+        @coworker_post.populate(message)
+      elsif files.present?
+        message.files.attach(files)
+      end
       message
     end
 
@@ -37,7 +45,7 @@ module Chat
       ActiveRecord::Base.transaction do
         raise ActiveRecord::Rollback unless message.save
 
-        persist_references(message)
+        persist_references(message) unless @conversation.kind_coworker?
         @conversation.update!(last_message_at: message.created_at)
       end
       message.persisted?

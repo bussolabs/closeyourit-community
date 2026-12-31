@@ -45,7 +45,7 @@ module Settings
     encrypts :ai_api_key
     encrypts :ai_rerank_api_key
     # GitHub App, Slack and Telegram secrets set from Valhalla (Settings::Integrations, CYRA-914).
-    encrypts :gh_app_client_secret, :gh_app_private_key, :gh_webhook_secret,
+    encrypts :google_intake_client_secret, :gh_app_client_secret, :gh_app_private_key, :gh_webhook_secret,
              :telegram_bot_token, :telegram_webhook_secret,
              :slack_signing_secret, :slack_bot_token, :slack_user_token
     # Apple and Google keys of the phone channel (CYRA-1137).

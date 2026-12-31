@@ -5,6 +5,8 @@ en:
     automation_numbers:
       index:
         interventions: "Human interventions in the last 30 days"
+        causes: "Top 10 recorded reasons for rejections, resumes and unblocks"
+        no_causes: "No reasons recorded."
         frequency: "Actions %{total} · Distinct tickets %{tickets}"
         actions:
           review_rejected: "Rejected deliveries"

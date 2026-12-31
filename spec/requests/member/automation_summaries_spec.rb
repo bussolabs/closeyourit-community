@@ -76,6 +76,16 @@ RSpec.describe "Member::AutomationSummaries", type: :request do
     expect(response).to redirect_to(member_automation_numbers_path)
   end
 
+  it "distinguishes confirmed deployments from other completed work in stored summaries" do
+    verified = released(alpha, **Agents::Workflows::ReleaseWatch.open_attributes(noon))
+    other = released(alpha)
+    write
+    sign_in(alice)
+    get member_automation_summaries_path
+    expect(tickets("automation-summary-verified")).to eq([ verified.ticket.code ])
+    expect(tickets("automation-summary-released")).to eq([ other.ticket.code ])
+  end
+
   it "shows the tickets that reached production alone, each opening its ticket, and the count on top" do
     shipped = allow_n_plus_one { Array.new(3) { released(alpha) } }
     released(alpha, closer_production_approved_by: alice)

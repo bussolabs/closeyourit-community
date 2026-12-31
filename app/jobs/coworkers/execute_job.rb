@@ -10,6 +10,8 @@ module Coworkers
     def perform(id)
       return unless Coworkers.enabled? && !Coworkers.remote?
       @run = Run.includes(:puck).find(id)
+      return if @run.puck.team_role?
+
       return unless Run.where(id: id, status: "queued").update_all(status: "running", started_at: Time.current) == 1
       @run.reload
       Current.organization = @run.puck.organization # runs with this organization's AI settings (CYRA-914)
@@ -25,13 +27,16 @@ module Coworkers
     private
 
     def execute
+      context = Rails.env.local? ? Knowledge::LocalPrompt.read(@run) : @run.context
+      return finish("stopped") unless context
+
       root = Coworkers.runtime_root.realpath
       bridge = root.join("bridge.mjs")
       raise "Runtime bridge not found" unless bridge.file?
       Open3.popen2(runtime_env, "node", bridge.to_s, unsetenv_others: true, pgroup: true) do |stdin, stdout, process|
         # stdin stays open: Rails answers the runtime's tool calls on it (CYRA-1009).
         @stdin = stdin
-        stdin.write({ kind: @run.kind, prompt: @run.context.to_json }.to_json + "\n")
+        stdin.write({ kind: @run.kind, prompt: context.to_json }.to_json + "\n")
         stdin.flush
         consume(stdout)
       ensure

@@ -115,7 +115,9 @@ export function createGardenLife(THREE) {
     branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize())
     group.add(branch)
   })
-  const squirrels = [[-20, 20.7], [-9, 14.3]].map(([x, z], index) => {
+  const groundY = -0.08
+  // Leave turning room for the tail at both ends of each run.
+  const squirrels = [[-20.34, 20.68, 1.02, -0.65], [-8.19, 14.85, 1.18, 0.11]].map(([x, z, dx, dz], index) => {
     const squirrel = new THREE.Group(), tail = new THREE.Group()
     squirrel.name = `park-squirrel-${index}`
     oval(squirrel, brown, 0, 0.25, 0, 0.18, 0.25, 0.28)
@@ -132,9 +134,9 @@ export function createGardenLife(THREE) {
     oval(tail, tailBrown, 0, 0.25, -0.17, 0.17, 0.35, 0.20).rotation.x = -0.5
     oval(tail, tailBrown, 0, 0.53, -0.15, 0.18, 0.19, 0.19)
     squirrel.add(tail)
-    squirrel.position.set(x, 0.06, z)
+    squirrel.position.set(x, groundY, z)
     group.add(squirrel)
-    return { squirrel, tail, x, z }
+    return { squirrel, tail, x, z, dx, dz }
   })
   let lastTime = 0
   function update(time, reducedMotion, positions = []) {
@@ -171,7 +173,7 @@ export function createGardenLife(THREE) {
         wing.rotation.z = (perched ? 1.2 : Math.sin(time * 9 + index * 0.8) * 0.65) * (side ? 1 : -1)
       })
     })
-    squirrels.forEach(({ squirrel, tail, x, z }, index) => {
+    squirrels.forEach(({ squirrel, tail, x, z, dx, dz }, index) => {
       const nearby = positions.find(position => Math.hypot(position.x - squirrel.position.x, position.z - squirrel.position.z) < 2.8)
       if (nearby) {
         squirrel.rotation.y = Math.atan2(nearby.x - squirrel.position.x, nearby.z - squirrel.position.z)
@@ -181,8 +183,18 @@ export function createGardenLife(THREE) {
       const phase = (squirrel.userData.time + index * 9) % 24
       const outward = phase < 4, returning = phase >= 12 && phase < 16
       const distance = outward ? phase / 4 : returning ? 1 - (phase - 12) / 4 : phase < 12 ? 1 : 0
-      squirrel.position.set(x + distance * 2.7, 0.06 + (outward || returning ? Math.abs(Math.sin(time * 12)) * 0.10 : 0), z + distance * 0.65)
-      squirrel.rotation.y = outward ? 1.33 : returning ? -1.81 : 0.4
+      const hop = 0.1 * Math.abs(Math.sin(distance * 9 * Math.PI))
+      squirrel.position.set(x + distance * dx, groundY + hop, z + distance * dz)
+      const heading = Math.atan2(dx, dz)
+      const turn = t => t * t * (3 - 2 * t)
+      const angle = heading - Math.PI
+      const rest = 0.4
+      squirrel.rotation.y = outward ? heading : returning ? angle
+        : phase < 5 ? heading + (rest - heading) * turn(phase - 4)
+        : phase < 11 ? rest
+        : phase < 12 ? rest + (angle - rest) * turn(phase - 11)
+        : phase < 17 ? angle + (rest - angle) * turn(phase - 16)
+        : phase < 23 ? rest : rest + (heading - rest) * turn(phase - 23)
       tail.rotation.z = Math.sin(time * 2 + index) * 0.08
     })
   }

@@ -1,0 +1,32 @@
+it:
+  member:
+    coworkers:
+      navigation:
+        overview: Panoramica
+        activity: Attività
+        meeting: Riunione del giorno
+        office: Ufficio virtuale
+        local: Ambiente locale
+        hierarchy: Organigramma
+        chats: Chat
+        settings: Impostazioni
+        personal: Puckies personali
+        teams: Squadre
+        mac: Questo Mac
+      office_crew:
+        list: "Vista elenco"
+        scene: "Vista ufficio"
+        title: "Ufficio virtuale"
+        subtitle: "Chi c’è, cosa sta facendo e la sua chat"
+        person: "Collega"
+        team: "Squadra"
+        state: "Stato"
+        last: "Ultima attività"
+        task: "Compito"
+        working: "Al lavoro"
+        deciding: "Sta decidendo"
+        waiting: "Aspetta una risposta"
+        review: "Ha consegnato, aspetta un giudizio"
+        assigned: "Ha un compito pronto"
+        idle: "Libero"
+        unknown: "Il Mac non dà notizie"

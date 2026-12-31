@@ -7,7 +7,7 @@ module Coworkers
     # Selected by who the run acts for: a team Puck's run belongs to its requester, not to the Puck's creator (CYRA-1023).
     def self.scope
       actors = Connections::Membership.where(organization_id: Coworkers.worker_organization_id, account_id: Coworkers.worker_account_ids).pluck(:account_id)
-      Run.joins(:puck).where(coworkers_puckies: { organization_id: Coworkers.worker_organization_id })
+      Run.joins(:puck).where(coworkers_puckies: { organization_id: Coworkers.worker_organization_id, team_id: nil })
          .where("COALESCE(coworkers_runs.account_id, coworkers_puckies.account_id) IN (?)", actors.presence || [ nil ])
     end
 

@@ -22,6 +22,7 @@ module Agents
         outcome = nil
         ApplicationRecord.transaction do
           @ticket.lock!
+          next unless Coworkers::Assignments::Route::QUEUED.include?(@ticket.execution_destination)
           workflow = @ticket.agent_workflow
           next unless resumable?(workflow)
 
@@ -114,10 +115,11 @@ module Agents
       # Restart asks a person for a CLOSED run; an open one stopped by the server is started over the way the
       # server starts over a stopped run (its machine lease goes too). The role was checked in #refusal.
       def restart(workflow)
+        cause = { kind: workflow.blocked_kind, phase: workflow.blocked_phase }.compact_blank
         result = Restart.call(workflow:, actor: @actor, by_server: @by_server || !workflow.cancelled_at?)
         return result if result.err?
 
-        Ticketing::RecordActivity.call(ticket: @ticket, actor: @actor, actor_name: (system_actor if @by_server),
+        Ticketing::RecordActivity.call(ticket: @ticket, actor: @actor, data: cause, actor_name: (system_actor if @by_server),
                                        action: @by_server ? "workflow_resumed_automatically" : "workflow_resumed")
         Result.ok(:restarted)
       end

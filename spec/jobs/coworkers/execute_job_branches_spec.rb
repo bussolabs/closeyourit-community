@@ -29,7 +29,10 @@ RSpec.describe Coworkers::ExecuteJob, "runtime process and event edges" do
 
     before do
       allow(Coworkers).to receive_messages(remote?: false, runtime_root: @runtime_root)
-      run.update!(status: "queued")
+      member = create(:membership, account: puck.account, organization: puck.organization, role: :owner)
+      scope = Coworkers::Scope.capture(account: puck.account, organization: puck.organization, puck:)
+      scope["knowledge_member_id"] = member.id
+      run.update!(status: "queued", account: puck.account, scope:, context: puck.context_for("chat", run.input, scope:))
     end
 
     def launch(stdin:, process:)

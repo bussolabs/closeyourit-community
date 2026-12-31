@@ -5,7 +5,12 @@
     <p class="text-[13px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.automation.none") %></p>
   </div>
 <% else %>
-  <%= render "member/tickets/release_outcomes", windows: @release_outcomes if @release_outcomes.present? %>
+  <%= render "member/tickets/usage_event", ticket: ticket, workflow: workflow if @usage_events.present? %>
+  <% if @release_outcomes.present? %>
+    <%= render "member/tickets/release_outcomes", windows: @release_outcomes %>
+  <% elsif @release_outcomes && workflow.completed_at %>
+    <p class="text-sm text-zinc-600 dark:text-zinc-300" data-test="release-unverified"><%= t("release_outcomes.unverified") %></p>
+  <% end %>
   <%= render "member/tickets/costs", report: @ticket_costs if @ticket_costs %>
   <% if @conversation %>
     <section id="conversation" class="space-y-3 rounded-lg border border-stone-200 p-4 dark:border-zinc-800">

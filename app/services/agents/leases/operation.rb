@@ -133,6 +133,20 @@ module Agents
         false
       end
 
+      def routed_to_holder?
+        case @ticket.execution_destination
+        when "legacy" then true
+        when "manual" then @holder.account? && @holder.record.human?
+        when "automator"
+          phase = @ticket.agent_lease&.execution_phase || @ticket.agent_workflow&.ready_execution_phase
+          mode = Ticketing::DependencyGuard.mode_for(phase)
+          @holder.host? && @ticket.agent_workable? && @ticket.questions.blocking_open.empty? &&
+            @ticket.unmet_dependencies(mode:).empty? && !@ticket.status.category_done? &&
+            !@ticket.project.paused? && !Projects::TestAccess::Requirement.missing?(@ticket.project)
+        else false
+        end
+      end
+
       def lock_ticket
         @ticket.lock!
       rescue ActiveRecord::RecordNotFound

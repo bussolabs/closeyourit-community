@@ -11,6 +11,9 @@ it:
         environment: Server
         missing: Non impostato
       groups:
+        google_intake:
+          title: Gmail / Calendar
+          hint: Client OAuth web in sola lettura per le fonti personali nelle Idee.
         github:
           title: GitHub App
           hint: L'app GitHub con cui le organizzazioni collegano i loro repository. Servono ID, chiave privata, client ID e client secret.
@@ -24,6 +27,8 @@ it:
           title: Notifiche sul telefono
           hint: Le chiavi con cui Apple e Google consegnano le notifiche all'app. Senza, il telefono non riceve niente e gli altri canali restano attivi.
       fields:
+        google_intake_client_id: Client ID
+        google_intake_client_secret: Client secret
         slack_signing_secret: Segreto di firma
         slack_bot_token: Token del bot
         slack_user_token: Token utente (facoltativo)

@@ -20,6 +20,36 @@ RSpec.describe "Member ticket automation tab", type: :request do
     post login_path, params: { email: cto.email, password: "Secret123!" }
   end
 
+  it "links only a declared event on the same analytics project" do
+    Types::InstallDefaults.call(organization:)
+    project.platforms << Types::Platform.find_by!(organization:, code: "web")
+    project.update!(analytics_enabled: true)
+    definition = project.analytics_event_definitions.create!(name: "checkout")
+    workflow.update!(Agents::Workflows::ReleaseWatch.open_attributes(8.days.ago))
+    create(:pageview, project:, name: "checkout", occurred_at: 4.days.ago)
+    patch member_ticket_usage_event_path(ticket), params: { event_id: definition.id }
+    expect(workflow.reload.usage_event_id).to eq(definition.id)
+    get member_ticket_path(ticket, tab: "automation")
+    expect(response.body).to include("usage-event-options")
+    expect(Agents::Workflows::ReleaseOutcomes.new(ticket:, workflow:).call.first.signals).to include("tracked" => 1)
+  end
+
+  it "accepts one response from the reporter for the verified release only" do
+    ticket.update!(reporter: cto)
+    workflow.update!(Agents::Workflows::ReleaseWatch.open_attributes(1.day.ago))
+    get member_ticket_path(ticket)
+    release = Nokogiri::HTML(response.body).at_css("[data-test='release-response'] input[name=release]")["value"]
+    path = member_ticket_release_response_path(ticket)
+    post path, params: { release: "stale", answer: "resolved" }
+    expect(response).to have_http_status(:not_found)
+    post path, params: { release:, answer: "unresolved" }
+    expect(response).to have_http_status(:see_other)
+    post path, params: { release:, answer: "resolved" }
+    expect(Ticketing::ReleaseResponse.where(ticket:).sole.answer).to eq("unresolved")
+    windows = Agents::Workflows::ReleaseOutcomes.new(ticket:, workflow:, now: 8.days.from_now).call
+    expect(windows.first.signals).to eq("reporter_unresolved" => 1)
+  end
+
   it "renders completed and pending release windows together" do
     workflow.update!(Agents::Workflows::ReleaseWatch.open_attributes(8.days.ago))
     group = create(:error_group, project:, ticket:)
@@ -32,6 +62,11 @@ RSpec.describe "Member ticket automation tab", type: :request do
   end
 
   it "reports priced and missing costs separately with CI time for the observed revision" do
+    path = member_ticket_cost_input_path(ticket)
+    patch path, params: { rates: { hourly: "-2" } }
+    expect(response.status).to eq(422)
+    patch path, params: { rates: { minutes: "15", hourly: "60", machine_hour: "12", ci_minute: "1" } }
+    expect(response).to have_http_status(:see_other)
     sha = SecureRandom.hex(20)
     job = create(:github_ci_job, repository: create(:github_repository, project:))
     create(:github_ci_job_run, ci_job: job, head_sha: sha)
@@ -42,6 +77,7 @@ RSpec.describe "Member ticket automation tab", type: :request do
                            started_at: 9.minutes.ago, finished_at: 6.minutes.ago, status: :approved)
     get member_ticket_path(ticket, tab: "automation")
     report = Nokogiri::HTML(response.body).at_css("[data-test='ticket-costs']")
+    expect(report.at_css("[data-test='estimate']").text).to include("USD 18.525000")
     expect(report.text).to include("model-a", "model-b", "0.125000", "120", "0/1", "123 token")
   end
 

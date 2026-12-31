@@ -24,6 +24,7 @@ module Agents
           next profile_drift(lease) if profile_drifted?(lease)
           # CYRA-1134 — before the fixed-deadline branch: a stop answers on every lease, that one included.
           next finish_stop(lease, now) if lease.stop_requested? || lease.pause_expired_at?(now)
+          next Coworkers::Assignments::Route.conflict unless routed_to_holder?
           if lease.authoritative_ttl_seconds
             next authoritative_ttl_mismatch(lease) if lease.authoritative_ttl_seconds != @params[:ttl_seconds]
 

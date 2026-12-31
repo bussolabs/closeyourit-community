@@ -1,0 +1,44 @@
+<% scope = "member.coworker_chat.director_turn" %>
+<% changes = @page.changes.fetch(message.id, []) %>
+<div class="mt-3 mr-auto max-w-[95%] text-left" data-test="director-turn">
+  <% if turn.status == "answered" %>
+    <div class="mb-1 flex items-baseline gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+      <span><%= turn.puck&.name || t("member.coworker_chat.director") %></span>
+      <time class="tabular-nums" datetime="<%= turn.answered_at.iso8601 %>"><%= l(turn.answered_at, format: "%H:%M") %></time>
+    </div>
+    <p dir="auto" class="rounded-lg bg-stone-100 px-3 py-2 text-sm whitespace-pre-wrap text-zinc-900 [overflow-wrap:anywhere] dark:bg-zinc-800 dark:text-zinc-100"><%= turn.reply %></p>
+    <% if changes.any? %>
+      <ul class="mt-2 space-y-2 text-sm [overflow-wrap:anywhere]">
+        <% changes.each do |change| %>
+          <li class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2 dark:border-zinc-800">
+            <div class="min-w-0">
+              <% if change.status == "refused" %>
+                <p><%= t("#{scope}.refusals.#{change.refusal}") %></p>
+              <% elsif change.status == "undone" %>
+                <p><%= t("#{scope}.removed") %></p>
+              <% elsif change.task_id %>
+                <p class="font-medium"><%= t("#{scope}.#{change.action}") %></p>
+              <% elsif change.goal_id %>
+                <%= render "goal", goal: @page.goals[change.goal_id] if @page.goals.key?(change.goal_id) %>
+              <% elsif change.action != "open_team" %>
+                <p class="font-medium"><%= t("#{scope}.#{change.action}", name: @page.names.fetch(change.puck_id, t("#{scope}.former_role"))) %></p>
+              <% else %>
+                <p class="font-medium"><%= link_to t("#{scope}.opened", team: @page.names.fetch(change.team_id, t("#{scope}.former_team"))),
+                      member_coworker_hierarchy_path(team_id: change.team_id), class: "underline underline-offset-2", data: { turbo: false } %></p>
+              <% end %>
+              <% if change.reason.present? && (change.goal_id.nil? || change.task_id) %><p class="text-xs text-zinc-600 dark:text-zinc-300"><%= change.reason %></p><% end %>
+            </div>
+            <% if change.status == "applied" && change.action == "open_team" && change.account_id == Current.account.id && @page.names.key?(change.team_id) %>
+              <%= form_with url: undo_member_coworker_chat_path, method: :post, data: { turbo: false } do %>
+                <%= hidden_field_tag :change_id, change.id, id: nil %>
+                <%= render Ui::ButtonComponent.new(label: t("#{scope}.undo"), type: "submit", variant: :secondary, size: :sm, class: "max-md:min-h-11", test_id: "director-undo") %>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% else %>
+    <p class="text-xs text-zinc-600 dark:text-zinc-300" role="status"><%= t("#{scope}.#{turn.status}", name: turn.puck&.name || t("member.coworker_chat.director")) %></p>
+  <% end %>
+</div>

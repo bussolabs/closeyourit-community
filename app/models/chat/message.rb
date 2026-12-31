@@ -10,14 +10,18 @@ module Chat
 
     belongs_to :conversation, class_name: "Chat::Conversation", inverse_of: :messages
     belongs_to :author, class_name: "Accounts::Account", optional: true
+    belongs_to :puck_author, class_name: "Coworkers::Puck", optional: true, inverse_of: false
     belongs_to :organization, class_name: "Organizations::Organization"
 
     has_many :references, class_name: "Chat::MessageReference", inverse_of: :message, dependent: :destroy
+    has_many :room_files, -> { select(*Coworkers::RoomFile::METADATA).order(:position) },
+             class_name: "Coworkers::RoomFile", inverse_of: :message, dependent: :delete_all
 
     normalizes :body, with: ->(value) { value.to_s.strip.presence }
 
     validate :organization_matches_conversation
     validate :author_belongs_to_organization
+    validate :human_coworker_author, on: :create
     validate :content_present
 
     scope :chronological, -> { order(:created_at, :id) }
@@ -31,11 +35,18 @@ module Chat
 
     private
 
+    # Mac receipts live on room events. No person can post as a Puck.
+    def human_coworker_author
+      errors.add(:puck_author_id, :invalid) if puck_author_id
+      errors.add(:author, :invalid) if conversation&.kind_coworker? && !author&.human?
+    end
+
     # Un messaggio deve portare almeno testo o un allegato (una risorsa taggata lascia il suo token nel
     # body → body presente). Un messaggio soft-deleted è esente (il body viene svuotato).
     def content_present
       return if deleted?
       return if body.present? || files.attached?
+      return if conversation&.kind_coworker? && (coworker_ticket_id.present? || room_files.any?)
 
       errors.add(:base, :empty)
     end

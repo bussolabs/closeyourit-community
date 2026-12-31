@@ -9,16 +9,19 @@ en:
         not_decider: The summary is for who decides on projects with agents.
         empty: No summary yet
         empty_body: Every morning at 7 the day before of your projects lands here. On days with no news nothing lands.
-        empty_example: "Example: 2 of 3 reached production without a person, 1 work stopped waiting for you."
+        empty_example: "Example: 2 of 3 completed without a manual signature, 1 work stopped waiting for you."
         written_at: "Written on %{time}"
-        hands_off: "%{hands_off} of %{total} reached production without a person"
+        hands_off: "%{hands_off} of %{total} completed without a manual signature"
         marked_by_person:
           one: "(1 marked as released by hand by a person)"
           other: "(%{count} marked as released by hand by a person)"
         sections:
+          verified:
+            one: "Verified deployment"
+            other: "Verified deployments"
           released:
-            one: Reached production
-            other: Reached production
+            one: "Completed without direct deployment verification"
+            other: "Completed without direct deployment verification"
           automatic:
             one: Step passed alone
             other: Steps passed alone

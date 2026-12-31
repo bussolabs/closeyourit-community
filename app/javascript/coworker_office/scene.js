@@ -1,1240 +1,717 @@
-import { createSpecialRooms } from "coworker_office/rooms"
-import { createOfficeDetails } from "coworker_office/details"
-import { createWorld } from "coworker_office/world"
+import * as T from "three"
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
+import { buildCampus } from "coworker_office/campus"
+import { officeControls } from "coworker_office/controls"
+import { populate } from "coworker_office/figures"
 import { daylightAt } from "coworker_office/daylight"
-import { createMascot, mascotChoice, animateMascot } from "coworker_office/mascots"
-import { createGardenLife, createUmbrella } from "coworker_office/garden"
-import { createAtmosphere } from "coworker_office/atmosphere"
-import { batchStaticMeshes } from "coworker_office/batching"
+import { viewBounds } from "coworker_office/bounds"
 
-// Coworkers office (CYRA-1283): rooms joined by corridors, a park and a cafeteria outside, one figure
-// per Puck. Busy Puckies stay at a desk; the free ones walk out and back, as decoration only.
-
-// Canvas colours cannot be Tailwind classes: these follow the stone/zinc/indigo of DESIGN.md.
-const PALETTE = {
-  light: { scene: "#eee3d8", ground: "#e8ddcc", floor: "#fff8ec", wall: "#fff5e5", wood: "#e4bc86", fabric: "#baa4d8", plant: "#91ac70",
-           rack: "#3a3744", felt: "#4f8f6f", metal: "#b9b5c2", rug: "#cfc8e6", lamp: "#ffd98a", path: "#e9dfca", grass: "#b7cc91",
-           water: "#9cc7e0", accent: "#4f46e5", idle: "#9a94a8", ink: "#18181b", muted: "#6b7280", light: 1 },
-  dark: { scene: "#15131b", ground: "#343039", floor: "#686071", wall: "#92859e", wood: "#b08b65", fabric: "#9986ba", plant: "#71975e",
-          rack: "#24212d", felt: "#55866c", metal: "#9a93aa", rug: "#605475", lamp: "#ffd98a", path: "#5f5666", grass: "#53634b",
-          water: "#2f5068", accent: "#818cf8", idle: "#8f899c", ink: "#f4f4f5", muted: "#a1a1aa", light: 0.75 }
-}
-// Room colours retain their own identity in both themes.
-const FLOOR_COLORS = {
-  reception: ["#f3d6b4", "#8e725f"], work: ["#e6d6b8", "#817562"],
-  meeting: ["#c7d8c2", "#607664"], lead: ["#d3c9df", "#786985"],
-  kitchen: ["#e8c0aa", "#956e60"], lounge: ["#d9c3e2", "#806b8d"],
-  restrooms: ["#c2dde0", "#587e87"], server: ["#bbc9d8", "#5b6b80"]
-}
-const TINTED = ["ground", "floor", "wall", "wood", "fabric", "plant", "rack", "felt", "metal", "rug", "path", "grass", "water", "accent"]
-
-// Rooms in plan units; dx/dz push each one apart (world units) to open the corridors between them.
-const ROOMS = [
-  { key: "reception", x: 10, y: 10, w: 190, h: 120, door: "e", dx: -3, dz: -1.5 },
-  { key: "work", x: 210, y: 10, w: 300, h: 200, door: "s", dx: 0, dz: -1.5 },
-  { key: "meeting", x: 520, y: 10, w: 270, h: 110, door: "w", dx: 3, dz: -1.5 },
-  { key: "lead", x: 520, y: 130, w: 270, h: 80, door: "w", dx: 3, dz: -1.5 },
-  { key: "kitchen", x: 10, y: 140, w: 190, h: 130, door: "e", dx: -3, dz: 0 },
-  { key: "lounge", x: 210, y: 220, w: 300, h: 130, door: "n", dx: 0, dz: 1.5 },
-  { key: "restrooms", x: 520, y: 220, w: 130, h: 130, door: "n", dx: 3, dz: 1.5 },
-  { key: "server", x: 660, y: 220, w: 130, h: 130, door: "n", dx: 3, dz: 1.5 }
-]
-
-// Where a Puck stands, and the way from there to a corridor crossing ("west" or "east" hub).
-const HUBS = { west: [-2, 1.75], east: [7.25, 1.75] }
-const SEATS = [
-  { at: [-7, -7], out: [[-4.75, -7], [-4.75, -0.6], [-2, -0.6]], hub: "west" },
-  { at: [-2.5, -5], out: [[-4.75, -5], [-4.75, -0.6], [-2, -0.6]], hub: "west" },
-  { at: [2, -7], out: [[-0.25, -7], [-0.25, -0.6], [-2, -0.6]], hub: "west" },
-  { at: [-7, -2], out: [[-7, -0.6], [-2, -0.6]], hub: "west" },
-  { at: [-2.5, -2], out: [[-2.5, -0.6], [-2, -0.6]], hub: "west" },
-  { at: [2, -2], out: [[2, -0.6], [-2, -0.6]], hub: "west" },
-  { at: [15.5, -1.75], out: [[7.25, -1.75]], hub: "east" },
-  { at: [19.5, 7.5], out: [[19.25, 4.4], [19.25, 1.75]], hub: "east" },
-  ...[12, 13.4, 14.8, 16.2, 17.6, 19].map((x) => ({ at: [x, -5], out: [[10.2, -5], [10.2, -7.25], [7.25, -7.25]], hub: "east" })),
-  ...[-8, -6.7, -5.4, -4.1, 0.2, 1.5, 2.8, 4.1].map((x) => ({ at: [x, 4.6], out: [[-2, 4.6]], hub: "west" }))
-]
-const BREAKS = [
-  { west: [[-11.25, 1.75], [-11.25, 17.5]], east: [[7.25, 11.4], [-11.25, 11.4], [-11.25, 17.5]], row: 17.5, spots: [-14, -4.5, -9, -6.5] },
-  { west: [[7.25, 1.75], [7.25, 11.4], [12, 11.4], [12, 16.4]], east: [[7.25, 11.4], [12, 11.4], [12, 16.4]], row: 16.4, spots: [17, 15.5, 18.5, 14] }
-]
-const SCALE = 20, OFFSET_X = 20, OFFSET_Z = 9, WALL_H = 1.2, WALL_T = 0.24, DOOR = 2.3
-const SPEED = 2.4, REST_HOME = 5, REST_AWAY = 9
-
-export async function createOffice({ stage, puckies, places, rooms = [], onSelect, onDiscover = () => {}, onFollowChange = () => {} }) {
-  const THREE = await import("three")
-  const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js")
-  const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)")
-  let reducedMotion = motionPreference.matches
-  const motionChanged = (event) => { reducedMotion = event.matches }
-  motionPreference.addEventListener("change", motionChanged)
-  const palette = () => PALETTE[document.documentElement.classList.contains("dark") ? "dark" : "light"]
-
-  const toWorld = (px, py) => [px / SCALE - OFFSET_X, py / SCALE - OFFSET_Z]
-  const bounds = (room) => {
-    const [x1, z1] = toWorld(room.x, room.y)
-    const [x2, z2] = toWorld(room.x + room.w, room.y + room.h)
-    return [x1 + room.dx, z1 + room.dz, x2 + room.dx, z2 + room.dz]
-  }
-  // Furniture is written in the compact plan: a point moves along with the room it sits in.
-  const shifted = (object) => {
-    const room = ROOMS.find((candidate) => {
-      const [x1, z1] = toWorld(candidate.x, candidate.y)
-      const [x2, z2] = toWorld(candidate.x + candidate.w, candidate.y + candidate.h)
-      return object.position.x >= x1 && object.position.x <= x2 && object.position.z >= z1 && object.position.z <= z2
-    })
-    if (room) { object.position.x += room.dx; object.position.z += room.dz }
-    return object
-  }
-
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+export function createOffice({
+  stage,
+  puckies,
+  rooms: active = [],
+  library = [],
+  labels,
+  onSelect = () => {},
+  onDiscover = () => {},
+  onFollowChange = () => {},
+  onChat,
+  onRead,
+  onClear = () => {},
+}) {
+  const existing = stage.querySelector(".office-scene")
+  existing?.remove()
+  const native = !!onChat
+  const { root, $ } = officeControls(stage, labels, puckies, native, library, onRead)
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  const pi = Math.PI
+  const canvas = $("view"),
+    renderer = new T.WebGLRenderer({ canvas, antialias: true }),
+    camera = new T.OrthographicCamera(-3, 3, 2, -2, 0.1, 520),
+    ctrl = new OrbitControls(camera, canvas),
+    scene = new T.Scene(),
+    V = T.Vector3
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.domElement.className = "block h-full w-full touch-none"
-  stage.appendChild(renderer.domElement)
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.setPixelRatio(Math.min(native ? 1.35 : 2, window.devicePixelRatio * 1.35))
+  ctrl.maxPolarAngle = 1.38
+  ctrl.minPolarAngle = 0.045
+  ctrl.maxZoom = 3.4
+  ctrl.screenSpacePanning = false
+  ctrl.zoomToCursor = true
 
-  const scene = new THREE.Scene()
-  scene.background = new THREE.Color()
-  scene.fog = new THREE.Fog(0xe9e5dc, 273, 333)
-  const camera = new THREE.OrthographicCamera(-30, 30, 22, -22, 0.1, 500)
-  // Orthographic distance preserves scale while keeping foreground hills beyond the near plane.
-  const HOME = new THREE.Vector3(0, 176, 209), FOCUS = new THREE.Vector3(0, 0, 5)
-  camera.position.copy(HOME)
-  const controls = new OrbitControls(camera, renderer.domElement)
-  controls.target.copy(FOCUS)
-  controls.screenSpacePanning = false
-  controls.enableDamping = true
-  controls.dampingFactor = 0.065
-  controls.maxPolarAngle = Math.PI / 2.3
-  controls.minZoom = 0.7
-  controls.maxZoom = 4
-  controls.update()
+  const motionPreference = matchMedia("(prefers-reduced-motion: reduce)")
+  const campus = buildCampus({
+    T,
+    library,
+    sync,
+    motionPreference,
+    labels,
+    scene,
+    active,
+    renderer,
+    visit,
+    isNight: () => night,
+    toggleSky: () => atmosphere(night ? "day" : "night"),
+  })
+  const { model, world, garden, air, details, lamps, umbrellas, foliage, switches, readingMeshes, custom, effects } = campus
+  const ambient = new T.HemisphereLight(0xfff5ec, 0xf2bc9e, 1.53),
+    sun = new T.DirectionalLight(0xffdfae, 3.8),
+    fill = new T.DirectionalLight(0xdce9ff, 1.26)
+  fill.position.set(-4, 4, 4)
+  model.updateMatrixWorld(true)
+  const batches = new Map(),
+    pickable = [],
+    faces = new Map(),
+    moving = new Set()
+  model.traverse((o) => {
+    if (!o.isMesh) return
+    const v = o.getWorldPosition(new V())
+    const zone = o.park
+      ? 0
+      : v.y < 0.012
+        ? 0
+        : v.z > 12 && v.x > 7
+          ? 11
+          : v.z > 3.32 && v.z < 10.36
+            ? 7
+            : v.x < -12 && v.z > -2.19 && v.z < 4.7
+              ? 4
+              : v.x > 8 && v.z > -4.16 && v.z < 0.3
+                ? 6
+                : v.x > -9.51 && v.x < 5.7 && v.z > -4.74 && v.z < 0.31
+                  ? 20
+                  : 0
+    const sector = o.woodland
+      ? Math.floor(v.x / 24) + ":" + Math.floor(v.z / 24)
+      : o.park && o.material.vertexColors
+        ? Math.floor(v.x / 15) + "," + Math.floor(v.z / 15)
+        : ""
+    const k = sector + "/" + zone + "/" + o.geometry.id + "-" + o.material.id
+    o.zone = zone
+    if (!batches.has(k)) batches.set(k, [])
+    batches.get(k).push(o)
+    if (!o.woodland && !o.material.transparent && !o.skipPick) pickable.push(o)
+  })
+  for (const nodes of batches.values()) {
+    const first = nodes[0],
+      batch = new T.InstancedMesh(first.geometry, first.material, nodes.length)
+    if (first.woodland) {
+      batch.woodyPicks = nodes.filter((o) => !o.skipPick)
+      batch.fine = first.geometry
+      batch.simple = first.geometry.simple
+      batch.small = first.groundCover
+    }
+    batch.zone = first.zone
+    batch.castShadow = batch.receiveShadow = !first.material.transparent && !first.material.isMeshBasicMaterial
+    nodes.forEach((o, i) => {
+      batch.setMatrixAt(i, o.matrixWorld)
+      o.batch = batch
+      o.idx = i
+    })
+    batch.computeBoundingSphere()
+    batch.boundingSphere.radius += first.woodland ? 1.6 : 0.7
+    scene.add(batch)
+  }
+  function sync(root) {
+    root.updateWorldMatrix(true, true)
+    root.traverse((o) => {
+      if (o.batch) {
+        o.batch.setMatrixAt(o.idx, o.matrixWorld)
+        o.batch.instanceMatrix.needsUpdate = true
+      }
+    })
+  }
+  for (const lamp of lamps) lamp.pos = lamp.source.getWorldPosition(new V())
+  for (const item of details.discoveries)
+    item.group.traverse((o) => {
+      if (o.isMesh) faces.set(o, item)
+    })
 
-  const hemi = new THREE.HemisphereLight(0xfff8eb, 0x7c887c, 1)
-  const sun = new THREE.DirectionalLight(0xffedcf, 1)
-  const fill = new THREE.DirectionalLight(0xd7e4ff, 0.65)
-  sun.position.set(-18, 38, 25)
-  sun.target.position.set(0, 0, 5)
+  const people = populate(T, campus, scene, puckies, faces, signal)
+  let selected = null,
+    following = false,
+    frame,
+    second = -1
+  scene.add(sun, sun.target, ambient, fill)
   sun.castShadow = true
-  const shadowSize = window.innerWidth > 900 ? 2048 : 1024
-  sun.shadow.mapSize.set(shadowSize, shadowSize)
-  sun.shadow.bias = -0.0003
-  sun.shadow.normalBias = 0.025
-  sun.shadow.radius = 3
-  Object.assign(sun.shadow.camera, { left: -38, right: 38, top: 30, bottom: -30, near: 1, far: 100 })
-  fill.position.set(18, 14, -16)
-  scene.add(hemi, sun, sun.target, fill)
-
-  const surfaceSettings = {
-    wood: { roughness: 0.55 }, metal: { roughness: 0.32, metalness: 0.58 }, rack: { roughness: 0.42, metalness: 0.28 },
-    fabric: { roughness: 1 }, rug: { roughness: 1 }, floor: { roughness: 0.82 }, wall: { roughness: 0.9 },
-    water: { roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.88 }
-  }
-  const mats = Object.fromEntries(TINTED.map((key) => [key, new THREE.MeshStandardMaterial({ roughness: 0.78, metalness: 0, ...surfaceSettings[key] })]))
-  Object.assign(mats, { screen: new THREE.MeshBasicMaterial(), eye: new THREE.MeshBasicMaterial(),
-                        lamp: new THREE.MeshStandardMaterial({ roughness: 0.45, emissiveIntensity: 0.65 }),
-                        ledA: new THREE.MeshBasicMaterial(), ledB: new THREE.MeshBasicMaterial(),
-                        glass: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.05, transmission: 0.25, depthWrite: false }) })
-  const atmosphere = createAtmosphere(THREE)
-  scene.add(atmosphere.water, ...atmosphere.ripples)
-  mats.metal.envMap = atmosphere.environment
-  mats.metal.envMapIntensity = 0.5
-  mats.glass.envMap = atmosphere.environment
-  mats.glass.envMapIntensity = 0.45
-  const ceramicMaterials = new Map(), windTargets = []
-  function ceramic(source) {
-    if (!ceramicMaterials.has(source)) {
-      const material = source.clone()
-      material.roughness = 0.2
-      material.metalness = 0
-      material.envMap = atmosphere.environment
-      material.envMapIntensity = 0.5
-      ceramicMaterials.set(source, material)
-    }
-    return ceramicMaterials.get(source)
-  }
-  function sway(node, strength) {
-    windTargets.push({ node, strength, x: node.rotation.x, z: node.rotation.z, phase: windTargets.length * 1.7 })
-  }
-  const ledOn = new THREE.Color(), ledOff = new THREE.Color()
-  const labels = [], practicalLights = [], windowLights = []
-  const geometryCache = new Map()
-  let textureSeed = 1283
-  const random = () => { textureSeed = (textureSeed * 1664525 + 1013904223) >>> 0; return textureSeed / 4294967296 }
-
-  function canvasTexture(size, draw, repeat = [1, 1]) {
-    const canvas = document.createElement("canvas")
-    canvas.width = canvas.height = size
-    const context = canvas.getContext("2d")
-    draw(context, size)
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-    texture.repeat.set(...repeat)
-    texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8)
-    return texture
-  }
-  const woodTexture = canvasTexture(512, (context, size) => {
-    context.fillStyle = "#eee9e2"
-    context.fillRect(0, 0, size, size)
-    for (let row = 0; row < 8; row++) {
-      const y = row * 64
-      context.fillStyle = row % 2 ? "rgba(95,75,55,.045)" : "rgba(255,255,255,.05)"
-      context.fillRect(0, y + 2, size, 60)
-      context.strokeStyle = "rgba(75,58,42,.16)"
-      context.strokeRect(0, y, size, 64)
-      for (let grain = 0; grain < 12; grain++) {
-        const gy = y + 6 + random() * 52
-        context.beginPath()
-        context.moveTo(0, gy)
-        context.bezierCurveTo(140, gy + random() * 8, 360, gy - random() * 7, size, gy + random() * 4)
-        context.strokeStyle = `rgba(83,62,43,${0.025 + random() * 0.035})`
-        context.stroke()
-      }
-    }
-  }, [2, 2])
-  const weaveTexture = canvasTexture(256, (context, size) => {
-    context.fillStyle = "#e5e5e5"
-    context.fillRect(0, 0, size, size)
-    for (let i = 0; i < size; i += 4) {
-      context.strokeStyle = i % 8 ? "rgba(255,255,255,.20)" : "rgba(45,45,45,.10)"
-      context.beginPath(); context.moveTo(0, i); context.lineTo(size, i); context.stroke()
-      context.strokeStyle = "rgba(45,45,45,.055)"
-      context.beginPath(); context.moveTo(i, 0); context.lineTo(i, size); context.stroke()
-    }
-  }, [3, 2])
-  const grassTexture = canvasTexture(256, (context, size) => {
-    context.fillStyle = "#e2e5df"
-    context.fillRect(0, 0, size, size)
-    for (let i = 0; i < 1600; i++) {
-      const shade = 150 + Math.floor(random() * 85)
-      context.fillStyle = `rgba(${shade},${shade},${shade},.22)`
-      context.fillRect(random() * size, random() * size, 1, 2 + random() * 2)
-    }
-  }, [6, 4])
-  const screenTexture = canvasTexture(512, (context, size) => {
-    context.fillStyle = "#17211f"
-    context.fillRect(0, 0, size, size)
-    context.fillStyle = "#26332f"
-    context.fillRect(0, 0, size, 44)
-    ;["#d97706", "#d6b95f", "#16a34a"].forEach((color, index) => {
-      context.fillStyle = color
-      context.beginPath(); context.arc(22 + index * 22, 22, 5, 0, Math.PI * 2); context.fill()
-    })
-    for (let row = 0; row < 13; row++) {
-      const y = 76 + row * 30
-      context.fillStyle = "rgba(163,184,174,.22)"
-      context.fillRect(28, y, 20, 8)
-      context.fillStyle = row % 3 ? "#789c8a" : "#818cf8"
-      context.fillRect(68 + (row % 4) * 16, y, 120 + (row * 37) % 180, 8)
-      context.fillStyle = "rgba(196,216,204,.32)"
-      context.fillRect(270 + (row % 4) * 16, y, 55 + (row % 2) * 48, 8)
-    }
+  sun.shadow.mapSize.set(native ? 1024 : 2048, native ? 1024 : 2048)
+  sun.shadow.normalBias = 0.007
+  sun.shadow.bias = -0.00015
+  const lights = Array.from({ length: 5 }, () => {
+    const l = new T.PointLight(0xffbb60, 1, 3.8, 2)
+    scene.add(l)
+    return l
   })
-  // Floor textures use world-sized repeats, so small rooms do not stretch their tiles.
-  const tileTexture = canvasTexture(256, (context, size) => {
-    context.fillStyle = "#d9d6ce"
-    context.fillRect(0, 0, size, size)
-    for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
-      context.fillStyle = (row + col) % 2 ? "#faf8f2" : "#f0ede5"
-      context.fillRect(col * 64 + 2, row * 64 + 2, 60, 60)
-    }
-  })
-  const plankTexture = canvasTexture(512, (context, size) => {
-    context.fillStyle = "#c4b8a4"
-    context.fillRect(0, 0, size, size)
-    for (let row = 0; row < 8; row++) for (let col = -1; col < 3; col++) {
-      const x = col * 256 + (row % 2) * 128, y = row * 64
-      const shade = 226 + Math.floor(random() * 22)
-      context.fillStyle = `rgb(${shade},${shade - 7},${shade - 19})`
-      context.fillRect(x + 1, y + 1, 254, 62)
-      context.strokeStyle = "rgba(101,80,54,.12)"
-      for (let line = 0; line < 5; line++) {
-        const gy = y + 8 + line * 10
-        context.beginPath(); context.moveTo(x + 6, gy)
-        context.bezierCurveTo(x + 80, gy - 3, x + 160, gy + 4, x + 250, gy)
-        context.stroke()
-      }
-    }
-  })
-  const roomFloors = []
-  function roomFloor(room, width, depth) {
-    const tiled = ["kitchen", "restrooms", "server"].includes(room.key)
-    const texture = (tiled ? tileTexture : plankTexture).clone()
-    texture.repeat.set(width / (tiled ? 4 : 8), depth / (tiled ? 4 : 8))
-    texture.needsUpdate = true
-    const material = new THREE.MeshStandardMaterial({ map: texture, roughness: tiled ? 0.65 : 0.85 })
-    roomFloors.push({ material, key: room.key })
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), material)
-    floor.rotation.x = -Math.PI / 2
-    floor.receiveShadow = true
-    return floor
-  }
-  mats.wood.map = woodTexture
-  mats.rug.map = weaveTexture
-  mats.fabric.map = weaveTexture
-  const fabricBump = weaveTexture.clone()
-  fabricBump.colorSpace = THREE.NoColorSpace
-  fabricBump.needsUpdate = true
-  mats.fabric.bumpMap = mats.rug.bumpMap = fabricBump
-  mats.fabric.bumpScale = 0.012
-  mats.rug.bumpScale = 0.008
-  mats.grass.map = grassTexture
-  mats.screen.map = screenTexture
-  const shadowTexture = canvasTexture(128, (context, size) => {
-    const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-    gradient.addColorStop(0, "rgba(24,24,27,.48)")
-    gradient.addColorStop(0.45, "rgba(24,24,27,.20)")
-    gradient.addColorStop(1, "rgba(24,24,27,0)")
-    context.fillStyle = gradient
-    context.fillRect(0, 0, size, size)
-  })
-  const shadowMaterial = new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, opacity: 0.48, depthWrite: false, toneMapped: false })
-  const windowTexture = canvasTexture(128, (context, size) => {
-    const glow = context.createLinearGradient(0, 0, 0, size)
-    glow.addColorStop(0, "rgba(255,244,213,.75)")
-    glow.addColorStop(1, "rgba(255,244,213,0)")
-    context.fillStyle = glow
-    context.fillRect(8, 0, 112, 128)
-    context.clearRect(61, 0, 6, 128)
-    context.clearRect(0, 38, 128, 5)
-  })
+  const bounce = new T.PointLight(0xffe6ca, 1.4, 4, 2),
+    rim = new T.PointLight(0xffdfa6, 2.1, 5, 2)
+  bounce.position.set(-5.08, 2.1, -5)
+  rim.position.set(-5.12, 2.25, -9.35)
+  scene.add(bounce, rim)
+  // Presets store name, center (x,z), width, height, azimuth, elevation, pivot height and optional picking bounds.
+  const rooms = [
+    [labels.names[0], -6.49, -7.59, 4.09, 3.83, 0.396, 0.361, 1.296],
+    [labels.names[1], 0, -2.61, 65.7, 51.7, 0.074, 0.827, 1.08],
+    [labels.names[2], -2, -5, 17.74, 11.46, 0.133, 0.634, 1.24, -9.5, -10, 5.5, 0],
+    [labels.names[3], -17.75, -7, 11.215, 7.011, 0.168, 0.582, 1.195, -22.5, -10, -13, -4],
+    [labels.names[4], -17.75, 1, 11.818, 7.425, 0.178, 0.57, 1.19, -22.5, -2, -13, 4.5],
+    [labels.names[5], 15.75, -7.25, 14.81, 7.165, -0.095, 0.61, 1.212, 9, -10, 22.5, -4.5],
+    [labels.names[6], 15.75, -2, 14.4, 5.4, 0.109, 0.46, 1.2, 9, -4, 22.5, 0],
+    [labels.names[7], -2, 6.75, 17.6, 8.11, 0.149, 0.589, 1.1, -9.5, 3.5, 5.5, 10],
+    [labels.names[8], 12.22, 6.75, 8.87, 8.169, -0.194, 0.671, 1.19, 9, 3.5, 15.5, 10],
+    [labels.names[9], 19.25, 6.75, 8.9, 8.29, 0.176, 0.612, 1.26, 16, 3.5, 22.5, 10],
+    [labels.names[10], -9.49, 18.69, 28.91, 13.43, 0.123, 0.593, 1.05, -24, 12, 5, 26],
+    [labels.names[11], 15, 17.585, 17.455, 9.887, -0.17, 0.54, 1.25, 7.5, 13, 22.5, 22],
+    [labels.names[12], -16, -21, 14.882, 11.21, 0.178, 0.625, 1, -22.25, -25.5, -9.75, -16.5],
+    [labels.names[13], 0, -21, 14.88, 11.21, -0.18, 0.625, 1, -6.25, -25.5, 6.25, -16.5],
+    [labels.names[14], 16, -21, 14.88, 11.21, 0.18, 0.625, 1, 9.75, -25.5, 22.25, -16.5],
+    [labels.names[15], -3.98, 21, 10.44, 6.52, 0.23, 0.626, 0.505, -8.94, 17.64, 0.6, 24.52],
+    [labels.names[16], -17.76, 7.77, 11.38, 6.52, 0.252, 0.562, 0.504, -23, 4.52, -12.58, 11.18],
+    [labels.names[17], -30.06, -4.36, 17.83, 10.69, 1.27, 0.758, 1.19, -36, -26, -22.67, 23],
+    [labels.names[18], -1.6, -31.18, 21.32, 11.68, 0.112, 0.873, 1.15, -34, -37, 34, -25.66],
+    [labels.names[19], 30.35, -3.76, 14.61, 9.12, -0.933, 0.511, 1.36, 22.64, -25.61, 36, 23],
+    [labels.names[20], 14.646, 23.91, 17.1, 7.32, 0.15, 0.54, 0.833, 6.6, 22.1, 23.8, 28.67],
+    [labels.names[21], -38.47, 6.27, 24, 12.58, -0.949, 0.455, 1.42, -60, -27, -36, 25],
+  ]
+  const closeups = [
+    [-6.31, -7.01, 2.13, 2.24, 0.29, 0.166, 1.294],
+    [-6.49, -7.59, 4.09, 3.83, 0.396, 0.361, 1.296],
+    [-7.527, -9.41, 2.106, 1.93, 0.096, 0.358, 2.066],
+    [-18.65, -6.7, 2.14, 1.823, 0.097, 0.264, 1.421],
+    [-20.603, -1.28, 3.34, 2.868, 0.142, 0.239, 1.889],
+    [14.3, -7, 3.356, 2.09, 0.137, 0.513, 1.074],
+    [19.6, -3.65, 2.56, 1.876, -0.198, 0.417, 1.641],
+    [3.5, 9.2, 1.886, 2.19, 0.205, 0.294, 0.762],
+    [11.182, 4.309, 4.88, 3.37, 0.052, 0.435, 1.583],
+    [21.54, 6.53, 2.267, 1.984, 0.248, 0.367, 0.536],
+    [-16.8, 19.5, 2.264, 1.862, 0.571, 0.403, 0.266],
+    [18.43, 15.55, 3.09, 2.13, -0.496, 0.224, 1.47],
+    [-16, -24.78, 4.611, 3.772, 0.226, 0.389, 1.61],
+    [-3.68, -19.18, 4.023, 3.557, -0.387, 0.478, 1.289],
+    [11.58, -23.73, 3.13, 2.786, 0.32, 0.298, 1.27],
+    [-4.6, 21.2, 5.21, 3.83, -0.162, 0.568, 0.349],
+    [-17.96, 7.97, 4.06, 2.89, 0.088, 0.647, 0.291],
+    [-30.7, -3.12, 5.37, 4.42, 0.619, 0.599, 0.926],
+    [-1.76, -31.72, 3.481, 2.928, 0.172, 0.507, 1.837],
+    [30.74, -3.78, 6.33, 4.47, -0.08, 0.529, 1.46],
+    [13.71, 23.68, 5.126, 3.459, 0.234, 0.457, 0.568],
+    [-36.86, 4.4, 9.74, 6.259, -1.573, 0.392, 1.16],
+  ]
+  let detail = false
+  let index = 0,
+    flight = null,
+    night = false,
+    lastTime = 0,
+    changed = true,
+    nearest,
+    hovered = null,
+    aspect = 1
+  const select = $("where")
 
-  const cast = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; return mesh }
-  const flat = (mesh) => { mesh.castShadow = false; return mesh }
-  function roundedBoxGeometry(w, h, d) {
-    const smallest = Math.min(w, h, d)
-    if (smallest < 0.055) {
-      const key = `box:${w}:${h}:${d}`
-      if (!geometryCache.has(key)) geometryCache.set(key, new THREE.BoxGeometry(w, h, d))
-      return geometryCache.get(key)
-    }
-    const radius = Math.min(0.16, smallest * 0.26)
-    const key = `${w}:${h}:${d}:${radius}`
-    if (geometryCache.has(key)) return geometryCache.get(key)
-    const width = w - radius * 2, height = h - radius * 2, corner = Math.min(radius * 1.5, width / 2, height / 2)
-    const shape = new THREE.Shape()
-    shape.moveTo(-width / 2 + corner, -height / 2)
-    shape.lineTo(width / 2 - corner, -height / 2)
-    shape.quadraticCurveTo(width / 2, -height / 2, width / 2, -height / 2 + corner)
-    shape.lineTo(width / 2, height / 2 - corner)
-    shape.quadraticCurveTo(width / 2, height / 2, width / 2 - corner, height / 2)
-    shape.lineTo(-width / 2 + corner, height / 2)
-    shape.quadraticCurveTo(-width / 2, height / 2, -width / 2, height / 2 - corner)
-    shape.lineTo(-width / 2, -height / 2 + corner)
-    shape.quadraticCurveTo(-width / 2, -height / 2, -width / 2 + corner, -height / 2)
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.01, d - radius * 2), bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: radius, bevelThickness: radius, curveSegments: 3 })
-    geometry.center()
-    geometryCache.set(key, geometry)
-    return geometry
+  const available = rooms
+    .map((_, i) => i)
+    .filter((i) => i < 12 || i > 14 || active.includes(["archive", "observatory", "workshop"][i - 12]))
+  for (const i of available) select.add(new Option(rooms[i][0], i))
+  function adjacent(offset) {
+    visit(available[(available.indexOf(index) + offset + available.length) % available.length])
   }
-  function box(w, h, d, mat, x, y, z, parent) {
-    const mesh = cast(new THREE.Mesh(roundedBoxGeometry(w, h, d), mat))
-    mesh.position.set(x, y + h / 2, z)
-    ;(parent || scene).add(parent ? mesh : shifted(mesh))
-    return mesh
-  }
-  function cylinder(r, h, mat, x, y, z, parent, topRadius = r) {
-    const mesh = cast(new THREE.Mesh(new THREE.CylinderGeometry(topRadius, r, h, 24), mat))
-    mesh.position.set(x, y + h / 2, z)
-    ;(parent || scene).add(parent ? mesh : shifted(mesh))
-    return mesh
-  }
-  function ball(r, mat, x, y, z, parent) {
-    const key = `sphere:${r}`
-    if (!geometryCache.has(key)) geometryCache.set(key, new THREE.SphereGeometry(r, 18, 12))
-    const mesh = cast(new THREE.Mesh(geometryCache.get(key), mat))
-    mesh.position.set(x, y + r, z)
-    ;(parent || scene).add(parent ? mesh : shifted(mesh))
-    return mesh
-  }
-  function cone(r, h, mat, x, y, z, parent) {
-    const mesh = cast(new THREE.Mesh(new THREE.ConeGeometry(r, h, 20), mat))
-    mesh.position.set(x, y, z)
-    ;(parent || scene).add(mesh)
-    return mesh
-  }
-  function rod(start, end, radius, mat, parent) {
-    const from = new THREE.Vector3(...start), to = new THREE.Vector3(...end)
-    const direction = to.clone().sub(from)
-    const mesh = cast(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, direction.length(), 10), mat))
-    mesh.position.copy(from).add(to).multiplyScalar(0.5)
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize())
-    parent.add(mesh)
-    return mesh
-  }
-  function contactShadow(x, z, w, d, parent) {
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(w, d), shadowMaterial)
-    shadow.rotation.x = -Math.PI / 2
-    shadow.position.set(x, 0.065, z)
-    ;(parent || scene).add(parent ? shadow : shifted(shadow))
-    return shadow
-  }
-  function plant(x, z) {
-    const group = new THREE.Group()
-    group.position.set(x, 0.05, z)
-    scene.add(shifted(group))
-    cylinder(0.28, 0.48, mats.wood, 0, 0, 0, group, 0.34)
-    cylinder(0.29, 0.035, mats.rack, 0, 0.46, 0, group)
-    for (let i = 0; i < 9; i++) {
-      const angle = i * 2.4, height = 0.72 + (i % 4) * 0.18, spread = 0.23 + (i % 3) * 0.11
-      const end = [Math.cos(angle) * spread, height, Math.sin(angle) * spread]
-      rod([0, 0.43, 0], end, 0.015, mats.felt, group)
-      const leaf = ball(0.24 + (i % 2) * 0.04, mats.plant, ...end, group)
-      leaf.scale.set(0.7, 1.35, 0.32)
-      leaf.rotation.set(Math.sin(angle) * 0.4, angle, Math.cos(angle) * 0.55)
-      sway(leaf, 0.055)
-    }
-    contactShadow(0, 0, 1.3, 1.3, group)
-  }
-  function mug(x, y, z, parent, mat = mats.accent) {
-    mat = ceramic(mat)
-    cylinder(0.075, 0.16, mat, x, y, z, parent === scene ? null : parent, 0.09)
-    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 6, 14, Math.PI * 1.7), mat)
-    handle.position.set(x + 0.085, y + 0.09, z)
-    handle.rotation.z = -Math.PI * 0.85
-    ;(parent || scene).add(parent === scene ? shifted(handle) : handle)
-  }
-  function desk(x, z) {
-    const group = new THREE.Group()
-    group.position.set(x, 0.05, z)
-    scene.add(shifted(group))
-    box(2, 0.12, 0.9, mats.wood, 0, 0.70, 0, group)
-    ;[-0.82, 0.82].forEach((dx) => [-0.32, 0.32].forEach((dz) => box(0.055, 0.70, 0.055, mats.metal, dx, 0, dz, group)))
-    box(0.82, 0.50, 0.065, mats.rack, 0, 0.91, -0.20, group)
-    box(0.72, 0.40, 0.018, mats.screen, 0, 0.96, -0.16, group)
-    box(0.055, 0.14, 0.055, mats.metal, 0, 0.79, -0.19, group)
-    box(0.36, 0.025, 0.23, mats.metal, 0, 0.82, -0.13, group)
-    box(0.62, 0.028, 0.22, mats.rack, 0, 0.83, 0.20, group)
-    for (let row = 0; row < 3; row++) for (let col = 0; col < 8; col++) box(0.048, 0.012, 0.045, mats.metal, -0.25 + col * 0.071, 0.86, 0.13 + row * 0.065, group)
-    ball(0.065, mats.metal, 0.48, 0.83, 0.20, group).scale.set(0.75, 0.42, 1)
-    box(0.27, 0.03, 0.35, mats.floor, -0.68, 0.82, 0.10, group)
-    rod([-0.78, 0.86, -0.02], [-0.58, 0.86, 0.24], 0.009, mats.accent, group)
-    mug(0.70, 0.82, 0.13, group)
-    box(0.52, 0.48, 0.65, mats.wall, -0.65, 0.12, 0, group)
-    ;[0.24, 0.40].forEach((y) => box(0.16, 0.025, 0.025, mats.metal, -0.65, y, 0.34, group))
-    cylinder(0.14, 0.035, mats.metal, -0.78, 0.84, -0.28, group)
-    rod([-0.78, 0.87, -0.28], [-0.78, 1.34, -0.28], 0.018, mats.metal, group)
-    rod([-0.78, 1.34, -0.28], [-0.53, 1.43, -0.16], 0.018, mats.metal, group)
-    const shade = ball(0.13, mats.fabric, -0.53, 1.30, -0.16, group)
-    shade.scale.set(1, 0.5, 1)
-    cylinder(0.07, 0.14, mats.wood, 0.72, 0.83, -0.25, group)
-    for (let i = 0; i < 3; i++) rod([0.69 + i * 0.025, 0.90, -0.25], [0.67 + i * 0.04, 1.09, -0.25], 0.008, mats.felt, group)
+  const span = () => 4 / camera.zoom
+  const terrainBounds = new T.Box3().setFromObject(world.group)
+  const terrainLimit = Math.min(-terrainBounds.min.x, terrainBounds.max.x, -terrainBounds.min.z, terrainBounds.max.z) - 4
+  const orbitDistance = 256
+  const eyeAxis = new V()
+  const overviewHeight = () => Math.max(rooms[1][4], (aspect < 1 ? 75 : rooms[1][3]) / aspect)
+  function constrainView() {
+    eyeAxis.set(0, 0, 1).applyQuaternion(camera.quaternion)
 
-    contactShadow(0, 0.15, 2.8, 1.8, group)
-  }
-  // A chair faces -z when ry is 0.
-  function chair(x, z, ry) {
-    const group = new THREE.Group()
-    group.position.set(x, 0.05, z)
-    group.rotation.y = ry
-    scene.add(shifted(group))
-    box(0.07, 0.38, 0.07, mats.metal, 0, 0.10, 0, group)
-    for (let i = 0; i < 5; i++) {
-      const angle = i * Math.PI * 0.4
-      rod([0, 0.14, 0], [Math.cos(angle) * 0.34, 0.07, Math.sin(angle) * 0.34], 0.022, mats.metal, group)
-      ball(0.045, mats.rack, Math.cos(angle) * 0.34, 0.015, Math.sin(angle) * 0.34, group)
-    }
-    box(0.58, 0.13, 0.56, mats.fabric, 0, 0.44, 0, group)
-    const back = box(0.58, 0.55, 0.10, mats.fabric, 0, 0.56, 0.26, group)
-    back.rotation.x = -0.08
-    ;[-1, 1].forEach((side) => {
-      rod([side * 0.31, 0.48, 0.18], [side * 0.31, 0.72, 0.18], 0.018, mats.metal, group)
-      box(0.07, 0.045, 0.36, mats.rack, side * 0.31, 0.70, 0.02, group)
-    })
-    contactShadow(0, 0, 1.1, 1.1, group)
-  }
-  function floorLamp(x, z) {
-    const group = new THREE.Group()
-    group.position.set(x, 0.05, z)
-    scene.add(shifted(group))
-    cylinder(0.20, 0.045, mats.metal, 0, 0, 0, group)
-    cylinder(0.028, 1.55, mats.metal, 0, 0.04, 0, group)
-    cone(0.34, 0.42, mats.lamp, 0, 1.62, 0, group)
-    ball(0.075, mats.lamp, 0, 1.48, 0, group)
-    const light = new THREE.PointLight(0xffd98a, 0.45, 4, 2)
-    light.position.set(0, 1.42, 0)
-    group.add(light)
-    practicalLights.push(light)
-  }
-  // A bookshelf faces +z.
-  function bookshelf(x, z) {
-    const spines = [mats.accent, mats.felt, mats.fabric, mats.rug, mats.wood]
-    box(2, 1.5, 0.06, mats.wood, x, 0.05, z - 0.17)
-    ;[-1, 1].forEach((side) => box(0.06, 1.5, 0.4, mats.wood, x + side * 0.97, 0.05, z))
-    for (let row = 0; row < 3; row++) {
-      box(2, 0.05, 0.4, mats.wood, x, 0.05 + row * 0.48, z)
-      for (let i = 0; i < 8; i++) {
-        const book = box(0.17, 0.26 + ((i * 7 + row * 3) % 4) * 0.035, 0.26, spines[(i + row * 2) % spines.length], x - 0.8 + i * 0.23, 0.1 + row * 0.48, z + 0.02)
-        box(0.10, 0.012, 0.012, mats.floor, 0, 0.05, 0.137, book)
-      }
-    }
-  }
-  function tree(x, z, size) {
-    const group = new THREE.Group()
-    group.position.set(x, 0, z)
-    scene.add(group)
-    cylinder(0.16 * size, 1.05 * size, mats.wood, 0, 0, 0, group, 0.11 * size)
-    ;[[0, 2.05, 0, 0.95], [-0.65, 1.65, 0.18, 0.72], [0.62, 1.75, 0.12, 0.77], [0.1, 1.7, -0.58, 0.72]].forEach(([dx, y, dz, radius]) => {
-      const crown = ball(radius * size, mats.plant, dx * size, (y - radius) * size, dz * size, group)
-      crown.scale.y = 1.1
-      sway(crown, 0.018)
-    })
-    for (let i = 0; i < 7; i++) {
-      const angle = i * 2.4, radius = (0.32 + (i % 3) * 0.08) * size
-      const crown = ball(radius, mats.plant, Math.cos(angle) * 0.82 * size, (1.85 + (i % 3) * 0.28) * size, Math.sin(angle) * 0.66 * size, group)
-      crown.scale.y = 0.85
-      sway(crown, 0.025)
-    }
-    ;[-1, 1].forEach((side) => rod([0, 0.65 * size, 0], [side * 0.58 * size, 1.65 * size, 0.1], 0.06 * size, mats.wood, group))
-    contactShadow(0, 0, 2.2 * size, 2.2 * size, group)
-  }
-  function bench(x, z) {
-    ;[-0.17, 0, 0.17].forEach((dz) => box(2, 0.065, 0.13, mats.wood, x, 0.4, z + dz))
-    ;[0.58, 0.76].forEach((y) => box(2, 0.12, 0.065, mats.wood, x, y, z - 0.25))
-    ;[-0.8, 0.8].forEach((dx) => {
-      box(0.07, 0.4, 0.4, mats.metal, x + dx, 0, z)
-      rod([x + dx, 0.38, z - 0.2], [x + dx, 0.85, z - 0.25], 0.025, mats.metal, scene)
-    })
-    contactShadow(x, z, 2.6, 1.2)
-  }
-  const umbrellas = []
-  function cafeTable(x, z, shade) {
-    cylinder(0.05, 2.74, mats.metal, x, 0.06, z)
-    cylinder(0.34, 0.045, mats.metal, x, 0.05, z)
-    cylinder(0.7, 0.07, mats.wood, x, 0.8, z)
-    const umbrella = createUmbrella(THREE, { x, z, shade, metal: mats.metal, alwaysOpen: umbrellas.length === 0 })
-    umbrellas.push(umbrella)
-    scene.add(umbrella.group)
-    ;[0, 2.1, 4.2].forEach((angle) => {
-      const cx = x + Math.cos(angle) * 1.05, cz = z + Math.sin(angle) * 1.05
-      cylinder(0.22, 0.12, mats.fabric, cx, 0.43, cz)
-      cylinder(0.035, 0.42, mats.metal, cx, 0.06, cz)
-      cylinder(0.18, 0.035, mats.metal, cx, 0.04, cz)
-    })
-    mug(x + 0.25, 0.88, z, scene, mats.wall)
-    contactShadow(x, z, 3.4, 3.4)
-  }
-
-  // Text is drawn on a canvas so it can follow the theme.
-  function textTexture(text, tone, size, bold) {
-    const canvas = document.createElement("canvas")
-    canvas.width = 512
-    canvas.height = 128
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    labels.push(() => {
-      const context = canvas.getContext("2d")
-      context.clearRect(0, 0, canvas.width, canvas.height)
-      context.font = `${bold ? 700 : 400} ${size}px "Atkinson Hyperlegible", system-ui, sans-serif`
-      context.textAlign = "center"
-      context.textBaseline = "middle"
-      context.fillStyle = palette()[tone]
-      context.fillText(text, canvas.width / 2, canvas.height / 2)
-      texture.needsUpdate = true
-    })
-    return texture
-  }
-  function nameTexture(text) {
-    const canvas = document.createElement("canvas")
-    canvas.width = 512
-    canvas.height = 128
-    const texture = new THREE.CanvasTexture(canvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    labels.push(() => {
-      const context = canvas.getContext("2d"), colors = palette()
-      context.clearRect(0, 0, canvas.width, canvas.height)
-      context.fillStyle = document.documentElement.classList.contains("dark") ? "rgba(24,24,27,.88)" : "rgba(255,255,255,.92)"
-      context.strokeStyle = document.documentElement.classList.contains("dark") ? "rgba(244,244,245,.16)" : "rgba(24,24,27,.12)"
-      context.lineWidth = 2
-      context.beginPath()
-      context.roundRect(12, 18, 488, 92, 18)
-      context.fill()
-      context.stroke()
-      context.fillStyle = "#16a34a"
-      context.beginPath(); context.arc(48, 64, 9, 0, Math.PI * 2); context.fill()
-      context.font = '600 46px "Atkinson Hyperlegible", system-ui, sans-serif'
-      context.textAlign = "center"
-      context.textBaseline = "middle"
-      context.fillStyle = colors.ink
-      context.fillText(text, 278, 65)
-      texture.needsUpdate = true
-    })
-    return texture
-  }
-  function floorLabel(text, x, z) {
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(4, 1),
-      new THREE.MeshBasicMaterial({ map: textTexture(text, "muted", 52, false), transparent: true, depthWrite: false }))
-    label.rotation.x = -Math.PI / 2
-    label.position.set(x, 0.09, z)
-    scene.add(label)
-  }
-
-  function wall(x1, z1, x2, z2) {
-    const horizontal = z1 === z2
-    const length = horizontal ? Math.abs(x2 - x1) : Math.abs(z2 - z1)
-    box(horizontal ? length + WALL_T : WALL_T, WALL_H, horizontal ? WALL_T : length + WALL_T, mats.wall, (x1 + x2) / 2, 0.05, (z1 + z2) / 2, scene)
-  }
-  function wallWithDoor(x1, z1, x2, z2) {
-    if (z1 === z2) {
-      const middle = (x1 + x2) / 2
-      wall(x1, z1, middle - DOOR / 2, z2)
-      wall(middle + DOOR / 2, z1, x2, z2)
-    } else {
-      const middle = (z1 + z2) / 2
-      wall(x1, z1, x2, middle - DOOR / 2)
-      wall(x1, middle + DOOR / 2, x2, z2)
-    }
-  }
-  function glassTop(room) {
-    const [x1, z1, x2, z2] = bounds(room)
-    ;[[x2 - x1, 0.05, (x1 + x2) / 2, z1], [x2 - x1, 0.05, (x1 + x2) / 2, z2], [0.05, z2 - z1, x1, (z1 + z2) / 2], [0.05, z2 - z1, x2, (z1 + z2) / 2]]
-      .forEach(([w, d, x, z]) => flat(box(w, 1.1, d, mats.glass, x, 0.05 + WALL_H, z, scene)))
-  }
-
-  // Ground, corridors (two north-south, one across; both north-south ones exit to the south) and rooms.
-  // The campus sits directly on the continuous terrain, without a display-plinth edge.
-  ;[[3.5, 20, -11.25, 0], [32, 3.5, 6.5, 1.75], [3.5, 10, 7.25, -5], [3.5, 6.5, 7.25, 6.75], [9.5, 2, -17.75, -3]]
-    .forEach(([w, d, x, z]) => flat(box(w, 0.04, d, mats.path, x, 0, z, scene)))
-  wall(-13, -10, -9.5, -10)
-  wall(5.5, -10, 9, -10)
-  wall(22.5, 0, 22.5, 3.5)
-  wall(-22.5, -4, -22.5, -2)
-  wall(-13, 4.5, -13, 10)
-  ROOMS.forEach((room) => {
-    const [x1, z1, x2, z2] = bounds(room)
-    flat(box(x2 - x1, 0.05, z2 - z1, mats.floor, (x1 + x2) / 2, 0, (z1 + z2) / 2, scene))
-    const finish = roomFloor(room, x2 - x1, z2 - z1)
-    finish.position.set((x1 + x2) / 2, 0.056, (z1 + z2) / 2)
-    scene.add(finish)
-    const sides = { n: [x1, z1, x2, z1], s: [x1, z2, x2, z2], w: [x1, z1, x1, z2], e: [x2, z1, x2, z2] }
-    Object.keys(sides).forEach((side) => (side === room.door ? wallWithDoor : wall)(...sides[side]))
-    box(x2 - x1, 0.055, 0.08, mats.wood, (x1 + x2) / 2, WALL_H + 0.05, z1, scene)
-    if (room.door !== "n") box(x2 - x1, 0.12, 0.04, mats.wood, (x1 + x2) / 2, 0.06, z1 + 0.15, scene)
-    if (["reception", "work", "meeting"].includes(room.key)) {
-      const windowX = x2 - 2.1
-      box(2.8, 0.94, 0.08, mats.wood, windowX, 0.22, z1 + 0.15, scene)
-      box(2.58, 0.76, 0.025, mats.glass, windowX, 0.31, z1 + 0.20, scene)
-      box(0.055, 0.77, 0.06, mats.wall, windowX, 0.31, z1 + 0.24, scene)
-      box(2.6, 0.05, 0.06, mats.wall, windowX, 0.68, z1 + 0.24, scene)
-      box(2.95, 0.06, 0.32, mats.floor, windowX, 0.20, z1 + 0.26, scene)
-      const lightMaterial = new THREE.MeshBasicMaterial({ map: windowTexture, transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false })
-      const sunlight = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 4.1), lightMaterial)
-      sunlight.rotation.x = -Math.PI / 2
-      sunlight.rotation.z = -0.18
-      sunlight.position.set(windowX - 0.4, 0.065, z1 + 2.3)
-      scene.add(sunlight)
-      windowLights.push(lightMaterial)
-      for (let i = 0; i < 3; i++) {
-        const x = x1 + 0.65 + i * 0.6
-        box(0.42, 0.65, 0.07, mats.wood, x, 0.36, z1 + 0.16, scene)
-        box(0.34, 0.55, 0.02, i % 2 ? mats.fabric : mats.felt, x, 0.41, z1 + 0.21, scene)
-        ball(0.10, mats.floor, x, 0.60, z1 + 0.23, scene).scale.z = 0.1
-      }
-    }
-    floorLabel(places[room.key], x1 + 2.3, z2 - 0.7)
-  })
-
-  // Reception
-  box(3.2, 1, 0.8, mats.wood, -14.75, 0.05, -5.2)
-  box(0.6, 0.4, 0.05, mats.rack, -14.75, 1.05, -5.2)
-  box(3.2, 0.12, 0.02, mats.accent, -14.75, 0.6, -4.79)
-  chair(-14.75, -6.2, Math.PI)
-  plant(-18.6, -7.6)
-  box(2.4, 0.5, 0.8, mats.fabric, -17.8, 0.05, -3.4)
-  flat(box(4, 0.02, 2.4, mats.rug, -17, 0.05, -3.6))
-  box(1, 0.35, 0.6, mats.wood, -15.6, 0.05, -3.4)
-  box(0.3, 0.02, 0.4, mats.floor, -15.6, 0.4, -3.4)
-  floorLamp(-10.7, -7.8)
-
-  // Work area: six desks, a whiteboard with notes, a cabinet.
-  ;[[-7, -6.6], [-2.5, -4.6], [2, -6.6], [-7, -1.6], [-2.5, -1.6], [2, -1.6]].forEach(([x, z]) => desk(x, z))
-  SEATS.slice(0, 6).forEach(seat => chair(seat.at[0], seat.at[1] + 1.5, 0))
-  plant(4.6, -7.6)
-  plant(-8.7, 0.6)
-  box(4.1, 1.1, 0.04, mats.metal, -2, 0.5, -8.38)
-  box(3.9, 0.95, 0.04, mats.floor, -2, 0.58, -8.35)
-  ;[[-3.3, mats.lamp], [-2.8, mats.accent], [-1.2, mats.felt], [-0.7, mats.lamp]]
-    .forEach(([x, mat], i) => flat(box(0.3, 0.3, 0.02, mat, x, 0.85 + (i % 2) * 0.25, -8.31)))
-  box(1.2, 1.1, 0.5, mats.metal, 4.7, 0.05, -1)
-
-  // Meeting room
-  flat(box(8.5, 0.02, 4, mats.rug, 12.75, 0.05, -5.75))
-  box(6.5, 0.14, 1.7, mats.wood, 12.75, 0.72, -5.75)
-  ;[10.2, 15.3].forEach((x) => box(0.16, 0.67, 1.25, mats.metal, x, 0.05, -5.75))
-  for (let i = 0; i < 4; i++) {
-    chair(10.5 + i * 1.5, -7.2, Math.PI)
-    chair(10.5 + i * 1.5, -4.3, 0)
-  }
-  box(3.15, 1.24, 0.08, mats.rack, 12.75, 0.35, -8.3)
-  box(2.98, 1.08, 0.025, mats.screen, 12.75, 0.43, -8.24)
-  ;[10.8, 12.75, 14.7].forEach((x, index) => {
-    box(0.72, 0.035, 0.48, mats.metal, x, 0.88, -5.65)
-    box(0.72, 0.46, 0.035, mats.rack, x, 0.90, -5.93)
-    box(0.65, 0.39, 0.015, mats.screen, x, 0.94, -5.90)
-    box(0.30, 0.018, 0.34, index % 2 ? mats.floor : mats.fabric, x + 0.58, 0.88, -5.70)
-  })
-  mug(15.55, 0.87, -5.35, scene, mats.wall)
-  cylinder(0.11, 0.32, mats.glass, 9.95, 0.87, -5.35, null, 0.08)
-  contactShadow(12.75, -5.75, 7.4, 3.2)
-
-  // Coordination office
-  desk(12.5, -1.4)
-  plant(18.6, -1.7)
-  box(2.2, 0.38, 0.8, mats.fabric, 17, 0.20, 0.7)
-  box(2.2, 0.50, 0.20, mats.fabric, 17, 0.48, 1.02)
-  ;[-0.85, 0.85].forEach((dx) => box(0.18, 0.52, 0.82, mats.fabric, 17 + dx, 0.18, 0.7))
-  box(0.45, 0.34, 0.16, mats.rug, 16.35, 0.59, 0.75)
-  bookshelf(16, -2.2)
-  floorLamp(6.6, -2.1)
-
-  // Kitchen
-  box(0.8, 0.9, 5, mats.wall, -18.9, 0.05, 1.25)
-  box(0.86, 0.09, 5.06, mats.wood, -18.9, 0.95, 1.25)
-  for (let i = 0; i < 7; i++) box(0.025, 0.72, 0.035, mats.metal, -18.48, 0.16, -0.8 + i * 0.67)
-  cylinder(0.9, 0.10, mats.wood, -14, 0.72, 1.5)
-  cylinder(0.10, 0.67, mats.metal, -14, 0.05, 1.5)
-  cylinder(0.42, 0.045, mats.metal, -14, 0.04, 1.5)
-  ;[[-15.3, 1.5], [-12.7, 1.5], [-14, 0.2], [-14, 2.8]].forEach(([x, z]) => {
-    cylinder(0.25, 0.12, mats.fabric, x, 0.43, z)
-    cylinder(0.04, 0.40, mats.metal, x, 0.05, z)
-    cylinder(0.19, 0.035, mats.metal, x, 0.04, z)
-  })
-  box(0.8, 1.9, 0.8, mats.rack, -18.9, 0.05, 4)
-  box(0.035, 0.65, 0.04, mats.metal, -18.47, 1.05, 4.25)
-  box(0.4, 0.45, 0.4, mats.rack, -18.9, 0.99, -0.6)
-  box(0.30, 0.06, 0.26, mats.metal, -18.9, 1.40, -0.54)
-  box(0.5, 0.025, 0.8, mats.metal, -18.9, 1.04, 1.8)
-  const faucet = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 20, Math.PI), mats.metal)
-  faucet.position.set(-18.85, 1.28, 1.50)
-  faucet.rotation.y = Math.PI / 2
-  scene.add(shifted(faucet))
-  mug(-18.8, 1.04, 0, scene, mats.wall)
-  mug(-18.95, 1.04, 0.35, scene)
-  box(0.5, 0.3, 0.4, mats.metal, -18.9, 0.99, 3)
-  cylinder(0.26, 0.08, mats.wall, -14, 0.82, 1.5)
-  ball(0.09, mats.lamp, -14.08, 0.88, 1.45)
-  ball(0.09, mats.felt, -13.92, 0.88, 1.48)
-  ball(0.09, mats.accent, -14, 0.88, 1.6)
-  contactShadow(-14, 1.5, 3.6, 3.6)
-
-  // Open shelves, crockery and a backsplash give the kitchenette a readable working edge.
-  box(0.08, 0.6, 4.7, mats.rug, -19.16, 1.04, 1.2)
-  ;[1.47, 1.85].forEach((y) => {
-    box(0.55, 0.055, 2.7, mats.wood, -19, y, 0.9)
-    for (let i = 0; i < 5; i++) cylinder(0.09, 0.18, i % 2 ? mats.fabric : mats.wall, -18.91, y + 0.055, -0.15 + i * 0.42)
-  })
-  ;[-1.5, 1.2, 3.3].forEach((z) => box(0.025, 0.68, 0.72, mats.wood, -18.47, 0.15, z))
-
-  // Lounge
-  flat(box(5.4, 0.02, 3.2, mats.rug, -5.6, 0.05, 6.1))
-  box(3.4, 0.35, 1, mats.fabric, -5.5, 0.20, 7.5)
-  box(3.4, 0.55, 0.22, mats.fabric, -5.5, 0.48, 7.94)
-  ;[-1.55, 1.55].forEach((dx) => box(0.25, 0.55, 1.04, mats.fabric, -5.5 + dx, 0.22, 7.5))
-  ;[-0.75, 0, 0.75].forEach((dx) => {
-    box(0.70, 0.14, 0.76, mats.fabric, -5.5 + dx, 0.54, 7.40)
-    box(0.70, 0.43, 0.15, mats.fabric, -5.5 + dx, 0.70, 7.78)
-  })
-  box(1, 0.38, 2.6, mats.fabric, -8.6, 0.20, 5.6)
-  box(0.22, 0.55, 2.6, mats.fabric, -9.02, 0.45, 5.6)
-  box(1.6, 0.10, 0.9, mats.wood, -5.5, 0.43, 5.6)
-  ;[-0.58, 0.58].forEach((dx) => [-0.28, 0.28].forEach((dz) => box(0.05, 0.40, 0.05, mats.metal, -5.5 + dx, 0.05, 5.6 + dz)))
-  box(0.52, 0.055, 0.36, mats.floor, -5.85, 0.54, 5.60)
-  box(0.46, 0.045, 0.32, mats.accent, -5.84, 0.60, 5.60)
-  mug(-4.90, 0.54, 5.55, scene, mats.wall)
-  box(0.5, 0.3, 0.18, mats.accent, -6.5, 0.68, 7.52)
-  box(0.5, 0.3, 0.18, mats.felt, -4.5, 0.68, 7.52)
-  box(2.8, 0.75, 1.5, mats.wood, 2, 0.05, 5.4)
-  box(2.6, 0.06, 1.3, mats.felt, 2, 0.8, 5.4)
-  ;[[1.4, 5.3, mats.lamp], [2.3, 5.6, mats.accent], [2.6, 5.1, mats.wall], [1.9, 5.5, mats.rack]].forEach(([x, z, mat]) => ball(0.07, mat, x, 0.86, z))
-  plant(4.7, 7.7)
-  bookshelf(-7, 2.3)
-  floorLamp(-8.8, 7.8)
-  box(0.9, 1.7, 0.8, mats.rack, 4.8, 0.05, 3)
-  box(0.6, 0.45, 0.02, mats.screen, 4.8, 1.05, 3.41)
-  box(0.7, 0.06, 0.25, mats.accent, 4.8, 0.85, 3.5)
-  contactShadow(-5.5, 7.3, 4.2, 2.0)
-
-  // Upholstery, a draped throw and the billiard rails add detail above the floor texture.
-  ;[[-6.55, 7.50, mats.rug], [-4.35, 7.50, mats.floor], [-8.55, 5.0, mats.rug]].forEach(([x, z, material]) => {
-    const pillow = ball(0.28, material, x, 0.66, z)
-    pillow.scale.set(1.05, 0.8, 0.40)
-    pillow.rotation.z = x < -5 ? 0.18 : -0.18
-  })
-  box(0.8, 0.025, 0.8, mats.rug, -5.3, 0.70, 7.42)
-  box(0.8, 0.36, 0.025, mats.rug, -5.3, 0.35, 7.02)
-  ;[-1, 1].forEach((side) => {
-    box(2.8, 0.10, 0.10, mats.wood, 2, 0.84, 5.4 + side * 0.72)
-    box(0.10, 0.10, 1.4, mats.wood, 2 + side * 1.35, 0.84, 5.4)
-    ;[-1, 0, 1].forEach((hole) => cylinder(0.10, 0.015, mats.rack, 2 + hole * 1.23, 0.915, 5.4 + side * 0.61))
-  })
-  const cues = new THREE.Group()
-  cues.position.set(3.9, 0.05, 4.8)
-  scene.add(shifted(cues))
-  box(0.6, 0.07, 0.3, mats.wood, 0, 0, 0, cues)
-  for (let i = 0; i < 3; i++) rod([-0.2 + i * 0.2, 0.06, 0], [-0.16 + i * 0.2, 1.65, 0.1], 0.018, mats.wood, cues)
-
-  // Restrooms
-  box(0.1, WALL_H, 4.2, mats.wall, 9.25, 0.05, 6.1)
-  ;[[7, 7.9], [8.4, 7.9], [10.1, 7.9], [11.5, 7.9]].forEach(([x, z]) => {
-    box(0.9, 0.85, 0.6, mats.wall, x, 0.05, z)
-    box(0.3, 0.02, 0.3, mats.metal, x, 0.9, z)
-  })
-  ;[6.6, 7.7, 10.8, 11.9].forEach((x) => {
-    box(0.4, 0.4, 0.55, mats.wall, x, 0.05, 2.5)
-    box(0.4, 0.5, 0.12, mats.wall, x, 0.45, 2.25)
-  })
-  ;[7.15, 8.25, 10.25, 11.35].forEach((x) => box(0.06, 1.1, 1.4, mats.metal, x, 0.05, 2.75))
-
-  // Server room: racks with blinking lights.
-  ;[13.7, 14.75, 17.9, 18.9].forEach((x) => {
-    box(1, 2.1, 0.8, mats.rack, x, 0.05, 2.75)
-    for (let unit = 0; unit < 7; unit++) {
-      box(0.86, 0.018, 0.025, mats.metal, x, 0.22 + unit * 0.25, 3.16)
-      box(0.045, 0.10, 0.04, mats.metal, x - 0.38, 0.29 + unit * 0.25, 3.17)
-    }
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 4; col++) {
-        flat(box(0.08, 0.06, 0.02, (row + col) % 2 ? mats.ledA : mats.ledB, x - 0.27 + col * 0.18, 0.9 + row * 0.4, 3.16))
-      }
-    }
-  })
-  desk(16.5, 7.4)
-
-  // Glass above the walls of the two rooms meant to be looked into.
-  glassTop(ROOMS[2])
-  glassTop(ROOMS[3])
-
-  // Outside: street path, trees around, lamps, bike rack.
-  flat(box(52, 0.02, 1.8, mats.path, 0, 0, 11.4))
-  ;[-11.25, 7.25].forEach((x) => flat(box(3.5, 0.02, 0.6, mats.path, x, 0, 10.3)))
-  ;[[-23, -11.8, 1.3], [-14, -12.3, 1.1], [-4, -12.5, 1.25], [7, -12.4, 1.15], [20, -12.2, 1.3],
-    [-24, -2, 1], [24, -2, 1.1], [-24, 8, 1.15], [24, 8, 1]].forEach(([x, z, size]) => tree(x, z, size))
-  ;[-18, -5, 1, 14].forEach((x) => {
-    cylinder(0.06, 2.6, mats.metal, x, 0, 12.55)
-    ball(0.2, mats.lamp, x, 2.55, 12.55)
-  })
-  for (let i = 0; i < 4; i++) {
-    const arc = cast(new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.03, 6, 16, Math.PI), mats.metal))
-    arc.position.set(i * 0.6, 0, 10.35)
-    arc.rotation.y = Math.PI / 2
-    scene.add(arc)
-  }
-
-  flat(box(3.0, 0.025, 23.0, mats.path, -29, -0.01, 22.6, scene))
-  flat(box(18, 0.025, 2.2, mats.path, -20, -0.01, 11.4, scene))
-
-  // Park: lawn, paths, pond, benches, trees and flowers.
-  // The garden shares the countryside terrain; no separately tinted lawn rectangle.
-  flat(box(1.4, 0.02, 6, mats.path, -11.25, 0.03, 15.2))
-  flat(box(13, 0.02, 1.4, mats.path, -9, 0.03, 17.5))
-  flat(cylinder(2.5, 0.03, mats.water, -3.5, 0.03, 21))
-  for (let i = 0; i < 13; i++) {
-    const angle = i * Math.PI * 2 / 13
-    const stone = ball(0.32 + (i % 3) * 0.07, mats.floor, -3.5 + Math.cos(angle) * 2.5, 0.01, 21 + Math.sin(angle) * 2.5)
-    stone.scale.set(1.25, 0.55, 0.85)
-    stone.rotation.y = angle
-  }
-  ;[[-4.3, 20.4], [-2.6, 21.4], [-4.2, 22]].forEach(([x, z]) => {
-    flat(cylinder(0.31, 0.025, mats.felt, x, 0.08, z))
-    ball(0.10, mats.fabric, x, 0.11, z).scale.set(1, 0.6, 1)
-  })
-  bench(-14, 16.3)
-  bench(-7.5, 16.3)
-  bench(-18.5, 19.5)
-  ;[[-22, 14.5], [-20.5, 22], [-17.5, 13.9], [0.8, 14.2], [1.2, 21.6]]
-    .forEach(([x, z], i) => tree(x, z, 0.85 + (i % 4) * 0.12))
-  ;[[-15.5, 20.6, mats.lamp], [-15, 21.1, mats.accent], [-16, 21, mats.wall], [-6.5, 14.6, mats.accent], [-6, 15, mats.lamp], [-20, 16.4, mats.wall], [-19.6, 16.9, mats.lamp]]
-    .forEach(([x, z, mat]) => ball(0.12, mat, x, 0.03, z))
-  floorLabel(places.park, -21.5, 13.5)
-
-  // Stepping stones and reeds sit outside the decorative walking paths.
-  for (let i = 0; i < 7; i++) {
-    const stone = cylinder(0.35, 0.035, mats.floor, -10.7 + i * 0.78, 0.055, 19.2 + Math.sin(i * 0.7) * 0.45)
-    stone.scale.z = 0.68
-    stone.rotation.y = i * 0.8
-  }
-  ;[[-5.7, 20.2], [-1.2, 21.6], [-4.5, 23.3]].forEach(([x, z]) => {
-    for (let i = 0; i < 5; i++) {
-      const dx = (i - 2) * 0.12, height = 0.45 + (i % 3) * 0.17
-      const reed = rod([x + dx, 0.06, z], [x + dx * 1.5, height, z + 0.1], 0.025, mats.felt, scene)
-      sway(reed, 0.018)
-      ball(0.055, mats.wood, x + dx * 1.5, height, z + 0.1, scene).scale.y = 2.5
-    }
-  })
-
-  // Compact planted borders keep the pathways and the silhouettes of walking Puckies clear.
-  ;[[-22, -11], [-14, -11.8], [21, -11.6], [-23.6, 5.8], [23.3, 5.8], [-22, 21.8], [-14, 22.5], [-6.7, 22.8], [0.3, 22.5], [7.7, 14]].forEach(([x, z]) => {
-    const bed = new THREE.Group()
-    bed.position.set(x, 0.04, z)
-    scene.add(bed)
-    box(2.6, 0.22, 1.2, mats.wall, 0, 0, 0, bed)
-    for (let i = 0; i < 7; i++) {
-      const dx = (i % 4) * 0.55 - 0.82, dz = i < 4 ? -0.22 : 0.24
-      const shrub = ball(0.34, mats.plant, dx, 0.15, dz, bed)
-      shrub.scale.set(0.85, 1 + (i % 3) * 0.2, 0.8)
-      sway(shrub, 0.035)
-      for (let petal = 0; petal < 3; petal++) ball(0.09, i % 2 ? mats.fabric : mats.floor, dx + (petal - 1) * 0.11, 0.72 + (petal % 2) * 0.11, dz, bed)
-    }
-    contactShadow(0, 0, 3.2, 1.8, bed)
-  })
-
-  // Cafeteria: deck, kiosk with counter and awning, tables with umbrellas.
-  flat(box(15, 0.06, 8.6, mats.wood, 15, 0, 17.5))
-  box(4, 2.2, 1.6, mats.wall, 19.5, 0.06, 14.3)
-  box(4.2, 1, 0.5, mats.wood, 19.5, 0.06, 15.5)
-  box(4.6, 0.1, 1.8, mats.fabric, 19.5, 2.3, 15.4)
-  box(0.5, 0.45, 0.4, mats.rack, 20.6, 1.06, 15.5)
-  ;[18.3, 18.6, 18.9].forEach((x) => cylinder(0.06, 0.12, mats.wall, x, 1.06, 15.55))
-  // Slatted counter, serving hatch and scalloped valance distinguish the cafe from an office desk.
-  for (let i = 0; i < 14; i++) box(0.045, 0.78, 0.035, mats.floor, 17.65 + i * 0.28, 0.14, 15.77)
-  box(2.8, 1.05, 0.06, mats.rack, 19.4, 0.95, 15.13)
-  box(2.9, 0.07, 0.32, mats.wood, 19.4, 0.94, 15.25)
-  box(0.65, 0.46, 0.4, mats.metal, 20.1, 1.08, 15.52)
-  ;[19.95, 20.2].forEach((x) => cylinder(0.065, 0.12, mats.wall, x, 1.08, 15.76))
-  for (let i = 0; i < 12; i++) {
-    const trim = ball(0.19, mats.fabric, 17.4 + i * 0.38, 1.98, 16.27, scene)
-    trim.scale.set(1, 0.7, 0.22)
-  }
-  cafeTable(9.8, 18.5, mats.fabric)
-  cafeTable(13.5, 19.6, mats.lamp)
-  cafeTable(17.5, 19.8, mats.felt)
-  cafeTable(21, 18.2, mats.fabric)
-  plant(8.1, 13.9)
-  plant(22, 21.2)
-  floorLabel(places.cafe, 10.2, 14.2)
-
-  const specialistRooms = createSpecialRooms(THREE, rooms, mats)
-  scene.add(specialistRooms.group)
-  specialistRooms.centers.forEach((center, id) => floorLabel(places[id], center.x, center.z + 3.6))
-  const details = createOfficeDetails(THREE)
-  scene.add(details.group)
-  details.discoveries.forEach(discovery => { discovery.group.userData.discoveryId = discovery.id })
-  batchStaticMeshes(THREE, scene, new Set([...windTargets.map(target => target.node), ...umbrellas.map(umbrella => umbrella.group), ...details.discoveries.map(discovery => discovery.group), ...details.animatedRoots]))
-
-  const garden = createGardenLife(THREE)
-  scene.add(garden.group)
-
-  const world = createWorld(THREE)
-  world.update(controls.target.x, controls.target.z)
-  scene.add(world.group)
-
-  // One figure per Puck, built from primitives.
-  const figures = new Map()
-  let free = 0
-  puckies.forEach((puck, index) => {
-    const seat = SEATS[index % SEATS.length]
-    const group = new THREE.Group()
-    group.position.set(seat.at[0], 0.05, seat.at[1])
-    group.userData.id = puck.id
-    let choice
-    try { choice = localStorage.getItem(puck.mascotKey) } catch { /* Storage may be disabled. */ }
-    const mascot = createMascot(THREE, choice)
-    group.add(mascot.group)
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.035, 8, 40), mats.accent)
-    ring.rotation.x = Math.PI / 2
-    ring.position.y = 0.06
-    ring.visible = false
-    const name = puck.name.length > 16 ? `${puck.name.slice(0, 15)}…` : puck.name
-    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTexture(name), depthTest: false, transparent: true }))
-    tag.scale.set(3.5, 0.875, 1)
-    tag.position.y = 1.95
-    tag.renderOrder = 10
-    group.add(ring, tag)
-    contactShadow(0, 0, 0.95, 0.95, group)
-    scene.add(group)
-    const cup = new THREE.Group()
-    cup.name = "puck-coffee"
-    mug(0, 0, 0, cup, mats.wall)
-    cup.visible = false
-    group.add(cup)
-    const figure = { group, mascot, cup, seat, elapsed: 0, sitting: index < 6, drinking: false, working: puck.busy, mascotKey: puck.mascotKey, choice: mascotChoice(choice), ring, arms: mascot.arms, phase: index * 1.3, walking: false }
-    if (!puck.busy) figure.walk = route(seat, free++)
-    figures.set(puck.id, figure)
-  })
-
-  // The way out of the seat, through a corridor crossing, to a free spot in the park or at the cafeteria.
-  function route(seat, turn) {
-    const place = BREAKS[turn % BREAKS.length]
-    const spot = place.spots[Math.floor(turn / BREAKS.length) % place.spots.length]
-    const points = [seat.at, ...seat.out, HUBS[seat.hub], ...place[seat.hub], [spot, place.row]]
-      .filter((point, i, all) => i === 0 || point[0] !== all[i - 1][0] || point[1] !== all[i - 1][1])
-    const bench = turn % BREAKS.length === 0 && spot === -14
-    if (bench) points.push([-14, 16.3])
-    const lengths = [0]
-    for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]))
-    return { points, lengths, total: lengths[lengths.length - 1], delay: turn * 7, bench, destination: turn % BREAKS.length === 1 ? "cafe" : "park" }
-  }
-  function pointAlong(walk, distance) {
-    for (let i = 1; i < walk.points.length; i++) {
-      if (distance > walk.lengths[i]) continue
-      const from = walk.points[i - 1], to = walk.points[i]
-      const part = (distance - walk.lengths[i - 1]) / (walk.lengths[i] - walk.lengths[i - 1])
-      return [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part, to[0] - from[0], to[1] - from[1]]
-    }
-    const last = walk.points[walk.points.length - 1]
-    return [last[0], last[1], 0, 0]
-  }
-  function step(figure, time, delta) {
-    const walk = figure.walk, walkTime = walk.total / SPEED
-    const clock = (figure.elapsed + walk.delay) % (REST_HOME + REST_AWAY + walkTime * 2)
-    const away = clock - REST_HOME, back = away - walkTime - REST_AWAY
-    const spot = pointAlong(walk, away < 0 ? 0 : back > 0 ? walk.total - back * SPEED : Math.min(away * SPEED, walk.total))
-    figure.walking = away > 0 && (away < walkTime || back > 0)
-    const segmentLength = Math.hypot(spot[2], spot[3])
-    const distance = away < 0 ? 0 : back > 0 ? walk.total - back * SPEED : Math.min(away * SPEED, walk.total)
-    const lane = figure.walking ? Math.min(0.46, distance * 0.4, (walk.total - distance) * 0.4) * (back > 0 ? -1 : 1) : 0
-    if (segmentLength) { spot[0] += spot[3] / segmentLength * lane; spot[1] -= spot[2] / segmentLength * lane }
-    const candidate = new THREE.Vector3(spot[0], figure.group.position.y, spot[1])
-    const blocked = [...figures.values()].some(other => other !== figure && other.group.position.distanceTo(candidate) < 0.85 && other.group.position.distanceTo(candidate) < other.group.position.distanceTo(figure.group.position))
-    if (blocked && figure.walking) { figure.walking = false; return }
-    figure.elapsed += Math.min(delta, 0.1)
-    figure.sitting = away <= 0 && SEATS.indexOf(figure.seat) < 6
-    figure.onBench = !figure.walking && away > 0 && walk.bench
-    figure.drinking = !figure.walking && away > 0 && walk.destination === "cafe"
-    figure.group.position.x = spot[0]
-    figure.group.position.z = spot[1]
-    const sign = back > 0 ? -1 : 1
-    const watchingPond = !figure.walking && spot[1] > 17 && spot[0] > -7
-    const heading = figure.walking && (spot[2] || spot[3]) ? Math.atan2(sign * spot[2], sign * spot[3]) : figure.sitting ? Math.PI : watchingPond ? Math.atan2(-3.5 - spot[0], 21 - spot[1]) : 0
-    const turn = Math.atan2(Math.sin(heading - figure.group.rotation.y), Math.cos(heading - figure.group.rotation.y))
-    figure.group.rotation.y += turn * Math.min(1, delta * 7)
-  }
-
-  function disposeMascot(mascot) {
-    const geometries = new Set(), materials = new Set()
-    mascot.group.traverse((node) => { if (node.geometry) geometries.add(node.geometry); if (node.material) materials.add(node.material) })
-    geometries.forEach((geometry) => geometry.dispose())
-    materials.forEach((material) => material.dispose())
-  }
-  function refreshMascots(event) {
-    figures.forEach((figure) => {
-      if (event?.detail?.key && event.detail.key !== figure.mascotKey) return
-      let choice
-      try { choice = localStorage.getItem(figure.mascotKey) } catch { choice = "01" }
-      choice = mascotChoice(event?.detail?.value ?? choice)
-      if (choice === figure.choice) return
-      figure.group.remove(figure.mascot.group)
-      disposeMascot(figure.mascot)
-      figure.mascot = createMascot(THREE, choice)
-      figure.arms = figure.mascot.arms
-      figure.choice = choice
-      figure.group.add(figure.mascot.group)
-    })
-  }
-  window.addEventListener("coworker-mascot:change", refreshMascots)
-  window.addEventListener("storage", refreshMascots)
-
-  let selected = null, lightMode = "auto", following = false, cameraGoal = null
-  function stopFollowing() { following = false; cameraGoal = null; onFollowChange(false) }
-  controls.addEventListener("start", stopFollowing)
-  function framePoint(point, zoom = 2) {
-    cameraGoal = { target: point.clone(), zoom }
-    if (reducedMotion) {
-      camera.position.add(point.clone().sub(controls.target))
-      controls.target.copy(point)
-      camera.zoom = zoom
-      camera.updateProjectionMatrix()
-      cameraGoal = null
-    }
-  }
-  function updateCamera(delta) {
-    if (following && selected && !reducedMotion) framePoint(figures.get(selected).group.position, 2.5)
-    if (!cameraGoal) return
-    const factor = reducedMotion ? 1 : 1 - Math.exp(-5 * Math.min(delta, 0.1))
-    const offset = cameraGoal.target.clone().sub(controls.target).multiplyScalar(factor)
-    camera.position.add(offset)
-    controls.target.add(offset)
-    camera.zoom += (cameraGoal.zoom - camera.zoom) * factor
+    const { widthX, widthZ, extentX, extentZ, maxSpan } = viewBounds(
+      eyeAxis,
+      aspect,
+      terrainLimit,
+      terrainBounds,
+      ctrl.target.y,
+      overviewHeight(),
+    )
+    ctrl.minZoom = 4 / maxSpan
+    camera.zoom = T.MathUtils.clamp(camera.zoom, ctrl.minZoom, ctrl.maxZoom)
+    const roomX = Math.max(0, widthX - span() * extentX)
+    const roomZ = Math.max(0, widthZ - span() * extentZ)
+    ctrl.target.x = T.MathUtils.clamp(ctrl.target.x, -roomX, roomX)
+    ctrl.target.z = T.MathUtils.clamp(ctrl.target.z, -roomZ, roomZ)
+    camera.position.copy(ctrl.target).addScaledVector(eyeAxis, orbitDistance)
     camera.updateProjectionMatrix()
-    if (controls.target.distanceTo(cameraGoal.target) < 0.01 && Math.abs(camera.zoom - cameraGoal.zoom) < 0.01) cameraGoal = null
+    camera.updateMatrixWorld()
+    $("minus").disabled = camera.zoom <= ctrl.minZoom + 1e-8
+    changed = true
   }
-  function paint() {
-    const colors = palette(), dark = document.documentElement.classList.contains("dark")
-    TINTED.forEach((key) => mats[key].color.set(colors[key]))
-    roomFloors.forEach(({ material, key }) => material.color.set(FLOOR_COLORS[key][dark ? 1 : 0]))
-    ceramicMaterials.forEach((material, source) => material.color.copy(source.color))
-    mats.screen.color.set("#ffffff")
-    mats.glass.color.set(dark ? "#71717a" : "#e7e5e4")
-    mats.eye.color.set("#f4f4f5")
-    mats.lamp.color.set(colors.lamp)
-    mats.lamp.emissive.set(colors.lamp)
-    ledOn.set(colors.lamp)
-    ledOff.set(colors.rack)
-    mats.ledA.color.copy(ledOn)
-    mats.ledB.color.copy(ledOn)
-    updateLighting()
-    labels.forEach((draw) => draw())
-    figures.forEach((figure, id) => {
-      figure.ring.visible = id === selected
-    })
-  }
-
-  const nightSky = new THREE.Color("#252a43"), daySky = new THREE.Color("#eee3d8"), duskSky = new THREE.Color("#bc94a0")
-  const moonColor = new THREE.Color("#a8beed"), dayColor = new THREE.Color("#ffedcf"), duskColor = new THREE.Color("#ffb778")
-  let lastLightingSecond = -1
-  function updateLighting() {
-    const { daylight, warmth } = lightMode === "day" ? { daylight: 1, warmth: 0 } : lightMode === "evening" ? { daylight: 0.25, warmth: 1 } : daylightAt()
-    const night = 1 - daylight
-    atmosphere.theme(night)
-    scene.background.copy(nightSky).lerp(daySky, daylight).lerp(duskSky, warmth * 0.55)
-    scene.fog.color.copy(scene.background)
-    hemi.intensity = 1.1 + daylight * 1.3
-    sun.intensity = 0.35 + daylight * 1.45 + warmth * 0.3
-    sun.color.copy(moonColor).lerp(dayColor, daylight).lerp(duskColor, warmth)
-    fill.intensity = 0.65 + daylight * 0.07
-    renderer.toneMappingExposure = 1.05 + night * 0.07
-    mats.glass.emissive.set("#ffc785")
-    mats.glass.emissiveIntensity = night * 0.4
-    mats.lamp.emissiveIntensity = 0.65 + night * 1.15
-    practicalLights.forEach(light => { light.intensity = 0.65 + night * 3.35 })
-    windowLights.forEach(material => { material.opacity = 0.025 + daylight * 0.155 })
-  }
-
-  // Picking ignores drags, so turning the view never selects a Puck.
-  const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2()
-  const targets = [...figures.values()].map((figure) => figure.group).concat(details.discoveries.map(discovery => discovery.group))
-  let pressedAt = null
-  function hit(event) {
-    const rect = renderer.domElement.getBoundingClientRect()
-    pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
-    raycaster.setFromCamera(pointer, camera)
-    let node = raycaster.intersectObjects(targets, true)[0]?.object
-    while (node && node.userData.id === undefined && node.userData.discoveryId === undefined) node = node.parent
-    return node?.userData.discoveryId ? { discovery: node.userData.discoveryId } : node?.userData.id
-  }
-  const pressed = (event) => { pressedAt = [event.clientX, event.clientY] }
-  const released = (event) => {
-    if (!pressedAt) return
-    const moved = Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1])
-    pressedAt = null
-    const id = moved > 6 ? undefined : hit(event)
-    if (id?.discovery) discover(id.discovery)
-    else if (id !== undefined) onSelect(id)
-  }
-  function discover(id) {
-    const discovery = details.discoveries.find(item => item.id === id)
-    if (!discovery) return
-    stopFollowing()
-    framePoint(discovery.group.getWorldPosition(new THREE.Vector3()), 3)
-    details.activate(id)
-    onDiscover(id)
-  }
-  const hovered = (event) => { if (event.pointerType === "mouse") renderer.domElement.style.cursor = hit(event) === undefined ? "grab" : "pointer" }
-  renderer.domElement.addEventListener("pointerdown", pressed)
-  renderer.domElement.addEventListener("pointerup", released)
-  renderer.domElement.addEventListener("pointermove", hovered)
-
   function resize() {
-    const width = stage.clientWidth, height = stage.clientHeight
-    if (!width || !height) return
-    renderer.setSize(width, height, false)
-    const aspect = width / height
-    // Phones start close enough to recognise a Puck; pinch and two-finger pan reveal the grounds.
-    const halfHeight = aspect < 1 ? 14 : Math.max(rooms.length ? 25 : 19, (rooms.length ? 33 : 28) / aspect)
-    camera.left = -halfHeight * aspect
-    camera.right = halfHeight * aspect
-    camera.top = halfHeight
-    camera.bottom = -halfHeight
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    if (!w || !h) return
+    aspect = w / h
+    renderer.setSize(w, h, false)
+    camera.left = -2 * aspect
+    camera.right = 2 * aspect
     camera.updateProjectionMatrix()
+    changed = true
   }
-  const resizeObserver = new ResizeObserver(resize)
-  resizeObserver.observe(stage)
-  const themeObserver = new MutationObserver(paint)
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
-  resize()
-  paint()
-  document.fonts?.ready.then(() => labels.forEach((draw) => draw()))
+  function view(target, angle, elevation, size) {
+    // A preset can change the tilt and the zoom in the same frame.
+    ctrl.minZoom = 0
+    camera.zoom = 4 / size
+    camera.updateProjectionMatrix()
+    ctrl.target.copy(target)
+    camera.position.setFromSphericalCoords(orbitDistance, pi / 2 - elevation, angle).add(target)
+    ctrl.update()
+    constrainView()
+  }
 
-  const clock = new THREE.Clock()
-  let frame = null, previousTime = 0
-  function tick() {
-    frame = requestAnimationFrame(tick)
-    const wallSecond = Math.floor(Date.now() / 1000)
-    if (wallSecond !== lastLightingSecond) { updateLighting(); lastLightingSecond = wallSecond }
-    const time = clock.getElapsedTime()
-    const delta = time - previousTime
-    previousTime = time
-    if (!reducedMotion) {
-      mats.ledA.color.copy(Math.sin(time * 5) > 0 ? ledOn : ledOff)
-      mats.ledB.color.copy(Math.sin(time * 3.1 + 1) > 0 ? ledOn : ledOff)
-      figures.forEach((figure) => {
-        if (figure.walk) step(figure, time, delta)
-        figure.group.position.y = 0.05 + Math.abs(Math.sin(time * (figure.walking ? 8 : 1.6) + figure.phase)) * (figure.walking ? 0.1 : figure.sitting || figure.onBench ? 0 : 0.055)
-        if (figure.ring.visible) {
-          const pulse = 1 + Math.sin(time * 3.2) * 0.06
-          figure.ring.scale.setScalar(pulse)
-        }
-      })
+  function follow(value) {
+    following = !!(value && selected)
+    onFollowChange(following)
+    $("follow")?.setAttribute("aria-pressed", String(following))
+  }
+  function clear() {
+    follow(false)
+    selected = null
+    $("people").value = ""
+    $("turn").hidden = true
+    if (native) {
+      $("chat").hidden = true
+      $("follow").hidden = true
     }
-    figures.forEach((figure) => {
-      const greeting = !figure.working && (time + figure.phase) % 12 < 2 && [...figures.values()].some(other => other !== figure && !other.working && other.group.position.distanceTo(figure.group.position) < 2.4)
-      figure.mascot.group.position.y = figure.sitting ? 0.42 : figure.onBench ? 0.32 : 0
-      if (figure.working && figure.sitting) figure.group.rotation.y = Math.PI
-      figure.cup.visible = figure.drinking
-      const sip = reducedMotion ? 0 : Math.max(0, Math.sin(time * 1.5 + figure.phase))
-      figure.cup.position.set(0.34, 0.55 + sip * 0.23, 0.43)
-      figure.cup.rotation.x = -sip * 0.35
-      animateMascot(figure.mascot, { time, phase: figure.phase, walking: figure.walking, working: figure.working || figure.drinking, greeting, reducedMotion, sitting: figure.sitting || figure.onBench })
-    })
-    if (!reducedMotion) windTargets.forEach(({ node, strength, x, z, phase }) => {
-      node.rotation.x = x + Math.sin(time * 0.7 + phase) * strength * 0.6
-      node.rotation.z = z + Math.sin(time * 0.9 + phase) * strength
-    })
-    details.update(time, reducedMotion)
-    atmosphere.update(time, reducedMotion)
-    const positions = [...figures.values()].map(figure => figure.group.position)
-    garden.update(time, reducedMotion, positions)
-    updateCamera(delta)
-    umbrellas.forEach(umbrella => umbrella.update(positions, delta, reducedMotion, time))
-    controls.update()
-    world.update(controls.target.x, controls.target.z)
-    renderer.render(scene, camera)
+    onClear()
   }
-  tick()
+  function fly(end, ang, el, height, instant = false) {
+    const from = ctrl.target.clone(),
+      a = ctrl.getAzimuthalAngle(),
+      diff = Math.atan2(Math.sin(ang - a), Math.cos(ang - a))
+    highlight(null)
+    if (instant || motionPreference.matches) {
+      flight = null
+      view(end, ang, el, height)
+      return
+    }
+    flight = { from, end, height, h: span(), a, diff, el, e: pi / 2 - ctrl.getPolarAngle(), start: performance.now() }
+  }
+  function focusFigure(instant = false) {
+    const target = selected.group.position.clone()
+    target.y += 0.57
+    fly(target, 0.35, 0.37, Math.max(3.55, 3.8 / aspect), instant)
+  }
+  function choose(id) {
+    const figure = people.figures.get(id)
+    if (!figure) return
+    follow(false)
+    selected = figure
+    $("people").value = id
+    $("turn").hidden = !figure.sitting
+    if (native) {
+      $("chat").hidden = false
+      $("follow").hidden = false
+    }
+    focusFigure()
+    onSelect(id)
+  }
+  function visit(i, instant = false, tight = false) {
+    if (!available.includes(i)) return
+    clear()
+    index = i
+    select.value = i
+    detail = tight
+    $("detail").hidden = i === 1
+    $("detail").textContent = detail ? labels.back : labels.near
+    $("detail").setAttribute("aria-label", $("detail").textContent)
+    const [x, z, w, h, ang, el, y] = detail ? closeups[i] : rooms[i].slice(1)
+    const end = new V(x, y, z),
+      height = i === 1 ? overviewHeight() : Math.max(w / aspect, h)
+    if (aspect < 0.91 && i === 1) end.z -= 1.4
+    fly(end, ang, el, height, instant)
+  }
+  function contains(room, x, z) {
+    return x > room[8] && z > room[9] && x < room[10] && z < room[11]
+  }
+  function cutaway() {
+    const t = ctrl.target
+    const focus = rooms.findIndex((r) => contains(r, t.x, t.z))
+    const front = camera.position.z > t.z && span() < 18
+    const hide = front ? { 2: 7, 3: 4, 5: 6, 6: 7, 8: 11, 9: 11 }[focus] || -1 : -1
+    const nearDesk = front && focus === 2 && t.z < -5.6 && span() * Math.min(aspect, 1) < 6.6
+    for (const o of scene.children) if (o.zone) o.visible = o.zone !== hide && !(nearDesk && o.zone === 20)
+    for (const u of umbrellas) u.group.visible = hide !== 11 && !(focus === 11 && t.z < 16.2 && span() * Math.min(1, aspect) < 5)
+    for (const d of details.discoveries)
+      d.group.visible = !(
+        (hide === 6 && d.id === "secret_book") ||
+        (hide === 11 && d.id === "cookie_tin") ||
+        (hide === 7 && ["tiny_arcade", "server_robot"].includes(d.id))
+      )
+  }
+  const forestBatches = scene.children.filter((o) => o.fine)
+  function lightScene() {
+    const size = span()
+    for (const batch of forestBatches) {
+      batch.geometry = size > 34 && batch.simple ? batch.simple : batch.fine
+      batch.castShadow = !batch.small || size < 24
+    }
+    cutaway()
+    const t = ctrl.target,
+      range = Math.min(48, Math.max(4, span() * Math.max(1, aspect) * 0.66))
+    sun.position.copy(t).add(new V(3.55, 5, -4.7).multiplyScalar(8))
+    sun.target.position.copy(t)
+    sun.target.updateMatrixWorld()
+    Object.assign(sun.shadow.camera, { left: -range, right: range, top: range, bottom: -range, near: 0.1, far: 132 })
+    sun.shadow.camera.updateProjectionMatrix()
+    sun.shadow.normalBias = Math.max(0.007, range * 0.0015)
+    const close = [...lamps].sort((a, b) => a.pos.distanceToSquared(t) - b.pos.distanceToSquared(t))
+    nearest = close[0]
+    $("lamp").setAttribute("aria-pressed", String(nearest.on))
 
+    $("lamp").title = nearest.on ? labels.lamp_off : labels.lamp_on
+    for (let i = 0; i < lights.length; i++) {
+      const l = close[i]
+      lights[i].position.copy(l.pos)
+      lights[i].intensity = l.on ? (night ? 4.7 : 1.55) : 0
+    }
+    renderer.shadowMap.needsUpdate = true
+    changed = false
+  }
+
+  function atmosphere(mode) {
+    $("light").value = mode
+    theme()
+  }
+  function theme() {
+    const mode = $("light").value
+    const { daylight, warmth } = mode === "auto" ? daylightAt() : { daylight: mode === "day" ? 1 : 0, warmth: 0 }
+    night = daylight < 0.45
+    const blend = (a, b) => a + (b - a) * daylight
+    ambient.color.set(0x9caaff).lerp(new T.Color(0xfff5ec), daylight)
+    ambient.groundColor.set(0x83709c).lerp(new T.Color(0xf2bc9e), daylight)
+    ambient.intensity = blend(0.745, 1.53)
+    sun.color.set(0x9ebdff).lerp(new T.Color(0xffdfae), daylight).lerp(new T.Color(0xffa767), warmth)
+    sun.intensity = blend(1.011, 3.8)
+    fill.intensity = blend(0.53, 1.26)
+    bounce.intensity = blend(0.25, 1.4)
+    rim.intensity = blend(0.549, 2.1)
+    scene.background = new T.Color(night ? 0x1d2645 : 0xfde5c3)
+    for (const lamp of lamps) if (lamp.root.children.length > 9 && lamp.on) lamp.cone.opacity = night ? 0.95 : 0.32
+    air.theme(night)
+    changed = true
+  }
+  function toggle(lamp) {
+    lamp.on = !lamp.on
+    lamp.bulb.color.set(lamp.on ? 0xffe0a1 : 0x857a65)
+    lamp.cone.opacity = lamp.on ? (lamp.root.children.length > 9 && night ? 0.95 : 0.43) : 0
+    changed = true
+  }
+
+  function sway(time) {
+    const elapsed = Math.min(0.06, Math.max(0, (time - lastTime) / 1000))
+    lastTime = time
+    const steps = Math.max(1, Math.ceil(elapsed * 120)),
+      dt = elapsed / steps
+    for (const stem of moving) {
+      const { root, bend, velocity, frequency } = stem
+      for (let i = 0; i < steps; i++) {
+        velocity.addScaledVector(bend, -frequency * frequency * dt).multiplyScalar(Math.exp(-9 * dt))
+        bend.addScaledVector(velocity, dt).clampLength(0, 0.35)
+      }
+      if (bend.lengthSq() < 0.000004 && velocity.lengthSq() < 0.0004) {
+        root.quaternion.identity()
+        bend.set(0, 0, 0)
+        velocity.set(0, 0, 0)
+        moving.delete(stem)
+      } else root.rotation.set(bend.x, 0, bend.z)
+
+      sync(root)
+    }
+  }
+  const ray = new T.Raycaster(),
+    ndc = new T.Vector2(),
+    tip = $("tip"),
+    tween = new Set()
+
+  const secrets = labels.secrets
+  function aim(e) {
+    const r = canvas.getBoundingClientRect()
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
+    ray.setFromCamera(ndc, camera)
+    const targets = pickable.filter((n) => n.batch.visible)
+    for (const batch of forestBatches) {
+      if (batch.woodyPicks.length && ray.ray.intersectsSphere(batch.boundingSphere)) targets.push(...batch.woodyPicks)
+    }
+    const hit = ray.intersectObjects(targets, false)[0]
+    const ground = hit?.point || ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0.08), new V())
+    if (!ground) return null
+    const { x, z } = ground
+    const extra = ray.intersectObjects(
+      [...faces.keys()].filter((n) => faces.get(n)?.group?.visible !== false),
+      false,
+    )[0]
+    if (extra && (!hit || extra.distance < hit.distance)) return faces.get(extra.object)
+    if (span() * Math.min(aspect, 1) > (index === 1 ? 18 : 32)) {
+      for (let i = rooms.length - 1; i > 1; i--) if (available.includes(i) && contains(rooms[i], x, z)) return i
+    }
+    if (!hit) return null
+    const n = hit.object
+    return custom.get(n) || readingMeshes.get(n) || switches.get(n) || foliage.get(n) || null
+  }
+  function highlight(item, e) {
+    if (item !== hovered) {
+      if (hovered?.kind) tween.add(hovered)
+      if (item?.kind) tween.add(item)
+      hovered = item
+    }
+    tip.hidden = !item || !!item.leaf
+    canvas.style.cursor = item ? (item.leaf ? "default" : "pointer") : ""
+    if (tip.hidden) return
+
+    tip.textContent =
+      typeof item === "number"
+        ? rooms[item][0]
+        : item.title ||
+          item.puck?.name ||
+          (item.kind
+            ? item.entry
+              ? item.entry.title + " ↗"
+              : labels.no_pages
+            : item.bulb
+              ? item.on
+                ? labels.lamp_off
+                : labels.lamp_on
+              : secrets[item.id])
+    const rect = canvas.getBoundingClientRect()
+    tip.style.left = Math.max(6, Math.min(rect.width - tip.offsetWidth - 9, e.clientX - rect.left + 13)) + "px"
+    tip.style.top = Math.max(4, e.clientY - rect.top - tip.offsetHeight - 12) + "px"
+  }
+  function push(stem, e) {
+    if (motionPreference.matches) return
+    const dir = new V().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(e.movementX < 0 ? -1 : 1)
+    for (const other of stem.plant) {
+      const now = performance.now()
+      if (now - other.lastHit < 107) continue
+      const d = other.leaf.position.distanceTo(stem.leaf.position)
+      const gain = other === stem ? 5.6 : Math.max(0, 1 - d / 0.71) * 4.19
+      if (!gain) continue
+      other.lastHit = now
+      other.velocity.addScaledVector(new V(dir.z, 0, -dir.x), gain).clampLength(0, 6.8)
+      moving.add(other)
+    }
+  }
+  let down = null,
+    pending,
+    turn = null
+
+  function flip() {
+    if (!selected?.sitting) return
+    const chair = selected.chair
+    turn = { chair, start: performance.now(), from: chair.rotation.y, to: chair.rotation.y > 1.5 ? 0.27 : pi }
+  }
+  canvas.addEventListener("pointermove", (e) => {
+    if (e.buttons || down) {
+      pending = null
+      highlight(null)
+      return
+    }
+    if (e.pointerType !== "touch") pending = e
+  })
+  canvas.addEventListener("pointerdown", (e) => {
+    pending = null
+    flight = null
+    down = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, item: aim(e) } : null
+    if (down?.item?.leaf) push(down.item, e)
+  })
+  canvas.addEventListener("pointerup", (e) => {
+    const d = down
+    down = null
+    if (!d || Math.hypot(d.x - e.clientX, d.y - e.clientY) > 6) return
+    const item = d.item
+    if (!item) {
+      clear()
+      highlight(null)
+      return
+    }
+    if (typeof item === "number") visit(item)
+    else if (item.puck) choose(item.puck.id)
+    else if (item.entry) onRead(item.entry.id)
+    else if (item.bulb) {
+      toggle(item)
+      highlight(item, e)
+    } else if (item.run) item.run()
+    else if (item.id) {
+      details.activate(item.id)
+      onDiscover(item.id)
+      highlight(null)
+    }
+
+    if (e.pointerType === "touch") highlight(null)
+  })
+  for (const type of ["pointercancel", "pointerleave"])
+    canvas.addEventListener(type, () => {
+      down = null
+      pending = null
+      highlight(null)
+    })
+  ctrl.addEventListener("start", () => {
+    flight = null
+    follow(false)
+    highlight(null)
+  })
+  ctrl.addEventListener("change", constrainView)
+  $("detail").onclick = () => visit(index, false, !detail)
+
+  $("turn").onclick = flip
+  $("lamp").onclick = () => toggle(nearest)
+  $("light").onchange = (e) => atmosphere(e.target.value)
+  $("people").onchange = (e) => (e.target.value ? choose(e.target.value) : clear())
+  $("next").onclick = () => adjacent(1)
+  $("prev").onclick = () => adjacent(-1)
+  select.onchange = () => visit(+select.value)
+  if (native) {
+    $("reset").onclick = () => visit(1)
+    $("chat").onclick = () => onChat(selected.puck.id)
+    $("follow").onclick = () => follow(!following)
+  }
+  function zoom(by) {
+    flight = null
+    camera.zoom *= by
+    constrainView()
+  }
+  $("plus").onclick = () => zoom(1.37)
+  $("minus").onclick = () => zoom(1 / 1.37)
+
+  canvas.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight") adjacent(1)
+    if (e.key === "ArrowLeft") adjacent(-1)
+    if (e.key === "Escape") visit(1)
+    if (e.key === "+") zoom(1.37)
+    if (e.key === "-") zoom(1 / 1.37)
+  })
+  let previousFrame = 0
+  function loop(now) {
+    const quiet = motionPreference.matches
+    if (!changed && !flight && !turn && !pending && !tween.size && !moving.size && now - previousFrame < (quiet ? 129 : 47)) {
+      frame = requestAnimationFrame(loop)
+      return
+    }
+    const dt = Math.min(0.1, (now - previousFrame) / 1000)
+    previousFrame = now
+    if (flight) {
+      const { start, from, end, a, diff, e, el, h, height } = flight
+      const t = quiet ? 1 : Math.min(1, (now - start) / 713),
+        f = t * t * (3 - 2 * t)
+      view(
+        from.clone().lerp(end, f),
+        a + diff * f,
+        e + (el - e) * f,
+        h + (height - h) * f + Math.sin(pi * f) * from.distanceTo(end) * 0.364,
+      )
+      if (t >= 1) flight = null
+    }
+    if (turn) {
+      const t = quiet ? 1 : Math.min(1, (now - turn.start) / 736)
+
+      const { chair } = turn
+      chair.rotation.y = turn.from + (turn.to - turn.from) * t * t * (3 - 2 * t)
+      sync(chair)
+      changed = true
+      if (t >= 1) turn = null
+    }
+    if (pending && !flight) {
+      const item = aim(pending)
+      highlight(item, pending)
+      if (item?.leaf) push(item, pending)
+      pending = null
+    }
+    if (moving.size) sway(now)
+    else lastTime = now
+    for (const item of tween) {
+      const goal = hovered === item && !quiet ? 1 : 0
+      item.amount += (goal - item.amount) * (1 - Math.exp(-dt * 17))
+      if (Math.abs(goal - item.amount) < 0.006) {
+        item.amount = goal
+        tween.delete(item)
+      }
+      item.root.rotation.copy(item.rotation)
+      item.root.position.copy(item.position)
+      if (item.kind === "note") item.root.rotation.x -= 0.55 * item.amount
+      else item.root.position.z += (item.kind === "book" ? 0.137 : 0.091) * item.amount
+      sync(item.root)
+    }
+    const time = now / 1000
+
+    if (second !== Math.floor(time)) {
+      second = Math.floor(time)
+      if ($("light").value === "auto") theme()
+    }
+    const positions = people.update(time, dt, quiet, selected, following)
+    if (selected) $("turn").hidden = !selected.sitting
+    if (following && !quiet && !flight) {
+      const t = selected.group.position.clone()
+      t.y += 0.57
+      ctrl.target.copy(t)
+      constrainView()
+    }
+    garden.update(time, quiet, campus.feeding(now) ? [campus.feedAt, ...positions] : positions)
+    air.update(time, quiet)
+    details.update(time, quiet)
+    for (const umbrella of umbrellas) umbrella.update(positions, dt, quiet, time)
+    for (const effect of effects) effect(now)
+    if (changed) lightScene()
+    renderer.render(scene, camera)
+    frame = requestAnimationFrame(loop)
+  }
+  const observer = new ResizeObserver(() => {
+    const portrait = aspect < 1
+    resize()
+    if (portrait !== (aspect < 1)) {
+      if (selected) focusFigure(true)
+      else visit(index, true, detail)
+    } else constrainView()
+  })
+  resize()
+  theme()
+  visit(aspect < 1 ? 2 : 1, true)
+  observer.observe(root)
+  loop(performance.now())
   return {
-    discover,
-    select(id) { if (!figures.has(id)) return; selected = id; paint(); framePoint(figures.get(id).group.position, 2.5) },
-    follow() { if (!selected) return; following = !following; onFollowChange(following); if (following) framePoint(figures.get(selected).group.position, 2.5) },
-    view(name) {
-      stopFollowing()
-      const views = { office: [0, 0, -3, 1.5], park: [-11, 0, 18, 2.2], cafe: [16, 0, 18, 2.5] }
-      if (specialistRooms.centers.has(name)) { framePoint(specialistRooms.centers.get(name), 2.5); return }
-      const view = views[name]
-      if (view) framePoint(new THREE.Vector3(...view.slice(0, 3)), view[3])
+    clear,
+    reset: () => visit(1),
+    follow: () => follow(!following),
+    select: choose,
+    view: (key) => visit({ office: 2, park: 10, cafe: 11, archive: 12, observatory: 13, workshop: 14 }[key] ?? 1),
+    atmosphere,
+    discover(id) {
+      details.activate(id)
+      onDiscover(id)
     },
-    atmosphere(mode) { lightMode = ["day", "evening"].includes(mode) ? mode : "auto"; updateLighting() },
-    reset() { stopFollowing(); camera.position.copy(HOME); camera.zoom = 1; camera.updateProjectionMatrix(); controls.target.copy(FOCUS); controls.update() },
     dispose() {
       cancelAnimationFrame(frame)
-      resizeObserver.disconnect()
-      motionPreference.removeEventListener("change", motionChanged)
-      themeObserver.disconnect()
-      window.removeEventListener("coworker-mascot:change", refreshMascots)
-      window.removeEventListener("storage", refreshMascots)
-      controls.removeEventListener("start", stopFollowing)
-      controls.dispose()
-      scene.remove(details.group)
-      details.dispose()
-      scene.remove(world.group)
+      lifetime.abort()
+      observer.disconnect()
+      ctrl.dispose()
+      renderer.setAnimationLoop(null)
+      const resources = new Set()
       world.dispose()
+      scene.remove(world.group)
       scene.traverse((node) => {
-        if (node.isInstancedMesh) node.dispose()
-        node.geometry?.dispose()
-        node.material?.map?.dispose()
-        node.material?.dispose()
+        if (node.isInstancedMesh) resources.add(node)
+        if (node.geometry) resources.add(node.geometry)
+        if (node.simple) resources.add(node.simple)
+        if (node.fine) resources.add(node.fine)
+        if (node.material) {
+          resources.add(node.material)
+          for (const value of Object.values(node.material)) if (value?.isTexture) resources.add(value)
+        }
       })
-      atmosphere.dispose()
-      fabricBump.dispose()
-      tileTexture.dispose()
-      plankTexture.dispose()
+      for (const resource of resources) resource.dispose()
+      sun.shadow.dispose()
+      air.dispose()
       renderer.dispose()
-      renderer.domElement.remove()
-    }
+      root.remove()
+    },
   }
 }

@@ -1,0 +1,13 @@
+<%# One task as it was at the meeting. A decision opens where the person can answer, the rest opens the ticket. %>
+<% scope = "member.coworker_overview" %>
+<% task = @tasks.fetch(line["task"]) %>
+<% href = task.ticket && line["who"] != "owner" ? member_ticket_path(task.ticket) : member_coworker_chat_path(channel: "director") %>
+<li class="space-y-1 py-3 first:pt-0 last:pb-0" data-test="meeting-line">
+  <div class="flex flex-wrap items-center gap-2">
+    <%= link_to task.title, href, class: "text-sm font-medium underline underline-offset-2", data: { turbo: false } %>
+    <%= render Ui::BadgeComponent.new(label: t("#{scope}.badges.#{line['state']}"), dot: true) %>
+    <% if line["proof"] %><span class="text-xs text-gray-600 dark:text-zinc-400"><%= t("#{scope}.proof") %></span><% end %>
+  </div>
+  <p class="text-[13px] text-gray-600 dark:text-zinc-400"><%= t("#{scope}.reasons.#{line['reason']}", **line["details"].symbolize_keys) %><% if line["who"] %> · <%= line["name"] || t("#{scope}.who.#{line['who']}") %><% end %></p>
+  <p class="text-xs text-gray-500 dark:text-zinc-400"><%= [ task.ticket&.code, task.team.name, task.goal.title ].compact.join(" · ") %></p>
+</li>

@@ -19,7 +19,7 @@ test("all specialist rooms remain proportionate, finite and clear of the existin
     const room = rooms.group.getObjectByName(`room-${id}`)
     const bounds = new THREE.Box3().setFromObject(room)
     assert.ok(bounds.min.z >= -28 && bounds.max.z <= -13)
-    assert.ok(bounds.max.y < 2.5)
+    assert.ok(bounds.max.y > 3.25 && bounds.max.y < 3.5)
     assert.ok(bounds.max.x - bounds.min.x < 13)
     assert.ok(Number.isFinite(bounds.min.x + bounds.max.y + bounds.max.z))
     assert.deepEqual(center.toArray(), [ROOM_CENTERS[id][0], 0, ROOM_CENTERS[id][1]])

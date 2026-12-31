@@ -1,0 +1,24 @@
+<% scope = "member.coworker_chat" %>
+<% role = event && routing.recipient(event, message.coworker_project_id) %>
+<p class="mt-1 text-xs text-zinc-600 [overflow-wrap:anywhere] dark:text-zinc-300" data-test="room-receipt">
+  <% if !event %>
+    <%= t("#{scope}.local_post") %>
+  <% elsif !role || event.withdrawn_at || (!event.accepted_at && routing.device_id != event.device_id) %>
+    <%= t("#{scope}.unavailable_receipt") %>
+  <% elsif event.reply %>
+    <strong><%= t("#{scope}.auto_response") %></strong> · <%= role.name %> ·
+    <time datetime="<%= event.observed_at.iso8601 %>"><%= l(event.observed_at, format: "%d/%m %H:%M:%S") %></time>
+    <span class="mt-1 block text-sm text-zinc-900 dark:text-zinc-100"><%= t("#{scope}.service_state.#{event.reply}") %></span>
+  <% elsif event.accepted_at %>
+    <%= t("#{scope}.accepted", name: role.name) %>
+    <time datetime="<%= event.accepted_at.iso8601 %>"><%= l(event.accepted_at, format: "%d/%m %H:%M") %></time>
+    · <%= t("#{scope}.receipt_only") %>
+  <% elsif event.arrived_at %>
+    <%= t("#{scope}.arrived", name: role.name) %>
+  <% else %>
+    <%= t("#{scope}.waiting", name: role.name) %>
+  <% end %>
+</p>
+<% if role && event.routing == "lead" && event.accepted_at && message.coworker_ticket_id && routing.device_id == event.device_id %>
+  <%= render "delegation", event: event %>
+<% end %>

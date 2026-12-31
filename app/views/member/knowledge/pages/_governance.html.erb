@@ -1,0 +1,18 @@
+<details class="space-y-2 text-sm" data-test="governance">
+  <summary><%= t("governance.title") %></summary>
+  <% if @page.governance.fetch("rules").empty? %>
+    <p><%= t("governance.none") %></p>
+  <% end %>
+  <% @policy_projects&.each do |project| %>
+    <h3 class="font-semibold"><%= project.name %></h3>
+    <% @page.governance.fetch("rules").each_with_index do |rule, index| %>
+      <% state = @page.governance.fetch("results").fetch(project.id).fetch(index, "unknown") %>
+      <% label = t(rule["negative"] ? "governance.remove" : "governance.add", file: rule["file"], value: rule["value"]) %>
+      <p><%= label %> · <%= t("governance.#{state}") %>
+      <% if state == "fail" %>
+        <%= link_to t("governance.fix"), new_member_ticket_path(project_id: project.id, kind: "task",
+              title: label, description: "#{label}\n#{member_knowledge_page_url(@page)}"), class: "underline" %>
+      <% end %></p>
+    <% end %>
+  <% end %>
+</details>

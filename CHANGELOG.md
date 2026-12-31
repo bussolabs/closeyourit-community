@@ -2,6 +2,56 @@
 
 ## [Unreleased]
 
+## [0.299.3] - 2026-12-31
+
+### Added
+
+- **Il direttore risponde**: con un Mac collegato, il direttore ti risponde in chat e apre da solo le squadre che servono, col loro capo. Vedi il motivo di ogni scelta e puoi annullarla. I progetti li dai sempre tu. [Direttore](/member/coworkers/chat?channel=director)
+
+- **Un obiettivo, un solo sì**: chiedi un risultato al direttore e lui prepara i compiti per le squadre, in ordine. Li vedi prima di decidere e approvi una volta sola. Ogni compito diventa un ticket. [Direttore](/member/coworkers/chat?channel=director)
+
+- **I compiti si distribuiscono da soli**: quando approvi un obiettivo, il responsabile dà ogni compito al Puckie adatto, lo divide se serve e annulla quello che non ha più senso. Vedi chi fa cosa e perché. Il lavoro fuori dall’obiettivo aspetta il tuo sì. [Direttore](/member/coworkers/chat?channel=director)
+
+- **I Puckies fanno i compiti e chiedono da soli**: ognuno prende il suo compito, lo prova e lo consegna; finito uno, parte il prossimo. Chi si blocca chiede al responsabile, poi al direttore. A te arriva solo quello che nessuno sa decidere. [Direttore](/member/coworkers/chat?channel=director)
+
+- **Nessun Puckie approva il proprio lavoro**: prima di accettare, il Mac ripete le prove e giudica un altro: il responsabile o, per il lavoro del responsabile, il direttore. Dopo due correzioni non riuscite decidi tu. [Direttore](/member/coworkers/chat?channel=director)
+
+- **Più squadre sullo stesso Mac**: le squadre si alternano, anche se una ha un obiettivo più vecchio. Se una aspetta una risposta, l’altra va avanti. Ogni attesa mostra il motivo e chi deve rispondere. [Direttore](/member/coworkers/chat?channel=director)
+
+- **Perché il lavoro avanza o si ferma**: la panoramica dei Coworkers mostra ogni compito, il motivo dell’attesa e chi può farlo avanzare. Quello che non si può confermare è segnalato. [Panoramica](/member/coworkers/overview)
+
+- **La squadra nell’ufficio virtuale**: ora ci sono anche il direttore e i Puckies delle squadre, con lo stato reale e la loro chat. Puoi vederli anche in elenco. Dal menu apri ogni squadra. [Ufficio](/member/coworkers/office)
+
+- **La riunione del giorno**: scegli un’ora e ricevi un riepilogo di cosa è cambiato, con le prove, e di cosa aspetta te. Se il Mac è spento ne arriva uno solo, aggiornato, quando torna. [Riunione](/member/coworkers/meeting)
+
+- **L’app per Mac parla con le squadre**: dall’app Coworkers scrivi al direttore, vedi perché ogni compito avanza o aspetta e decidi. Stato e risposte sono gli stessi del sito.
+
+- **I capi squadra creano i ruoli**: scrivi al responsabile di una squadra e lui aggiunge o sospende i Puckies che servono, solo sui progetti che hai dato alla squadra. Le richieste aperte di chi viene sospeso passano a lui.
+
+- **I Puckies imparano dai compiti**: chi consegna un lavoro può tenere un ricordo per sé e lo ritrova nei compiti dopo. Se vale per tutti, propone una regola al responsabile. Leggi e togli i ricordi di ognuno dalla memoria della squadra. [Memoria](/member/coworkers/knowledge)
+
+- **I capi squadra curano la memoria**: quando un Puckie propone una regola, il responsabile la approva o la rifiuta e scrive il perché. Tu puoi ritirarla quando vuoi. Se nasce da un testo esterno, aspetta sempre una persona. [Memoria](/member/coworkers/knowledge)
+
+- **Squadre dei Puckies**: dall'organigramma crei tutte le squadre che vuoi e scegli quali progetti dare o togliere a ognuna. Solo una persona può farlo, mai un Puck. [Organigramma](/member/coworkers/hierarchy)
+
+- **Ufficio 3D** Puoi visitare le stanze e il parco, girare la sedia di un Puck, spegnere le lampade e aprire la Knowledge dai libri o dalla bacheca. [Ufficio](/member/coworkers/office)
+
+- Nelle Idee puoi collegare Gmail, Google Calendar e Plaud, controllare gli impegni in privato e condividere solo quelli scelti.
+
+- Quando pubblichi o modifichi una regola, la pagina mostra i controlli sui repository collegati e permette di preparare le correzioni.
+
+- Puoi stimare il costo di un ticket con le tue tariffe e confrontare la spesa media dei motori.
+
+- Nei numeri delle automazioni puoi aprire un ticket per ciascuno dei dieci motivi di intervento più frequenti.
+
+- La conoscenza raggruppa le correzioni ripetute e le considera nelle proposte dopo una revisione positiva.
+
+- **Esito del rilascio**: il riepilogo distingue il lavoro concluso dai rilasci verificati. Chi ha segnalato il problema può indicare il risultato direttamente sul ticket entro 30 giorni dal rilascio.
+
+### Security
+
+- **Sicurezza durante lo sviluppo**: abbiamo aggiornato lo strumento che usiamo per individuare gli errori. La nuova versione corregge due problemi di sicurezza.
+
 ## [0.299.2] - 2026-12-30
 
 ### Fixed

@@ -32,6 +32,15 @@ RSpec.describe "Api::V1::Leases (automator)", type: :request do
     allow(Agents::Leases::Clock).to receive(:current).and_return(database_now)
   end
 
+  it "refuses a direct claim on a ticket reserved for Puckies" do
+    ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
+    post "/api/v1/leases", params:, headers:, as: :json
+
+    expect(response).to have_http_status(:conflict)
+    expect(response.parsed_body.dig("error", "code")).to eq("R409-QUEUE-008")
+    expect(Agents::Lease.where(ticket:)).to be_empty
+  end
+
   it "richiede un token host e rifiuta il token organization" do
     post "/api/v1/leases", params: params, as: :json
     expect(response).to have_http_status(:unauthorized)

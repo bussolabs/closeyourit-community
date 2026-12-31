@@ -35,9 +35,14 @@
     <div class="relative h-dvh overflow-hidden" data-controller="ui--support" data-ui--support-identity-value="<%= Current.account.id %>:<%= Current.organization&.id %>" data-action="keydown.esc@window->ui--support#closeOnEscape">
     <div class="relative z-10 flex h-dvh md:gap-3.5 md:p-3.5 bg-stone-100 dark:bg-zinc-950" data-ui--support-target="page" data-controller="ui--mobile-nav keyboard tab-badge"
          data-keyboard-nav-value="<%= keyboard_nav_bindings.to_json %>">
-      <% if controller_path.in?(%w[member/coworkers member/coworker_activity member/coworker_office]) && Coworkers.available_to?(account: Current.account, organization: Current.organization) %>
+      <% if controller_path.in?(%w[member/coworkers member/coworker_overview member/coworker_meeting member/coworker_activity member/coworker_office member/coworker_chat member/coworker_hierarchy member/coworker_plans member/coworker_knowledge]) && Coworkers.available_to?(account: Current.account, organization: Current.organization) %>
         <div class="md:hidden"><%= render "member/nav_sidebar", tree: member_nav_tree, compact: false %></div>
-        <%= render "member/coworkers/sidebar" %>
+        <% favorites = local_coworker_favorites %>
+        <% if favorites.present? %>
+          <%= render "member/coworkers/team_sidebar", favorites: favorites %>
+        <% else %>
+          <%= render "member/coworkers/sidebar" %>
+        <% end %>
       <% elsif controller_path == "member/agents/live_sessions" %>
         <%# CYRA-1138 — the live page frames itself like Coworkers: its own sidebar from md up. %>
         <div class="md:hidden"><%= render "member/nav_sidebar", tree: member_nav_tree, compact: false %></div>
@@ -51,6 +56,12 @@
 
       <div class="flex-1 flex flex-col min-w-0 md:gap-3.5">
         <%= render "member/topbar" %>
+        <% if favorites.present? %>
+          <details class="md:hidden bg-white dark:bg-zinc-900 border-b border-stone-200 dark:border-zinc-800 px-3">
+            <summary class="cursor-pointer min-h-11 py-2.5 text-sm font-medium">Coworkers</summary>
+            <%= render "member/coworkers/team_links", favorites: favorites, mobile: true %>
+          </details>
+        <% end %>
 
         <% if impersonating? %>
           <div class="flex items-center gap-3 px-4 py-2 bg-amber-50 dark:bg-amber-500/15 border-b border-amber-200 dark:border-amber-500/40" data-test="impersonation-banner">

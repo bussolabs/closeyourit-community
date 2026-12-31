@@ -1,0 +1,61 @@
+<% scope = "member.coworker_hierarchy" %>
+<% content_for :title, t("#{scope}.title") %>
+<div class="p-7 space-y-3.5">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{scope}.subtitle"),
+        breadcrumb: [ { label: t("#{scope}.area"), href: member_coworkers_path }, { label: t("#{scope}.title") } ],
+        counts_test_id: "hierarchy-counts", tabs_test_id: "hierarchy-views", test_id: "hierarchy-header") do |header| %>
+    <% if @chart.team_id || @chart.can_manage %>
+      <% header.with_actions do %>
+        <% if @chart.teams.many? %>
+          <%= form_with url: member_coworker_hierarchy_path, method: :get, class: "flex flex-wrap items-center gap-2" do %>
+            <%= hidden_field_tag :view, @view, id: nil %>
+            <%= render Ui::SelectComponent.new(name: "team_id", options: @chart.teams, selected: @chart.team_id,
+                  aria_label: t("#{scope}.team"), size: :sm, test_id: "hierarchy-team") %>
+            <%= render Ui::ButtonComponent.new(type: "submit", label: t("#{scope}.open"), variant: :secondary, size: :sm, class: "max-md:min-h-11", test_id: "hierarchy-switch") %>
+          <% end %>
+        <% end %>
+        <% if @chart.team_id %>
+          <%= render Ui::ButtonComponent.new(label: t("#{scope}.team_work"), href: member_coworker_overview_path(team_id: @chart.team_id), icon: "list", variant: :secondary_muted, size: :sm, test_id: "hierarchy-team-work") %>
+          <%= render Ui::ButtonComponent.new(label: t("#{scope}.team_memory"), href: member_coworker_knowledge_path(team_id: @chart.team_id), icon: "book-open", variant: :secondary_muted, size: :sm, test_id: "hierarchy-team-memory") %>
+          <%= render Ui::ButtonComponent.new(label: t("#{scope}.team_chat"), href: member_coworker_chat_path(channel: "team-#{@chart.team_id}"), icon: "message-square", variant: :secondary_muted, size: :sm, test_id: "hierarchy-team-chat") %>
+        <% end %>
+        <% if @chart.can_manage %>
+          <%= render "new_team", scope: scope %>
+          <% if @chart.projects.any? %><%= render "editor", role: nil, scope: scope %><% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+    <% if @chart.team_id %>
+      <% %w[tree list].each do |view| %>
+        <% header.with_tab(label: t("#{scope}.#{view}"), href: member_coworker_hierarchy_path(team_id: @chart.team_id, view: view),
+              active: @view == view, icon: view == "tree" ? "network" : "list", test_id: "hierarchy-tab-#{view}") %>
+      <% end %>
+      <% header.with_counts do %>
+        <%= render Ui::StatLabelComponent.new(label: t("#{scope}.roles", count: @rows.size), value: @rows.size, class: "capitalize", test_id: "hierarchy-count-roles") %>
+        <%= render Ui::StatLabelComponent.new(label: t("#{scope}.open_work", count: @chart.work.size), value: @chart.work.size, class: "md:ml-1", test_id: "hierarchy-count-work") %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if @chart.team_id %>
+    <div class="grid items-start gap-3.5 xl:grid-cols-3">
+      <%= render Ui::SectionComponent.new(title: @chart.name, tag: :section, class: "min-w-0 xl:col-span-2", test_id: "hierarchy-#{@view}") do %>
+        <% if @rows.empty? %>
+          <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.no_roles"), body: t("#{scope}.roles_hint"),
+                icon: "users", compact: true, test_id: "hierarchy-empty-roles") %>
+        <% else %>
+          <ol class="divide-y divide-stone-200 dark:divide-zinc-800">
+            <%= render partial: "role", collection: @rows, locals: { scope: scope } %>
+          </ol>
+        <% end %>
+      <% end %>
+      <div class="min-w-0 space-y-3.5">
+        <%= render "projects", scope: scope %>
+        <%= render "work", scope: scope %>
+      </div>
+    </div>
+  <% else %>
+    <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.empty"), body: t("#{scope}.#{@chart.can_manage ? 'first_hint' : 'empty_hint'}"),
+          icon: "users", framed: true, test_id: "hierarchy-empty") %>
+  <% end %>
+</div>

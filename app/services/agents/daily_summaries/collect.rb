@@ -8,7 +8,7 @@ module Agents
     #
     # Every fact of the day is read from a mark that a later step does not rewrite, so a run that comes late, or
     # a second run, finds the same day: the first attempt of a run (started), the ticket history (plans and
-    # deliveries passed with no person), `completed_at` (production), `blocked_at` (stops). Two readings are what
+    # deliveries passed with no person), `completed_at` (workflow completion), `blocked_at` (stops). Two readings are what
     # the work looks like when the summary is written, and say so: a stop is listed while the work is still
     # stopped, and the waits are the decisions open at that moment.
     #

@@ -3,4 +3,5 @@ en:
     knowledge:
       corrections:
         title: "Your corrections from the past 30 days (up to 5)"
+        repeated: "Across %{total} tickets"
         prepare: "Draft a decision from %{code}"

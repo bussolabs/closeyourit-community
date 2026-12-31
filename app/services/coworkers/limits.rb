@@ -15,6 +15,26 @@ module Coworkers
     # counts every turn: a chat of six turns needs about 100,000.
     TOKENS = { "chat" => 120_000, "watch" => 160_000, "task" => 400_000 }.freeze
 
+    def self.lock_admission
+      Run.connection.execute("SELECT pg_advisory_xact_lock(438219)")
+    end
+
+    # An unconfirmed stop still occupies a slot, even after the right to execute has expired.
+    def self.reservations(organization)
+      claims = Ticketing::Ticket.where(project_id: organization.projects.select(:id)).where.not(execution_claim_id: nil).count
+      return claims unless Rails.env.local? && !Coworkers.remote?
+
+      claims + Delegation.coordinating(organization).count
+    end
+
+    def self.available?(organization, kind)
+      runs = Run.active.joins(:puck).where(coworkers_puckies: { organization_id: organization.id })
+      reserved = reservations(organization)
+      return false if runs.count + reserved >= ORGANIZATION_ACTIVE
+
+      kind != "task" || runs.where(kind: "task").count + reserved < ORGANIZATION_TASKS
+    end
+
     def self.deadline(kind) = DEADLINES.fetch(kind)
     def self.tokens(kind) = TOKENS.fetch(kind)
 

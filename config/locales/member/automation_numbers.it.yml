@@ -5,6 +5,8 @@ it:
     automation_numbers:
       index:
         interventions: "Interventi delle persone negli ultimi 30 giorni"
+        causes: "I 10 motivi registrati più frequenti per rifiuti, riprese e sblocchi"
+        no_causes: "Nessun motivo registrato."
         frequency: "Interventi %{total} · Ticket distinti %{tickets}"
         actions:
           review_rejected: "Consegne respinte"

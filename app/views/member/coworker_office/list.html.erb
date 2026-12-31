@@ -1,0 +1,30 @@
+<%# CYRA-1495 — the same people as the scene, for who prefers a list or cannot use 3D. %>
+<% scope = "member.coworkers.office_crew" %>
+<% content_for :title, t("#{scope}.title") %>
+<% colors = { working: :indigo, deciding: :indigo, waiting: :amber, review: :amber, assigned: :sky, unknown: :red } %>
+<div class="p-7 space-y-6">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{scope}.subtitle"), breadcrumb: [ { label: t("#{scope}.title") } ]) do |h| %>
+    <% h.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.scene"), href: member_coworker_office_path, icon: "building-2", variant: :secondary_muted, size: :sm, test_id: "office-as-scene") %>
+    <% end %>
+  <% end %>
+  <div class="rounded-lg border border-stone-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+    <%= render Ui::TableComponent.new(stacked: true, label: t("#{scope}.title")) do |table| %>
+      <% table.with_head do %>
+        <% %w[person team state task last].each do |key| %><%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.#{key}")) %><% end %>
+        <%= render Ui::TableComponent::HeaderComponent.new(label: t("ui.table.open_column"), label_hidden: true) %>
+      <% end %>
+      <% @crew.each do |person| %>
+        <%= render Ui::TableComponent::RowComponent.new(href: member_coworker_chat_path(channel: person.channel), link_label: person.name, test_id: "office-row") do %>
+          <%= render Ui::TableComponent::CellComponent.new(header: true, label: t("#{scope}.person")) do %><span class="font-semibold"><%= person.name %></span><% end %>
+          <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.team")) do %><%= person.team || "—" %><% end %>
+          <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.state")) do %><%= render Ui::BadgeComponent.new(label: t("#{scope}.#{person.state}"), color: colors.fetch(person.state, :gray), dot: true) %><% end %>
+          <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.task")) do %><%= person.task || "—" %><% end %>
+          <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.last"), mono: true) do %><%= person.last_at ? l(person.last_at, format: :short) : "—" %><% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+</div>
+<%= render "member/coworkers/new_puck", open: false %>
+<%= render partial: "member/coworkers/edit_puck", collection: @puckies, as: :puck %>

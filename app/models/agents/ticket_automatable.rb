@@ -14,6 +14,9 @@ module Agents
     extend ActiveSupport::Concern
 
     included do
+      # Check the locked database row, including claims granted since the caller loaded this ticket.
+      before_destroy :preserve_unreconciled_claim, prepend: true
+
       # Le FK fanno cascade dentro il DELETE del ticket: nessun callback AR lease→ticket, così ogni
       # mutazione conserva l'ordine di lock ticket→lease usato dai service concorrenti.
       has_one :agent_lease,
@@ -43,6 +46,19 @@ module Agents
                foreign_key: :ticket_id,
                inverse_of: :ticket,
                dependent: nil
+    end
+
+    private
+
+    def preserve_unreconciled_claim
+      claim, destination = self.class.lock.where(id:).pick(:execution_claim_id, :execution_destination)
+      unless claim
+        Coworkers::Assignments::Ledger.close_waiting(id, "cancelled", "ticket_removed") if destination == "puckies"
+        return
+      end
+
+      errors.add(:base, I18n.t("member.assistant.proposals.errors.claim_unresolved"))
+      throw :abort
     end
   end
 end

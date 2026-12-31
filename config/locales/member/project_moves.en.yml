@@ -97,6 +97,9 @@ en:
         chat_message_references:
           one: "A reference in a conversation is removed."
           other: "%{count} references in conversations are removed."
+        connections_coworker_projects:
+          one: "A Coworkers team is unlinked from the project."
+          other: "%{count} Coworkers teams are unlinked from the projects."
         connections_book_projects:
           one: "A Knowledge collection is unlinked from the project."
           other: "%{count} Knowledge collections are unlinked from the projects."

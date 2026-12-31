@@ -3765,12 +3765,17 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "page",
-      "summary": "Tutto su un ticket: descrizione, criteri di accettazione (una tabella sola, ogni voce col suo codice), analisi tecnica, discussione, domande, prerequisiti, allegati, cronologia, risultati a 7 e 30 giorni dal rilascio, costi per modello e stato dell'automazione. Dal menu si sposta il ticket in un altro progetto; un ticket chiuso come doppione dice in cima dove continua il lavoro.",
+      "summary": "Tutto su un ticket: descrizione, criteri di accettazione (una tabella sola, ogni voce col suo codice), analisi tecnica, discussione, domande, prerequisiti, allegati, cronologia, risultati a 7 e 30 giorni dal rilascio, costi per modello, tariffe del ticket, stime di lavoro umano, macchina e controlli e stato dell'automazione. Dal menu si sposta il ticket in un altro progetto; un ticket chiuso come doppione dice in cima dove continua il lavoro.",
       "files": [
         "app/controllers/concerns/member/tickets/detail.rb",
         "app/services/agents/attempts/ticket_costs.rb",
         "app/services/agents/workflows/release_outcomes.rb",
         "app/views/member/tickets/_release_outcomes.html.erb",
+        "app/views/member/tickets/_release_response.html.erb",
+        "app/controllers/member/tickets/release_responses_controller.rb",
+        "app/models/ticketing/release_response.rb",
+        "app/controllers/member/tickets/usage_events_controller.rb",
+        "app/views/member/tickets/_usage_event.html.erb",
         "app/views/member/tickets/_costs.html.erb",
         "app/views/member/tickets/show.html.erb",
         "app/views/member/tickets/history.html.erb",
@@ -5039,7 +5044,7 @@
       "level": 2,
       "parent": "area_ideas",
       "kind": "page",
-      "summary": "Si vota, si commenta, si aggiungono casi d'uso e si collegano idee parenti o evoluzioni. La ricerca trova anche per significato.",
+      "summary": "Le fonti personali raccolgono gli impegni in una coda privata. Si vota, si commenta, si aggiungono casi d'uso e si collegano idee parenti o evoluzioni. La ricerca trova anche per significato.",
       "files": [
         "app/controllers/member/ideas_controller.rb",
         "app/controllers/member/ideas/**",
@@ -5522,7 +5527,7 @@
       "level": 2,
       "parent": "area_knowledge",
       "kind": "page",
-      "summary": "Le pagine di conoscenza legate a progetti o gruppi, raccolte in libri. Le proprie correzioni recenti possono diventare decisioni. Ogni modifica lascia una versione che si può ripristinare.",
+      "summary": "Le pagine di conoscenza legate a progetti o gruppi, raccolte in libri. Le proprie correzioni recenti, raggruppate per progetto e motivo, possono diventare decisioni. Alla pubblicazione un controllo interpreta le regole sui file anche con il revisore AI attivo, accetta solo riferimenti verificabili e verifica i repository del perimetro. Ogni modifica lascia una versione che si può ripristinare.",
       "files": [
         "app/controllers/member/knowledge/pages_controller.rb",
         "app/controllers/member/knowledge/books_controller.rb",
@@ -6224,9 +6229,13 @@
       "level": 3,
       "parent": "agt_flow_claim",
       "kind": "step",
-      "summary": "Il ticket viene tenuto dalla macchina per un tempo fissato dalla fase. Nessun altro, macchina o persona, può prenderlo nel frattempo.",
+      "summary": "La coda e le richieste dirette rispettano la destinazione del ticket. Una nuova assegnazione invalida le selezioni precedenti. Il Mac può prenotare il lavoro solo con la conferma corrente. Alla scadenza la prenotazione aspetta la verifica degli effetti prima di lasciare il posto.",
       "files": [
         "app/services/agents/leases/acquire.rb",
+        "app/services/coworkers/assignments/route.rb",
+        "app/services/coworkers/assignments/claim.rb",
+        "app/services/agents/workflows/resume_set_aside.rb",
+        "app/services/agents/leases/renew.rb",
         "app/models/agents/lease.rb",
         "app/models/agents/phase_profile.rb"
       ]
@@ -6644,7 +6653,7 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, lavorazioni ripartite dopo una risposta dell’agente, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Le azioni delle persone sono ordinate per frequenza con i ticket distinti. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
+      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, lavorazioni ripartite dopo una risposta dell’agente, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Le azioni delle persone sono ordinate per frequenza con i ticket distinti e i dieci motivi registrati più comuni. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
       "files": [
         "app/controllers/member/automation_numbers_controller.rb",
         "app/views/member/automation_numbers/**",
@@ -6658,7 +6667,7 @@
       "level": 2,
       "parent": "area_agents",
       "kind": "page",
-      "summary": "Ogni mattina alle 7 il sistema scrive, per ogni organizzazione con agenti, cosa ha fatto il giro automatico il giorno prima (da mezzanotte a mezzanotte, ora italiana): ticket partiti, piani e consegne passati senza una persona, ticket arrivati in produzione, lavori fermi con fase e motivo, decisioni in attesa. In cima, quanti ticket sono arrivati in produzione senza una persona sul totale, con la stessa regola della pagina dei numeri; quelli segnati come rilasciati a mano sono contati a parte. Chi legge vede solo i ticket dei progetti su cui decide e un giorno vuoto per lui non compare. Un giorno senza novità non ha riassunto; il giro rilanciato non fa doppioni, recupera i giorni mancati degli ultimi tre e cancella i riassunti oltre i 90 giorni.",
+      "summary": "Ogni mattina alle 7 il sistema scrive, per ogni organizzazione con agenti, cosa ha fatto il giro automatico il giorno prima (da mezzanotte a mezzanotte, ora italiana): ticket partiti, piani e consegne passati senza una persona, lavori conclusi separati dai rilasci verificati, lavori fermi con fase e motivo, decisioni in attesa. In cima, quanti lavori sono conclusi senza firma manuale sul totale, con la stessa regola della pagina dei numeri; quelli segnati come rilasciati a mano sono contati a parte. Chi legge vede solo i ticket dei progetti su cui decide e un giorno vuoto per lui non compare. Un giorno senza novità non ha riassunto; il giro rilanciato non fa doppioni, recupera i giorni mancati degli ultimi tre e cancella i riassunti oltre i 90 giorni.",
       "files": [
         "app/controllers/member/automation_summaries_controller.rb",
         "app/views/member/automation_summaries/**",
@@ -7860,8 +7869,13 @@
       "level": 3,
       "parent": "cow_flow_approve",
       "kind": "step",
-      "summary": "Un piano proposto in chat diventa un compito. Una nuova discussione rende vecchio il piano precedente, che non si può più approvare.",
+      "summary": "Il Mac e il sito mostrano la stessa versione del piano. Nella chat di squadra lo specialista prende il posto del responsabile e gli restituisce la prova del controllo sul Mac. Le decisioni superate e le scritture sui progetti restano bloccate.",
       "files": [
+        "app/controllers/member/coworker_plans_controller.rb",
+        "app/models/coworkers/plan_branch.rb",
+        "app/services/coworkers/plans/**",
+        "app/services/coworkers/delegations/**",
+        "app/models/coworkers/delegation.rb",
         "app/controllers/member/coworker_runs_controller.rb",
         "app/services/coworkers/start.rb"
       ]
@@ -7872,10 +7886,73 @@
       "level": 3,
       "parent": "cow_flow_approve",
       "kind": "step",
-      "summary": "Quello che il Puck vuole ricordare aspetta il proprietario: nulla di ciò che impara vale da solo.",
+      "summary": "Le note personali sono separate dalle regole di squadra e dalle decisioni di progetto. Ogni nuova versione condivisa richiede approvazione umana. Durante una delega si consultano solo le versioni attive e autorizzate.",
       "files": [
         "app/controllers/member/coworker_memory_notes_controller.rb",
         "app/models/coworkers/memory_note.rb"
+      ]
+    },
+    {
+      "id": "cow_flow_goal",
+      "name": "Un obiettivo per la squadra",
+      "level": 2,
+      "parent": "area_coworkers",
+      "kind": "flow",
+      "summary": "Dal messaggio al direttore al risultato: la persona approva una volta l'obiettivo e i compiti vanno avanti da soli, in ordine.",
+      "files": [
+        "app/services/coworkers/goals/**",
+        "app/models/coworkers/goal.rb"
+      ]
+    },
+    {
+      "id": "cow_goal_plan",
+      "name": "Il direttore prepara i compiti",
+      "level": 3,
+      "parent": "cow_flow_goal",
+      "kind": "step",
+      "summary": "Il direttore propone i compiti in ordine, uno per squadra e cartella. Con il sì della persona ognuno diventa un ticket riservato ai Puck.",
+      "files": [
+        "app/services/coworkers/goals/propose.rb",
+        "app/services/coworkers/goals/decide.rb",
+        "app/services/coworkers/goals/open.rb"
+      ]
+    },
+    {
+      "id": "cow_goal_share",
+      "name": "Il capo distribuisce e giudica",
+      "level": 3,
+      "parent": "cow_flow_goal",
+      "kind": "step",
+      "summary": "Il capo squadra assegna, divide, annulla, accetta o rimanda i compiti. Viene chiamato una volta, quando senza di lui non si va avanti. Il lavoro del capo lo giudica il direttore, e il Mac ripete le prove prima di ogni sì.",
+      "files": [
+        "app/services/coworkers/goals/shape.rb",
+        "app/services/coworkers/goals/rounds.rb"
+      ]
+    },
+    {
+      "id": "cow_goal_do",
+      "name": "Il Puck fa e consegna",
+      "level": 3,
+      "parent": "cow_flow_goal",
+      "kind": "step",
+      "summary": "Il Mac prende un compito alla volta, lo prova e lo consegna con le prove. Chi sparisce o sbaglia viene richiamato una volta sola. Dalla consegna impara: un ricordo per sé, subito, e una regola che il capo può approvare per tutti.",
+      "files": [
+        "app/services/coworkers/goals/desk.rb",
+        "app/services/coworkers/goals/report.rb",
+        "app/services/coworkers/knowledge/learn.rb",
+        "app/models/coworkers/task_attempt.rb"
+      ]
+    },
+    {
+      "id": "cow_goal_answer",
+      "name": "Il blocco sale",
+      "level": 3,
+      "parent": "cow_flow_goal",
+      "kind": "step",
+      "summary": "Una domanda senza risposta passa dal capo al direttore e solo alla fine alla persona, che risponde o lascia perdere il compito.",
+      "files": [
+        "app/services/coworkers/goals/rounds.rb",
+        "app/services/coworkers/goals/answer.rb"
       ]
     },
     {
@@ -8032,11 +8109,25 @@
       "level": 2,
       "parent": "area_coworkers",
       "kind": "page",
-      "summary": "Elenco e scheda di ogni Puck con la sua chat, attività, regole, compiti a orario, budget, app, siti, procedure e computer collegati. La vista Ufficio mostra i Puck come personaggi in un ufficio 3D, con forme e accessori della mascotte scelta nella galleria del browser, animali reattivi nel giardino, soste su sedie e panchine, pause caffè e ombrelloni che si aprono al loro arrivo. Il prato uniforme continua con colline, alberi, fiori e una strada collegata all’ingresso. Sette piccoli segreti reagiscono al clic; archivio, osservatorio e laboratorio compaiono in base al ruolo Ricercatore, ai controlli periodici e alle app collegate ai Puck visibili. Include viste rapide, inseguimento del Puck selezionato e illuminazione automatica secondo l’ora locale, con override giorno/sera.",
+      "summary": "Elenco e scheda di ogni Puck con la sua chat, attività, regole, compiti a orario, budget, app, siti, procedure e computer collegati. Dall'organigramma una persona crea le squadre e sceglie i loro progetti. La panoramica dice perché ogni compito avanza o aspetta e chi può farlo avanzare. La riunione del giorno raccoglie novità, prove e decisioni senza usare un modello. In locale l’ufficio comprende direttore e squadre, anche in elenco. La vista Ufficio mostra i Puck come personaggi in un ufficio 3D, con forme e accessori della mascotte scelta nella galleria del browser, animali reattivi nel giardino, soste su sedie e panchine, pause caffè e ombrelloni che si aprono al loro arrivo. Il parco comprende frutteto, orto, pergolato e bosco. La vista resta entro il terreno. Le foglie e i fogli reagiscono al passaggio, le lampade si possono spegnere e i libri aprono le pagine Knowledge visibili. Su iPhone e Mac la stessa scena è accessibile da Puckies. Sette piccoli segreti reagiscono al clic; archivio, osservatorio e laboratorio compaiono in base al ruolo Ricercatore, ai controlli periodici e alle app collegate ai Puck visibili. Include viste rapide, inseguimento del Puck selezionato e illuminazione automatica secondo l’ora locale, con override giorno/sera.",
       "files": [
         "app/controllers/member/coworkers_controller.rb",
         "app/controllers/member/coworker_activity_controller.rb",
         "app/controllers/member/coworker_office_controller.rb",
+        "app/controllers/member/coworker_overview_controller.rb",
+        "app/views/member/coworker_overview/**",
+        "app/services/coworkers/goals/overview.rb",
+        "app/controllers/member/coworker_meeting_controller.rb",
+        "app/views/member/coworker_meeting/**",
+        "app/services/coworkers/meetings/**",
+        "app/controllers/cli/v1/coworkers/office_controller.rb",
+        "app/assets/stylesheets/office.css",
+        "app/controllers/member/coworker_chat_controller.rb",
+        "app/controllers/member/coworker_knowledge_controller.rb",
+        "app/views/member/coworker_knowledge/**",
+        "app/controllers/member/coworker_hierarchy_controller.rb",
+        "app/views/member/coworker_chat/**",
+        "app/views/member/coworker_hierarchy/**",
         "app/controllers/member/coworker_rules_controller.rb",
         "app/controllers/member/coworker_schedules_controller.rb",
         "app/controllers/member/coworker_budgets_controller.rb",
@@ -8053,7 +8144,7 @@
       "level": 2,
       "parent": "area_coworkers",
       "kind": "data",
-      "summary": "Puck, giri di lavoro, regole, compiti a orario, app e siti collegati, appunti, computer e budget.",
+      "summary": "Puck, giri di lavoro, regole, compiti a orario, app e siti collegati, appunti, computer, budget e verbali del giorno.",
       "files": [
         "app/models/coworkers/**"
       ]
@@ -8064,10 +8155,43 @@
       "level": 3,
       "parent": "cow_data",
       "kind": "data",
-      "summary": "Un collega AI. Personale del suo proprietario, oppure di team su un solo progetto e gestito da chi gestisce l'organizzazione.",
+      "summary": "Un collega AI personale, di progetto o con un ruolo esplicito in una squadra. Ogni ruolo vede soltanto i progetti confermati per la persona, il ruolo e il mandato. Il direttore può aprire una squadra col suo capo, mai darle un progetto; la scelta resta registrata e si può annullare. Il capo attuale di una squadra può aggiungere o sospendere i ruoli sotto di sé, solo sui propri progetti.",
       "files": [
+        "app/models/coworkers/team.rb",
+        "app/controllers/cli/v1/coworkers/teams_controller.rb",
+        "app/controllers/cli/v1/coworkers/teams/**",
+        "app/services/coworkers/teams/access.rb",
+        "app/services/coworkers/teams/chart.rb",
+        "app/services/coworkers/teams/hierarchy.rb",
+        "app/controllers/cli/v1/coworkers/chats_controller.rb",
+        "app/services/coworkers/rooms/**",
+        "app/services/coworkers/knowledge/**",
+        "app/models/coworkers/knowledge_entry.rb",
+        "app/models/coworkers/room.rb",
+        "app/models/coworkers/room_file.rb",
+        "app/models/coworkers/room_event.rb",
+        "app/services/coworkers/teams/manage.rb",
+        "app/services/coworkers/teams/direct.rb",
+        "app/services/coworkers/teams/undo.rb",
+        "app/models/coworkers/team_change.rb",
+        "app/models/coworkers/turn.rb",
+        "app/services/coworkers/teams/scope.rb",
         "app/models/coworkers/puck.rb",
         "app/models/coworkers/presets.rb"
+      ]
+    },
+    {
+      "id": "cow_data_assignment",
+      "name": "Incarico autorizzato",
+      "level": 3,
+      "parent": "cow_data",
+      "kind": "data",
+      "summary": "Una decisione crea un solo incarico, consultabile e annullabile durante l'attesa. Per il controllo esplicito del pacchetto sul Mac, lo storico riporta presa, rinnovi, esito e tempi. Il cambio di responsabile non modifica l'autorizzazione.",
+      "files": [
+        "app/models/coworkers/assignment.rb",
+        "app/models/coworkers/assignments/event.rb",
+        "app/services/coworkers/assignments/**",
+        "app/controllers/cli/v1/coworkers/assignments_controller.rb"
       ]
     },
     {
@@ -8123,8 +8247,16 @@
       "level": 3,
       "parent": "cow_data",
       "kind": "data",
-      "summary": "Il computer di una persona collegato dalla CLI. Ogni richiesta del Puck lì chiede sì o no alla persona.",
+      "summary": "Il terminale chiede conferma per ogni operazione. Il Mac locale dei Puckies ha una registrazione separata e revocabile per organizzazione. Il suo ultimo contatto non autorizza alcun incarico.",
       "files": [
+        "app/services/coworkers/mac_pairing.rb",
+        "app/controllers/cli/v1/coworkers/macs_controller.rb",
+        "app/controllers/cli/v1/coworkers/mac_heartbeats_controller.rb",
+        "app/controllers/cli/v1/coworkers/mac_checks_controller.rb",
+        "app/controllers/cli/v1/coworkers/mac_plans_controller.rb",
+        "app/services/coworkers/mac_panel.rb",
+        "app/controllers/member/coworker_macs_controller.rb",
+        "app/controllers/member/coworker_mac_controls_controller.rb",
         "app/models/coworkers/device.rb",
         "app/models/coworkers/device_call.rb"
       ]

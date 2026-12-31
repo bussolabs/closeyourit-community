@@ -7,12 +7,13 @@ module Assistant
     # run only after their reservation commits (CYRA-1263).
     # allowed_project_ids: the frozen scope of a Puck run, a ceiling on top of today's access.
     class Confirm < ApplicationService
-      def initialize(proposal:, account:, organization:, true_actor: nil, allowed_project_ids: nil)
+      def initialize(proposal:, account:, organization:, true_actor: nil, allowed_project_ids: nil, assignment_receipt: nil)
         @proposal = proposal
         @account = account
         @organization = organization
         @true_actor = true_actor
         @allowed_project_ids = allowed_project_ids
+        @assignment_receipt = assignment_receipt
       end
 
       def call
@@ -20,6 +21,8 @@ module Assistant
         outer_transaction = Assistant::Proposal.current_transaction.open?
         result = Assistant::Proposal.transaction do
           next err("R409-PROPOSAL-001", :not_confirmable) unless claim
+          next confirm_local if @assignment_receipt || Coworkers::Assignments::Preview.local?(@proposal)
+          next run if @proposal.status_confirmed?
 
           if @proposal.kind_external_tool?
             next err("R409-PROPOSAL-001", :not_confirmable) if outer_transaction
@@ -36,12 +39,23 @@ module Assistant
 
       private
 
+      # Generic confirmations cannot substitute for a reviewed Mac receipt. A mismatch leaves it pending.
+      def confirm_local
+        return Coworkers::Assignments::Route.conflict unless Coworkers::Assignments::Preview.accepted?(@proposal, @assignment_receipt)
+
+        run.tap { |outcome| finish(outcome) if outcome.ok? && !@proposal.status_confirmed? }
+      end
+
       # The row lock serializes confirmations: the second one finds the proposal no longer open.
       def claim
         locked = Assistant::Proposal.lock.find_by(id: @proposal.id, account_id: @account.id, organization_id: @organization.id)
-        return false unless locked&.confirmable?
+        return false unless locked && (locked.confirmable? || assignment_replay?(locked))
 
         @proposal = locked
+      end
+
+      def assignment_replay?(proposal)
+        proposal.status_confirmed? && proposal.kind_start_agent_work? && proposal.payload["destination"] == "puckies"
       end
 
       # Text a Puck prepared says so, added here once whoever confirms it (CYRA-1023, CYRA-419).
@@ -137,6 +151,15 @@ module Assistant
 
       # The person lets the automation work the ticket; the agents open the pull request (CYRA-1028).
       def start_agent_work(ticket)
+        project = @organization.projects.lock("FOR SHARE").find_by(id: ticket.project_id)
+        return err("R404-PROPOSAL-001", :not_visible) unless project && ticket.lock!.project_id == project.id
+
+        if payload.key?("destination")
+          route = Coworkers::Assignments::Route.new(proposal: @proposal, account: @account, organization: @organization)
+          return route.assign(ticket, receipt: @assignment_receipt)
+        end
+        return Coworkers::Assignments::Route.conflict unless ticket.execution_destination == "legacy"
+
         result = Ticketing::SetAgentEligibility.call(ticket: ticket, source: :human, eligibility: "allowed",
                                                      reason: payload["note"].to_s.first(500).presence, actor: @account, true_actor: @true_actor)
         return result if result.err?

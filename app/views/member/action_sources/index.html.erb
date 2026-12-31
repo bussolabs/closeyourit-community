@@ -1,0 +1,22 @@
+<% content_for :title, t("action_sources.title") %>
+<div class="p-7 space-y-6">
+  <%= render Ui::PageHeaderComponent.new(title: t("action_sources.title"), subtitle: t("action_sources.help"),
+        breadcrumb: [ { label: t("member.ideas.title"), href: member_ideas_path }, { label: t("action_sources.title") } ]) %>
+  <% PersonalActionSource::PROVIDERS.each do |provider| %>
+    <% source = @sources[provider] %>
+    <section class="space-y-3 border-t border-stone-200 py-4 dark:border-zinc-800">
+      <h2 class="font-semibold"><%= t("action_sources.#{provider}") %></h2>
+      <%= form_with url: member_action_sources_path, data: { turbo: false } do %>
+        <%= hidden_field_tag :provider, provider, id: nil %>
+        <%= render Ui::ButtonComponent.new(label: t(source ? "action_sources.reconnect" : "action_sources.connect"), size: :sm, type: "submit") %>
+      <% end %>
+      <% if source %>
+        <p><%= source.failed? ? t("action_sources.unavailable") : (source.synced_at ? l(source.synced_at, format: :short) : t("action_sources.pending")) %></p>
+        <%= render "items", source: source %>
+        <%= form_with url: member_action_source_path(source), method: :delete do %>
+          <%= render Ui::ButtonComponent.new(label: t("action_sources.disconnect"), variant: :secondary_muted, size: :sm, type: "submit") %>
+        <% end %>
+      <% end %>
+    </section>
+  <% end %>
+</div>

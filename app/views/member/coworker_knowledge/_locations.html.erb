@@ -1,0 +1,11 @@
+<%= render Ui::SectionComponent.new(title: @page.teams.fetch(@page.team_id), class: "min-w-0", test_id: "knowledge-scopes") do %>
+  <nav aria-label="<%= t("#{scope}.location") %>" class="space-y-1">
+    <%= render Ui::NavLinkComponent.new(label: knowledge_place(@page), icon: "users", active: !@page.project_id,
+          path: member_coworker_knowledge_path(team_id: @page.team_id, view: @page.view), class: "max-md:min-h-11") %>
+    <% @page.projects.each do |id, key| %>
+      <%= render Ui::NavLinkComponent.new(label: knowledge_place(@page, key), icon: "folder", active: @page.project_id == id,
+            path: member_coworker_knowledge_path(team_id: @page.team_id, project_id: id, view: @page.view), class: "max-md:min-h-11") %>
+    <% end %>
+  </nav>
+  <p class="mt-4 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300"><%= t("#{scope}.privacy") %></p>
+<% end %>

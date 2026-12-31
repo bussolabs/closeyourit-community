@@ -1,0 +1,21 @@
+<% scope = "member.coworker_delegations" %>
+<% if (handoff = @page.delegations[event.id]) %>
+  <div class="mt-2 border-l-2 border-stone-300 pl-3 text-sm [overflow-wrap:anywhere] dark:border-zinc-600">
+    <p class="font-medium"><%= handoff.labels.drop(1).join(" → ") %></p>
+    <% if handoff.proof %>
+      <p data-test="delegation-proof">
+        <%= t("#{scope}.#{handoff.proof.fetch('outcome')}", leader: handoff.labels.second, specialist: handoff.labels.last) %>
+        <%= t("#{scope}.proof", attempt: handoff.proof.fetch("attempt_id").first(8), time: l(handoff.time, format: "%d/%m %H:%M:%S")) %>
+      </p>
+    <% else %>
+      <p><%= t("#{scope}.#{handoff.status}") %></p>
+      <% if handoff.status == "reserved" %>
+        <%= link_to t("#{scope}.brief"), member_coworker_plans_path(delegation_id: handoff.id),
+              class: "inline-flex min-h-11 items-center underline", data: { test: "delegation-knowledge", turbo_prefetch: false } %>
+      <% end %>
+    <% end %>
+  </div>
+<% elsif !@page.delegations.key?(event.id) %>
+  <%= link_to t("#{scope}.prepare"), member_coworker_plans_path(event_id: event.id),
+        class: "inline-flex min-h-11 items-center text-sm underline", data: { test: "prepare-delegation", turbo_prefetch: false } %>
+<% end %>

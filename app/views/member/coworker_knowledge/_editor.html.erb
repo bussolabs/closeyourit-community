@@ -1,0 +1,26 @@
+<% prefix = "knowledge-#{entry&.id || 'new'}" %>
+<% heading = entry ? t("#{scope}.replace") : t("#{scope}.#{@page.project_id ? 'add_decision' : 'add_rule'}") %>
+<div data-controller="ui--dialog">
+  <%= render Ui::ButtonComponent.new(label: heading, variant: entry ? :secondary : :primary, size: :sm, class: "max-md:min-h-11",
+        icon: entry ? "pencil" : "plus", aria: { haspopup: "dialog" }, test_id: prefix, data: { action: "ui--dialog#open" }) %>
+  <%= render Ui::ModalComponent.new(title: heading, test_id: "#{prefix}-dialog",
+        form: { url: member_coworker_knowledge_path, method: :post, data: { test: "#{prefix}-form" } },
+        data: { "ui--dialog-target": "dialog", action: "click->ui--dialog#backdrop" }) do |modal| %>
+    <% modal.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.cancel"), variant: :secondary_muted, size: :sm, class: "max-md:min-h-11",
+            test_id: "#{prefix}-cancel", data: { action: "ui--dialog#close" }) %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.submit"), type: "submit", size: :sm, class: "max-md:min-h-11", test_id: "#{prefix}-submit") %>
+    <% end %>
+    <% @location.merge(token: @page.token, previous_id: entry&.id, expected_version: entry&.version).compact.each do |name, value| %>
+      <%= hidden_field_tag name, value, id: nil %>
+    <% end %>
+    <div class="space-y-4">
+      <p class="text-sm"><strong><%= [@page.teams.fetch(@page.team_id), @page.projects[@page.project_id]].compact.join(" · ") %></strong> · <%= t("#{scope}.notice") %></p>
+      <% { title: 120, body: 2000, source: 240 }.each do |name, limit| %>
+        <%= render Ui::InputComponent.new(name: "input[#{name}]", type: name == :body ? "textarea" : "text",
+              value: entry&.public_send(name), label: t("#{scope}.fields.#{name}"), maxlength: limit, required: true,
+              autocomplete: "off", id: "#{prefix}-#{name}", test_id: "#{prefix}-#{name}") %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

@@ -9,7 +9,8 @@ module Agents
 
       def initialize(ticket:, workflow:, now: Time.current)
         @ticket = ticket
-        @start = workflow.release_watch_ends_at.utc - ReleaseWatch::WINDOW if workflow.release_watch_ends_at
+        @event_id = workflow.usage_event_id
+        @start = workflow.verified_deployment_at
         @now = now
       end
 
@@ -21,7 +22,7 @@ module Agents
           next Window.new(days, stop, false, nil, nil, {}) if stop > @now
 
           Window.new(days, stop, true, errors&.slice(index * 2, 2), durations&.slice(index * 2, 2),
-                     signals.transform_values { |values| values[index] })
+                     signals.transform_values { |values| values[index] }.merge(responses(stop)))
         end
       end
 
@@ -58,6 +59,11 @@ module Agents
         @durations = production(Metrics::Sample).where(group_id: group.id).pick(*aggregates(:durations))&.map { |v| v&.round(1) } if group
       end
 
+      def responses(stop)
+        @responses ||= Ticketing::ReleaseResponse.where(ticket: @ticket, released_at: @start).pluck(:answer, :created_at)
+        @responses.select { |_, at| at < stop }.map { |answer, _| "reporter_#{answer}" }.tally
+      end
+
       def signals
         return @signals if defined?(@signals)
 
@@ -68,6 +74,10 @@ module Agents
         production(Analytics::Pageview).where(name: SIGNALS).where("occurred_at >= ?", @start)
                                        .where("properties->>'ticket_code' = ?", @ticket.code)
                                        .group(:name).pluck(:name, *totals).each { |name, *values| @signals[name] = values }
+        name = @ticket.project.analytics_event_definitions.where(id: @event_id).pick(:name) if @event_id
+        if name
+          @signals["tracked"] = production(Analytics::Pageview).where(name:).where("occurred_at >= ?", @start).pick(*totals)
+        end
         @signals
       end
     end

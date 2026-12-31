@@ -1,0 +1,54 @@
+<% content_for :title, @entry.title %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<section class="flex h-full min-h-[34rem] min-w-0 flex-col gap-2 lg:flex-row" data-test="coworkers-chat"
+         data-controller="coworker-chat" data-action="visibilitychange@document->coworker-chat#refresh"
+         data-coworker-chat-url-value="<%= member_coworker_chat_path %>"
+         data-coworker-chat-expires-value="<%= @page.expires_at.to_i * 1000 %>"
+         data-coworker-chat-home-value="<%= member_coworker_chat_path %>">
+  <%= render "directory" %>
+  <section class="flex min-h-[32rem] min-w-0 flex-1 flex-col rounded-lg border border-stone-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="room-title">
+    <header class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-4 py-3 dark:border-zinc-800">
+      <div class="min-w-0 flex-1">
+        <h1 id="room-title" class="truncate text-base font-semibold"><%= @entry.title %></h1>
+        <p class="truncate text-xs text-zinc-600 dark:text-zinc-300">
+          <%= t("member.coworker_chat.audience.#{@entry.kind}") %>
+          <% if @entry.kind == "puck" && @entry.team_name.present? %> · <%= @entry.team_name %><% end %>
+        </p>
+      </div>
+      <% if @entry.director? %>
+        <%= render Ui::IconComponent.new(name: "pin", label: t("member.coworker_chat.fixed"), class: "size-4 text-indigo-700 dark:text-indigo-300") %>
+      <% else %>
+        <%= form_with url: favorite_member_coworker_chat_path, method: :put, data: { action: "submit->coworker-chat#guard" } do %>
+          <%= hidden_field_tag :channel, @entry.channel, id: nil %>
+          <%= hidden_field_tag :selected, @entry.favorite? ? "0" : "1" %>
+          <%= hidden_field_tag :token, @page.token, id: nil %>
+          <%= render Ui::ButtonComponent.new(label: t(@entry.favorite? ? "member.coworker_chat.remove" : "member.coworker_chat.add"),
+                type: "submit", icon: @entry.favorite? ? "star-off" : "star", icon_only: true, variant: :secondary,
+                size: :sm, class: "h-11! w-11! md:h-9! md:w-9!", aria: { pressed: @entry.favorite? }, data: { coworker_chat_target: "write" }) %>
+        <% end %>
+      <% end %>
+      <%= form_with url: member_coworker_chat_path, method: :post, role: "search", class: "flex w-full items-center gap-1 xl:w-60",
+            data: { action: "submit->coworker-chat#read", turbo: false } do %>
+        <%= hidden_field_tag :channel, @entry.channel, id: nil %>
+        <%= hidden_field_tag :read, "1", id: nil %>
+        <%= render Ui::InputComponent.new(name: "query", id: "room-search", type: "search", value: @page.query, maxlength: 100, autocomplete: "off",
+              wrapper_class: "min-w-0 flex-1", class: "max-md:h-11! placeholder:text-zinc-600! dark:placeholder:text-zinc-300!",
+              placeholder: t("member.coworker_chat.search"), aria: { label: t("member.coworker_chat.search") }) %>
+        <%= render Ui::ButtonComponent.new(label: t("member.coworker_chat.search"), type: "submit", icon: "search",
+              icon_only: true, variant: :secondary, size: :sm, class: "h-11! w-11! md:h-9! md:w-9!") %>
+      <% end %>
+    </header>
+    <div class="min-h-24 flex-1 overflow-y-auto px-4 py-3 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600"
+         tabindex="0" role="log" aria-label="<%= t("member.coworker_chat.messages") %>" data-coworker-chat-target="log">
+      <%= render "history" %>
+    </div>
+    <p role="status" hidden data-coworker-chat-target="offline" class="px-4 py-1 text-xs text-amber-900 dark:text-amber-200"><%= t("member.coworker_chat.offline") %></p>
+    <div role="alert" hidden data-coworker-chat-target="expired" class="px-4 py-1 text-xs text-amber-900 dark:text-amber-200">
+      <%= t("member.coworker_chat.expired") %>
+      <%= link_to t("member.coworker_chat.reload"), member_coworker_chat_path(channel: @entry.channel), class: "underline underline-offset-2", data: { turbo: false } %>
+    </div>
+    <%= render "composer" %>
+  </section>
+</section>

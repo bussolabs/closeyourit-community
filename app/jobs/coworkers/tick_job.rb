@@ -1,5 +1,6 @@
 module Coworkers
-  # Every minute: start the scheduled tasks and the watch checks that are due (CYRA-1001, CYRA-1011).
+  # Every minute: start the scheduled tasks and the watch checks that are due (CYRA-1001, CYRA-1011),
+  # and write the daily summaries of the local teams (CYRA-1493).
   # A busy Puck keeps its slot and is retried next minute; missed slots collapse into one run. A team Puck's
   # schedule runs as whoever saved it and its checks as its creator, while they may still act (CYRA-1023).
   class TickJob < ApplicationJob
@@ -12,6 +13,7 @@ module Coworkers
 
       due_schedules(at).each { |schedule| run_schedule(schedule, at) }
       due_watches(at).each { |puck| Coworkers.can_act?(puck.account, puck) ? Watch.check(puck, at: at) : puck.update_columns(watch_next_at: at + puck.watch_every_minutes.minutes) }
+      MeetingPlan.due(at).order(:next_run_at).limit(BATCH).each { |plan| Meetings::Write.call(plan:, at:) } if Rails.env.local? && !Coworkers.remote?
     end
 
     private

@@ -1,0 +1,13 @@
+<%= render Ui::ModalComponent.new(title: t("#{scope}.link"), subtitle: t("#{scope}.available"), test_id: "room-ticket-dialog",
+      data: { "ui--dialog-target": "dialog", coworker_uploads_target: "dialog", action: "click->ui--dialog#backdrop" }) do |modal| %>
+  <% modal.with_actions do %>
+    <%= render Ui::ButtonComponent.new(label: t("#{scope}.close"), variant: :secondary, size: :sm, data: { action: "ui--dialog#close" }) %>
+  <% end %>
+  <%= render Ui::InputComponent.new(name: "query", type: "search", id: "room-ticket-query", autocomplete: "off", maxlength: 100,
+        label: t("#{scope}.ticket_search"), data: { coworker_uploads_target: "query", action: "input->coworker-uploads#search keydown.enter->coworker-uploads#enter" }) %>
+  <div class="max-h-64 overflow-y-auto" data-coworker-uploads-target="results" aria-live="polite"></div>
+  <template data-coworker-uploads-target="choice">
+    <%= render Ui::ButtonComponent.new(label: t("#{scope}.link"), variant: :secondary_muted,
+          class: "min-h-11 w-full justify-start! text-left whitespace-normal! [overflow-wrap:anywhere]") %>
+  </template>
+<% end %>

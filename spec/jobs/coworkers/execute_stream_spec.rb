@@ -76,7 +76,10 @@ RSpec.describe Coworkers::ExecuteJob, "runtime stream boundaries" do
       ENV["COWORKERS_ENABLED"] = "true"
       ENV["COWORKERS_RUNTIME"] = "local"
       ENV["COWORKERS_RUNTIME_ROOT"] = directory
-      run.update!(status: "queued", output: "Saved partial answer")
+      member = create(:membership, account: puck.account, organization: puck.organization, role: :owner)
+      scope = Coworkers::Scope.capture(account: puck.account, organization: puck.organization, puck:)
+      scope["knowledge_member_id"] = member.id
+      run.update!(status: "queued", output: "Saved partial answer", account: puck.account, scope:, context: puck.context_for("task", run.input, scope:))
       expect { described_class.perform_now(run.id) }.to raise_error(RuntimeError, "Runtime bridge not found")
       expect(run.reload).to have_attributes(status: "failed", error_code: "runtime_unavailable", output: "Saved partial answer")
       expect { described_class.perform_now(SecureRandom.uuid) }.to raise_error(ActiveRecord::RecordNotFound)

@@ -13,6 +13,15 @@ module Member
       head :not_found unless Coworkers.available_to?(account: Current.account, organization: Current.organization)
     end
 
+    # Pages of the local teams exist only on the person's own computer.
+    def require_local_viewer
+      response.headers["Cache-Control"] = "no-store"
+      return if Rails.env.local? && request.local? && !Coworkers.remote? && %w[127.0.0.1 localhost [::1]].include?(request.host) &&
+                Current.account == Current.true_account
+
+      head :not_found
+    end
+
     def coworker_puck = @coworker_puck ||= visible.coworker_puckies.find(params[:coworker_id])
 
     # Rules, memory, schedules and watch of a team Puck belong to who manages the organization (CYRA-1023).

@@ -282,6 +282,8 @@ module Agents
       end
 
       def idempotent_replay?(context)
+        return false unless CandidateSnapshot.routed?(context, @selection)
+
         Agents::Attempt.where(
           organization: @organization, workflow: context.workflow, host: @host,
           phase: execution_phase(context), idempotency_key: attempt_key(context),

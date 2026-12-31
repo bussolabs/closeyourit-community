@@ -1,0 +1,28 @@
+it:
+  member:
+    coworker_mac_controls:
+      area: Coworkers
+      title: Incarichi del Mac
+      subtitle: Controlli autorizzati con il tuo account. Aggiorna lo stato per verificare la conferma del Mac.
+      revoked: Mac scollegato. Ultimo stato noto, in sola lettura.
+      unconfirmed: Arresto richiesto, ancora da confermare.
+      refresh: Aggiorna stato
+      empty: Nessun controllo assegnato al Mac.
+      stop: Ferma
+      cancel: Annulla incarico
+      confirm: "Fermare il controllo %{id}?"
+      body: Il controllo non ripartirà da solo. Se il Mac è offline, l’arresto resta in attesa di conferma.
+      conflict: Lo stato del controllo è cambiato. Controlla la riga prima di riprovare.
+      previous: Indietro
+      next: Avanti
+      page: "Pagina %{number}"
+      states:
+        waiting: In attesa di avvio
+        reserved: Preso in carico dal Mac
+        stop_requested: Arresto richiesto. In attesa di conferma dal Mac.
+        stopped: Arresto confermato dal Mac
+        disconnected: Arresto richiesto prima della revoca. Conferma non ricevuta.
+        review: Verifica necessaria. Ripresa sospesa.
+        delivered: Esito ricevuto
+        cancelled: Annullato prima dell’avvio
+        superseded: Sostituito da un altro incarico

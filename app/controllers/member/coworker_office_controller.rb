@@ -5,10 +5,13 @@ module Member
     permission_not_required "Shows only Puckies the viewer can already open (CYRA-1283)"
 
     def index
-      @puckies = visible.coworker_puckies.order(:name).to_a
-      connected_ids = Coworkers::Connection.where(puck_id: @puckies.map(&:id)).distinct.pluck(:puck_id)
-      @office_rooms = Coworkers::Office::Rooms.active_for(@puckies, connected_puck_ids: connected_ids)
-      @latest_runs = Coworkers::Run.latest_by_puck(@puckies.map(&:id))
+      @office = Coworkers::Office::Snapshot.new(visible)
+      @puckies = @office.puckies
+      @latest_runs = @office.latest_runs
+      # The local chat adds the director and the teams (CYRA-1495); elsewhere the office holds the personal Puckies.
+      entries = helpers.local_coworker_entries
+      @crew = Coworkers::Office::Crew.new(entries:, account: Current.account, organization: Current.organization).people
+      render :list if params[:view] == "list" && @crew.any?
     end
   end
 end

@@ -77,6 +77,8 @@ module Agents
         # La query seleziona solo righe con una fase pronta e il candidato è già lockato, quindi qui la
         # fase c'è. Se le due gemelle (SQL e Ruby) divergessero, la coda dice «niente lavoro» invece di
         # firmare una selezione senza fase.
+        return no_work unless candidate
+
         phase = candidate.agent_workflow&.ready_execution_phase
         return no_work unless phase
 

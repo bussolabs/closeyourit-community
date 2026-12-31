@@ -1,0 +1,29 @@
+<%# One task: why it is where it is, who can move it, and the last try with its proof. %>
+<% scope = "member.coworker_overview" %>
+<% task = row.task %>
+<% attempt = row.attempt %>
+<%# What waits for the viewer opens where they can answer. %>
+<% href = task.ticket && row.who != "owner" ? member_ticket_path(task.ticket) : member_coworker_chat_path(channel: "director") %>
+<%= render Ui::TableComponent::RowComponent.new(href: href, link_label: task.title, test_id: "overview-row") do %>
+  <%= render Ui::TableComponent::CellComponent.new(header: true, label: t("#{scope}.task")) do %>
+    <div>
+    <span class="block font-semibold"><%= task.title %></span>
+    <span class="block text-xs text-gray-500 dark:text-zinc-400"><% if task.ticket %><span class="font-mono"><%= task.ticket.code %></span> · <% end %><%= task.goal.title %></span>
+    </div>
+  <% end %>
+  <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.state")) do %>
+    <%= render Ui::BadgeComponent.new(label: t("#{scope}.badges.#{row.state}"), color: colors.fetch(row.state, :gray), dot: true) %>
+  <% end %>
+  <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.reason")) do %>
+    <div>
+    <span class="block"><%= t("#{scope}.reasons.#{row.reason}", **row.details) %></span>
+    <% if attempt %>
+      <span class="block text-xs text-gray-500 dark:text-zinc-400"><%= t("#{scope}.attempt", number: task.attempts.size, name: attempt.puck.name, result: t("#{scope}.attempts.#{attempt.status}")) %><% if attempt.evidence.present? %> · <%= t("#{scope}.proof") %><% end %></span>
+      <% if attempt.note.present? && row.state != "working" %><span class="line-clamp-2 text-xs text-gray-500 dark:text-zinc-400"><%= coworker_note(attempt.note) %></span><% end %>
+    <% end %>
+    </div>
+  <% end %>
+  <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.next")) do %><%= row.who ? (row.name || t("#{scope}.who.#{row.who}")) : "—" %><% end %>
+  <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.team")) do %><%= task.team.name %><% end %>
+  <%= render Ui::TableComponent::CellComponent.new(label: t("#{scope}.since"), mono: true) do %><span title="<%= l(row.since, format: :long) %>"><%= error_time_ago_short(row.since) %></span><% end %>
+<% end %>

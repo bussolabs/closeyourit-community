@@ -1,0 +1,49 @@
+<% scope = "member.coworker_knowledge" %>
+<% content_for :title, t("#{scope}.title") %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<div class="space-y-3.5 p-4 md:p-7" data-test="knowledge">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{scope}.subtitle"),
+        breadcrumb: [ { label: t("#{scope}.area"), href: member_coworkers_path }, { label: t("#{scope}.title") } ]) do |header| %>
+    <% if @page.team_id %>
+      <% header.with_actions do %>
+        <% if @page.teams.many? %>
+          <%= form_with url: member_coworker_knowledge_path, method: :get, class: "flex flex-wrap items-center gap-2" do %>
+            <%= render Ui::SelectComponent.new(name: "team_id", options: @page.teams.map { |id, name| [name, id] },
+                  selected: @page.team_id, aria_label: t("#{scope}.team"), size: :sm, test_id: "knowledge-team") %>
+            <%= render Ui::ButtonComponent.new(type: "submit", label: t("#{scope}.open"), variant: :secondary, size: :sm, class: "max-md:min-h-11", test_id: "knowledge-switch") %>
+          <% end %>
+        <% end %>
+        <%= render "editor", entry: nil, scope: scope %>
+      <% end %>
+      <% %w[current pending own history].each do |view| %>
+        <% header.with_tab(label: t("#{scope}.views.#{view}"), href: member_coworker_knowledge_path(**@location, view: view),
+              active: @page.view == view, test_id: "knowledge-view-#{view}") %>
+      <% end %>
+    <% end %>
+  <% end %>
+  <% if @page.team_id %>
+    <div class="grid items-start gap-3.5 xl:grid-cols-4">
+      <%= render "locations", scope: scope %>
+      <%= render Ui::SectionComponent.new(title: knowledge_place(@page, @page.projects[@page.project_id]), class: "min-w-0 xl:col-span-3", test_id: "knowledge-entries") do %>
+        <%= render "search", scope: scope unless @page.view == "own" %>
+        <% if @page.notes.any? %>
+          <ol class="divide-y divide-stone-200 dark:divide-zinc-800">
+            <%= render partial: "note", collection: @page.notes, locals: { scope: scope } %>
+          </ol>
+        <% elsif @page.entries.empty? %>
+          <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.none"), body: t("#{scope}.hints.#{@query.present? ? 'search' : @page.view}"),
+                icon: "book-open", compact: true, test_id: "knowledge-none") %>
+        <% else %>
+          <ol class="divide-y divide-stone-200 dark:divide-zinc-800">
+            <%= render partial: "entry", collection: @page.entries, locals: { scope: scope } %>
+          </ol>
+        <% end %>
+      <% end %>
+    </div>
+  <% else %>
+    <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.empty"), body: t("#{scope}.empty_hint"),
+          icon: "users", framed: true, test_id: "knowledge-empty") %>
+  <% end %>
+</div>

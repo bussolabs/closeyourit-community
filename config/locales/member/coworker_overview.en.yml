@@ -1,0 +1,73 @@
+en:
+  member:
+    coworker_overview:
+      title: Overview
+      subtitle: "Open work and what finished in the last %{days} days: why each task moves or waits"
+      ask: Write to the director
+      search: Find a task
+      task: Task
+      state: State
+      reason: Reason
+      next: Who can move it
+      team: Team
+      since: Last change
+      period: Period
+      proof: with proof
+      interventions: your answers
+      releases: releases
+      unassigned: tickets outside goals
+      no_match: "This period has %{count} tasks in all."
+      days:
+        one: "%{count} day"
+        other: "%{count} days"
+      states:
+        proposed: to approve
+        ready: ready
+        working: in progress
+        waiting: waiting
+        verified: delivered with proof
+        cancelled: cancelled
+        unknown: unclear
+      badges:
+        proposed: to approve
+        ready: ready
+        working: in progress
+        waiting: waiting
+        verified: delivered
+        cancelled: cancelled
+        unknown: unclear
+      reasons:
+        proposed: Waits for you to approve the goal
+        ready: Can start as soon as the Mac is free
+        working: A Puck is working on it
+        after: "Starts after: %{titles}"
+        nobody: Nobody has it yet
+        suspended: "%{name} is suspended"
+        question: The Puck stopped with a question
+        review: The delivery waits to be judged
+        verified: Delivered and accepted
+        cancelled: Cancelled
+        silent: The Mac gives no news of this work
+        halted: The goal is closed, but this task was left open
+        unproven: Marked as finished, but the proof is missing
+      who:
+        owner: You
+        lead: The team lead
+        director: The director
+        puck: A Puck
+      attempt: "Try %{number}, %{name}: %{result}"
+      attempts:
+        working: in progress
+        delivered: delivered
+        blocked: stopped with a question
+        failed: did not work
+        lost: interrupted
+      gaps:
+        mac: The Mac is not connected. Ready tasks start when it is back.
+        unknown:
+          one: "%{count} task has a state we cannot confirm."
+          other: "%{count} tasks have a state we cannot confirm."
+        releases: Releases cannot be counted yet, because deliveries stay in a copy on the Mac.
+      empty: No goals in the last 30 days
+      empty_body: Tell the director what you want. Every task will appear here with the reason it waits.
+      empty_example: "Contact form · waiting · starts after: Contact page"

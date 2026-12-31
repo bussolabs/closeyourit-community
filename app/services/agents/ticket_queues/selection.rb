@@ -85,6 +85,7 @@ module Agents
             profile_digest: profile.digest,
             project_id: ticket.project_id,
             ticket_id: ticket.id,
+            execution_version: ticket.execution_version,
             estimated_cost:,
             candidate_version: candidate_version(ticket),
             repository_fingerprint: repository_fingerprint(repository)

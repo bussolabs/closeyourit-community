@@ -21,7 +21,8 @@ RSpec.describe "Origins declared by the ticket creation paths" do
     "app/services/workload/actions/promote_to_ticket.rb" => %w[workload],
     "app/services/assistant/proposals/confirm.rb" => %w[assistant],
     "app/services/github/issues/import.rb" => %w[github_import],
-    "app/services/coworkers/slack_ticket.rb" => %w[slack]
+    "app/services/coworkers/slack_ticket.rb" => %w[slack],
+    "app/services/coworkers/goals/open.rb" => %w[assistant]
   }.freeze
 
   # The argument list of each `CreateTicket.call(`, read up to its closing parenthesis.

@@ -41,6 +41,7 @@ module Knowledge
 
       content_changed = false
 
+      changed_scope = prepare_governance(scope_change)
       saved = ActiveRecord::Base.transaction do
         @page.assign_attributes(writable_attributes.merge(review_attributes(review.value)))
         # CYRA-768 — il testo è cambiato ed è ripassato dal revisore: il conto della rilettura
@@ -72,6 +73,7 @@ module Knowledge
                                        code: "R422-KNOWLEDGE-002", details: @page.errors.to_hash))
       end
 
+      audit_scope(changed_scope)
       Knowledge::EmbedPageJob.perform_later(page_id: @page.id) if content_changed
       Result.ok(@page)
     end
@@ -222,6 +224,20 @@ module Knowledge
 
     def authorization
       @authorization ||= Authorization::Resolver.new(account: @actor, organization: @page.organization)
+    end
+
+    def prepare_governance(change)
+      return false unless change&.any? { |name, records| records && records.map(&:id).sort != @page.public_send(name).ids.sort }
+
+      @page.governance = {}
+      @page.updated_at = Time.current
+      true
+    end
+
+    def audit_scope(changed)
+      return unless changed && @page.status_published? && (@page.saved_changes.keys & %w[title body tech_spec status]).empty?
+
+      Knowledge::GovernanceJob.perform_later(page_id: @page.id)
     end
 
     def apply_scope(change)

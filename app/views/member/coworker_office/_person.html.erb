@@ -1,0 +1,17 @@
+<%# The card of the director or of a team colleague; same shell as a personal Puck's card. %>
+<% scope = "member.coworkers.office_crew" %>
+<% rows = [ [ "state", t("#{scope}.#{person.state}") ], [ "team", person.team ], [ "task", person.task ], [ "last", (l(person.last_at, format: :short) if person.last_at) ] ] %>
+<section hidden class="pointer-events-auto space-y-3 rounded-lg border border-stone-200 bg-white/95 p-4 dark:border-zinc-800 dark:bg-zinc-900/95" data-coworker-office-target="panel" data-puck-id="<%= person.id %>" data-test="coworkers-office-puck-<%= person.id %>">
+  <div class="flex items-center justify-between gap-2">
+    <h2 class="min-w-0 flex-1 break-words text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= person.name %></h2>
+    <%= render Ui::ButtonComponent.new(label: t("member.coworkers.office_page.controls.close"), variant: :secondary, size: :sm, data: { action: "coworker-office#clear" }) %>
+  </div>
+  <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px]">
+    <% rows.each do |key, value| %>
+      <% next if value.blank? %>
+      <dt class="text-gray-500 dark:text-zinc-400"><%= t("#{scope}.#{key}") %></dt>
+      <dd class="min-w-0 break-words text-zinc-900 dark:text-zinc-100"><%= value %></dd>
+    <% end %>
+  </dl>
+  <%= render Ui::ButtonComponent.new(label: t("member.coworkers.office_page.open_chat"), href: member_coworker_chat_path(channel: person.channel), icon: "message-square", variant: :secondary, size: :sm, data: { turbo: false }, test_id: "coworkers-office-open-chat") %>
+</section>

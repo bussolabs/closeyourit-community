@@ -98,7 +98,8 @@ module Cli
       def destroy
         return unless require_permission!("tickets.delete", scope: @project)
 
-        @ticket.destroy
+        return render_error("R409-QUEUE-009", @ticket.errors.full_messages.to_sentence, status: :conflict) unless @ticket.destroy
+
         render_no_content
       end
 

@@ -10,7 +10,7 @@ module Chat
   # organization_id è la radice tenant; context e direct_key sono mutuamente esclusivi (validati).
   class Conversation < ApplicationRecord
     # kind di canale → tipo di contextable atteso.
-    KIND_CONTEXT = { "project" => "Projects::Project", "team" => "Teams::Team" }.freeze
+    KIND_CONTEXT = { "project" => "Projects::Project", "team" => "Teams::Team", "coworker" => "Coworkers::Room" }.freeze
 
     belongs_to :organization, class_name: "Organizations::Organization"
     belongs_to :created_by, class_name: "Accounts::Account", optional: true
@@ -21,7 +21,7 @@ module Chat
     has_many :messages, -> { chronological }, class_name: "Chat::Message", inverse_of: :conversation,
                                                dependent: :destroy
 
-    enum :kind, { direct: 0, project: 1, team: 2 }, prefix: :kind
+    enum :kind, { direct: 0, project: 1, team: 2, coworker: 3 }, prefix: :kind
 
     validates :kind, presence: true
     # Un solo DM per coppia nell'org (gemello dell'indice parziale unique). allow_nil: i canali non
@@ -82,6 +82,8 @@ module Chat
     # Vero quando l'account può accedere a questa conversazione (DM → partecipante; canale → contesto
     # visibile). Usato dai controller/channel come guard anti-BOLA.
     def accessible_by?(account)
+      return false if kind_coworker? # Only the local, membership-scoped Coworkers history can expose these.
+
       if kind_direct?
         participants.exists?(account_id: account.id)
       else

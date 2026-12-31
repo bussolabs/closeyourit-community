@@ -39,7 +39,15 @@ module Agents
       # Host-first (CYAU-81): la fase firmata nel token è ri-confrontata sotto lock con la fase pronta corrente
       # del workflow (rivalidazione TOCTOU) e il profile_digest è ri-derivato dal PhaseProfile (fail-closed sul
       # drift). Lo scope è la sola visibilità del service account dell'host (ProjectScope), non più il comando.
+      def self.routed?(context, selection)
+        ticket = context.ticket
+        Coworkers::Assignments::Route::QUEUED.include?(ticket.execution_destination) &&
+          ticket.execution_version.eql?(selection.fetch(:execution_version, 0))
+      end
+
       def eligible?(context, selection)
+        return false unless self.class.routed?(context, selection)
+
         ready_phase = context.workflow&.ready_execution_phase
         !context.project.paused? && ready_phase.present? &&
           ready_phase == selection[:execution_phase] &&

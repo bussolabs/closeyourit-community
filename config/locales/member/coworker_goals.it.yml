@@ -1,0 +1,62 @@
+it:
+  member:
+    coworker_goals:
+      ticket_origin: "Fa parte dell’obiettivo: %{title}"
+      approve: Approva obiettivo
+      decline: Non ora
+      covers: Il tuo sì vale per tutti questi compiti, anche per quelli che scrivono codice. Pubblicare in produzione, spendere e cancellare restano a te.
+      after: "Dopo: %{titles}"
+      where: "%{team} · %{project} · cartella %{folder}"
+      saved:
+        approved: Obiettivo approvato. I compiti sono alla squadra.
+        declined: Obiettivo messo da parte. Non parte niente.
+      unavailable: Questo obiettivo non si può più decidere. Forse un progetto non è più della squadra.
+      states:
+        proposed: Aspetta il tuo sì
+        approved: Approvato
+        declined: Messo da parte
+        stopped: Fermato
+        completed: Finito
+      from_leads: Proposti dai responsabili
+      nobody: Nessuno ancora
+      part_of: "Parte di: %{title}"
+      events:
+        assigned: "Assegnato a %{name}"
+        divided: Diviso in parti
+        cancelled: Annullato
+        accepted: "Accettato"
+        resumed: "Da riprendere, a %{name}"
+        reopened: "La tua risposta"
+        delivered: "Consegnato da %{name}"
+        blocked: "Domanda di %{name}"
+        failed: "Non riuscito a %{name}"
+        lost: "Lavoro interrotto di %{name}"
+      task_states:
+        open: Pronto
+        working: In corso
+        delivered: Consegnato
+        blocked: Bloccato
+        done: Finito
+        failed: Non riuscito
+        cancelled: Annullato
+      waits_for:
+        lead: Decide il responsabile
+        director: Decide il direttore
+        owner: Aspetta te
+      note: Scrivi cosa fare
+      accept: Va bene
+      resume: Riprendi
+      drop: Lascia perdere
+      answered: Fatto. La squadra riparte da qui.
+      task_unavailable: Questo compito non aspetta più una tua risposta. Per riprenderlo scrivi cosa fare.
+      mac:
+        project_missing: "questo Mac non ha il progetto. Va collegato prima."
+        new_test_missing: "manca una prova che dimostri la modifica"
+        tests_red: "le prove del progetto non passano"
+        test_changed: "ha provato a cambiare una prova esistente"
+        change_outside_scope: "ha toccato file fuori dalla sua cartella"
+        no_change: "non ha cambiato niente"
+        concurrent_change: "i file sono cambiati mentre lavorava"
+        interrupted: "il Mac si è fermato a metà lavoro"
+        no_tests: "il progetto non ha prove da eseguire"
+        other: "il lavoro si è fermato sul Mac"

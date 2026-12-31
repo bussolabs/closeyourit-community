@@ -1,0 +1,57 @@
+<% scope = "member.coworker_overview" %>
+<% content_for :title, t("#{scope}.title") %>
+<% kept = { days: @overview.days, team_id: @team_id } %>
+<% colors = { "proposed" => :amber, "ready" => :sky, "working" => :indigo, "waiting" => :amber, "verified" => :emerald, "unknown" => :red } %>
+<div class="p-7 space-y-6">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{scope}.subtitle", days: @overview.days), breadcrumb: [ { label: t("#{scope}.title") } ]) do |h| %>
+    <% h.with_counts do %>
+      <% @overview.counts.each do |state, value| %>
+        <%= render Ui::StatLabelComponent.new(label: t("#{scope}.states.#{state}"), value: value, value_color: (colors[state] if value.positive?), active: @state == state,
+              href: member_coworker_overview_path(kept.merge(state: @state == state ? nil : state).compact), test_id: "overview-#{state}") %>
+      <% end %>
+      <%= render Ui::StatLabelComponent.new(label: t("#{scope}.interventions"), value: @overview.interventions, test_id: "overview-interventions") %>
+      <%= render Ui::StatLabelComponent.new(label: t("#{scope}.releases"), value: "—", value_color: :gray, test_id: "overview-releases") %>
+      <%= render Ui::StatLabelComponent.new(label: t("#{scope}.unassigned"), value: @overview.unassigned_tickets, test_id: "overview-unassigned") %>
+    <% end %>
+    <% h.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.ask"), href: member_coworker_chat_path(channel: "director"), variant: :secondary_muted, size: :sm, icon: "message-circle", data: { turbo: false }) %>
+    <% end %>
+  <% end %>
+
+  <div class="rounded-lg border border-stone-200 bg-white px-4 py-3 text-[13px] text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 space-y-1" data-test="overview-gaps">
+    <% unless @overview.mac_online? %><p><%= t("#{scope}.gaps.mac") %></p><% end %>
+    <% if @overview.counts["unknown"].positive? %><p><%= t("#{scope}.gaps.unknown", count: @overview.counts["unknown"]) %></p><% end %>
+    <p><%= t("#{scope}.gaps.releases") %></p>
+  </div>
+
+  <% if @overview.rows.empty? && @team_id.nil? && @overview.days == 30 %>
+    <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.empty"), body: t("#{scope}.empty_body"), example: t("#{scope}.empty_example"), icon: "list", framed: true, test_id: "overview-empty") %>
+  <% else %>
+    <div class="rounded-lg border border-stone-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" data-test="overview-table">
+      <%= render Ui::TableToolbarComponent.new(framed: true, url: member_coworker_overview_path, query: params[:q], search_placeholder: t("#{scope}.search")) do |toolbar| %>
+        <% toolbar.with_filter(key: "state", label: t("#{scope}.state")) do %><div class="w-40"><%= render Ui::SelectComponent.new(name: "state", selected: @state, placeholder: t("#{scope}.state"), options: Coworkers::Goals::Overview::STATES.map { |state| [ t("#{scope}.states.#{state}"), state ] }) %></div><% end %>
+        <% toolbar.with_filter(key: "days", label: t("#{scope}.period")) do %><div class="w-40"><%= render Ui::SelectComponent.new(name: "days", selected: @overview.days.to_s, placeholder: t("#{scope}.period"), options: Coworkers::Goals::Overview::DAYS.map { |days| [ t("#{scope}.days", count: days), days.to_s ] }) %></div><% end %>
+        <% toolbar.with_filter(key: "team_id", label: t("#{scope}.team")) do %><div class="w-40"><%= render Ui::SelectComponent.new(name: "team_id", selected: @team_id, placeholder: t("#{scope}.team"), options: @teams) %></div><% end %>
+      <% end %>
+      <% if @pagination.records.empty? %>
+        <%= render Ui::NoResultsComponent.new(query: params[:q].presence, body: t("#{scope}.no_match", count: @overview.rows.size), reset_href: member_coworker_overview_path(days: 30), test_id: "overview-no-match") %>
+      <% else %>
+        <%= render Ui::TableComponent.new(stacked: true, label: t("#{scope}.title")) do |table| %>
+          <% table.with_head do %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.task"), sort: "task") %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.state"), sort: "state") %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.reason")) %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.next")) %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.team"), sort: "team") %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.since"), sort: "since", initial: :desc) %>
+            <%= render Ui::TableComponent::HeaderComponent.new(label: t("ui.table.open_column"), label_hidden: true) %>
+          <% end %>
+          <%= render partial: "member/coworker_overview/row", collection: @pagination.records, as: :row, locals: { colors: } %>
+        <% end %>
+        <%= render Ui::PaginationComponent.new(pagination: @pagination) %>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+<%= render "member/coworkers/new_puck", open: false %>
+<%= render partial: "member/coworkers/edit_puck", collection: @puckies, as: :puck %>

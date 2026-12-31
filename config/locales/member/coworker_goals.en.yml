@@ -1,0 +1,62 @@
+en:
+  member:
+    coworker_goals:
+      ticket_origin: "Part of the goal: %{title}"
+      approve: Approve goal
+      decline: Not now
+      covers: Your approval covers all of these tasks, including the ones that write code. Releasing to production, spending and deleting stay with you.
+      after: "After: %{titles}"
+      where: "%{team} · %{project} · folder %{folder}"
+      saved:
+        approved: Goal approved. The team has its tasks.
+        declined: Goal set aside. Nothing starts.
+      unavailable: This goal can no longer be decided. A project may no longer belong to the team.
+      states:
+        proposed: Waiting for your approval
+        approved: Approved
+        declined: Set aside
+        stopped: Stopped
+        completed: Finished
+      from_leads: Proposed by team leads
+      nobody: Nobody yet
+      part_of: "Part of: %{title}"
+      events:
+        assigned: "Assigned to %{name}"
+        divided: Divided into parts
+        cancelled: Cancelled
+        accepted: "Accepted"
+        resumed: "To be resumed by %{name}"
+        reopened: "Your answer"
+        delivered: "Delivered by %{name}"
+        blocked: "Question from %{name}"
+        failed: "%{name} did not manage it"
+        lost: "%{name} was interrupted"
+      task_states:
+        open: Ready
+        working: In progress
+        delivered: Delivered
+        blocked: Blocked
+        done: Done
+        failed: Failed
+        cancelled: Cancelled
+      waits_for:
+        lead: The team lead decides
+        director: The director decides
+        owner: Waiting for you
+      note: Write what to do
+      accept: Accept
+      resume: Resume
+      drop: Drop it
+      answered: Done. The team goes on from here.
+      task_unavailable: This task no longer waits for your answer. To resume it, write what to do.
+      mac:
+        project_missing: "this Mac does not have the project. Connect it first."
+        new_test_missing: "no test proves the change"
+        tests_red: "the tests of the project do not pass"
+        test_changed: "it tried to change an existing test"
+        change_outside_scope: "it touched files outside its folder"
+        no_change: "it changed nothing"
+        concurrent_change: "the files changed while it was working"
+        interrupted: "the Mac stopped half way"
+        no_tests: "the project has no tests to run"
+        other: "the work stopped on the Mac"

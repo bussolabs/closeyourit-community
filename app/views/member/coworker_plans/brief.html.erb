@@ -1,0 +1,18 @@
+<% scope = "member.coworker_delegations" %>
+<% content_for :title, t("#{scope}.brief") %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<section class="max-w-3xl space-y-4 p-4 md:p-7" data-test="delegation-brief">
+  <h1 class="text-xl font-semibold"><%= t("#{scope}.brief") %></h1>
+  <p><%= t("#{scope}.private") %></p>
+  <% if @brief.entries.empty? %><p><%= t("#{scope}.empty") %></p><% end %>
+  <% @brief.entries.each do |entry| %>
+    <article class="space-y-2 border-t border-stone-200 py-3 [overflow-wrap:anywhere] dark:border-zinc-700">
+      <h2 class="font-medium"><%= entry.title %></h2>
+      <p class="whitespace-pre-wrap"><%= entry.body %></p>
+      <p class="text-sm"><%= entry.source %> · <%= entry.reviewer_name %> · <%= l(entry.reviewed_at, format: :short) %></p>
+    </article>
+  <% end %>
+  <% if @brief.more %><p><%= t("#{scope}.more") %></p><% end %>
+</section>

@@ -50,6 +50,8 @@ en:
           assignee_id: "Assignee"
           list_id: "List"
         errors:
+          assignment_unavailable: "The ticket cannot be assigned to this executor."
+          claim_unresolved: "Verify that the Mac has stopped before deleting the ticket."
           not_confirmable: "This action has already been handled."
           not_visible: "You no longer see what this action was about."
           forbidden: "You do not have permission for this action."

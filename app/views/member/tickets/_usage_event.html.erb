@@ -1,0 +1,7 @@
+<%= form_with url: member_ticket_usage_event_path(ticket), method: :patch,
+              class: "flex flex-wrap items-end gap-2", data: { test: "usage-event" } do %>
+  <%= render Ui::SelectComponent.new(name: "event_id", label: t("release_outcomes.choose"),
+        options: [ [t("release_outcomes.no_event"), ""] ] + @usage_events, selected: workflow.usage_event_id,
+        test_id: "usage-event-options") %>
+  <%= render Ui::ButtonComponent.new(label: t("release_outcomes.save"), size: :sm, type: "submit") %>
+<% end %>

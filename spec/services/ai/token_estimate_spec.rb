@@ -136,6 +136,18 @@ RSpec.describe Ai::TokenEstimate do
     end
   end
 
+  it "refuses requests whose shape cannot be measured" do
+    refused = raise_error(described_class::Unestimable)
+    [ "text", [ "text" ], [ { "content" => 1 } ], [ { "content" => [ "text" ] } ],
+      [ { "content" => [ { "type" => "image_url", "image_url" => "https://img.test/a.png" } ] } ] ].each do |messages|
+      expect { described_class.chat({ "messages" => messages }, default_output: 1) }.to refused
+    end
+    expect { described_class.embeddings({ "input" => [ [ "text" ] ] }) }.to refused
+    expect { described_class.embeddings({ "input" => [ 1.5 ] }) }.to refused
+    expect { described_class.rerank({ "documents" => "text" }) }.to refused
+    expect { described_class.audio(nil) }.to refused
+  end
+
   it "counts embeddings by input, token ids as they are" do
     expect(described_class.embeddings({ "input" => "abc" })).to eq(per_message + 3)
     expect(described_class.embeddings({ "input" => %w[ab cd] })).to eq((per_message + 2) * 2)

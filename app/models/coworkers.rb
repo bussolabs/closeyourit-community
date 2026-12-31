@@ -1,4 +1,6 @@
 module Coworkers
+  def self.table_name_prefix = "coworkers_"
+
   def self.enabled?
     default = Rails.env.development? && runtime_root.join("bridge.mjs").file? ? "true" : "false"
     return false unless ENV.fetch("COWORKERS_ENABLED", default) == "true"
@@ -41,6 +43,8 @@ module Coworkers
   # Who unattended work runs as may still act for the Puck: a member on an allowed host and, for a team
   # Puck, still a manager who sees its project (CYRA-1023).
   def self.can_act?(account, puck)
+    return false if puck.team_role?
+
     return false unless account && available_to?(account: account, organization: puck.organization)
     return false unless Connections::Membership.exists?(account_id: account.id, organization_id: puck.organization_id)
     return true unless puck.team?

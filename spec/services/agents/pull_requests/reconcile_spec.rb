@@ -61,6 +61,47 @@ RSpec.describe Agents::PullRequests::Reconcile do
     expect(ticket.agent_workflow.review_candidate_id).to be_nil
   end
 
+  {
+    "comes from another repository" => [ ->(pull) { pull["head"]["repo"]["full_name"] = "other/fork" }, "unverified_provenance" ],
+    "has an unreadable date" => [ ->(pull) { pull["created_at"] = "2026-99-99" }, "unverified_provenance" ]
+  }.each do |state, (change, error)|
+    it "leaves a proposal untouched when it #{state}" do
+      cancel
+      change.call(remote)
+      reconcile
+      expect(client).not_to have_received(:update_pull_request_state)
+      expect(operation.reload).to have_attributes(pending: false, last_error: error)
+    end
+  end
+
+  it "stops when the proposal changes during the comment" do
+    cancel
+    allow(client).to receive(:comment_pull_request_once) { remote["state"] = "closed" }
+    reconcile
+    expect(client).not_to have_received(:update_pull_request_state)
+    expect(operation.reload.last_error).to eq("remote_state_changed")
+  end
+
+  it "stops when a person reopens it or its origin changes during the comment" do
+    cancel
+    allow(client).to receive(:comment_pull_request_once) { transition.merge!("event" => "reopened", "actor" => { "login" => "person" }) }
+    reconcile
+    expect(operation.reload.last_error).to eq("human_reopened")
+    expect(client).not_to have_received(:update_pull_request_state)
+  end
+
+  it "does not claim a closure without a matching receipt or act without the app identity" do
+    cancel
+    transition["created_at"] = 1.hour.ago.iso8601
+    reconcile
+    expect(operation.reload).to have_attributes(last_error: "closure_receipt_missing", closed_event_id: nil)
+    operation.update!(pending: true)
+    remote["state"] = "open"
+    allow(client).to receive(:app_bot_login).and_return(nil)
+    reconcile
+    expect(operation.reload.last_error).to eq("unverified_provenance")
+  end
+
   it "does not repeat a completed close" do
     cancel
     reconcile

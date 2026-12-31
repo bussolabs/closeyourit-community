@@ -1,0 +1,20 @@
+<div data-controller="ui--dialog">
+  <%= render Ui::ButtonComponent.new(label: t("#{scope}.new_team"), variant: :secondary, size: :sm, class: "max-md:min-h-11", icon: "plus",
+        aria: { haspopup: "dialog" }, test_id: "hierarchy-new-team", data: { action: "ui--dialog#open" }) %>
+  <%= render Ui::ModalComponent.new(title: t("#{scope}.new_team"), test_id: "hierarchy-new-team-dialog",
+        form: { url: member_coworker_hierarchy_path, method: :patch, data: { test: "hierarchy-new-team-form" } },
+        data: { "ui--dialog-target": "dialog", action: "click->ui--dialog#backdrop" }) do |modal| %>
+    <% modal.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.cancel"), variant: :secondary_muted, size: :sm, class: "max-md:min-h-11",
+            test_id: "hierarchy-new-team-cancel", data: { action: "ui--dialog#close" }) %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.create"), type: "submit", name: "command", value: "create", size: :sm, class: "max-md:min-h-11",
+            test_id: "hierarchy-create") %>
+    <% end %>
+    <%= hidden_field_tag :confirm, 1, id: nil %>
+    <%= hidden_field_tag :view, @view, id: nil %>
+    <div class="space-y-4">
+      <%= render Ui::InputComponent.new(name: "name", id: "hierarchy-team-name", label: t("#{scope}.team_name"), maxlength: 80, required: true, test_id: "hierarchy-team-name") %>
+      <p><%= t("#{scope}.team_hint") %></p>
+    </div>
+  <% end %>
+</div>

@@ -339,7 +339,8 @@ RSpec.describe Agents::Leases::Acquire, "concorrenza PostgreSQL reale" do
       destroy_ready << true
       acquire_locked.pop
     end
-    Ticketing::Ticket.set_callback(:destroy, :before, pause_destroy)
+    # Prepended: the destroy locks its row first, and must pause before that for the acquire to win the race.
+    Ticketing::Ticket.set_callback(:destroy, :before, pause_destroy, prepend: true)
     allow_any_instance_of(Ticketing::Ticket).to receive(:lock!).and_wrap_original do |original, *args|
       result = original.call(*args)
       acquire_locked << true if Thread.current[:lease_operation] == :acquire_during_destroy

@@ -1,0 +1,15 @@
+<% options = [] %>
+<% if routing.lead %>
+  <% key = @entry.team? ? "lead" : "direct" %>
+  <% options << [ t("#{scope}.#{key}", name: routing.lead.name), "lead" ] %>
+<% end %>
+<% options << [ t("#{scope}.inform"), "inform" ] %>
+<% if @entry.team? %>
+  <% routing.choices.each do |role| %>
+    <% options << [ "@#{role.name}", role.token ] %>
+  <% end %>
+<% end %>
+<div class="min-w-0 flex-1 px-1" data-coworker-uploads-target="destination">
+  <%= render Ui::SelectComponent.new(name: "mention_token", aria_label: t("#{scope}.mention"), options:,
+        selected: routing.lead ? "lead" : "inform", select_data: { action: "change->coworker-uploads#remember" }) %>
+</div>

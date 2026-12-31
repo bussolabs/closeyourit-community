@@ -1,0 +1,114 @@
+en:
+  member:
+    coworker_chat:
+      title: Conversations
+      director: General director
+      fixed: Always first in favorites
+      favorite: Favorite
+      add: Add to favorites
+      remove: Remove from favorites
+      messages: Messages
+      message: Message
+      write: "Write to %{name}…"
+      send: Send message
+      search: Search this chat
+      today: Today
+      yesterday: Yesterday
+      you: You
+      former: Former member
+      latest: Back to latest messages
+      older: Earlier messages
+      empty: No messages yet
+      invalid: Write a message between 1 and 8,000 characters long.
+      local: Messages stay local. Nothing is sent to Puckies.
+      director_notice: "Your text reaches the director on your Mac and the AI model of your subscription. Attached files and tickets stay here."
+      lead_notice: "With “Lead” your text reaches the team lead on your Mac and the AI model of your subscription. Files and tickets stay here."
+      director_offline: "Pair a Mac to get an answer. For now the message is only saved."
+      director_turn:
+        waiting: "Saved · %{name} will answer from the Mac"
+        failed: "No answer from %{name}. Write again to retry."
+        opened: "Team opened: %{team}"
+        former_team: "team no longer available"
+        add_role: "Puck added: %{name}"
+        suspend_role: "Puck suspended: %{name}"
+        assign_task: "Task assigned"
+        divide_task: "Task divided into parts"
+        cancel_task: "Task cancelled"
+        accept_task: "Task accepted"
+        resume_task: "Task to be resumed"
+        former_role: "role not visible"
+        removed: "Team undone"
+        undo: Undo
+        undone: "Team undone. The decision stays in the chat."
+        too_late: "The team has already changed. Edit it from the organization chart."
+        refusals:
+          not_allowed: "This Puck may not do this. You choose the projects of each team."
+          invalid: "The request was incomplete. Nothing changed."
+          name_taken: "This name is already in use. Nothing changed."
+          project_unavailable: "The team does not have that project. You can give it from the organization chart."
+          role_unavailable: "No active Puck with that name in the team. Nothing changed."
+          work_in_progress: "The Puck has work in progress. Stop it before suspending the role."
+          task_unavailable: "This task is gone or already closed. Nothing changed."
+          task_in_progress: "A Puck is already doing this task. Nothing changed."
+          outside_goal: "This work is outside the goal you approved. It cannot start without your approval."
+          nothing_delivered: "There is no result to accept for this task yet."
+          own_work: "Nobody approves their own work. The director judges it."
+          not_checked: "The tests were not repeated on this delivery. It was not accepted."
+      mention: Who should handle the message
+      lead: "Team lead · %{name}"
+      direct: "Direct to %{name}"
+      inform: Chat only
+      ask_status: Ask about Mac status
+      private_status: "Only you · Local service status"
+      auto_response: Automatic reply from the Mac
+      service_state:
+        reading: "The local service is running a read-only check."
+        standing_by: "The local service is standing by. No check is running on this instance."
+        paused: "The local service is paused."
+      info_only: "Quotes, code blocks and messages without text stay in chat."
+      chat_notice: "The Mac receives only identifiers and the request type. No text or files go to AI."
+      no_lead: No single team lead available.
+      no_device: Without a paired Mac, messages are only saved in chat.
+      incompatible: "This recipient cannot access the ticket. Change the recipient or choose Chat only."
+      local_post: "Saved · Chat only"
+      waiting: "Saved · Waiting for the Mac for %{name}"
+      arrived: "Delivered to the Mac · Waiting for %{name}"
+      accepted: "Accepted by the Mac for %{name} ·"
+      receipt_only: "Waiting for an authorized model. This trial will not start an AI reply automatically."
+      unavailable_receipt: "Saved · Recipient or Mac no longer available"
+      offline: Refresh interrupted. Retrying in 15 seconds.
+      expired: This page has expired. Copy your draft before reloading the chat.
+      reload: Reload chat
+      unavailable: Could not confirm delivery. Reopen the chat and check the audience and latest messages before retrying.
+      upload_invalid: Select up to 6 allowed files with a combined size of at most 20 MiB.
+      download: Download
+      attach: Attach files
+      link: Link a ticket
+      ticket_search: Find a ticket by code or title
+      available: Tickets visible to all recipients
+      no_tickets: No accessible tickets match this search.
+      files_hint: "Up to 6 files, 20 MiB total. Images, PDF, TXT, LOG or Markdown up to 10 MiB each, video up to 20 MiB."
+      saved: "CloseYourIt stores files locally. Only the listed recipients can read them."
+      saved_private: "CloseYourIt stores files locally. Only you can read them."
+      readers: "Recipients"
+      detach: Remove
+      uploading: Saving…
+      retry: Delivery not confirmed. Retry with this draft to avoid duplicates.
+      expired_access: Access or recipients changed. Reopen this chat before sending.
+      choose_files: Drop files here or paste an image.
+      close: Close
+      loading: Searching tickets…
+      file_only: Attachments
+      ticket_only: Linked ticket
+      audience:
+        team: Shared with the members of this team
+        director: Private chat · Only you can see this
+        puck: Private chat · Only you can see this
+      kinds:
+        team: Team
+        director: Director
+        puck: Puckie
+      start:
+        team: Send the first message to your team.
+        director: Write down priorities to discuss with the director.
+        puck: Write down a task to discuss with this Puckie.

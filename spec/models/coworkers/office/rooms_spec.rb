@@ -1,5 +1,4 @@
-require "spec_helper"
-require_relative "../../../../app/models/coworkers/office/rooms"
+require "rails_helper"
 
 RSpec.describe Coworkers::Office::Rooms do
   let(:configuration) { Data.define(:id, :preset, :watch_every_minutes) }

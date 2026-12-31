@@ -26,7 +26,7 @@ module Coworkers
       end
     end
 
-    def self.call_tool(connection, name, arguments)
+    def self.call_tool(connection, name, arguments, max_chars = 8000)
       result = converse do |deadline|
         session = start(connection, deadline)
         response = request(connection, "tools/call", { name: name, arguments: arguments }, session, deadline)
@@ -35,7 +35,7 @@ module Coworkers
       raise Error, "empty_result" if result.nil?
       raise Error, "invalid_response" unless valid_call_result?(result)
 
-      text = Array(result["content"]).filter_map { |part| part["text"] if part["type"] == "text" }.join("\n").first(8000)
+      text = Array(result["content"]).filter_map { |part| part["text"] if part["type"] == "text" }.join("\n").first(max_chars)
       { error: result["isError"] == true, text: text }
     end
 

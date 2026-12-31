@@ -94,6 +94,7 @@ module Agents
       # The queue's filters in order, each with the name a held ticket shows (CYRA-1391).
       def filters
         [
+          [ :assigned_elsewhere, ->(scope) { scope.where(execution_destination: Coworkers::Assignments::Route::QUEUED) } ],
           [ :project_paused, ->(scope) { @project.paused? ? scope.none : scope } ],
           # CYRA-1304 — a project with a staging environment and no test account hands out nothing.
           [ :test_account, ->(scope) { Projects::TestAccess::Requirement.missing?(@project) ? scope.none : scope } ],
@@ -275,7 +276,7 @@ module Agents
       end
 
       def snapshot(id)
-        @project.tickets.strict_loading
+        @project.tickets.strict_loading.where(execution_destination: Coworkers::Assignments::Route::QUEUED)
                 # `plans: :approved_by` e non il solo `:plans`: il serializer legge il nome di chi ha
                 # approvato il piano, e sotto `strict_loading` un'associazione non precaricata solleva
                 # invece di degradare a query — la coda intera diventa «snapshot non disponibile».
@@ -294,7 +295,7 @@ module Agents
                          { agent_workflow: [ { plans: :approved_by }, :frozen_plan, :review_candidate ] },
                          :assignee, :reporter, :reviewer, comments: :author,
                          project: :github_repository)
-                .find(id)
+                .find_by(id:)
       end
 
       private

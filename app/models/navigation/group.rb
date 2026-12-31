@@ -67,7 +67,10 @@ module Navigation
       "home" => %w[home member/home/cards member/home/first_steps_dismissals member/quick_add member/coworkers member/coworker_runs member/coworker_activity member/coworker_office member/coworker_proposals
                    member/coworker_rules member/coworker_schedules member/coworker_watches member/coworker_memory_notes
                    member/coworker_budgets member/coworker_controls member/coworker_procedures member/coworker_connections
-                   member/coworker_sites member/coworker_devices member/preferences member/referral_prompts member/saved_views
+                   member/coworker_sites member/coworker_devices member/coworker_chat member/coworker_hierarchy
+                   member/coworker_knowledge member/coworker_mac_controls member/coworker_macs member/coworker_plans
+                   member/coworker_overview member/coworker_meeting
+                   member/preferences member/referral_prompts member/saved_views
                    member/page_header_preferences member/dismissed_notices member/undos member/support_requests
                    member/organization_switches member/changelog member/errors member/base
                    member/ai member/assistant_conversations member/assistant_messages member/assistant_proposals
@@ -91,7 +94,7 @@ module Navigation
                        member/project_helpdesk_requests member/project_release_retirements
                        member/project_servers member/project_settings member/project_source_versions
                        member/project_tokens member/project_moves member/project_dashboard_feed],
-      "product" => %w[member/tickets member/ideas member/workload member/helpdesk_requests member/dashboard_feeds],
+      "product" => %w[member/tickets member/ideas member/action_sources member/workload member/helpdesk_requests member/dashboard_feeds],
       # Knowledge + Book + matrice funzionalità: era lo space "product", che si chiamava quasi come il
       # gruppo "Prodotto" qui accanto e conteneva l'esatto contrario di quel che il nome prometteva
       # (CYRA-330). Ora il nome dice il contenuto.

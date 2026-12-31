@@ -15,6 +15,17 @@ RSpec.describe Agents::Workflows::ResumeSetAsideAfterRelease do
     end
   end
 
+  it "keeps the original workflow after a release when a different executor owns the ticket" do
+    ticket = held_ticket
+    ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
+    workflow = ticket.agent_workflow
+    release!
+
+    expect { described_class.call }.not_to change { ticket.reload.agent_workflow.id }
+    expect(Agents::Workflows::Restart.call(workflow:, actor: nil, by_server: true)).to be_err
+    expect(ticket.reload.agent_workflow).to eq(workflow)
+  end
+
   def release!(on: project, at: 1.minute.ago)
     create(:release, project: on, version: "v#{SecureRandom.hex(3)}", sha: SecureRandom.hex(20), created_at: at)
   end

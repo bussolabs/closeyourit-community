@@ -12,6 +12,7 @@ module Chat
 
     def call
       @message.with_lock do
+        return failure(:forbidden, "R403-CHAT-011") if @message.conversation.kind_coworker?
         return failure(:forbidden, "R403-CHAT-011") unless @author && @message.author_id == @author.id
         return failure(:conflict, "R409-CHAT-011") if @message.deleted? || stale?
 

@@ -24,22 +24,26 @@ RSpec.describe "Member::AutomationNumbers", type: :request do
     # Multiple history entries on the same delivery.
     allow_n_plus_one do
       [ owner, owner, nil ].each do |actor|
-        Ticketing::RecordActivity.call(ticket:, actor:, action: "review_rejected")
+        Ticketing::RecordActivity.call(ticket:, actor:, action: "review_rejected", data: { reason: "Missing checks" })
       end
       Ticketing::RecordActivity.call(ticket:, actor: owner, action: "review_approved").update!(created_at: 31.days.ago)
     end
     sign_in(owner)
     get member_automation_numbers_path
     rows = doc.css("[data-test='intervention']")
+    cause = doc.at_css("[data-test='cause']")
+    expect(cause.text).to include("missing checks", ticket.code)
+    expect(cause.at_css("a")["href"]).to eq(member_ticket_path(ticket, tab: "automation"))
     expect(rows.size).to eq(1)
     expect(rows.first.at_css("dd").text.scan(/\d+/)).to eq(%w[2 1])
   end
 
   it "omits interventions outside the project filter" do
     ticket = create(:ticket, organization: org, project: beta, with_agent_workflow: true)
-    Ticketing::RecordActivity.call(ticket:, actor: owner, action: "workflow_unblocked")
+    Ticketing::RecordActivity.call(ticket:, actor: owner, action: "workflow_unblocked", data: { kind: "attempt_limit" })
     sign_in(owner)
     get member_automation_numbers_path, params: { q: "Alpha" }
+    expect(doc.css("[data-test='cause']")).to be_empty
     expect(doc.css("[data-test='intervention']")).to be_empty
   end
 
@@ -63,6 +67,18 @@ RSpec.describe "Member::AutomationNumbers", type: :request do
     get member_automation_numbers_path, params: { sort: "-resumed" }
 
     expect(doc.css("[data-test='automation-numbers-resumed']").map { |cell| cell.text.strip }).to eq(%w[1 0])
+  end
+
+  it "compares costs for completed workflows in the selected projects" do
+    flow = create(:ticket, organization: org, project: beta, with_agent_workflow: true).agent_workflow
+    flow.update!(completed_at: 1.day.ago)
+    create(:agent_attempt, organization: org, workflow: flow, model: "engine-one", cost_usd: 2,
+                           started_at: 3.days.ago, finished_at: 2.days.ago, status: :approved)
+    sign_in(owner)
+    get member_automation_numbers_path
+    expect(doc.at_css("[data-test='engine']").text).to include("engine-one", "2.000000")
+    get member_automation_numbers_path, params: { q: "Alpha" }
+    expect(doc.css("[data-test='engine']")).to be_empty
   end
 
   it "sends an anonymous visitor to the login" do

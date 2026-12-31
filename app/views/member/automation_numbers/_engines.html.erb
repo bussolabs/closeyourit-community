@@ -1,0 +1,9 @@
+<section class="space-y-2 text-sm">
+  <h2 class="font-semibold"><%= t("ticket_costs.compare") %></h2>
+  <% engines.each do |runtime, model, tickets, attempts, priced, average| %>
+    <p data-test="engine"><strong><%= runtime %> · <%= model.presence || "—" %></strong>
+      <%= t("ticket_costs.average", tickets: tickets, priced: priced, attempts: attempts) %>
+      <%= average ? format("USD %.6f", average) : "—" %>
+    </p>
+  <% end %>
+</section>

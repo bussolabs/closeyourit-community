@@ -24,6 +24,15 @@ RSpec.describe "Member::Tickets::Leases", type: :request do
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
 
+  it "refuses a direct claim on a ticket reserved for Puckies" do
+    ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
+    sign_in(manager)
+    post member_ticket_lease_path(ticket)
+
+    expect(flash[:alert]).to be_present
+    expect(Agents::Lease.where(ticket:)).to be_empty
+  end
+
   describe "POST create (prendi in carico)" do
     it "non autenticato → redirect login" do
       post member_ticket_lease_path(ticket)

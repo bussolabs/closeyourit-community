@@ -1,0 +1,32 @@
+<% scope = "member.coworker_mac_controls" %>
+<% content_for :title, t("#{scope}.title") %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+<div class="space-y-3.5 p-4 md:p-7" data-test="mac-controls">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{scope}.subtitle"),
+        breadcrumb: [ { label: t("#{scope}.area"), href: member_coworkers_path }, { label: t("#{scope}.title") } ]) do |header| %>
+    <% header.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.refresh"), href: member_coworker_mac_controls_path(page: @page),
+            variant: :secondary, size: :sm, class: "max-md:min-h-11", data: { turbo_prefetch: false }) %>
+    <% end %>
+  <% end %>
+  <% if @checks.rows.empty? %>
+    <p class="py-4 text-sm" data-test="mac-controls-empty"><%= t("#{scope}.empty") %></p>
+  <% else %>
+    <ul class="divide-y divide-stone-200 dark:divide-zinc-800">
+      <%= render partial: "check", collection: @checks.rows, locals: { scope: scope } %>
+    </ul>
+  <% end %>
+  <% if @page > 1 || @checks.more %>
+    <nav class="flex flex-wrap items-center gap-3 text-sm">
+      <% if @page > 1 %>
+        <%= render Ui::ButtonComponent.new(label: t("#{scope}.previous"), href: member_coworker_mac_controls_path(page: @page - 1), variant: :secondary, size: :sm, class: "max-md:min-h-11") %>
+      <% end %>
+      <span><%= t("#{scope}.page", number: @page) %></span>
+      <% if @checks.more %>
+        <%= render Ui::ButtonComponent.new(label: t("#{scope}.next"), href: member_coworker_mac_controls_path(page: @page + 1), variant: :secondary, size: :sm, class: "max-md:min-h-11") %>
+      <% end %>
+    </nav>
+  <% end %>
+</div>

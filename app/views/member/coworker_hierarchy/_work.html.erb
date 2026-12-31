@@ -1,0 +1,18 @@
+<%= render Ui::SectionComponent.new(title: t("#{scope}.requests"), tag: :section, class: "min-w-0", test_id: "hierarchy-work") do %>
+  <% if @chart.work.empty? %>
+    <p class="text-[13px] text-gray-600 dark:text-zinc-400"><%= t("#{scope}.no_work") %></p>
+  <% else %>
+    <ul class="divide-y divide-stone-200 dark:divide-zinc-800">
+      <% @chart.work.each do |work| %>
+        <li class="space-y-1.5 break-words py-3" data-test="hierarchy-request-<%= work.id %>">
+          <%= render Ui::BadgeComponent.new(label: @chart.projects.fetch(work.project_id)) %>
+          <h3 class="text-sm font-medium text-zinc-900 dark:text-zinc-100"><%= work.objective %></h3>
+          <p class="text-[13px] text-gray-600 dark:text-zinc-400"><%= t("#{scope}.contact", name: work.responsible_name) %></p>
+          <% if work.reason || work.reserved %>
+            <p class="text-[13px] text-gray-600 dark:text-zinc-400"><%= t("#{scope}.#{work.reason || 'reserved'}") %></p>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

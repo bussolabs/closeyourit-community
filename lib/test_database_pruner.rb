@@ -21,10 +21,9 @@ require "pathname"
 # Basta una sola a salvare, e ognuna può soltanto tenere di più: sbagliare tenendo costa un database
 # di troppo, sbagliare buttando costa una suite morta a metà e mezz'ora a capire perché.
 #
-# Sulla quarta: PostgreSQL non registra da nessuna parte quando un database è stato creato o usato
-# l'ultima volta — `pg_stat_file` sulla sua cartella vorrebbe privilegi che qui non ci sono. I file
-# SQLite di cache e cable invece hanno una data di modifica, e siccome nascono e vengono toccati
-# insieme ai database della stessa lavorazione, la loro età vale per tutta la famiglia.
+# The fourth covers both kinds of data: a database counts as fresh for three days after its creation
+# (read through `pg_stat_file`, which needs a superuser role), an SQLite file for two hours after its
+# last write. A fresh SQLite file also protects the databases that share its suffix.
 class TestDatabasePruner
   # Nessuna macchina fa girare più di sedici processi rspec insieme: oltre questo numero il suffisso
   # non viene da parallel_tests ma da qualcuno che, prima che TEST_SLOT esistesse, si isolava
@@ -68,10 +67,11 @@ class TestDatabasePruner
 
   def self.plan(...) = new(...).plan
 
-  def initialize(databases:, canonical_databases:, canonical_files:, busy_databases: [], files: [],
-                 live_names: [], now: Time.now)
+  def initialize(databases:, canonical_databases:, canonical_files:, busy_databases: [], recent_databases: [],
+                 files: [], live_names: [], now: Time.now)
     @databases = databases.map(&:to_s)
     @busy_databases = busy_databases.map(&:to_s)
+    @recent_databases = recent_databases.map(&:to_s)
     @files = files.map { |path| Pathname.new(path) }
     @canonical_databases = canonical_databases.map(&:to_s)
     @canonical_files = canonical_files.map { |path| Pathname.new(path) }
@@ -85,7 +85,7 @@ class TestDatabasePruner
     prunable_files = []
 
     database_candidates.each do |name, suffix|
-      reason = keep_reason(suffix, busy: @busy_databases.include?(name))
+      reason = keep_reason(suffix, busy: @busy_databases.include?(name), fresh: @recent_databases.include?(name))
       reason ? kept << Kept.new(name: name, reason: REASONS.fetch(reason)) : prunable_databases << name
     end
 

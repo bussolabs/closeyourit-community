@@ -220,6 +220,26 @@ namespace :cli do
     # quell'id finché smette di essere "in lavorazione". Non c'è streaming — sul web lo fa Turbo,
     # che a un client JSON non serve e costerebbe un WebSocket.
     # Puckies for the apps (CYRA-1022): the client polls a run while it is active, like the assistant.
+    get  "coworkers/chats",                    to: "coworkers/chats#index"
+    get  "coworkers/chats/:channel",           to: "coworkers/chats#show"
+    post "coworkers/chats/:channel",           to: "coworkers/chats#create"
+    put  "coworkers/chats/:channel/favorite",  to: "coworkers/chats#favorite"
+    get  "coworkers/chats/:channel/files/:id", to: "coworkers/chats#download"
+
+    resources :coworker_teams, only: %i[index create], controller: "coworkers/teams", path: "coworkers/teams" do
+      resources :projects, only: %i[create destroy], controller: "coworkers/teams/projects"
+    end
+    resources :coworker_macs, only: %i[create destroy], controller: "coworkers/macs", path: "coworkers/macs" do
+      resource :heartbeat, only: :create, controller: "coworkers/mac_heartbeats"
+      %w[events claim renew deliver recover stop].each do |operation|
+        post operation, to: "coworkers/mac_checks##{operation}", on: :member
+      end
+      %w[inbox arrive accept turn answer take keep report overview say decide settle].each do |operation|
+        post operation, to: "coworkers/mac_checks##{operation}", on: :member
+      end
+    end
+    post "coworkers/macs/:id/plans", to: "coworkers/mac_plans#index"
+    post "coworkers/macs/:id/plans/decide", to: "coworkers/mac_plans#decide"
     # `cyi puck connect`: the person's computer as a Puck tool (CYRA-1029).
     resources :coworker_devices, only: %i[create destroy], controller: "coworkers/devices", path: "coworkers/devices" do
       member do
@@ -229,7 +249,11 @@ namespace :cli do
     end
     # The caller's phones for notifications (CYRA-1137): the app registers after sign-in, removes at sign-out.
     resources :push_devices, only: %i[index create destroy]
+    get "coworkers/office", to: "coworkers/office#show"
     resources :coworkers, only: :index do
+      resources :assignments, only: %i[index show], module: :coworkers do
+        post :cancel, on: :member
+      end
       resources :runs, only: %i[index show create update], module: :coworkers
       resources :proposals, only: [], module: :coworkers do
         post :verify, on: :member

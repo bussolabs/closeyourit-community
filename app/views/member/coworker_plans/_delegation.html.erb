@@ -1,0 +1,6 @@
+<% scope = "member.coworker_delegations" %>
+<%= hidden_field_tag :event_id, @route.event.id %>
+<%= hidden_field_tag :check, "bundle_v1" %>
+<p class="text-sm"><%= t("#{scope}.read_only") %></p>
+<%= render Ui::SelectComponent.new(name: "specialist_id", label: t("#{scope}.path"), required: true,
+      options: @route.choices.map { |choice| [ choice.labels.join(" → "), choice.specialist_id ] }) %>

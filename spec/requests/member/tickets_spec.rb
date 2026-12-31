@@ -1368,6 +1368,16 @@ RSpec.describe "Member::Tickets", type: :request do
   end
 
   describe "DELETE destroy" do
+    it "shows a refusal instead of success when a claim still needs reconciliation" do
+      sign_in(admin)
+      ticket = create(:ticket, organization: org, project:, execution_destination: "puckies", execution_version: 1,
+                      execution_proposal_id: SecureRandom.uuid, execution_claim_id: SecureRandom.uuid, execution_claim_until: 1.minute.from_now)
+      delete member_ticket_path(ticket), params: { confirm: "1" }
+      expect(response).to redirect_to(member_ticket_path(ticket))
+      expect(flash[:alert]).to be_present
+      expect(ticket.reload.execution_claim_id).to be_present
+    end
+
     it "admin elimina" do
       sign_in(admin)
       ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)

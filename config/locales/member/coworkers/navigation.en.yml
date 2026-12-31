@@ -1,0 +1,32 @@
+en:
+  member:
+    coworkers:
+      navigation:
+        overview: Overview
+        activity: Activity
+        meeting: Daily meeting
+        office: Virtual office
+        local: Local workspace
+        hierarchy: Organization chart
+        chats: Chats
+        settings: Settings
+        personal: Personal Puckies
+        teams: Teams
+        mac: This Mac
+      office_crew:
+        list: "List view"
+        scene: "Office view"
+        title: "Virtual office"
+        subtitle: "Who is here, what they are doing and their chat"
+        person: "Colleague"
+        team: "Team"
+        state: "State"
+        last: "Last activity"
+        task: "Task"
+        working: "Working"
+        deciding: "Deciding"
+        waiting: "Waits for an answer"
+        review: "Delivered, waits to be judged"
+        assigned: "Has a task ready"
+        idle: "Free"
+        unknown: "No news from the Mac"

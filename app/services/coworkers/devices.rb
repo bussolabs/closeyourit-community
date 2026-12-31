@@ -20,7 +20,7 @@ module Coworkers
     def self.call(run, name, args)
       return result(run, args["call_id"]) if name == RESULT[:name]
 
-      device = Device.live.where(account: run.requester, organization: run.puck.organization).order(last_seen_at: :desc).first
+      device = Device.terminals.live.where(account: run.requester, organization: run.puck.organization).order(last_seen_at: :desc).first
       return { error: "No computer of this person is connected right now." } unless device&.online?
 
       tool = TOOLS.find { |candidate| candidate[:name] == name }.fetch(:tool)

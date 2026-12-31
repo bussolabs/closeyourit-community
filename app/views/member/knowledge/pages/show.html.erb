@@ -2,6 +2,7 @@
 
 <div class="p-7 space-y-6" data-test="knowledge-page">
   <%= render "member/knowledge/pages/header" %>
+  <%= render "member/knowledge/pages/governance" if @page.status_published? && @page.governance.present? %>
 
   <%= render Ui::GridComponent.new(cols: 1, lg: 3, gap: 6) do %>
     <%# Corpo della pagina in due viste: Semplice (body) e Tecnico (tech_spec). Toggle CSS-only

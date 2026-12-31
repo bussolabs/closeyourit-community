@@ -100,8 +100,11 @@ module Member
     end
 
     def destroy
-      @ticket.destroy
-      redirect_to member_tickets_path, notice: t("member.tickets.deleted")
+      if @ticket.destroy
+        redirect_to member_tickets_path, notice: t("member.tickets.deleted")
+      else
+        redirect_to member_ticket_path(@ticket), alert: @ticket.errors.full_messages.to_sentence
+      end
     end
 
     def status

@@ -26,6 +26,7 @@ module Agents
         ticket = @workflow.ticket
         ApplicationRecord.transaction do
           ticket.lock!
+          return Coworkers::Assignments::Route.conflict unless Coworkers::Assignments::Route::QUEUED.include?(ticket.execution_destination)
           return not_cancelled unless Agents::Workflow.exists?(id: @workflow.id, ticket_id: ticket.id)
 
           @workflow.reload

@@ -1,0 +1,21 @@
+en:
+  member:
+    coworker_delegations:
+      prepare: "Prepare delegation"
+      path: "Team, lead and specialists"
+      read_only: "Read the Mac manifest only. The result returns to the lead under the original request. Separate approval is required."
+      unavailable: "No specialist has access to this project."
+      waiting: "Waiting for the Mac or an available slot."
+      coordinating: "The lead has taken the check."
+      reserved: "Check delegated to the specialist."
+      stopping: "Stop requested. Waiting for the Mac to confirm."
+      cancelled: "Delegation cancelled."
+      superseded: "Assignment replaced."
+      stopped: "The Mac confirmed the stop."
+      passed: "%{leader} received proof from %{specialist}. The Mac manifest readings match."
+      failed: "%{leader} received the result from %{specialist}. The Mac manifest check failed."
+      proof: "Attempt %{attempt} · %{time}"
+      brief: "Knowledge available for this delegation"
+      private: "Only approved team and project information is shown. The Mac check receives none of this content."
+      empty: "No approved entries."
+      more: "Showing the first 30 entries."

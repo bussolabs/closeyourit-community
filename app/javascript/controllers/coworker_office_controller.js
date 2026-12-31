@@ -4,25 +4,45 @@ import { Controller } from "@hotwired/stimulus"
 // picked in the scene.
 export default class extends Controller {
   static targets = ["stage", "fallback", "hint", "panel", "follow", "discoveryStatus"]
-  static values = { puckies: Array, places: Object, rooms: Array, discoveries: Object }
+  static values = { puckies: Array, library: Array, labels: Object, places: Object, rooms: Array, discoveries: Object }
 
   async connect() {
+    const request = this.request = {}
     try {
       const { createOffice } = await import("coworker_office/scene")
-      const office = await createOffice({ stage: this.stageTarget, puckies: this.puckiesValue, places: this.placesValue, rooms: this.roomsValue, onSelect: (id) => this.#select(id), onDiscover: (id) => this.#discovered(id), onFollowChange: (active) => this.followTarget.setAttribute("aria-pressed", String(active)) })
-      // The page may have been left while the scene was loading.
-      if (this.element.isConnected) this.office = office
-      else office.dispose()
+      if (request !== this.request || !this.element.isConnected) return
+      this.fallbackTarget.hidden = true
+      this.office = createOffice({
+        stage: this.stageTarget, puckies: this.puckiesValue, rooms: this.roomsValue,
+        labels: this.labelsValue, library: this.libraryValue,
+        onRead: id => window.open(`/member/knowledge/pages/${encodeURIComponent(id)}`, "_blank", "noopener,noreferrer"),
+        onSelect: id => this.#select(id),
+        onClear: () => this.#clear(),
+        onDiscover: id => this.#discovered(id),
+        onFollowChange: active => this.followTarget.setAttribute("aria-pressed", String(active))
+      })
     } catch (error) {
+      if (request !== this.request) return
       console.error(error)
+      this.stageTarget.querySelector(".office-scene")?.remove()
       this.fallbackTarget.hidden = false
     }
   }
 
   disconnect() {
+    this.request = null
     this.office?.dispose()
     this.office = null
   }
+
+  #clear() {
+    this.followTarget.disabled = true
+    this.hintTarget.hidden = false
+    this.discoveryStatusTarget.hidden = true
+    this.panelTargets.forEach(panel => { panel.hidden = true })
+  }
+
+  clear() { this.office?.clear() }
 
   reset() {
     this.office?.reset()
@@ -44,7 +64,7 @@ export default class extends Controller {
   }
 
   choose(event) {
-    this.#select(event.currentTarget.dataset.puckId)
+    this.office?.select(event.currentTarget.dataset.puckId)
   }
 
   #select(id) {
@@ -52,6 +72,5 @@ export default class extends Controller {
     this.followTarget.disabled = false
     this.hintTarget.hidden = true
     this.panelTargets.forEach((panel) => { panel.hidden = panel.dataset.puckId !== key })
-    this.office?.select(id)
   }
 }

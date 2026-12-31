@@ -118,6 +118,10 @@ module Member
         # posto in cui il sistema scrive quello che ha guardato sparirebbe proprio sui ticket che una
         # macchina ha lavorato senza scrivere un resoconto.
         @workflow ||= @ticket.agent_workflow
+        at = Ticketing::ReleaseResponse.available_at(@ticket, Current.account)
+        if at && !Ticketing::ReleaseResponse.exists?(ticket: @ticket, account: Current.account, released_at: at)
+          @response_release = at
+        end
         @work_report_attempt = work_report_attempt(@workflow)
         @tab = "detail" if @tab == "report" && @report.nil? && @workflow.nil?
         # CYRA-1135 — the Changes tab exists on a ticket machines work on (before their first delivery it says
@@ -326,6 +330,10 @@ module Member
 
         @attempts = @workflow.attempts.includes(:host).order(:started_at, :created_at).to_a
         if @changes_allowed && can_view_agents?
+          if @ticket.project.analytics_enabled? && can?("tickets.edit", scope: @ticket.project) &&
+             visible.projects.analytics_collecting.exists?(@ticket.project_id)
+            @usage_events = @ticket.project.analytics_event_definitions.ordered.pluck(:name, :id)
+          end
           @release_outcomes = ::Agents::Workflows::ReleaseOutcomes.new(ticket: @ticket, workflow: @workflow).call
           @ticket_costs = ::Agents::Attempts::TicketCosts.call(ticket: @ticket, attempts: @attempts)
         end

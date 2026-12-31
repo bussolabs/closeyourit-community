@@ -15,6 +15,13 @@ module Agents
         def written_at = summary.created_at
         def of(kind) = lines.select { |line| line.kind == kind }
         def released = of("released")
+        def verified
+          released.select do |line|
+            at = line.ticket.agent_workflow&.verified_deployment_at
+            at && at == line.occurred_at && line.project_id == line.ticket.project_id
+          end
+        end
+
         def hands_off = released.count(&:hands_off)
         def marked_by_person = released.count(&:marked_by_person)
         def automatic = lines.select { |line| line.kind.in?(%w[plan_approved delivery_approved]) }
@@ -34,7 +41,7 @@ module Agents
         return [] if summaries.empty?
 
         lines = decided(Agents::DailySummaryLine.where(summary_id: summaries.map(&:id)))
-                .includes(ticket: :project).order(:occurred_at, :id).to_a.group_by(&:summary_id)
+                .includes(ticket: %i[project agent_workflow]).order(:occurred_at, :id).to_a.group_by(&:summary_id)
         summaries.filter_map { |summary| Day.new(summary:, lines: lines[summary.id]) if lines.key?(summary.id) }
       end
 

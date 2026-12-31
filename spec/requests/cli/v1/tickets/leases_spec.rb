@@ -27,6 +27,15 @@ RSpec.describe "Cli::V1::Tickets::Leases", type: :request do
     { "Authorization" => "Bearer #{member_secret}" }
   end
 
+  it "refuses a direct claim on a ticket reserved for Puckies" do
+    ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
+    post lease_path, headers:, params: { ttl_seconds: 3600 }
+
+    expect(response).to have_http_status(:conflict)
+    expect(response.parsed_body.dig("error", "code")).to eq("R409-QUEUE-008")
+    expect(Agents::Lease.where(ticket:)).to be_empty
+  end
+
   describe "POST lease" do
     it "prende il ticket → 201 con titolare, scadenza e nome leggibile" do
       post lease_path, headers:, params: { ttl_seconds: 3600 }

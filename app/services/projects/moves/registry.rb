@@ -93,6 +93,8 @@ module Projects
         "agents_daily_summary_lines" => :delete,
         # Only the references that cross organizations; the rest follow their message in Execute#follow_chat! (CYRA-879).
         "chat_message_references" => :delete,
+        # A Coworkers team stays in the source organization: a moved project leaves it, with its role grants.
+        "connections_coworker_projects" => :delete,
         "connections_book_projects" => :delete,
         "connections_book_groups" => :delete,
         "connections_page_projects" => :delete,
@@ -166,7 +168,13 @@ module Projects
         "assistant_messages" => "a message stays with its conversation in the source organization",
         "assistant_proposals" => "a proposal stays with the assistant reply that made it; a confirmed one keeps the id of what it created",
         "coworkers_device_calls" => "a computer request stays with its run and its computer in the source organization (CYRA-1029)",
+        "coworkers_turns" => "an answer from the director or a lead stays with its message in the source organization",
+        "coworkers_room_events" => "a delivery receipt stays with its message in the room of the source organization",
         "coworkers_slack_links" => "a Slack link stays with its account; a move is blocked while a team Puck is bound (CYRA-1023)",
+        "coworkers_goals" => "a goal stays with its message and teams in the source organization",
+        "coworkers_tasks" => "a task stays with its goal; the ticket it opened moves with the project",
+        "coworkers_task_attempts" => "a try stays with its task and its computer in the source organization",
+        "coworkers_team_changes" => "a director decision stays with its message and team in the source organization",
         "knowledge_ask_logs" => "past questions keep project_ids and group_ids as asked; history only",
         "saved_views" => "a saved filter on a moved project just finds nothing in the source",
         "secrets_consolidation_suggestions" => "realigned by the nightly Consolidation::ScanJob to the values the source still has"

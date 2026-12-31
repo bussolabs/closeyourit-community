@@ -1,0 +1,22 @@
+<%= form_with url: search_member_coworker_knowledge_path, method: :post, data: { turbo: false }, class: "flex flex-wrap items-center gap-2 pb-3" do %>
+  <% @location.merge(view: @page.view).each do |name, value| %>
+    <%= hidden_field_tag name, value, id: nil %>
+  <% end %>
+  <%= render Ui::InputComponent.new(name: "query", type: "search", value: @query, maxlength: 100, autocomplete: "off", wrapper_class: "min-w-32 flex-1",
+        placeholder: t("#{scope}.search_hint"), aria: { label: t("#{scope}.search_hint") }, test_id: "knowledge-query") %>
+  <%= render Ui::ButtonComponent.new(type: "submit", label: t("#{scope}.search"), variant: :secondary, size: :sm, class: "max-md:min-h-11", test_id: "knowledge-search") %>
+  <% if @query.present? %>
+    <%= render Ui::ButtonComponent.new(href: member_coworker_knowledge_path(**@location, view: @page.view), label: t("#{scope}.clear"), variant: :secondary_muted, size: :sm, class: "max-md:min-h-11", test_id: "knowledge-clear") %>
+  <% end %>
+  <% if @page.page > 1 || @page.more %>
+    <div class="flex w-full items-center gap-2">
+      <% if @page.page > 1 %>
+        <%= render Ui::ButtonComponent.new(type: "submit", name: "page", value: @page.page - 1, label: t("#{scope}.previous"), variant: :secondary, size: :sm, class: "max-md:min-h-11", test_id: "knowledge-previous") %>
+      <% end %>
+      <span class="text-sm"><%= t("#{scope}.page", number: @page.page) %></span>
+      <% if @page.more %>
+        <%= render Ui::ButtonComponent.new(type: "submit", name: "page", value: @page.page + 1, label: t("#{scope}.next"), variant: :secondary, size: :sm, class: "max-md:min-h-11", test_id: "knowledge-next") %>
+      <% end %>
+    </div>
+  <% end %>
+<% end %>

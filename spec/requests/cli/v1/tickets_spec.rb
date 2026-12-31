@@ -509,6 +509,15 @@ RSpec.describe "Cli::V1::Tickets", type: :request do
   describe "DELETE destroy (gate tickets.delete)" do
     let!(:ticket) { create(:ticket, project:, organization:) }
 
+    it "preserves expired claims until the Mac has been reconciled" do
+      ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid,
+                     execution_claim_id: SecureRandom.uuid, execution_claim_until: 1.minute.ago)
+      delete "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}", params: { confirm: "1" }, headers: headers
+      expect(response).to have_http_status(:conflict)
+      expect(response.parsed_body.dig("error", "code")).to eq("R409-QUEUE-009")
+      expect(ticket.reload.execution_claim_id).to be_present
+    end
+
     it "owner elimina → 204 e ticket rimosso" do
       delete "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}", params: { confirm: "1" }, headers: headers
 

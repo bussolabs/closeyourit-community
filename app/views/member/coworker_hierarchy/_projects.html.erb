@@ -1,0 +1,33 @@
+<%= render Ui::SectionComponent.new(title: t("#{scope}.team_projects"), tag: :section, class: "min-w-0", test_id: "hierarchy-projects-panel") do %>
+  <% fields = { team_id: @chart.team_id, expected_version: @chart.version, view: @view } %>
+  <div class="space-y-3">
+    <% if @chart.projects.empty? %>
+      <p class="text-[13px] text-gray-600 dark:text-zinc-400"><%= t("#{scope}.no_projects") %></p>
+    <% else %>
+      <ul class="divide-y divide-stone-200 dark:divide-zinc-800">
+        <% @chart.projects.each do |id, key| %>
+          <li class="flex items-center justify-between gap-3 py-2" data-test="hierarchy-project-<%= id %>">
+            <%= render Ui::BadgeComponent.new(label: key) %>
+            <% if @chart.can_manage %>
+              <%= render Ui::ConfirmDialogComponent.new(title: t("#{scope}.unlink_title", project: key, team: @chart.name), url: member_coworker_hierarchy_path,
+                    method: :patch, params: fields.merge(command: "unlink", project_id: id), confirm_label: t("#{scope}.unlink"),
+                    test_id: "hierarchy-unlink-dialog-#{id}") do |dialog| %>
+                <% dialog.with_body { t("#{scope}.unlink_body") } %>
+                <%= dialog.button_trigger(label: t("#{scope}.unlink"), test_id: "hierarchy-unlink-#{id}") %>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @available.any? %>
+      <%= form_with url: member_coworker_hierarchy_path, method: :patch, class: "flex flex-wrap items-end gap-2", data: { test: "hierarchy-link-form" } do %>
+        <% fields.merge(confirm: 1, command: "link").each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+        <%= render Ui::SelectComponent.new(name: "project_id", id: "hierarchy-link-project", label: t("#{scope}.link_label"), options: @available,
+              required: true, size: :sm, test_id: "hierarchy-link-project") %>
+        <%= render Ui::ButtonComponent.new(type: "submit", label: t("#{scope}.link"), variant: :secondary, size: :sm, class: "max-md:min-h-11",
+              test_id: "hierarchy-link") %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,65 @@
+<% scope = "member.coworker_chat" %>
+<% labels = %w[upload_invalid uploading retry expired_access loading no_tickets incompatible].index_with { |key| t("#{scope}.#{key}") } %>
+<%= form_with url: member_coworker_chat_path, multipart: true, class: "shrink-0 rounded-lg border border-stone-300 bg-white p-2 mx-3 my-2 focus-within:ring-2 focus-within:ring-indigo-500 dark:focus-within:ring-indigo-400 dark:border-zinc-700 dark:bg-zinc-900",
+      data: { controller: "chat-compose coworker-uploads ui--dialog", turbo: false, test: "room-composer",
+              action: "submit->coworker-chat#guard submit->coworker-uploads#send dragover->coworker-uploads#drag drop->coworker-uploads#drop paste->coworker-uploads#paste turbo:before-render@document->coworker-uploads#leaving pagehide@window->coworker-uploads#clear",
+              coworker_uploads_labels_value: labels.to_json, coworker_uploads_owner_value: @draft_owner,
+              coworker_uploads_room_value: @page.audience, coworker_uploads_tickets_value: tickets_member_coworker_chat_path,
+              coworker_uploads_types_value: Coworkers::Rooms::Uploads::TYPES.to_json,
+              coworker_uploads_total_value: Coworkers::Rooms::Uploads::TOTAL, coworker_uploads_count_value: Coworkers::Rooms::Uploads::COUNT,
+              coworker_uploads_limit_value: App::Constants::ATTACHMENT_MAX_SIZE } do %>
+  <%= hidden_field_tag :channel, @entry.channel, id: nil %>
+  <%= hidden_field_tag :token, @page.token, id: nil %>
+  <div data-coworker-uploads-target="list" aria-live="polite" class="max-h-28 overflow-y-auto md:max-h-44"></div>
+  <%= render Ui::InputComponent.new(name: "input", id: "room-message", type: "textarea", rows: 2, required: true,
+        maxlength: Coworkers::Rooms::Post::LIMIT, value: @invalid && params[:input].is_a?(String) ? params[:input] : nil,
+        error: (@invalid ? t("#{scope}.invalid") : nil), placeholder: t("#{scope}.write", name: @entry.title),
+        aria: { label: t("#{scope}.message"), describedby: "room-privacy" }, autocomplete: "off",
+        class: "block min-h-11! max-h-32 resize-none! border-0! px-1! text-sm! focus-visible:ring-0! placeholder:text-zinc-600! dark:placeholder:text-zinc-300!",
+        data: { coworker_uploads_target: "text", action: "keydown->chat-compose#maybeSubmit input->coworker-uploads#remember" }) %>
+  <div class="flex items-center gap-1">
+    <%= file_field_tag :input_files, multiple: true, hidden: true, id: "room-picker", accept: Coworkers::Rooms::Uploads::TYPES.values.flatten.map { |ext| ".#{ext}" }.join(","),
+          aria: { label: t("#{scope}.attach") }, data: { coworker_uploads_target: "picker", action: "change->coworker-uploads#pick" } %>
+    <%= render Ui::ButtonComponent.new(label: t("#{scope}.attach"), icon: "paperclip", icon_only: true, variant: :secondary_muted,
+          class: "h-11! w-11! [&_svg]:size-4", data: { action: "coworker-uploads#browse", coworker_uploads_target: "edit", test: "room-attach" }) %>
+    <%= render Ui::ButtonComponent.new(label: t("#{scope}.link"), icon: "clipboard-list", icon_only: true, variant: :secondary_muted,
+          class: "h-11! w-11! [&_svg]:size-4", aria: { haspopup: "dialog" },
+          data: { action: "ui--dialog#open coworker-uploads#search", coworker_uploads_target: "edit", test: "room-link" }) %>
+    <% if @page.routing.device_id && @page.routing.choices.any? %>
+      <%= render "routing", scope: scope, routing: @page.routing %>
+    <% else %>
+      <span class="hidden flex-1 text-xs text-zinc-600 xl:block dark:text-zinc-300"><%= t("#{scope}.choose_files") %></span>
+    <% end %>
+    <%= render Ui::ButtonComponent.new(label: t("#{scope}.send"), type: "submit", icon: "arrow-up",
+          icon_only: true, class: "ml-auto h-11! w-11! rounded-lg! [&_svg]:size-5",
+          data: { coworker_chat_target: "write", coworker_uploads_target: "send", test: "room-send" }) %>
+  </div>
+  <p data-coworker-uploads-target="status" role="status" class="text-sm text-amber-900 dark:text-amber-200"></p>
+  <p data-coworker-uploads-target="info" role="status" hidden class="px-1 text-xs text-zinc-600 dark:text-zinc-300"><%= t("#{scope}.info_only") %></p>
+  <% if @page.routing.device_id && @page.routing.choices.any? %>
+    <div hidden data-coworker-uploads-target="probe" class="px-1 pb-1">
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.ask_status"), icon: "monitor", variant: :secondary_muted, size: :sm,
+            data: { action: "coworker-uploads#askStatus", test: "ask-mac" }) %>
+      <span class="ml-1 text-xs text-zinc-600 dark:text-zinc-300"><%= t("#{scope}.private_status") %></span>
+    </div>
+  <% end %>
+  <div class="max-h-28 overflow-y-auto px-1 text-xs leading-5 text-zinc-600 dark:text-zinc-300">
+    <p id="room-privacy"><%= t("#{scope}.#{@entry.team? && @page.routing.lead && @page.routing.device_id ? 'lead_notice' : @entry.team_id ? 'chat_notice' : @entry.director? ? "director_#{@page.routing.device_id ? 'notice' : 'offline'}" : 'local'}") %>
+      <% if @entry.team_id && !@page.routing.lead %><%= t("#{scope}.no_lead") %><% end %>
+      <% if @entry.team_id && !@page.routing.device_id %><%= t("#{scope}.no_device") %><% end %>
+    </p>
+    <p data-coworker-uploads-target="limits"><%= t("#{scope}.files_hint") %></p>
+    <% if @entry.team? %>
+      <p><strong><%= t("#{scope}.readers") %></strong> · <%= @page.recipients.join(", ") %></p>
+    <% end %>
+    <p hidden data-coworker-uploads-target="notice"><%= t(@entry.team? ? "#{scope}.saved" : "#{scope}.saved_private") %></p>
+  </div>
+  <template data-coworker-uploads-target="item">
+    <div class="flex min-h-11 items-center gap-2 border-b border-stone-200 px-1 py-1 text-sm dark:border-zinc-800">
+      <span class="min-w-0 flex-1 truncate" dir="auto"></span>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.detach"), variant: :secondary_muted, icon: "x", icon_only: true,
+            class: "h-11! w-11!", data: { coworker_uploads_target: "edit" }) %>
+    </div>
+  </template>
+  <%= render "ticket_picker", scope: scope %>
+<% end %>

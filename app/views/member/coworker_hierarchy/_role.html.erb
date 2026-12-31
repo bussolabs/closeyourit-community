@@ -1,0 +1,30 @@
+<% depth = @view == "tree" ? role.depth : 0 %>
+<% offset = [ nil, "ml-3 sm:ml-6", "ml-6 sm:ml-12", "ml-9 sm:ml-18", "ml-12 sm:ml-24" ].fetch([ depth, 4 ].min) %>
+<li class="flex flex-wrap items-center justify-between gap-3 py-3" data-test="hierarchy-row-<%= role.id %>">
+  <div class="flex min-w-0 flex-1 items-center gap-2 <%= offset %>">
+    <% if depth.positive? %>
+      <%= render Ui::IconComponent.new(name: "corner-down-right", class: "shrink-0 text-gray-500 dark:text-zinc-400") %>
+    <% end %>
+    <div class="min-w-0 break-words">
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100"><%= role.name %></h3>
+        <% unless role.enabled %>
+          <%= render Ui::BadgeComponent.new(label: t("#{scope}.paused"), color: :amber) %>
+        <% end %>
+        <% role.projects.each do |project_id| %>
+          <%= render Ui::BadgeComponent.new(label: @chart.projects.fetch(project_id)) %>
+        <% end %>
+      </div>
+      <% if role.enabled %>
+        <p class="mt-1 text-[13px] text-gray-600 dark:text-zinc-400">
+          <% if role.supervisor_id %>
+            <%= t("#{scope}.reports", name: @roles.fetch(role.supervisor_id).name) %>
+          <% else %>
+            <%= t("#{scope}.root") %>
+          <% end %>
+        </p>
+      <% end %>
+    </div>
+  </div>
+  <% if role.can_edit %><%= render "editor", role: role, scope: scope %><% end %>
+</li>

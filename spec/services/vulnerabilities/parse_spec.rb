@@ -110,6 +110,16 @@ RSpec.describe Vulnerabilities::Parse do
   describe Vulnerabilities::Parse::NpmLock do
     subject(:dependencies) { described_class.call(content: fixture("package-lock.json")) }
 
+    it "refuses a file that is not a lockfile and skips unusable entries" do
+      { "[]" => "unexpected_root", "{" => "invalid_json", "{}" => "missing_packages" }.each do |content, error|
+        expect { described_class.call(content:) }.to raise_error(Vulnerabilities::Parse::Error, error)
+      end
+      packages = { "node_modules/a" => { "version" => "1.0.0" }, "node_modules/b" => {}, "node_modules/c" => "1" }
+      expect(described_class.call(content: { packages: }.to_json).map(&:to_h)).to eq([ { name: "a", version: "1.0.0", direct: false } ])
+      tree = { "a" => { "version" => "1.0.0", "dependencies" => { "b" => { "version" => "2.0.0" } } }, "c" => "1", "d" => {} }
+      expect(described_class.call(content: { dependencies: tree }.to_json).map { |d| [ d.name, d.direct ] }).to eq([ [ "a", true ], [ "b", false ] ])
+    end
+
     it "prende il nome dopo l'ultimo node_modules (gestisce l'annidamento)" do
       expect(dependencies.map(&:name)).to include("lodash", "vitest", "debug", "@babel/parser")
       expect(dependencies.find { |d| d.name == "debug" }.version).to eq("4.3.4")

@@ -1,0 +1,21 @@
+it:
+  member:
+    coworker_delegations:
+      prepare: "Prepara una delega"
+      path: "Squadra, responsabile e specialisti"
+      read_only: "Solo lettura del manifesto del Mac. Il risultato torna al responsabile sotto la richiesta originale. Serve un’approvazione separata."
+      unavailable: "Nessuno specialista autorizzato per questo progetto."
+      waiting: "In attesa del Mac o di un posto libero."
+      coordinating: "Il responsabile ha preso in carico il controllo."
+      reserved: "Controllo affidato allo specialista."
+      stopping: "Arresto richiesto. Attendo conferma dal Mac."
+      cancelled: "Delega annullata."
+      superseded: "Incarico sostituito."
+      stopped: "Il Mac ha confermato l’arresto."
+      passed: "%{leader} ha ricevuto la prova da %{specialist}. Le letture del manifesto del Mac coincidono."
+      failed: "%{leader} ha ricevuto l’esito da %{specialist}. Controllo del manifesto non superato."
+      proof: "Tentativo %{attempt} · %{time}"
+      brief: "Memoria disponibile per questa delega"
+      private: "Mostriamo solo le informazioni approvate per la squadra e il progetto. Il controllo del Mac non riceve questi contenuti."
+      empty: "Nessuna voce approvata."
+      more: "Sono visibili le prime 30 voci."

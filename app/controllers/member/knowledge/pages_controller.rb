@@ -30,7 +30,7 @@ module Member
       }.freeze
 
       def index
-        @corrections = recent_corrections.limit(5).to_a
+        @corrections = ::Knowledge::CorrectionPatterns.new(recent_corrections).recent
         @pagination = filtered_pages
         @pages = @pagination.records
         # Chip di testata = quadro complessivo della KB (regola header: "totale + stati"), MAI i
@@ -67,6 +67,10 @@ module Member
       end
 
       def show
+        if @page.status_published? && @page.governance["results"].present?
+          @policy_projects = @page.policy_projects.where(id: visible.projects.select(:id))
+                                  .where(id: @page.governance["results"].keys).order(:name)
+        end
         @can_edit = manageable?("knowledge.edit")
         @can_delete = manageable?("knowledge.delete")
         # Ultima versione (= live): autore dell'ultimo salvataggio per l'audit "aggiornato da".
@@ -177,12 +181,8 @@ module Member
       def recent_corrections
         return Ticketing::Event.none unless Current.account.human?
 
-        Ticketing::Event.where(organization: Current.organization, actor: Current.account,
-                               true_actor_id: [ nil, Current.account.id ],
-                               ticket_id: visible.tickets.select(:id), action: "review_rejected",
-                               created_at: 30.days.ago..Time.current)
-                        .where("btrim(data->>'reason') <> ''")
-                        .order(created_at: :desc, id: :desc).preload(ticket: :project)
+        ::Knowledge::CorrectionPatterns.events(organization: Current.organization, tickets: visible.tickets)
+                                      .where(actor: Current.account)
       end
 
       def prepare_decision

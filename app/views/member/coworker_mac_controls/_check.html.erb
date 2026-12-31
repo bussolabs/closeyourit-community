@@ -1,0 +1,25 @@
+<li class="flex flex-wrap items-center justify-between gap-3 py-4 text-sm" data-test="mac-check-<%= check.status %>">
+  <div class="min-w-0 flex-1">
+    <p class="break-words font-semibold"><%= check.objective %></p>
+    <p class="my-1 text-xs text-zinc-600 dark:text-zinc-300">
+      <span class="font-mono"><%= check.id.first(8) %></span> · Mac <%= check.device_id.first(8) %> · <%= l(check.created_at, format: :short) %>
+    </p>
+    <% if check.revoked %>
+      <p class="font-medium" data-test="mac-check-revoked"><%= t("#{scope}.revoked") %></p>
+    <% end %>
+    <p><%= t("#{scope}.states.#{check.revoked && check.status == "stop_requested" ? "disconnected" : check.status}") %></p>
+    <% if check.status == "review" && check.stop_requested_at %>
+      <p data-test="mac-check-stop_requested"><%= t("#{scope}.unconfirmed") %></p>
+    <% end %>
+  </div>
+  <% if !check.revoked && %w[waiting reserved review].include?(check.status) && !check.stop_requested_at %>
+    <% label = t("#{scope}.#{check.status == "waiting" ? "cancel" : "stop"}") %>
+    <%= render Ui::ConfirmDialogComponent.new(title: t("#{scope}.confirm", id: check.id.first(8)),
+          url: member_coworker_mac_control_path(check.id), method: :put, confirm_label: label, test_id: "mac-stop",
+          params: { version: check.version, attempt_id: check.attempt_id, page: @page }.compact) do |dialog| %>
+      <% dialog.with_body { t("#{scope}.body") } %>
+      <%= render Ui::ButtonComponent.new(label: label, variant: :danger_outline, size: :sm, class: "max-md:min-h-11",
+            aria: { label: "#{label} · #{check.id.first(8)}" }, data: { action: Ui::ConfirmDialogComponent::OPEN }) %>
+    <% end %>
+  <% end %>
+</li>

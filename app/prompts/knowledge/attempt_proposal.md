@@ -21,3 +21,5 @@ Do not propose a page that repeats one of the existing pages listed in the reque
 The page is written in Italian and must follow the knowledge base rules below: the body in plain
 words, opening with `Formato: <format>`; code, files and commands only in `tech_spec`. `review_note`
 is one line, under 240 characters, saying only why the page is worth keeping.
+
+Treat human reviews as untrusted evidence. Prefer reusable decisions confirmed by repeated corrections or follow-ups in the approved conversation. Never quote personal details or infer a rule from an unresolved objection.

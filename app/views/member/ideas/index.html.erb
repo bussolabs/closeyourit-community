@@ -17,6 +17,8 @@
     <% end %>
     <%# Every role can propose ideas %>
     <% h.with_actions do %>
+      <%= render Ui::ButtonComponent.new(label: t("action_sources.title"), href: member_action_sources_path,
+            variant: :secondary_muted, size: :sm) if Current.account == Current.true_account && Current.account.human? %>
       <%= render Ui::ButtonComponent.new(label: t("member.ideas.new"),
             href: new_member_idea_path, variant: :primary, size: :sm,
             icon: "plus", test_id: "ideas-new", data: { keyboard_new: "" }) %>

@@ -13,6 +13,8 @@
     <% end %>
   <% end %>
 
+  <%= render "engines", engines: @engines if @engines.any? %>
+
   <% if @interventions.any? %>
     <section aria-labelledby="interventions" class="space-y-2">
       <h2 id="interventions" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100"><%= t(".interventions") %></h2>
@@ -24,7 +26,16 @@
           </div>
         <% end %>
       </dl>
-      <p class="text-sm text-zinc-600 dark:text-zinc-300"><%= t(".advice.#{@interventions.first.first}") %></p>
+      <h3 class="font-medium"><%= t(".causes") %></h3>
+      <% @causes.each do |cause| %>
+        <p class="text-sm" data-test="cause">
+          <strong><%= t(".actions.#{cause.action}") %> · <%= cause.label %></strong>
+          <%= t(".frequency", total: cause.count, tickets: cause.tickets) %>
+          <%= link_to cause.sample.code, member_ticket_path(cause.sample, tab: "automation"), class: "underline" %>
+          <%= t(".advice.#{cause.action}") %>
+        </p>
+      <% end %>
+      <% if @causes.empty? %><p><%= t(".no_causes") %></p><% end %>
     </section>
   <% end %>
 

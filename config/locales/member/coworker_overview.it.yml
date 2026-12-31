@@ -1,0 +1,73 @@
+it:
+  member:
+    coworker_overview:
+      title: Panoramica
+      subtitle: "Il lavoro aperto e quello finito negli ultimi %{days} giorni: perché ogni compito avanza o aspetta"
+      ask: Scrivi al direttore
+      search: Cerca un compito
+      task: Compito
+      state: Stato
+      reason: Motivo
+      next: Chi può farlo avanzare
+      team: Squadra
+      since: Ultimo cambio
+      period: Periodo
+      proof: con prove
+      interventions: tuoi interventi
+      releases: rilasci
+      unassigned: ticket fuori dagli obiettivi
+      no_match: "In questo periodo ci sono %{count} compiti in tutto."
+      days:
+        one: "%{count} giorno"
+        other: "%{count} giorni"
+      states:
+        proposed: da approvare
+        ready: pronti
+        working: in corso
+        waiting: in attesa
+        verified: consegnati con prove
+        cancelled: annullati
+        unknown: da chiarire
+      badges:
+        proposed: da approvare
+        ready: pronto
+        working: in corso
+        waiting: in attesa
+        verified: consegnato
+        cancelled: annullato
+        unknown: da chiarire
+      reasons:
+        proposed: Aspetta il tuo sì all’obiettivo
+        ready: Può partire appena il Mac è libero
+        working: Un Puckie ci sta lavorando
+        after: "Parte dopo: %{titles}"
+        nobody: Nessuno lo ha ancora in mano
+        suspended: "%{name} è sospeso"
+        question: Il Puckie si è fermato con una domanda
+        review: La consegna aspetta un giudizio
+        verified: Consegnato e accettato
+        cancelled: Annullato
+        silent: Il Mac non dà notizie di questo lavoro
+        halted: L’obiettivo è chiuso, ma questo compito è rimasto aperto
+        unproven: Risulta finito, ma mancano le prove
+      who:
+        owner: Tu
+        lead: Il responsabile
+        director: Il direttore
+        puck: Un Puckie
+      attempt: "Tentativo %{number}, %{name}: %{result}"
+      attempts:
+        working: in corso
+        delivered: consegnato
+        blocked: fermo con una domanda
+        failed: non riuscito
+        lost: interrotto
+      gaps:
+        mac: Il Mac non è collegato. I compiti pronti partono quando torna.
+        unknown:
+          one: "%{count} compito ha uno stato che non possiamo confermare."
+          other: "%{count} compiti hanno uno stato che non possiamo confermare."
+        releases: I rilasci non si possono ancora contare, perché le consegne restano in una copia sul Mac.
+      empty: Nessun obiettivo negli ultimi 30 giorni
+      empty_body: Scrivi al direttore cosa vuoi ottenere. Qui vedrai ogni compito e perché aspetta.
+      empty_example: "Modulo contatti · in attesa · parte dopo: Pagina contatti"

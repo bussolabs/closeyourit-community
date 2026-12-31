@@ -9,6 +9,7 @@
     <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.back"), path: member_home_path, size: :top) %>
   </details>
   <% if @puck.nil? %>
+    <%= render "member/coworkers/mac" %>
     <%= render Ui::EmptyStateComponent.new(title: t("member.coworkers.empty_puckies_title"), body: t("member.coworkers.empty_puckies_body"), icon: "users", class: "flex-1", test_id: "coworkers-empty") do |empty| %>
       <% empty.with_action do %><%= render "new_puck_button" %><% end %>
     <% end %>

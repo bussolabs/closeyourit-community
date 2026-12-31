@@ -1,0 +1,73 @@
+en:
+  member:
+    coworker_knowledge:
+      title: Knowledge
+      area: Coworkers
+      subtitle: Team rules and project decisions become available once the team lead or a person approves them.
+      team: Team
+      open: Open
+      location: Knowledge scope
+      rules: Team rules
+      learned: Learned at work
+      learned_on: "Learned on %{key}"
+      project: "Decisions · %{key}"
+      privacy: Private conversations and personal preferences stay separate.
+      empty: No teams available
+      empty_hint: Join a team to see its rules.
+      none: No entries
+      hints:
+        current: Suggest the first entry for review.
+        pending: Proposals awaiting review that you can see appear here.
+        own: When a Puckie delivers a task it can keep a note for itself. You find it here.
+        history: Replaced or retired versions appear here.
+        search: Try another term or clear your search.
+      views:
+        current: Current
+        pending: Proposals
+        own: Personal
+        history: History
+      search: Search
+      search_hint: Search titles, content or sources
+      clear: Clear
+      previous: Previous
+      next: Next
+      page: "Page %{number}"
+      add_rule: Suggest a rule
+      add_decision: Suggest a decision
+      replace: Suggest a change
+      cancel: Cancel
+      submit: Submit proposal
+      notice: A reviewer must approve this proposal. Only include information you can share here.
+      fields:
+        title: Title
+        body: Text
+        source: Source
+      states:
+        pending: Pending
+        active: Current
+        superseded: Replaced
+        rejected: Rejected
+        retired: Retired
+      version: "Version %{number}"
+      source: "Source · %{text}"
+      author: "Proposed by %{name} · %{date}"
+      puck: "Suggested by Puckie %{name} · %{date}"
+      review: "Reviewed by %{name} · %{date}"
+      lead_review: "Reviewed by the team lead %{name} · %{date}"
+      review_note: "Why · %{text}"
+      external: Learned from text written outside the team. Only a person can approve it.
+      retired: "Retired on %{date}"
+      note: "%{name} · Learned from “%{task}” · %{date}"
+      forget: Remove
+      forgotten: Note removed. The Puckie will not use it again.
+      commands:
+        approve: Approve
+        reject: Reject
+        retire: Retire
+      invalid: Check the fields and the current version before trying again.
+      saved:
+        pending: Proposal awaiting review.
+        active: Version approved.
+        rejected: Proposal rejected.
+        retired: Version retired.
+        superseded: Version already replaced.

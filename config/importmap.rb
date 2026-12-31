@@ -14,6 +14,12 @@ pin "cytoscape", preload: false # @3.30.2
 # Loaded only by the dynamic import of the Coworkers office (CYRA-1283).
 pin "three", preload: false # @0.160.0
 pin "three/examples/jsm/controls/OrbitControls.js", to: "three--examples--jsm--controls--OrbitControls.js.js", preload: false # @0.160.0
+pin "coworker_office/controls", to: "coworker_office/controls.js", preload: false
+pin "coworker_office/bounds", to: "coworker_office/bounds.js", preload: false
+pin "coworker_office/campus", to: "coworker_office/campus.js", preload: false
+pin "coworker_office/figures", to: "coworker_office/figures.js", preload: false
+pin "coworker_office/park", to: "coworker_office/park.js", preload: false
+pin "coworker_office/forest", to: "coworker_office/forest.js", preload: false
 pin "coworker_office/scene", to: "coworker_office/scene.js", preload: false
 pin "coworker_office/mascots", to: "coworker_office/mascots.js", preload: false
 pin "coworker_office/garden", to: "coworker_office/garden.js", preload: false

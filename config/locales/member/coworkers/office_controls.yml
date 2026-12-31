@@ -1,0 +1,76 @@
+it:
+  member:
+    coworkers:
+      office_page:
+        controls:
+          names: [Postazione, Panoramica, Open space, Reception, Cucina, Sala riunioni, Direzione, Area relax, Servizi, Sala server, Parco, Bar, Archivio, Osservatorio, Laboratorio, Laghetto, Picnic, Frutteto, Boschetto, Pergolato, Orto, Oltre la staccionata]
+          lamp: Lampada
+          lamp_on: Accendi la lampada
+          lamp_off: Spegni la lampada
+          near: Da vicino
+          back: Indietro
+          light: Luce
+          auto: Ora locale
+          day: Giorno
+          night: Notte
+          turn: Gira la sedia
+          zoom_in: Avvicina
+          zoom_out: Allontana
+          visit: Visita
+          select: Scegli un ambiente
+          characters: Puckies
+          desk: Al lavoro
+          cafe: Caffè Puck
+          coffee: Prepara il caffè
+          water: Apri o chiudi il rubinetto
+          sky: Cambia la luce del cielo
+          fish: Richiama i pesci
+          bird: Chiama il pettirosso
+          carrots: Annaffia le carote
+          printer: Avvia la stampante 3D
+          close: Chiudi
+          no_pages: Nessuna pagina disponibile
+          follow: Segui Puck
+          chat: Apri la chat
+          reset: Ripristina
+          stage: Ufficio 3D
+          previous: Ambiente precedente
+          next: Ambiente successivo
+en:
+  member:
+    coworkers:
+      office_page:
+        controls:
+          names: [Desk, Overview, Open space, Reception, Kitchen, Meeting room, Management, Lounge, Restrooms, Server room, Park, Café, Archive, Observatory, Workshop, Pond, Picnic, Orchard, Grove, Pergola, Vegetable garden, Beyond the fence]
+          lamp: Lamp
+          lamp_on: Turn lamp on
+          lamp_off: Turn lamp off
+          near: Close up
+          back: Back
+          light: Lighting
+          auto: Local time
+          day: Day
+          night: Night
+          turn: Turn chair
+          zoom_in: Zoom in
+          zoom_out: Zoom out
+          visit: Visit
+          select: Choose a location
+          characters: Puckies
+          desk: Working
+          cafe: Puck Café
+          coffee: Make coffee
+          water: Turn the tap on or off
+          sky: Change the sky
+          fish: Call the fish
+          bird: Call the robin
+          carrots: Water the carrots
+          printer: Start the 3D printer
+          close: Close
+          no_pages: No pages available
+          follow: Follow Puck
+          chat: Open chat
+          reset: Reset
+          stage: 3D office
+          previous: Previous location
+          next: Next location

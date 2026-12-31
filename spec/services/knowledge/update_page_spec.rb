@@ -190,10 +190,11 @@ RSpec.describe Knowledge::UpdatePage do
       create(:project_membership, account: author, project: project_a)
       create(:project_membership, account: author, project: project_b)
 
-      result = described_class.call(page: shared_page,
-                                    params: { project_ids: [ project_a.id, project_b.id ] }, actor: author)
-
-      expect(result).to be_ok
+      expect do
+        result = described_class.call(page: shared_page,
+                                      params: { project_ids: [ project_a.id, project_b.id ] }, actor: author)
+        expect(result).to be_ok
+      end.to have_enqueued_job(Knowledge::GovernanceJob).with(page_id: shared_page.id)
       expect(shared_page.reload.projects).to contain_exactly(project_a, project_b)
     end
 

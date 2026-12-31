@@ -1,0 +1,114 @@
+it:
+  member:
+    coworker_chat:
+      title: Conversazioni
+      director: Direttore generale
+      fixed: Sempre in cima ai preferiti
+      favorite: Preferita
+      add: Aggiungi ai preferiti
+      remove: Rimuovi dai preferiti
+      messages: Messaggi
+      message: Messaggio
+      write: "Scrivi a %{name}…"
+      send: Invia messaggio
+      search: Cerca nella chat
+      today: Oggi
+      yesterday: Ieri
+      you: Tu
+      former: Ex membro
+      latest: Torna agli ultimi messaggi
+      older: Messaggi precedenti
+      empty: Ancora nessun messaggio
+      invalid: Scrivi un messaggio da 1 a 8.000 caratteri.
+      local: I messaggi restano in locale. Nessun invio ai Puckies.
+      director_notice: "Il tuo testo arriva al direttore sul Mac e al modello IA del tuo abbonamento. File e ticket allegati restano qui."
+      lead_notice: "Con «Responsabile» il tuo testo arriva al capo squadra sul Mac e al modello IA del tuo abbonamento. File e ticket restano qui."
+      director_offline: "Collega un Mac per avere risposta. Per ora il messaggio viene solo salvato."
+      director_turn:
+        waiting: "Salvato · %{name} risponderà dal Mac"
+        failed: "Nessuna risposta da %{name}. Scrivi di nuovo per riprovare."
+        opened: "Squadra aperta: %{team}"
+        former_team: "squadra non più disponibile"
+        add_role: "Puck aggiunto: %{name}"
+        suspend_role: "Puck sospeso: %{name}"
+        assign_task: "Compito assegnato"
+        divide_task: "Compito diviso in parti"
+        cancel_task: "Compito annullato"
+        accept_task: "Compito accettato"
+        resume_task: "Compito da riprendere"
+        former_role: "ruolo non visibile"
+        removed: "Squadra annullata"
+        undo: Annulla
+        undone: "Squadra annullata. La decisione resta nella chat."
+        too_late: "La squadra è già cambiata. Modificala dall’organigramma."
+        refusals:
+          not_allowed: "Azione non permessa a questo Puck. I progetti delle squadre li scegli tu."
+          invalid: "Richiesta incompleta. Non è cambiato nulla."
+          name_taken: "Questo nome è già usato. Non è cambiato nulla."
+          project_unavailable: "La squadra non ha quel progetto. Puoi darglielo dall’organigramma."
+          role_unavailable: "Nessun Puck attivo con quel nome nella squadra. Non è cambiato nulla."
+          work_in_progress: "Il Puck ha un lavoro in corso. Va fermato prima di sospenderlo."
+          task_unavailable: "Questo compito non c’è più o è già chiuso. Non è cambiato nulla."
+          task_in_progress: "Un Puck sta già facendo questo compito. Non è cambiato nulla."
+          outside_goal: "Il lavoro esce dall’obiettivo che hai approvato. Non parte senza un tuo sì."
+          nothing_delivered: "Per questo compito non è ancora arrivato un risultato da accettare."
+          own_work: "Nessuno può approvare il proprio lavoro. Lo giudica il direttore."
+          not_checked: "Le prove non sono state ripetute su questa consegna. Non è stata accettata."
+      mention: Chi prende in carico il messaggio
+      lead: "Responsabile · %{name}"
+      direct: "Diretto a %{name}"
+      inform: Solo chat
+      ask_status: Chiedi lo stato del Mac
+      private_status: "Solo per te · Stato del servizio locale"
+      auto_response: Risposta automatica sul Mac
+      service_state:
+        reading: "Il servizio locale sta eseguendo una verifica in sola lettura."
+        standing_by: "Il servizio locale è in attesa. Nessuna verifica in corso su questa istanza."
+        paused: "Il servizio locale è in pausa."
+      info_only: "Solo chat per citazioni, blocchi di codice e messaggi senza testo."
+      chat_notice: "Al Mac arrivano solo gli identificativi e il tipo di richiesta. Nessun testo o file all’IA."
+      no_lead: Nessun responsabile unico disponibile.
+      no_device: Senza un Mac associato puoi solo salvare in chat.
+      incompatible: "Il destinatario non ha accesso al ticket. Cambia destinatario o scegli Solo chat."
+      local_post: "Salvato · Solo chat"
+      waiting: "Salvato · In attesa del Mac per %{name}"
+      arrived: "Consegnato al Mac · In attesa di %{name}"
+      accepted: "Presa in carico dal Mac per %{name} ·"
+      receipt_only: "In attesa di un modello autorizzato. In questa prova la risposta IA non parte automaticamente."
+      unavailable_receipt: "Salvato · Destinatario o Mac non più disponibile"
+      offline: Aggiornamento interrotto. Riprovo tra 15 secondi.
+      expired: Questa pagina è scaduta. Copia la bozza prima di ricaricare la chat.
+      reload: Ricarica la chat
+      unavailable: Impossibile confermare l’invio. Riapri la chat e controlla i destinatari e gli ultimi messaggi prima di riprovare.
+      upload_invalid: Seleziona fino a 6 file consentiti, per un massimo di 20 MiB in totale.
+      download: Scarica
+      attach: Allega file
+      link: Collega un ticket
+      ticket_search: Cerca un ticket per codice o titolo
+      available: Ticket accessibili a tutti i destinatari
+      no_tickets: Nessun ticket accessibile per questa ricerca.
+      files_hint: "Fino a 6 file, 20 MiB in totale. Immagini, PDF, TXT, LOG o Markdown fino a 10 MiB ciascuno, video fino a 20 MiB."
+      saved: "CloseYourIt salva i file in locale. Li possono leggere solo i destinatari indicati."
+      saved_private: "CloseYourIt salva i file in locale. Solo tu puoi leggerli."
+      readers: "Destinatari"
+      detach: Rimuovi
+      uploading: Salvataggio in corso…
+      retry: Invio non confermato. Riprova con la stessa bozza per evitare duplicati.
+      expired_access: Accesso o destinatari cambiati. Riapri la conversazione prima di inviare.
+      choose_files: Trascina qui i file o incolla un’immagine.
+      close: Chiudi
+      loading: Cerco i ticket…
+      file_only: Allegati
+      ticket_only: Ticket collegato
+      audience:
+        team: Chat condivisa con i membri della squadra
+        director: Chat privata · Visibile solo a te
+        puck: Chat privata · Visibile solo a te
+      kinds:
+        team: Squadra
+        director: Direttore
+        puck: Puckie
+      start:
+        team: Scrivi il primo messaggio ai membri della squadra.
+        director: Annota le priorità da discutere con il direttore.
+        puck: Annota un compito da discutere con il Puckie.
