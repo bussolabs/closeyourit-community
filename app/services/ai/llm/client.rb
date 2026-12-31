@@ -72,6 +72,12 @@ module Ai
       # NON è un errore per il server (verificato: 200), il modello ripete la chiamata rimasta e la
       # conversazione gira a vuoto — quindi `function_calls` è sempre una lista, da servire intera.
       Turn = Data.define(:content, :function_calls, :text)
+      # One streamed turn of a conversation already in the wire format (CYRA-1513). A call with a garbled name
+      # or arguments is told apart, so the caller can ask again instead of running it.
+      StreamedTurn = Data.define(:text, :calls, :finish_reason)
+      StreamedCall = Data.define(:id, :name, :args) do
+        def broken? = args.nil? || id.blank? || !name.match?(/\A[A-Za-z0-9_]{1,64}\z/)
+      end
 
       # Consumo dell'ULTIMA chiamata (`stream_options: include_usage`). Il modello registrato è quello
       # che ha risposto davvero, non l'alias chiesto: dietro un alias può esserci una versione diversa,
@@ -146,6 +152,22 @@ module Ai
         raise empty_error(payload.dig("choices", 0, "finish_reason")) if calls.empty? && text.empty?
 
         Turn.new(content: turn_content(text, calls), function_calls: calls, text: text)
+      end
+
+      # Text arrives through the block while the model writes; the calls it asks for come back whole.
+      # `tools` are plain JSON Schema declarations (name, description, input_schema).
+      def stream_turn(messages:, tools: [], tool_choice: nil, max_output_tokens: @max_output_tokens, deadline_seconds: nil)
+        body = { model: @model, messages: messages, max_tokens: max_output_tokens, temperature: @temperature,
+                 stream: true, stream_options: { include_usage: true } }
+        body[:chat_template_kwargs] = { enable_thinking: false } if self.class.vllm_extras?
+        body[:tools] = tools.map { |tool| declared(tool.stringify_keys) } if tools.any?
+        body[:tool_choice] = tool_choice if tool_choice && tools.any?
+        text, @streamed_calls = +"", {}
+        finish_reason = post_stream(body, deadline_seconds) do |delta|
+          text << delta
+          yield delta
+        end
+        StreamedTurn.new(text: text, calls: @streamed_calls.values.map { |call| streamed_call(call) }, finish_reason: finish_reason)
       end
 
       # Speech to text through the same gateway and key. Returns the stripped text, empty when
@@ -310,9 +332,33 @@ module Ai
         payload = JSON.parse(line)
         @usage = read_usage(payload) if payload["usage"].present?
         choice = payload.dig("choices", 0) || {}
+        collect_calls(choice.dig("delta", "tool_calls")) if @streamed_calls
         [ choice.dig("delta", "content"), choice["finish_reason"] ]
       rescue JSON::ParserError
         [ nil, nil ]
+      end
+
+      # A call streams in pieces, joined by its index.
+      def collect_calls(pieces)
+        Array(pieces).each do |piece|
+          call = (@streamed_calls[piece["index"]] ||= { id: +"", name: +"", arguments: +"" })
+          call[:id] << piece["id"].to_s
+          call[:name] << piece.dig("function", "name").to_s
+          call[:arguments] << piece.dig("function", "arguments").to_s
+        end
+      end
+
+      def streamed_call(call)
+        args = begin
+          JSON.parse(call[:arguments].presence || "{}")
+        rescue JSON::ParserError
+          nil
+        end
+        StreamedCall.new(id: call[:id], name: call[:name], args: args.is_a?(Hash) ? args : nil)
+      end
+
+      def declared(tool)
+        { type: "function", function: { name: tool["name"], description: tool["description"], parameters: tool["input_schema"] } }
       end
 
       def read_usage(payload)

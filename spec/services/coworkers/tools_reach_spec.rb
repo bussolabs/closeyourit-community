@@ -97,7 +97,7 @@ RSpec.describe "Puckies reach the team's tools" do
     end
   end
 
-  describe "sites and the browser session (CYRA-1015, CYRA-1016)" do
+  describe "sites (CYRA-1015)" do
     let!(:site) { puck.sites.create!(domain: "https://www.App.Example.com/login", username: "jane", password: "s3cret") }
 
     it "normalizes the domain, encrypts the login and lists only domains to the runtime" do
@@ -106,30 +106,6 @@ RSpec.describe "Puckies reach the team's tools" do
       run = personal_task(puck, status: "running")
       expect(run.context["sites"]).to eq([ "app.example.com" ])
       expect(run.context.to_json).not_to include("s3cret")
-    end
-
-    it "gives the login only to the worker of an active task, for a known site" do
-      run = personal_task(puck, status: "running")
-      expect(Coworkers::Session.call(run, "site_secret", { "domain" => "app.example.com" }))
-        .to eq(values: { "{{app.example.com:username}}" => "jane", "{{app.example.com:password}}" => "s3cret" })
-      expect(Coworkers::Session.call(run, "site_secret", { "domain" => "evil.example.net" })).to eq(error: "unknown_site")
-      expect { Coworkers::Session.call(start, "site_secret", { "domain" => "app.example.com" }) }.to raise_error(Coworkers::Tools::UnknownCall)
-    end
-
-    it "stores the latest screen and refuses data that is not a JPEG" do
-      run = personal_task(puck, status: "running")
-      jpeg = Base64.strict_encode64("\xFF\xD8\xFF\xE0fake".b)
-      expect(Coworkers::Session.call(run, "attach", { "kind" => "screen", "data" => jpeg, "url" => "https://app.example.com/home" })).to eq(status: "attached")
-      expect(run.reload.screen).to be_attached
-      expect(Coworkers::Session.call(run, "attach", { "kind" => "screen", "data" => Base64.strict_encode64("<svg>") })).to eq(error: "invalid_attachment")
-    end
-
-    it "hands the queued clicks of the person to the worker and marks them replayed" do
-      run = personal_task(puck, status: "running")
-      run.update!(control: "person", control_steps: [ { "id" => "s1", "action" => "point", "x" => 4, "y" => 5 } ])
-      expect(Coworkers::Session.call(run, "control", {})).to eq(control: "person", steps: [ { "id" => "s1", "action" => "point", "x" => 4, "y" => 5 } ])
-      expect(Coworkers::Session.call(run, "control", { "done" => [ "s1" ] })).to eq(control: "person", steps: [])
-      expect(run.reload.control_steps.sole["done"]).to be(true)
     end
   end
 

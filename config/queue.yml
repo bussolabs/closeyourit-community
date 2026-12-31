@@ -96,6 +96,12 @@ default: &default
       threads: 1
       processes: 1
       polling_interval: 0.1
+    # Answers of the personal Puckies (CYRA-1513): a person is waiting for them, so they never share a lane with
+    # "batch" and "ai". Two at a time, as the external runtime did.
+    - queues: [coworkers]
+      threads: 2
+      processes: 1
+      polling_interval: 0.1
     # Corsia del revisore delle pagine di conoscenza (CYRA-764): ogni giro è una chiamata al modello
     # del server AI di casa, che scrive ~25 token al secondo — una pagina alla volta, e non dietro
     # "ai", dove un addestramento la farebbe aspettare un'ora. Serve al giro di riclassificazione

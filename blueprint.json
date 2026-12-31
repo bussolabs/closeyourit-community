@@ -7626,7 +7626,6 @@
         "app/models/coworkers/**",
         "app/models/coworkers.rb",
         "app/jobs/coworkers/**",
-        "app/controllers/api/v1/coworkers/**",
         "app/controllers/member/coworker*_controller.rb"
       ]
     },
@@ -7639,7 +7638,7 @@
       "summary": "Una richiesta diventa un giro di lavoro. Il motore del Puck usa gli strumenti di CloseYourIt; le azioni seguono le regole.",
       "files": [
         "app/services/coworkers/start.rb",
-        "app/services/coworkers/worker.rb",
+        "app/services/coworkers/reply.rb",
         "app/services/coworkers/tools.rb",
         "app/jobs/coworkers/execute_job.rb"
       ]
@@ -7664,12 +7663,11 @@
       "level": 3,
       "parent": "cow_flow_run",
       "kind": "step",
-      "summary": "In locale il giro gira come processo accanto all'app. Altrimenti una macchina esterna lo prende a tempo e manda indietro gli eventi. Dei due posti della macchina, uno resta sempre libero per chat e controlli. Sotto blocco si sceglie la richiesta ammissibile più vecchia, saltando anche quelle scadute durante l'attesa del blocco.",
+      "summary": "Il sito risponde da solo, con lo stesso collegamento all'IA delle altre funzioni. Il modello chiede gli strumenti, il sito li esegue, finché arriva la risposta. Il testo compare mentre viene scritto; fermarlo lo interrompe.",
       "files": [
         "app/jobs/coworkers/execute_job.rb",
-        "app/controllers/api/v1/coworkers/worker_controller.rb",
-        "app/services/coworkers/worker.rb",
-        "app/services/coworkers/session.rb"
+        "app/services/coworkers/reply.rb",
+        "app/services/coworkers/conversation.rb"
       ]
     },
     {

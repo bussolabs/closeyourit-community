@@ -27,7 +27,7 @@ module Coworkers
                           context: context.merge(person: { name: account.name }))
       end
       superseded.each(&:publish)
-      ExecuteJob.perform_later(run.id) unless Coworkers.remote?
+      ExecuteJob.perform_later(run.id)
       run
     end
 

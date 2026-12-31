@@ -6,7 +6,7 @@ module Coworkers
     def perform
       return unless Coworkers.enabled? && Coworkers.remote?
       # Revoked owners still need their abandoned executions finalized.
-      Limits.reap(Run.all, leases: true)
+      Limits.reap(Run.all)
     end
   end
 end

@@ -59,13 +59,6 @@ RSpec.describe Coworkers::ReapJob do
     expect(waiting.reload.status).to eq("queued")
   end
 
-  it "keeps a lost worker lease an interrupted run, not a full queue" do
-    allow(Coworkers).to receive(:remote?).and_return(true)
-    run = puck.runs.create!(kind: "chat", input: "Lost", status: "running", started_at: 1.minute.ago, lease_expires_at: 1.second.ago)
-    described_class.perform_now
-    expect(run.reload).to have_attributes(status: "interrupted", error_code: "runtime_interrupted")
-  end
-
   it "tells the person in the chat bubble that the queue was full and to try again" do
     allow(Coworkers).to receive(:remote?).and_return(true)
     run = puck.runs.create!(kind: "chat", input: "Hello", created_at: 11.minutes.ago)

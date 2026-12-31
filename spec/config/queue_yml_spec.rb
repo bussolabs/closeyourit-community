@@ -66,6 +66,11 @@ RSpec.describe "config/queue.yml" do
     expect(realtime_pool.fetch("processes")).to eq(ENV.fetch("JOB_CONCURRENCY", 1).to_i)
   end
 
+  it "gives the answers of the Puckies a lane of their own (CYRA-1513)" do
+    pool = workers.select { |worker| pool_queues(worker).include?("coworkers") }.sole
+    expect(pool).to include("queues" => [ "coworkers" ], "threads" => 2)
+  end
+
   it "nessun pool usa il jolly '*': vanificherebbe l'isolamento dell'AI" do
     expect(configured_queues).not_to include("*")
   end

@@ -6,7 +6,7 @@ RSpec.describe "A Mac on a public site", type: :request do
   include_context "with a goal on a paired Mac"
 
   let(:settings) do
-    { "COWORKERS_ENABLED" => "true", "COWORKERS_RUNTIME" => "remote", "COWORKERS_WORKER_TOKEN_SHA256" => "a" * 64,
+    { "COWORKERS_ENABLED" => "true", "COWORKERS_RUNTIME" => "remote",
       "COWORKERS_ORGANIZATION_ID" => organization.id, "COWORKERS_ACCOUNT_IDS" => account.id, "COWORKERS_MACS" => "true" }
   end
   let(:secure) { true }

@@ -1,9 +1,9 @@
 module Coworkers
   # How much a Puck may do at once and for how long (CYRA-1027). Per organization, so one busy team
-  # never blocks another; the worker host keeps its own slot count.
+  # never blocks another.
   module Limits
     ORGANIZATION_ACTIVE = 4
-    # The worker host has two slots and one always stays free for chats and checks (CYRA-1290).
+    # One slot always stays free for chats and checks (CYRA-1290).
     ORGANIZATION_TASKS = 1
     # The only queue timeout: admission and the reaper close a waiting run at the same moment.
     QUEUE_TTL = 10.minutes
@@ -38,22 +38,22 @@ module Coworkers
     def self.deadline(kind) = DEADLINES.fetch(kind)
     def self.tokens(kind) = TOKENS.fetch(kind)
 
-    # Sent to the runtime inside the frozen context; it enforces both.
+    # Kept in the frozen context of the run; Reply enforces both.
     def self.for_runtime(kind) = { deadlineSeconds: deadline(kind).to_i, tokenBudget: tokens(kind) }
 
     def self.queue_expired?(run) = run.status == "queued" && run.created_at < QUEUE_TTL.ago
 
     # Recheck under the row lock shared with assignment, reports and stop. Only the winning closure
     # saves and notifies; admission calls this before its transaction so Busy cannot undo it (CYRA-1290).
-    def self.reap(scope, leases: false)
+    def self.reap(scope)
       scope.active.includes(:puck).find_each do |run|
         # A healthy task can be writing a report. A chat must not wait on its row lock.
-        next unless run.stop_requested? || queue_expired?(run) || runtime_expired?(run, leases: leases)
+        next unless run.stop_requested? || queue_expired?(run) || runtime_expired?(run)
 
         run.with_lock do
           next unless run.active?
           queued = queue_expired?(run)
-          next unless run.stop_requested? || queued || runtime_expired?(run, leases: leases)
+          next unless run.stop_requested? || queued || runtime_expired?(run)
 
           code = queued ? QUEUE_EXPIRED : "runtime_interrupted"
           run.update!(status: run.stop_requested? ? "stopped" : "interrupted", ended_at: Time.current,
@@ -63,11 +63,8 @@ module Coworkers
       end
     end
 
-    def self.runtime_expired?(run, leases:)
-      return false unless run.status == "running"
-
-      deadline_at = run.runtime_deadline_at || (run.started_at && run.started_at + deadline(run.kind) + GRACE)
-      (deadline_at && deadline_at <= Time.current) || (leases && run.lease_expires_at && run.lease_expires_at <= Time.current)
+    def self.runtime_expired?(run)
+      run.status == "running" && run.started_at.present? && run.started_at + deadline(run.kind) + GRACE <= Time.current
     end
   end
 end

@@ -1,7 +1,7 @@
 module Coworkers
-  # The single door from a Puck runtime to CloseYourIt data: the same reads and proposals as the
+  # The single door from a Puck to CloseYourIt data: the same reads and proposals as the
   # assistant, inside the run's frozen scope, with the Puck's rules applied to every proposal
-  # (CYRA-1009, CYRA-1010, CYRA-1017). Local bridge and remote worker both call it.
+  # (CYRA-1009, CYRA-1010, CYRA-1017).
   class Tools
     class UnknownCall < StandardError; end
 
@@ -13,15 +13,7 @@ module Coworkers
                  input_schema: { type: "object", properties: { note: { type: "string", maxLength: 500 } },
                                  required: [ "note" ], additionalProperties: false } }.freeze
 
-    # A bug goes to the existing automation, which opens the pull request; the Puck follows it (CYRA-1028).
-    PROPOSE_FIX = { name: "propose_agent_fix", description: "Proposes handing a ticket to the CloseYourIt automation, which works it and " \
-                                                            "opens a pull request with tests. A person always confirms.",
-                    input_schema: { type: "object", properties: { code: { type: "string", maxLength: 40 }, note: { type: "string", maxLength: 500 } },
-                                    required: [ "code" ], additionalProperties: false } }.freeze
-    FIX_STATUS = { name: "agent_fix_status", description: "Says how the automation is doing on a ticket: phase and pull request links.",
-                   input_schema: { type: "object", properties: { code: { type: "string", maxLength: 40 } },
-                                   required: [ "code" ], additionalProperties: false } }.freeze
-    OWN = [ REMEMBER, PROPOSE_FIX, FIX_STATUS ].freeze
+    OWN = [ REMEMBER ].freeze
     # The Puck's model lost the thread on long lists: 20 error rows (about 2,900 characters) broke 20 replies in 20,
     # 12 (about 1,800) broke none. A list keeps its rows up to that size, so 14 short project rows all stay;
     # the real total stays too, so counts are still right.
@@ -38,7 +30,7 @@ module Coworkers
     # a new ticket or a comment. Live, an injected error title made a check propose a status change and a memory note.
     WATCH_WRITES = %w[propose_ticket propose_comment].freeze
     def self.watch_tool?(name) = Assistant::Tools::Registry::TOOLS.any? { |tool| tool.tool_name == name } ||
-                                 WATCH_WRITES.include?(name) || name == FIX_STATUS[:name]
+                                 WATCH_WRITES.include?(name)
 
     def self.declarations(puck = nil, kind: nil)
       return declarations(puck).select { |tool| watch_tool?(tool[:name]) } if kind == "watch"
@@ -122,8 +114,6 @@ module Coworkers
     def execute
       return { error: "An automatic check can only read and propose new tickets or comments." } if @run.kind == "watch" && !self.class.watch_tool?(@name)
       return remember if @name == REMEMBER[:name]
-      return fix_status if @name == FIX_STATUS[:name]
-      return apply_rules(propose_fix) if @name == PROPOSE_FIX[:name]
       return apply_rules(Apps.call(@run, @name, @args, Scope.context_for(@run))) if Apps.names(@run.puck).include?(@name)
       return Devices.call(@run, @name, @args) if Devices.names.include?(@name)
 
@@ -131,27 +121,6 @@ module Coworkers
       result = apply_rules(shorten(result)) if result.is_a?(Hash)
       @run.publish
       result
-    end
-
-    def propose_fix
-      context = Scope.context_for(@run)
-      ticket = context.find_ticket(@args["code"])
-      return { error: "No visible ticket with that code." } if ticket.nil?
-
-      proposal = @run.action_proposals.create!(organization: @run.puck.organization, account: @run.requester, kind: :start_agent_work,
-                                               payload: { "ticket_id" => ticket.id, "ticket_code" => ticket.code, "ticket_title" => ticket.title,
-                                                          "note" => @args["note"].to_s.strip.first(500) })
-      { proposal_id: proposal.id }
-    end
-
-    def fix_status
-      ticket = Scope.context_for(@run).find_ticket(@args["code"])
-      return { error: "No visible ticket with that code." } if ticket.nil?
-
-      workflow = Agents::Workflow.find_by(ticket_id: ticket.id)
-      pulls = Github::PullRequest.where(ticket_id: ticket.id).order(created_at: :desc).limit(5)
-      { ticket: ticket.code, automation: ticket.agent_eligibility, phase: workflow&.phase,
-        pull_requests: pulls.map { |pull| { number: pull.number, state: pull.state, url: pull.html_url, merged: pull.merged_at.present? } } }
     end
 
     def remember

@@ -169,13 +169,12 @@ RSpec.describe "Project access of a Puck role" do
     expect(Coworkers::Scope.snapshot(old).project_ids).to be_empty
   end
 
-  it "keeps deferred work out of the legacy local and remote executors" do
+  it "keeps deferred work out of the personal chat engine" do
     keys = %w[COWORKERS_ENABLED COWORKERS_RUNTIME COWORKERS_ACCOUNT_IDS COWORKERS_ORGANIZATION_ID]
     original = keys.to_h { |key| [ key, ENV[key] ] }
     ENV.update(keys.zip([ "true", "local", owner.id, organization.id ]).to_h)
     link(rails)
     queued = role.runs.create!(account: owner, kind: "chat", status: "queued", input: "Review", scope: capture, stop_requested: true)
-    expect(Coworkers::Worker.scope).not_to include(queued)
     Coworkers::ExecuteJob.perform_now(queued.id)
     expect(queued.reload.status).to eq("queued")
     schedule = role.schedules.create!(created_by: owner, frequency: "hourly", hour: 10, minute: 5, input: "Review", time_zone: "UTC")

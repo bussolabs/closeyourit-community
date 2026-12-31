@@ -1,116 +1,144 @@
 require "rails_helper"
 
 RSpec.describe Coworkers::ExecuteJob do
-  let(:puck) { Coworkers::Puck.create!(account: create(:account), organization: create(:organization), name: "Researcher", instructions: "Cite sources") }
-  let(:run) { puck.runs.create!(kind: "chat", input: "Hello") }
+  let(:organization) { create(:organization) }
+  let(:account) { create(:account) }
+  let!(:member) { create(:membership, account: account, organization: organization, role: :owner) }
+  let(:puck) { Coworkers::Puck.create!(account: account, organization: organization, name: "Researcher", instructions: "Cite sources") }
+  let(:run) { Coworkers::Start.call(puck: puck, kind: "chat", input: "Hello") }
+  let(:reply) { instance_double(Coworkers::Reply, call: "Hello Sam") }
 
-  before { allow(Coworkers).to receive(:enabled?).and_return(true) }
+  before do
+    allow(Coworkers).to receive(:enabled?).and_return(true)
+    allow(Coworkers::Reply).to receive(:new).and_return(reply)
+  end
+
+  it "saves the answer of the Puck" do
+    described_class.perform_now(run.id)
+
+    expect(run.reload).to have_attributes(status: "completed", output: "Hello Sam", error_code: nil)
+    expect(run.ended_at).to be_present
+    expect(Coworkers::Reply).to have_received(:new).with(run: run, context: hash_including("request" => "Hello"))
+  end
 
   it "does not launch stopped queued work" do
     run.update!(stop_requested: true)
     described_class.perform_now(run.id)
     expect(run.reload.status).to eq("stopped")
+    expect(Coworkers::Reply).not_to have_received(:new)
   end
 
   it "never replays a completed run when a job is delivered twice" do
     run.update!(status: "completed", output: "Existing answer")
     described_class.perform_now(run.id)
-    expect(run.reload.output).to eq("Existing answer")
-    expect(run.started_at).to be_nil
+    expect(run.reload).to have_attributes(output: "Existing answer", started_at: nil)
   end
 
-  it "keeps a response failed when research has no successful evidence" do
-    run.update!(kind: "task", status: "running")
-    job = described_class.new
-    job.instance_variable_set(:@run, run)
-    job.send(:handle, { "type" => "result", "success" => true, "output" => "Unsupported claim" })
-    job.send(:handle, { "type" => "end", "code" => 0 })
-    expect(run.reload.status).to eq("failed")
-    expect(run.output).to eq("Unsupported claim")
-  end
-
-  it "keeps the last valid partial output when the runtime exceeds the output limit" do
-    run.update!(output: "Saved partial answer")
-    job = described_class.new
-    allow(job).to receive(:execute) do
-      job.send(:handle, { "type" => "delta", "text" => "x" * 128001 })
+  it "keeps what was already written when the person stops the answer" do
+    allow(reply).to receive(:call) do
+      run.class.find(run.id).update!(output: "Half", stop_requested: true)
+      raise Coworkers::Reply::Stopped
     end
-    expect { job.perform(run.id) }.to raise_error(ActiveRecord::RecordInvalid)
-    expect(run.reload).to have_attributes(status: "failed", output: "Saved partial answer")
+    described_class.perform_now(run.id)
+    expect(run.reload).to have_attributes(status: "stopped", output: "Half")
   end
 
-  it "persists partial output and then the completed response" do
-    run.update!(status: "running")
-    job = described_class.new
-    job.instance_variable_set(:@run, run)
-    job.send(:handle, { "type" => "delta", "text" => "Part" })
-    expect(run.reload.output).to eq("Part")
-    job.send(:handle, { "type" => "result", "success" => true, "output" => "Complete answer" })
-    job.send(:handle, { "type" => "end", "code" => 0 })
-    expect(run.reload).to have_attributes(status: "completed", output: "Complete answer")
+  it "marks a run the AI could not answer as failed and logs only the code" do
+    allow(reply).to receive(:call).and_raise(Ai::Llm::Client::Error.new("private words", code: "R502-LLM-001"))
+    allow(Rails.logger).to receive(:warn)
+    described_class.perform_now(run.id)
+    expect(run.reload).to have_attributes(status: "failed", error_code: "runtime_failed")
+    expect(Rails.logger).to have_received(:warn).with("[coworkers] run #{run.id} failed: R502-LLM-001")
   end
 
-  it "persists a proposal only after a successful chat without starting research" do
-    job = described_class.new
-    job.instance_variable_set(:@run, run)
-    proposal = { "objective" => "Research museums", "activities" => "Read public sources", "limits" => "No writes" }
-    expect {
-      job.send(:handle, { "type" => "proposal", "proposal" => proposal })
-      expect(run.reload.proposed_task).to eq({})
-      job.send(:handle, { "type" => "result", "success" => true, "output" => "Review the proposal" })
-      job.send(:handle, { "type" => "end", "code" => 0 })
-    }.not_to have_enqueued_job
-    expect(run.reload.proposed_task).to eq(proposal)
-    expect(puck.runs.where(kind: "task")).to be_empty
+  it "fails the run and reports the defect on an unexpected error" do
+    allow(reply).to receive(:call).and_raise(ArgumentError)
+    expect { described_class.new.perform(run.id) }.to raise_error(ArgumentError)
+    expect(run.reload).to have_attributes(status: "failed", error_code: "runtime_unavailable")
   end
 
-  it "discards proposals from failed or cancelled chats" do
-    job = described_class.new
-    job.instance_variable_set(:@run, run)
-    job.send(:handle, { "type" => "proposal", "proposal" => { "objective" => "Research", "activities" => "Read", "limits" => "No writes" } })
-    job.send(:handle, { "type" => "end", "code" => 1, "reason" => "stopped" })
-    expect(run.reload.proposed_task).to eq({})
+  it "leaves a run closed elsewhere as it is" do
+    allow(reply).to receive(:call) do
+      run.class.find(run.id).update!(status: "interrupted")
+      "Too late"
+    end
+    described_class.perform_now(run.id)
+    expect(run.reload).to have_attributes(status: "interrupted", output: "")
+  end
+
+  it "honours a stop that arrives after the last check of the answer" do
+    allow(reply).to receive(:call) do
+      run.class.find(run.id).request_stop!
+      "Too late"
+    end
+    described_class.perform_now(run.id)
+    expect(run.reload).to have_attributes(status: "stopped", output: "")
+  end
+
+  it "waits in a lane of its own, never behind the nightly batches" do
+    expect(described_class.new.queue_name).to eq("coworkers")
+  end
+
+  describe "on a public site" do
+    before do
+      allow(Coworkers).to receive_messages(remote?: true, worker_organization_id: organization.id, worker_account_ids: [ account.id ])
+    end
+
+    it "answers who the site allows" do
+      described_class.perform_now(run.id)
+      expect(run.reload.status).to eq("completed")
+    end
+
+    it "stops when the person left the organization while the run waited" do
+      run
+      member.destroy!
+      described_class.perform_now(run.id)
+      expect(run.reload.status).to eq("stopped")
+      expect(Coworkers::Reply).not_to have_received(:new)
+    end
+  end
+
+  describe "when the right to an answer ends on a public site" do
+    before do
+      allow(Coworkers).to receive_messages(remote?: true, worker_organization_id: organization.id, worker_account_ids: [ account.id ])
+    end
+
+    it "does not start for a suspended organization" do
+      run
+      organization.update!(suspended_at: Time.current)
+      described_class.perform_now(run.id)
+      expect(run.reload.status).to eq("stopped")
+      expect(Coworkers::Reply).not_to have_received(:new)
+    end
+
+    it "drops the answer when the person leaves while it is written" do
+      allow(reply).to receive(:call) do
+        run.class.find(run.id).update!(output: "Private")
+        member.destroy!
+        "Private data"
+      end
+      described_class.perform_now(run.id)
+      expect(run.reload).to have_attributes(status: "stopped", output: "")
+    end
+
+    it "sends no written text to the chat channel of a person who left" do
+      run.update!(channel: "slack", channel_ref: { "channel" => "C1", "thread_ts" => "1" })
+      allow(Coworkers::Slack).to receive(:post)
+      allow(reply).to receive(:call) do
+        run.class.find(run.id).update!(output: "Private")
+        member.destroy!
+        raise Coworkers::Reply::Stopped
+      end
+      described_class.perform_now(run.id)
+      expect(Coworkers::Slack).not_to have_received(:post).with(hash_including(text: include("Private")))
+    end
   end
 
   it "broadcasts linked task progress into both history and its originating chat" do
-    chat = run
-    task = puck.runs.create!(kind: "task", input: "Research", proposal_run: chat)
+    task = puck.runs.create!(kind: "task", input: "Research", proposal_run: run)
     allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
     task.publish
     expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(anything, hash_including(target: "coworker_run_#{task.id}")).twice
-    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(anything, hash_including(target: "coworker_run_#{chat.id}")).twice
-  end
-
-  # CYRA-914 D11: the runtime got AI_API_KEY and AI_BASE_URL straight from the environment, ignoring the
-  # provider chosen in Valhalla.
-  describe "AI settings of the runtime" do
-    after { Ai::Configuration.reset! }
-
-    def runtime_env = described_class.new.send(:runtime_env)
-
-    it "passes the provider chosen in Valhalla" do
-      Settings::Global.instance.update!(ai_provider: "custom", ai_api_key: "sk-valhalla",
-                                        ai_base_url: "https://ai.example.test/v1", ai_chat_model: "m")
-      Ai::Configuration.reset!
-
-      expect(runtime_env).to include("AI_API_KEY" => "sk-valhalla", "AI_BASE_URL" => "https://ai.example.test/v1")
-    end
-
-    it "passes the environment values when Valhalla has none, as before" do
-      expect(runtime_env).to include("AI_API_KEY" => ENV.fetch("AI_API_KEY"), "AI_BASE_URL" => ENV.fetch("AI_BASE_URL"))
-    end
-  end
-  it "answers a runtime tool call on the runtime's input (CYRA-1009)" do
-    run.update!(status: "running")
-    job = described_class.new
-    stdin = StringIO.new
-    job.instance_variable_set(:@run, run)
-    job.instance_variable_set(:@stdin, stdin)
-    job.send(:handle, { "type" => "rails_tool", "id" => "call-1", "name" => "list_projects", "input" => {} })
-    answer = JSON.parse(stdin.string)
-    expect(answer).to include("type" => "rails_tool_result", "id" => "call-1")
-    expect(answer["result"]).to be_a(Hash)
-    job.send(:handle, { "type" => "rails_tool", "id" => "call-2", "name" => "drop_database", "input" => {} })
-    expect(JSON.parse(stdin.string.lines.last)["result"]).to eq("error" => "Unknown tool call.")
+    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).with(anything, hash_including(target: "coworker_run_#{run.id}")).twice
   end
 end

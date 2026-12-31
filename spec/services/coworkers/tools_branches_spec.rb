@@ -44,25 +44,6 @@ RSpec.describe Coworkers::Tools, "edge cases" do
     end
   end
 
-  describe "automation" do
-    it "refuses to propose a fix for a ticket it cannot see" do
-      expect(call("propose_agent_fix", { "code" => "NOPE-1" })).to eq(error: "No visible ticket with that code.")
-      expect(run.action_proposals.count).to eq(0)
-    end
-
-    it "refuses to report on a ticket it cannot see" do
-      expect(call("agent_fix_status", { "code" => "NOPE-1" })).to eq(error: "No visible ticket with that code.")
-    end
-
-    it "reports the phase of a running automation" do
-      workflow = create(:agent_workflow, ticket: ticket)
-      status = call("agent_fix_status", { "code" => ticket.code })
-      expect(status[:phase]).to be_present
-      expect(status[:phase]).to eq(workflow.reload.phase)
-      expect(status[:pull_requests]).to eq([])
-    end
-  end
-
   describe "memory" do
     it "refuses an empty note" do
       expect(call("remember", { "note" => "   " })).to eq(error: "Empty note.")

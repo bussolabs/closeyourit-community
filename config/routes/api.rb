@@ -3,14 +3,6 @@
 # --- API v1 (Fase 1) — autenticazione a token bearer per-progetto ---
 namespace :api do
   namespace :v1 do
-    namespace :coworkers do
-      post "readiness", to: "worker#readiness"
-      post "claims", to: "worker#claim"
-      post "runs/:run_id/events", to: "worker#events"
-      post "runs/:run_id/tools", to: "worker#tools"
-      post "runs/:run_id/session", to: "worker#session"
-    end
-
     namespace :otlp do
       resources :authorizations, only: :create
     end

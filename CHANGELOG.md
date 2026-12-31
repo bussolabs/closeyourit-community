@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.304.0] - 2026-12-31
+
+### Changed
+
+- **Chat dei Puckies personali**: ora risponde direttamente il sito, senza un programma a parte. I Puckies non propongono più di affidare un ticket ad Automator. [Coworkers](/member/coworkers)
+
 ## [0.303.0] - 2026-12-31
 
 ### Removed

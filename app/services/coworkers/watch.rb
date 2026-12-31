@@ -52,7 +52,7 @@ module Coworkers
       return true if pending.blank?
 
       run = puck.runs.find_by(id: pending["run_id"])
-      return false if run&.active? && !Limits.queue_expired?(run) && !Limits.runtime_expired?(run, leases: false)
+      return false if run&.active? && !Limits.queue_expired?(run) && !Limits.runtime_expired?(run)
 
       state = puck.watch_state.except("pending")
       reported = state.fetch("reported", {})

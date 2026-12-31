@@ -11,11 +11,15 @@ RSpec.describe "Coworkers office — the menus over the scene", :js, type: :syst
   before do
     # The shared driver starts Chrome with --disable-gpu: no WebGL, so the office would show its fallback.
     driven_by(:cyi_chrome_headless_webgl)
+    # The CPU alone draws the scene: a frame can take over 8 seconds on the slower CI server. CYRA-1514
+    Capybara.default_max_wait_time = 30
     page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
     allow(Coworkers).to receive(:enabled?).and_return(true)
     create(:membership, account:, organization:, role: :owner)
     sign_in_as(account)
   end
+
+  after { Capybara.default_max_wait_time = 8 }
 
   def open_office
     visit member_coworker_office_path

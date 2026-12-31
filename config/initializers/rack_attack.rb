@@ -2,10 +2,6 @@
 
 # Rate limiting + blocklist sonde su file sensibili. Vedi rules/rails/security.md.
 class Rack::Attack
-  throttle("coworkers_worker/ip", limit: 900, period: 1.minute) do |request|
-    request.ip if request.path.start_with?("/api/v1/coworkers/")
-  end
-
   # Blocklist path sensibili — risponde 404 per non rivelare che stiamo bloccando.
   SENSITIVE_PATHS = %w[
     /.env
