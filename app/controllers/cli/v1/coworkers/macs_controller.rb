@@ -12,7 +12,7 @@ module Cli
             return render_error("R403-COWORKERS-010", "Session identity changed", status: :forbidden)
           end
 
-          respond_to_pairing(pairing.pair(confirmed: pairing_params[:confirmed]))
+          respond_to_pairing(pairing.pair(confirmed: pairing_params[:confirmed], replace: pairing_params[:replace] == true))
         end
 
         def destroy

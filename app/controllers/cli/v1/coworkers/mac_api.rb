@@ -5,14 +5,26 @@ module Cli
     module Coworkers
       module MacApi
         extend ActiveSupport::Concern
-        include LocalApi
+        include CoworkerApi
+
+        included do
+          before_action :require_mac_site
+        end
 
         private
+
+        # A development site serves only this same computer. A public one must have opened itself to Macs.
+        def require_mac_site
+          response.headers["Cache-Control"] = "no-store"
+          return if ::Coworkers.macs? && (Rails.env.local? ? LocalApi.same_computer?(request) : request.ssl?)
+
+          render_error("R404-COWORKERS-001", "Coworkers is not available", status: :not_found)
+        end
 
         # Never accept a device credential in the URL or an identity from a request parameter.
         def pairing_params
           @pairing_params ||= ActionController::Parameters.new(request.request_parameters)
-                                                           .permit(:confirmed, :device_token, :expected_account_id, :expected_organization_id)
+                                                           .permit(:confirmed, :replace, :device_token, :expected_account_id, :expected_organization_id)
         end
 
         def pairing

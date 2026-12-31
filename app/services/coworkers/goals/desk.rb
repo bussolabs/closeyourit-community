@@ -14,7 +14,7 @@ module Coworkers
       end
 
       def call
-        return conflict unless Rails.env.local? && !Coworkers.remote? && @device.purpose == "mac" && !@device.revoked_at?
+        return conflict unless Coworkers.macs? && @device.purpose == "mac" && !@device.revoked_at?
         return conflict unless @input.keys.sort == KEYS.fetch(@operation) && uuid?(@input["attempt_id"])
 
         attempt = TaskAttempt.where(device_id: @device.id).find_by(id: @input["attempt_id"])

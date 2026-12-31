@@ -4,7 +4,9 @@ module Coworkers
   # What the Mac app shows and lets its owner decide: the same facts, words and rules as the web pages.
   # The caller locks the device and the API session.
   class MacPanel < ApplicationService
-    KEYS = { overview: [], say: %w[body token], decide: %w[decision goal_id], settle: %w[decision note task_id] }.freeze
+    KEYS = { overview: [], room: %w[channel], say: %w[body token], decide: %w[decision goal_id], settle: %w[decision note task_id] }.freeze
+    # Without a channel a message goes to the director, as the first version of the app expects.
+    OPTIONAL = { room: %w[before], say: %w[channel] }.freeze
     ROWS = 100
     TURN = "member.coworker_chat.director_turn"
 
@@ -15,8 +17,8 @@ module Coworkers
     end
 
     def call
-      return unavailable unless Rails.env.local? && !Coworkers.remote? && @device.purpose == "mac" && !@device.revoked_at?
-      return invalid unless @input.keys.sort == KEYS.fetch(@operation) && @input.values.compact.all?(String)
+      return unavailable unless Coworkers.macs? && @device.purpose == "mac" && !@device.revoked_at?
+      return invalid unless (@input.keys - OPTIONAL.fetch(@operation, [])).sort == KEYS.fetch(@operation) && @input.values.compact.all?(String)
 
       I18n.with_locale(@device.account.effective_locale) { send(@operation) }
     end
@@ -35,8 +37,19 @@ module Coworkers
                   goals: proposed, questions: questions(board), token: page.token, messages: page.messages.map { |message| said(message, page) } })
     end
 
+    # Only the director and the lead of a team answer. A message to another colleague is kept, and nobody replies by itself.
+    def room
+      history = Rooms::History.call(**owner, channel: @input["channel"], before: @input["before"])
+      return history if history.err?
+
+      page = history.value
+      Result.ok({ channel: page.entry.channel, title: page.entry.title, team: page.entry.team_name, favorite: page.entry.favorite?, token: page.token, before: page.before,
+                  people: page.recipients, answers: page.entry.director? || (page.entry.team? && page.routing.lead.present? && page.routing.device_id.present?),
+                  messages: page.messages.map { |message| said(message, page) } })
+    end
+
     def say
-      result = Rooms::Post.call(**owner, channel: "director", body: @input["body"], token: @input["token"])
+      result = Rooms::Post.call(**owner, channel: @input["channel"] || "director", body: @input["body"], token: @input["token"])
       result.ok? ? Result.ok({ id: result.value.id }) : result
     end
 
@@ -56,12 +69,13 @@ module Coworkers
       scope = "member.coworker_overview"
       { id: row.task.id, ticket: row.task.ticket&.code, title: row.task.title, goal: row.task.goal.title, team: row.task.team.name,
         state: row.state, label: I18n.t("#{scope}.badges.#{row.state}"), reason: I18n.t("#{scope}.reasons.#{row.reason}", **row.details),
-        who: row.who && (row.name || I18n.t("#{scope}.who.#{row.who}")), since: row.since.utc.iso8601 }
+        who: row.who && (row.name || I18n.t("#{scope}.who.#{row.who}")), since: row.since.utc.iso8601,
+        look: row.task.puck_id && Office::Crew.look(row.task.puck_id) }
     end
 
     def proposed
       Goal.where(**owner, status: "proposed").preload(tasks: %i[team project]).order(:created_at, :id).map do |goal|
-        { id: goal.id, title: goal.title, outcome: goal.outcome, tasks: goal.tasks.map do |task|
+        { id: goal.id, title: goal.title, outcome: goal.outcome, teams: goal.tasks.map { |task| task.team.name }.uniq, tasks: goal.tasks.map do |task|
           { title: task.title, outcome: task.outcome,
             where: I18n.t("member.coworker_goals.where", team: task.team.name, project: task.project.key, folder: task.folder) }
         end }
@@ -80,7 +94,8 @@ module Coworkers
     def said(message, page)
       turn = page.turns[message.id]
       name = turn&.puck&.name || I18n.t("member.coworker_chat.director")
-      { id: message.id, body: message.body.to_s, at: message.created_at.utc.iso8601, reply: turn&.reply,
+      { id: message.id, body: message.body.to_s, at: message.created_at.utc.iso8601, reply: turn&.reply, author: message.author&.name,
+        by: (name if turn), look: (turn.puck_id ? Office::Crew.look(turn.puck_id) : Office::Crew::DIRECTOR_LOOK if turn), files: message.room_files.map(&:filename),
         waiting: turn && turn.status != "answered" ? I18n.t("#{TURN}.#{turn.status}", name:) : nil,
         changes: page.changes.fetch(message.id, []).filter_map { |change| changed(change, page.names) } }
     end

@@ -30,3 +30,5 @@ it:
         assigned: "Ha un compito pronto"
         idle: "Libero"
         unknown: "Il Mac non dà notizie"
+      mac:
+        source: "Scritto dall’app Mac"

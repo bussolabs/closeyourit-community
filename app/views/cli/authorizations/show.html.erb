@@ -29,7 +29,8 @@
         <p class="mt-1 font-mono text-[13px] text-zinc-800 dark:text-zinc-200" data-test="cli-authorize-client"><%= @grant.client_name.presence || t("cli.authorize.unknown_client") %></p>
       </div>
 
-      <%= form_with url: cli_authorize_approve_path(user_code: @grant.user_code), method: :post, data: { test: "cli-authorize-form" } do %>
+      <%# Without Turbo: these answers are pages, not redirects, and Turbo would leave the person on this one. %>
+      <%= form_with url: cli_authorize_approve_path(user_code: @grant.user_code), method: :post, data: { test: "cli-authorize-form", turbo: false } do %>
         <fieldset class="border-0 p-0 m-0">
           <legend class="font-mono uppercase text-[9.5px] tracking-[1.2px] text-gray-500 dark:text-zinc-400 mb-2"><%= t("cli.authorize.organization_label") %> <span class="text-red-500 dark:text-red-400">*</span></legend>
           <div class="space-y-2">
@@ -44,11 +45,11 @@
         </fieldset>
 
         <div class="mt-5">
-          <button type="submit" data-test="cli-authorize-approve" data-turbo-submits-with="<%= t("cli.authorize.authorizing") %>" class="w-full inline-flex items-center justify-center h-[38px] px-4 rounded-md text-[13px] font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-wait"><%= t("cli.authorize.approve") %></button>
+          <button type="submit" data-test="cli-authorize-approve" class="w-full inline-flex items-center justify-center h-[38px] px-4 rounded-md text-[13px] font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-wait"><%= t("cli.authorize.approve") %></button>
         </div>
       <% end %>
 
-      <%= button_to t("cli.authorize.deny"), cli_authorize_deny_path(user_code: @grant.user_code), method: :post, class: "w-full inline-flex items-center justify-center h-[34px] px-3 rounded-md text-[13px] font-medium text-gray-600 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-800", data: { test: "cli-authorize-deny" } %>
+      <%= button_to t("cli.authorize.deny"), cli_authorize_deny_path(user_code: @grant.user_code), method: :post, form: { data: { turbo: false } }, class: "w-full inline-flex items-center justify-center h-[34px] px-3 rounded-md text-[13px] font-medium text-gray-600 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-800", data: { test: "cli-authorize-deny" } %>
     </div>
   </div>
 <% end %>

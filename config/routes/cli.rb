@@ -234,7 +234,8 @@ namespace :cli do
       %w[events claim renew deliver recover stop].each do |operation|
         post operation, to: "coworkers/mac_checks##{operation}", on: :member
       end
-      %w[inbox arrive accept turn answer take keep report overview say decide settle].each do |operation|
+      %w[inbox arrive accept turn answer take keep report overview say decide settle
+         room workspace tickets favorite memory remember review forget meeting schedule organize].each do |operation|
         post operation, to: "coworkers/mac_checks##{operation}", on: :member
       end
     end

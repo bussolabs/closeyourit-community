@@ -8,7 +8,6 @@ en:
       organization_label: "Organization"
       organization_hint: "The CLI token will act within the organization you choose, with your permissions."
       approve: "Authorize"
-      authorizing: "Authorizing…"
       deny: "Deny"
       enter_lead: "Type the code shown in your terminal."
       enter_label: "Code"

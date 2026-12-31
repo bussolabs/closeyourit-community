@@ -11,7 +11,7 @@ module Coworkers
       @digest = Device.digest(token) if token.is_a?(String) && token.match?(/\A[a-f0-9]{64}\z/)
     end
 
-    def pair(confirmed:)
+    def pair(confirmed:, replace: false)
       return invalid unless confirmed == true && @digest
 
       Device.transaction(requires_new: true) do
@@ -20,7 +20,11 @@ module Coworkers
         next missing if existing && !owned?(existing)
         next forbidden unless manager?
         next contact(existing) if existing
-        next occupied if Device.macs.live.exists?(organization: @organization)
+        current = Device.macs.live.lock.where(organization: @organization)
+        # A lost access must not keep the only place forever. Somebody else's Mac is never taken away from here.
+        next occupied if current.any? { |device| !replace || !owned?(device) }
+
+        current.each { |device| self.class.disconnect_locked(device) }
 
         device = Device.macs.create!(organization: @organization, account: @account, name: "Puckies · Mac",
                                      token_digest: @digest, last_seen_at: Time.current)

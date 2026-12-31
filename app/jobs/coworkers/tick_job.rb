@@ -13,7 +13,7 @@ module Coworkers
 
       due_schedules(at).each { |schedule| run_schedule(schedule, at) }
       due_watches(at).each { |puck| Coworkers.can_act?(puck.account, puck) ? Watch.check(puck, at: at) : puck.update_columns(watch_next_at: at + puck.watch_every_minutes.minutes) }
-      MeetingPlan.due(at).order(:next_run_at).limit(BATCH).each { |plan| Meetings::Write.call(plan:, at:) } if Rails.env.local? && !Coworkers.remote?
+      MeetingPlan.due(at).order(:next_run_at).limit(BATCH).each { |plan| Meetings::Write.call(plan:, at:) } if Coworkers.macs?
     end
 
     private

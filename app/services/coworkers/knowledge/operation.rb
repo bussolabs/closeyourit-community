@@ -19,7 +19,7 @@ module Coworkers
       end
 
       def call
-        raise Denied unless Rails.env.local? && !Coworkers.remote? && @account && @organization
+        raise Denied unless Coworkers.macs? && @account && @organization
 
         Rails.logger.silence(Logger::INFO) do
           ApplicationRecord.uncached do

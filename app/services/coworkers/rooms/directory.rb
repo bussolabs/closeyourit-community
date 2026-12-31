@@ -29,7 +29,7 @@ module Coworkers
           return @storage.is_a?(Storage) && @storage.permits?(account: @account, organization: @organization)
         end
 
-        Rails.env.local? && !Coworkers.remote? && @account && @organization &&
+        Coworkers.macs? && @account && @organization &&
           Coworkers.available_to?(account: @account, organization: @organization)
       end
 
@@ -76,9 +76,10 @@ module Coworkers
           team = link.team
           next [] unless team.organization_id == @organization.id
 
-          @project_links.concat(team.links.filter_map { |project| project.id if @project_ids.include?(project.project_id) })
+          shown = team.links.select { |project| @project_ids.include?(project.project_id) }
+          @project_links.concat(shown.map(&:id))
           roles = team.roles.filter_map { |puck| role(puck, link) }
-          [ entry("team", team.name, link:), *distinguish(roles) ]
+          [ entry("team", team.name, link:, project_ids: shown.map(&:project_id)), *distinguish(roles) ]
         end
       end
 

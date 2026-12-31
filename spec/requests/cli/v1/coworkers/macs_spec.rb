@@ -142,6 +142,19 @@ RSpec.describe "Mac pairing", type: :request do
     expect(Coworkers::Device.live.sole.id).to eq(id)
   end
 
+  it "replaces the same person's Mac when asked, and never somebody else's" do
+    first = pair.fetch("id")
+    second = pair(token: SecureRandom.hex(32), replace: true).fetch("id")
+    expect(response).to have_http_status(:created)
+    expect(Coworkers::Device.live.sole.id).to eq(second)
+    contact(first)
+    expect(response).to have_http_status(:not_found)
+    other = create(:account)
+    pair(headers: session_for(other).tap { organization.memberships.find_by!(account: other).update!(role: :admin) },
+         token: SecureRandom.hex(32), replace: true, expected_account_id: other.id)
+    expect(Coworkers::Device.live.sole.id).to eq(second)
+  end
+
   it "never reactivates a disconnected installation, including after a lost response" do
     id = pair.fetch("id")
     disconnect(id)

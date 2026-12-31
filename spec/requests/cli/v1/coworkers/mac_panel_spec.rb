@@ -21,7 +21,7 @@ RSpec.describe "The Mac app reads the state and passes on the owner's decisions"
   it "shows a goal to approve, then its tasks with the words of the web page" do
     goal = propose
     waiting = panel
-    expect(waiting["goals"].sole).to include("id" => goal.id, "title" => "Contacts", "tasks" => [ include("title" => "Form", "where" => a_string_including("CLUB")) ])
+    expect(waiting["goals"].sole).to include("id" => goal.id, "title" => "Contacts", "teams" => [ "Clubbel" ], "tasks" => [ include("title" => "Form", "where" => a_string_including("CLUB")) ])
     expect(request_mac(:decide, { goal_id: goal.id, decision: "approve" })).to eq("status" => "approved")
     after = panel
     expect(after["goals"]).to be_empty
@@ -54,6 +54,13 @@ RSpec.describe "The Mac app reads the state and passes on the owner's decisions"
     expect(request_mac(:settle, { task_id: task.id, decision: "resume", note: "Use the office one" })).to eq("status" => "open")
     expect(panel["questions"]).to be_empty
     expect(task.reload.history.last).to include(note: "Use the office one")
+  end
+
+  it "shows the face of who works on a task, when somebody took it" do
+    approve("Form")
+    expect(panel["tasks"].sole).to include("look" => nil)
+    block(tasks.sole)
+    expect(panel["tasks"].sole).to include("look" => Coworkers::Office::Crew.look(teo.id))
   end
 
   it "translates a stop decided by the Mac itself" do

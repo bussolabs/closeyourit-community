@@ -9,10 +9,12 @@ module Coworkers
 
       Person = Data.define(:id, :name, :team, :channel, :state, :task, :last_at) do
         def busy? = %i[working deciding].include?(state)
-        # The same colleague keeps the same look on every device.
-        def look = id == "director" ? DIRECTOR_LOOK : LOOKS[Digest::SHA256.hexdigest(id).first(8).hex % LOOKS.size]
+        def look = id == "director" ? DIRECTOR_LOOK : Crew.look(id)
         def character = { id:, name:, busy: busy?, mascot: look }
       end
+
+      # The same colleague keeps the same look on every device.
+      def self.look(id) = LOOKS[Digest::SHA256.hexdigest(id).first(8).hex % LOOKS.size]
 
       def initialize(entries:, account:, organization:)
         @entries = entries.select { |entry| entry.director? || (entry.kind == "puck" && entry.team_id) }

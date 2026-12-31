@@ -19,6 +19,14 @@ module Coworkers
 
   def self.remote? = ENV.fetch("COWORKERS_RUNTIME", "local") == "remote"
 
+  # Where a Mac can work: always on a development computer, elsewhere only on a site that opened itself to Macs.
+  # The older Mac checks and plans stay on development computers.
+  def self.macs?
+    return !remote? if Rails.env.local?
+
+    enabled? && ENV["COWORKERS_MACS"] == "true"
+  end
+
   # The runtime's own reason stays in the log: the run stores only the generic code the page translates.
   def self.log_failure(run, event)
     reason = event["reason"] || (event["code"] == 0 ? "empty_or_unresearched_answer" : event["code"])

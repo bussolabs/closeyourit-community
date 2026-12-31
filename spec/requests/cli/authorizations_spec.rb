@@ -169,15 +169,6 @@ RSpec.describe "Cli::Authorizations (approvazione device-flow)", type: :request 
     expect(response.body).to include('data-test="cli-authorize-unknown"')
   end
 
-  it "il submit mostra feedback e viene disabilitato da Turbo" do
-    sign_in_as(account)
-    grant = live_grant
-    get cli_authorize_path(user_code: grant.user_code)
-
-    button = Nokogiri::HTML(response.body).at_css('[data-test="cli-authorize-approve"]')
-    expect(button["data-turbo-submits-with"]).to eq(I18n.t("cli.authorize.authorizing"))
-  end
-
   it "approva senza org → 422, grant resta pending" do
     sign_in_as(account)
     grant = live_grant

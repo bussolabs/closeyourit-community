@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.300.0] - 2026-12-31
+
+### Added
+
+- **Collega il tuo Mac**: dall’app Coworkers scrivi l’indirizzo del sito e confermi nel browser. Da lì parli con direttore, squadre e Puckies, approvi gli obiettivi e segui i ticket. Scegli tu quali cartelle del Mac possono usare. [Coworkers](/member/coworkers)
+
+### Fixed
+
+- **Conferma di un dispositivo**: quando premi Autorizza o Nega, la pagina ora ti dice com’è andata. Prima restava uguale, anche se la tua scelta era stata registrata.
+
 ## [0.299.4] - 2026-12-31
 
 ### Changed

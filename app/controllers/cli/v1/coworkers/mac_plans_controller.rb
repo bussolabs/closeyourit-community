@@ -4,6 +4,7 @@ module Cli
   module V1
     module Coworkers
       class MacPlansController < Cli::V1::BaseController
+        include LocalApi
         include MacApi
         wrap_parameters false
         IDENTITY = %w[device_token expected_account_id expected_organization_id].freeze

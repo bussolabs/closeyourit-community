@@ -27,6 +27,11 @@ module Cli
         def say = dispatch_check(:say, ::Coworkers::MacPanel)
         def decide = dispatch_check(:decide, ::Coworkers::MacPanel)
         def settle = dispatch_check(:settle, ::Coworkers::MacPanel)
+        def room = dispatch_check(:room, ::Coworkers::MacPanel)
+
+        ::Coworkers::MacPages::KEYS.each_key do |page|
+          define_method(page) { dispatch_check(page, ::Coworkers::MacPages) }
+        end
 
         private
 
