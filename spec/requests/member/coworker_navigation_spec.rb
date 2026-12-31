@@ -27,7 +27,7 @@ RSpec.describe "Local team navigation", type: :request do
     host! "127.0.0.1"
     menu = navigation
     expect(menu.at_css('[data-test="coworkers-favorites"] a')&.[]("href")).to eq(member_coworker_chat_path(channel: "director"))
-    expect(menu.css("a").map { |link| link["href"] }).to include(member_coworker_hierarchy_path, member_coworker_office_path)
+    expect(menu.css("a").map { |link| link["href"] }).to include(member_coworker_hierarchy_path(view: "all"), member_coworker_office_path)
   end
 
   it "leaves hosted navigation unchanged" do

@@ -21,7 +21,7 @@
   <%= render "member/coworkers/action_proposals", run: run, puck: puck %>
   <%= render "member/coworkers/handoffs", run: run %>
   <% unless run.proposed_task.present? && run.approved_task %>
-    <%= render "member/coworkers/run_actions", run: run, puck: puck, approve: run.approvable_proposal? %>
+    <%= render "member/coworkers/run_actions", run: run, puck: puck %>
   <% end %>
   </div>
 </article>

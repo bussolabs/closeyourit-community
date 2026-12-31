@@ -36,9 +36,14 @@ RSpec.describe Coworkers::Puck do
   end
 
   # Organization-wide capacity is CYRA-1027 (spec/services/coworkers/autonomy_spec.rb); a Puck keeps one lane per kind.
-  it "allows a chat alongside a task but refuses a second run in the same lane" do
-    Coworkers::Start.call(puck: puck, kind: "task", input: "Research")
-    expect { Coworkers::Start.call(puck: puck, kind: "task", input: "Research again") }.to raise_error(Coworkers::Start::Busy)
+  it "never starts a personal task: the work happens in the Mac app (CYRA-1510)" do
+    expect { Coworkers::Start.call(puck: puck, kind: "task", input: "Research") }.to raise_error(Coworkers::Start::MacOnly)
+    expect(puck.runs).to be_empty
+  end
+
+  it "allows a chat alongside a check but refuses a second run in the same lane" do
+    Coworkers::Start.call(puck: puck, kind: "watch", input: "Check")
+    expect { Coworkers::Start.call(puck: puck, kind: "watch", input: "Check again") }.to raise_error(Coworkers::Start::Busy)
     Coworkers::Start.call(puck: puck, kind: "chat", input: "Discuss")
     expect { Coworkers::Start.call(puck: puck, kind: "chat", input: "Discuss again") }.to raise_error(Coworkers::Start::Busy)
   end

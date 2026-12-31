@@ -399,7 +399,7 @@ module Alerting
 
       def embedding_down(_event_type, organization)
         # Punta alle impostazioni AI dell'organizzazione, da dove si vede lo stato del servizio.
-        organization_alert(organization, key: "embedding_down", url: routes.member_agents_path)
+        organization_alert(organization, key: "embedding_down", url: routes.member_integrations_path)
       end
 
       def cache_unavailable(_event_type, organization)
@@ -435,8 +435,7 @@ module Alerting
       end
 
       def agents_stalled(_event_type, organization)
-        # Punta alla lista degli host di automazione, dove si vedono le lavorazioni ferme.
-        organization_alert(organization, key: "agents_stalled", url: routes.member_agents_path)
+        organization_alert(organization, key: "agents_stalled", url: routes.member_coworkers_path)
       end
 
       # CYRA-1196 — a new production error in the 30 minutes after a ticket's release. Version and error
@@ -455,11 +454,9 @@ module Alerting
       end
 
       def agents_host(event_type, host)
-        # CYRA-282/CYRA-450 — la macchina che butta via il lavoro e quella ferma: subject = Agents::Host,
-        # si punta alla SUA scheda, dove rendimento e ultimo battito dicono cosa sta succedendo.
         new(title: I18n.t("alerting.content.#{event_type}.title", host: host.hostname),
             body: I18n.t("alerting.content.#{event_type}.body"),
-            url: routes.member_agent_path(host),
+            url: routes.member_coworkers_path,
             project: nil)
       end
 
@@ -566,7 +563,7 @@ module Alerting
         # Addestramento completato (CYRA-147): project via il dataset.
         new(title: I18n.t("alerting.content.dataset_training_completed.title", dataset: training.dataset.name),
             body: I18n.t("alerting.content.dataset_training_completed.body"),
-            url: routes.member_dataset_training_path(training.dataset, training),
+            url: routes.member_project_path(training.dataset.project),
             project: training.dataset.project)
       end
 
@@ -575,7 +572,7 @@ module Alerting
         new(title: I18n.t("alerting.content.dataset_training_failed.title", dataset: training.dataset.name),
             body: training.error_message.presence ||
                   I18n.t("alerting.content.dataset_training_failed.body"),
-            url: routes.member_dataset_training_path(training.dataset, training),
+            url: routes.member_project_path(training.dataset.project),
             project: training.dataset.project)
       end
     end

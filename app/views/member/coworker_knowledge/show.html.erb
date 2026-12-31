@@ -3,7 +3,8 @@
 <% content_for :head do %>
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
-<div class="space-y-3.5 p-4 md:p-7" data-test="knowledge">
+<div class="p-7 space-y-3.5" data-test="knowledge">
+  <%= render "member/coworker_teams/tabs", team_id: @page.team_id, active: "memory" if params[:team_id].present? && @page.team_id %>
   <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{scope}.subtitle"),
         breadcrumb: [ { label: t("#{scope}.area"), href: member_coworkers_path }, { label: t("#{scope}.title") } ]) do |header| %>
     <% if @page.team_id %>

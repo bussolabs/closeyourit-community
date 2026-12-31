@@ -34,7 +34,7 @@ RSpec.describe "Member guides shell", type: :request do
     tests = nav_links.map { |link| link["data-test"] }
     expect(tests.first(2)).to eq(%w[member-guides-card-catalog member-guides-card-overview])
     expect(tests.uniq.size).to eq(tests.size)
-    expect(tests.size).to eq(44)
+    expect(tests.size).to eq(41)
     expect(tests).to include("member-guides-card-installation", "member-guides-card-traces",
                              "member-guides-card-tests", "member-guides-card-ci-health",
                              "member-guides-card-slack-alerts", "member-guides-card-github-issues")
@@ -73,7 +73,7 @@ RSpec.describe "Member guides shell", type: :request do
   # never as a loose row after the last panel.
   %w[activity crons errors feature_matrix integrations knowledge logs overview performance permissions
      replays secrets servers structure ticket_lifecycle tickets uptime vault
-     approvals datasets analytics].each do |slug|
+     approvals analytics].each do |slug|
     it "puts the #{slug} guide's button in the page header" do
       get public_send("member_guides_#{slug}_path")
 

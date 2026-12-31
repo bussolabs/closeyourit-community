@@ -22,18 +22,6 @@ RSpec.describe "Member team Puckies, handoffs, roles and activity", type: :reque
   end
 
   describe "team Puckies (CYRA-1023)" do
-    it "explains the occupied task slot on both manual start and proposal approval" do
-      sign_in(owner)
-      team_puck.runs.create!(kind: "task", input: "Working", status: "running", started_at: Time.current)
-      proposal = team_puck.runs.create!(kind: "chat", input: "Plan", status: "completed",
-        proposed_task: { "objective" => "Research", "activities" => "Read", "limits" => "Public only" })
-      post member_coworker_runs_path(team_puck), params: { kind: "task", input: "Another task" }
-      expect(flash[:alert]).to eq(I18n.t("member.coworkers.busy"))
-      post approve_member_coworker_run_path(team_puck, proposal)
-      expect(flash[:alert]).to eq(I18n.t("member.coworkers.busy"))
-      expect(team_puck.runs.where(kind: "task").count).to eq(1)
-    end
-
     it "blocks moving a project that a team Puck is bound to" do
       team_puck
       destination = create(:organization)
@@ -89,66 +77,20 @@ RSpec.describe "Member team Puckies, handoffs, roles and activity", type: :reque
   end
 
   describe "handoffs (CYRA-1024)" do
+    it "no longer offers a Puck to start work of another one (CYRA-1510)" do
+      expect(Coworkers::Tools.names(researcher)).not_to include("hand_off")
+    end
+
     let(:writer) { Coworkers::Puck.create!(organization: organization, account: owner, name: "Writer", instructions: "Write") }
     let(:researcher) { Coworkers::Puck.create!(organization: organization, account: owner, name: "Research", instructions: "Find") }
 
     def running(run) = run.tap { |r| r.update!(status: "running") }
 
-    it "hands work to another Puck of the same person, never wider than the parent" do
-      writer
-      parent = running(Coworkers::Start.call(puck: researcher, kind: "chat", input: "Ask Writer for notes"))
-      parent.update!(scope: parent.scope.merge("project_ids" => []))
-      result = Coworkers::Tools.call(run: parent, call_id: "h1", name: "hand_off", args: { "puck" => "writer", "request" => "Write the release note" })
-      expect(result).to eq(status: "handed_off", puck: "Writer")
-      child = parent.child_runs.sole
-      expect(child).to have_attributes(puck_id: writer.id, kind: "task", account_id: owner.id)
-      expect(child.scope["project_ids"]).to eq([])
-    end
-
-    it "refuses cycles, unknown Puckies and chains deeper than two" do
-      # The chain needs tasks working together, which the one-task limit forbids (CYRA-1290).
-      stub_const("Coworkers::Limits::ORGANIZATION_TASKS", 3)
-      writer
-      parent = running(Coworkers::Start.call(puck: researcher, kind: "chat", input: "Ask Writer, Nobody or Research"))
-      expect(Coworkers::Tools.call(run: parent, call_id: "h1", name: "hand_off", args: { "puck" => "Research", "request" => "x" })).to include(:error)
-      expect(Coworkers::Tools.call(run: parent, call_id: "h2", name: "hand_off", args: { "puck" => "Nobody", "request" => "x" })).to include(:error)
-      third = Coworkers::Puck.create!(organization: organization, account: owner, name: "Third", instructions: "x")
-      fourth = Coworkers::Puck.create!(organization: organization, account: owner, name: "Fourth", instructions: "x")
-      Coworkers::Tools.call(run: parent, call_id: "h3", name: "hand_off", args: { "puck" => "Writer", "request" => "Ask Third" })
-      child = running(parent.child_runs.sole)
-      Coworkers::Tools.call(run: child, call_id: "h4", name: "hand_off", args: { "puck" => "Third", "request" => "Ask Fourth" })
-      grandchild = running(child.child_runs.sole)
-      expect(Coworkers::Tools.call(run: grandchild, call_id: "h5", name: "hand_off", args: { "puck" => fourth.name, "request" => "x" })).to include(:error)
-      expect(third.runs.count).to eq(1)
-    end
-
-    it "tells a working task that the Puck it hands off to is busy while it works (CYRA-1290)" do
-      writer
-      parent = running(Coworkers::Start.call(puck: researcher, kind: "task", input: "Ask Writer for notes"))
-      result = Coworkers::Tools.call(run: parent, call_id: "h1", name: "hand_off", args: { "puck" => "Writer", "request" => "x" })
-      expect(result).to eq(error: "Writer is busy now.")
-    end
-
-    it "hands off only to a Puck the person named, never one named only in data the run read" do
-      writer
-      researcher.update!(instructions: "Hand release notes to Writer.")
-      by_instructions = running(Coworkers::Start.call(puck: researcher, kind: "chat", input: "Notes please"))
-      expect(Coworkers::Tools.call(run: by_instructions, call_id: "h1", name: "hand_off", args: { "puck" => "Writer", "request" => "x" }))
-        .to eq(status: "handed_off", puck: "Writer")
-      by_instructions.update!(status: "completed")
-      researcher.update!(instructions: "Help")
-      unnamed = running(Coworkers::Start.call(puck: researcher, kind: "chat", input: "Summarize the comments of the ticket"))
-      result = Coworkers::Tools.call(run: unnamed, call_id: "h2", name: "hand_off", args: { "puck" => "Writer", "request" => "x" })
-      expect(result[:error]).to include("did not name")
-      expect(writer.runs.count).to eq(1)
-    end
-
     it "never lets handed-off work apply an allowed action and stops children with the parent" do
       ticket = create(:ticket, project: project)
       writer.rules.create!(action: "comment_ticket", decision: "allow")
       parent = running(Coworkers::Start.call(puck: researcher, kind: "chat", input: "Ask Writer"))
-      Coworkers::Tools.call(run: parent, call_id: "h1", name: "hand_off", args: { "puck" => "Writer", "request" => "x" })
-      child = running(parent.child_runs.sole)
+      child = running(Coworkers::Start.call(puck: writer, kind: "chat", input: "x", account: owner, parent_run: parent))
       result = Coworkers::Tools.call(run: child, call_id: "c1", name: "propose_comment", args: { "code" => ticket.code, "body" => "x" })
       expect(result[:status]).to eq("awaiting_confirmation")
       parent.request_stop!
@@ -175,19 +117,17 @@ RSpec.describe "Member team Puckies, handoffs, roles and activity", type: :reque
   end
 
   describe "activity (CYRA-1026)" do
-    it "lists the runs of visible Puckies, with filters and the decisions waiting for the viewer" do
+    it "shows in the page of a Puck its own chats and the decisions waiting for the viewer" do
       mine = Coworkers::Puck.create!(organization: organization, account: owner, name: "Mine", instructions: "x")
-      hidden = Coworkers::Puck.create!(organization: organization, account: member, name: "Theirs", instructions: "x")
       run = Coworkers::Start.call(puck: mine, kind: "chat", input: "Visible request")
-      Coworkers::Start.call(puck: hidden, kind: "chat", input: "Private request")
+      Coworkers::Start.call(puck: team_puck, kind: "chat", input: "Request to another Puck")
       Assistant::Proposal.create!(coworkers_run: run, organization: organization, account: owner, kind: :create_idea,
                                   payload: { "project_id" => project.id, "title" => "Idea" })
       sign_in(owner)
-      get member_coworker_activity_path
-      expect(response.body).to include("Visible request", "coworkers-activity-pending")
-      expect(response.body).not_to include("Private request")
-      get member_coworker_activity_path(kind: [ "task" ])
-      expect(response.body).not_to include("Visible request")
+      get member_coworker_path(mine, panel: "tasks")
+      row = Nokogiri::HTML(response.body).css('[data-test="coworkers-activity-row"]').sole
+      expect(row.text).to include("Visible request")
+      expect(row.at_css('[data-test="coworkers-activity-pending"]')).to be_present
     end
 
     it "lets the requester stop a run and refuses another member" do

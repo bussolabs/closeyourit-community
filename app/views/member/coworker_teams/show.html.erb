@@ -1,0 +1,16 @@
+<%# One team, as in the Mac app: people, projects and tickets. Chat and memory keep their own page (CYRA-1510). %>
+<% scope = "member.coworker_teams" %>
+<% content_for :title, @chart.name %>
+<div class="p-7 space-y-3.5" data-test="team-page">
+  <%= render Ui::PageHeaderComponent.new(title: @chart.name, subtitle: t("#{scope}.subtitles.#{@tab}"),
+        breadcrumb: [ { label: t("member.coworker_hierarchy.area"), href: member_coworkers_path }, { label: t("member.coworker_hierarchy.title"), href: member_coworker_hierarchy_path(view: "all") }, { label: @chart.name } ],
+        tabs_test_id: "team-tabs", test_id: "team-header") do |header| %>
+    <% if @tab == "agents" && @chart.can_manage && @chart.projects.any? %>
+      <% header.with_actions { render("member/coworker_hierarchy/editor", role: nil, scope: "member.coworker_hierarchy") } %>
+    <% end %>
+    <% coworker_team_tabs(@chart.team_id).each do |key, href| %>
+      <% header.with_tab(label: t("#{scope}.tabs.#{key}"), href: href, active: key == @tab, test_id: "team-tab-#{key}") %>
+    <% end %>
+  <% end %>
+  <%= render @tab, scope: scope %>
+</div>

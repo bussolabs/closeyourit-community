@@ -1,10 +1,6 @@
 it:
   member:
     coworker_delegations:
-      prepare: "Prepara una delega"
-      path: "Squadra, responsabile e specialisti"
-      read_only: "Solo lettura del manifesto del Mac. Il risultato torna al responsabile sotto la richiesta originale. Serve un’approvazione separata."
-      unavailable: "Nessuno specialista autorizzato per questo progetto."
       waiting: "In attesa del Mac o di un posto libero."
       coordinating: "Il responsabile ha preso in carico il controllo."
       reserved: "Controllo affidato allo specialista."

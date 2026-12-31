@@ -1,11 +1,13 @@
 <nav aria-label="Coworkers" class="space-y-1 flex-1 max-md:max-h-[48dvh] max-md:overflow-y-auto max-md:pb-3">
+  <%= render "member/coworkers/add_menu" %>
   <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.overview"), path: member_coworker_overview_path, active: controller_name == "coworker_overview", icon: "layout-dashboard", class: "max-md:min-h-11") %>
   <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.office"), path: member_coworker_office_path, active: controller_name == "coworker_office", icon: "building-2", class: "max-md:min-h-11") %>
-  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.hierarchy"), path: member_coworker_hierarchy_path, active: controller_name == "coworker_hierarchy", icon: "network", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.hierarchy"), path: member_coworker_hierarchy_path(view: "all"), active: controller_name == "coworker_hierarchy", icon: "network", class: "max-md:min-h-11") %>
   <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.meeting"), path: member_coworker_meeting_path, active: controller_name == "coworker_meeting", icon: "calendar-clock", class: "max-md:min-h-11") %>
+  <%= render Ui::NavLinkComponent.new(label: t("member.coworker_teams.approvals.title"), path: member_coworker_approvals_path, active: controller_name == "coworker_approvals", icon: "shield-check", class: "max-md:min-h-11") do %>
+    <%= render "shared/notification_counter", count: coworker_waiting_count, label: t("member.coworker_teams.approvals.title"), test_id: "coworkers-approvals-count" %>
+  <% end %>
   <%= render Ui::NavLinkComponent.new(label: t("member.coworker_knowledge.title"), path: member_coworker_knowledge_path, active: controller_name == "coworker_knowledge", icon: "book-open", class: "max-md:min-h-11") %>
-  <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.activity"), path: member_coworker_activity_path, active: controller_name == "coworker_activity", icon: "list", class: "max-md:min-h-11") %>
-  <%= render Ui::NavLinkComponent.new(label: t("member.coworker_plans.title"), path: member_coworker_plans_path, active: controller_name == "coworker_plans", icon: "clipboard-check", class: "max-md:min-h-11") %>
   <div class="border-t border-stone-200 dark:border-zinc-800 pt-2">
     <%= render Ui::NavLinkComponent.new(label: t("member.coworkers.navigation.chats"), path: member_coworker_chat_path,
           active: @entry.present? && !@entry.favorite?, icon: "messages-square", class: "max-md:min-h-11") %>
@@ -17,12 +19,20 @@
       <% end %>
     </div>
   </div>
-  <% teams = local_coworker_entries.select(&:team?) %>
+  <% teams, other_teams = usual_coworker_teams %>
   <% if teams.any? %>
     <div class="border-t border-stone-200 dark:border-zinc-800 pt-2" data-test="coworkers-teams">
       <p class="px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300"><%= t("member.coworkers.navigation.teams") %></p>
-      <% teams.each do |entry| %>
-        <%= render Ui::NavLinkComponent.new(label: entry.title, path: member_coworker_hierarchy_path(team_id: entry.team_id), icon: "users", active: false, class: "max-md:min-h-11") %>
+      <% teams.each do |entry| %><%= render "member/coworkers/team_link", entry: entry %><% end %>
+      <% if other_teams.any? %>
+        <details class="group/teams" data-test="coworkers-other-teams">
+          <summary class="flex items-center gap-2.5 px-3 h-8 max-md:min-h-11 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-md text-[13px] text-gray-600 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800">
+            <%= render Ui::IconComponent.new(name: "chevron-down", class: "w-[1.25em] shrink-0 text-[14px] group-open/teams:rotate-180") %>
+            <span class="group-open/teams:hidden"><%= t("member.coworkers.navigation.show_others", count: other_teams.size) %></span>
+            <span class="hidden group-open/teams:inline"><%= t("member.coworkers.navigation.show_less") %></span>
+          </summary>
+          <% other_teams.each do |entry| %><%= render "member/coworkers/team_link", entry: entry %><% end %>
+        </details>
       <% end %>
     </div>
   <% end %>

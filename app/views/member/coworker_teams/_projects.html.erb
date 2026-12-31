@@ -1,0 +1,35 @@
+<% words = "member.coworker_hierarchy" %>
+<% fields = { team_id: @chart.team_id, expected_version: @chart.version, back: "projects" } %>
+<% if @available.any? %>
+  <%= form_with url: member_coworker_hierarchy_path, method: :patch, data: { test: "team-give-form" },
+        class: "flex flex-wrap items-end gap-2 rounded-lg border border-stone-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900" do %>
+    <% fields.merge(confirm: 1, command: "link").each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+    <%= render Ui::SelectComponent.new(name: "project_id", id: "team-give-project", label: t("#{words}.link_label"),
+          options: @available.map { |name, key, id| [ "#{name} · #{key}", id ] }, required: true, size: :sm, test_id: "team-give-project") %>
+    <%= render Ui::ButtonComponent.new(type: "submit", label: t("#{words}.link"), icon: "plus", size: :sm, class: "max-md:min-h-11", test_id: "team-give") %>
+  <% end %>
+<% end %>
+<% if @projects.empty? %>
+  <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.no_projects"), body: t("#{words}.no_projects"), icon: "folder", framed: true, test_id: "team-projects-empty") %>
+<% else %>
+  <ul class="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+    <% @projects.each do |project| %>
+      <li class="flex flex-wrap items-center gap-3 px-4 py-3" data-test="team-project-<%= project.id %>">
+        <span class="size-2.5 shrink-0 rounded-[2px] <%= Ui::Colors.swatch(project.color) %>"></span>
+        <div class="min-w-0 flex-1 break-words">
+          <h2 class="text-sm font-semibold"><%= link_to project.name, member_project_path(project), class: "text-zinc-900 hover:text-indigo-600 dark:text-zinc-100 dark:hover:text-indigo-400" %>
+            <span class="ml-1 font-mono text-[12px] font-normal text-gray-500 dark:text-zinc-400"><%= project.key %></span></h2>
+          <p class="mt-0.5 text-[13px] text-gray-600 dark:text-zinc-400"><%= @counts.map { |key, values| t("#{scope}.counts.#{key}", count: values.fetch(project.id, 0)) }.join(" · ") %></p>
+        </div>
+        <% if @chart.can_manage %>
+          <%= render Ui::ConfirmDialogComponent.new(title: t("#{words}.unlink_title", project: project.name, team: @chart.name), url: member_coworker_hierarchy_path,
+                method: :patch, params: fields.merge(command: "unlink", project_id: project.id), confirm_label: t("#{words}.unlink"),
+                test_id: "team-take-dialog-#{project.id}") do |dialog| %>
+            <% dialog.with_body { t("#{words}.unlink_body") } %>
+            <%= dialog.button_trigger(label: t("#{words}.unlink"), test_id: "team-take-#{project.id}") %>
+          <% end %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

@@ -526,55 +526,12 @@ production: &schedule
     queue: maintenance
     schedule: every 5 minutes
 
-  # Addestramenti dei dataset rimasti orfani di un processo morto (CYRA-791): senza questo giro
-  # restavano "in corso" per sempre e la guardia anti-doppione rifiutava ogni avvio successivo su
-  # quel dataset. Ogni 5 minuti come il gemello degli agenti qui sopra: la query è su una tabella
-  # piccola e la soglia vera è il silenzio di due ore, non la cadenza. Corsia `maintenance` — dura
-  # secondi e serve solo se parte in orario.
-  mark_stale_dataset_trainings:
-    class: Datasets::MarkStaleTrainingsJob
-    queue: maintenance
-    schedule: every 5 minutes
-
-  # Allarme "il sistema gira a vuoto" (CYRA-212): con host attivi ma nessun risultato buono nella finestra,
-  # avvisa via Alerting. Cadenza larga: la finestra è 1h e l'anti-spam dell'alerting collassa i giri.
-  detect_stalled_agents:
-    class: Agents::DetectStalledAttemptsJob
-    queue: maintenance
-    schedule: every 15 minutes
-
-  # Allarme "una macchina butta via il lavoro" (CYRA-282): quota di fallimenti anomala su UN host. Gemello
-  # per-host del precedente, che è org-scoped e tace se un altro host progredisce. Cadenza ORARIA (non 15'
-  # come gli altri): il throttle di default delle regole è 5', più corto della cadenza, quindi un guasto
-  # persistente ri-notifica a ogni giro — su una finestra di 6h un giro ogni 15' darebbe fino a 24 avvisi
-  # per lo stesso host. Un giro all'ora tiene il re-alert a ~1/h, tempestivo per un guasto senza spammare.
-  detect_failing_agent_hosts:
-    class: Agents::DetectFailingHostsJob
-    queue: maintenance
-    schedule: every hour at minute 8
-
   # Stalled epics (CYRA-1155): every open child waits for someone and none moves. Hourly is enough
   # for work stuck for days; the situation's fingerprint keeps the notice from repeating.
   notify_stalled_epics:
     class: Ticketing::NotifyStalledEpicsJob
     queue: maintenance
     schedule: every hour at minute 23
-
-  # Allarme "una macchina è ferma" (CYRA-450): un host che non batte da oltre la soglia di allarme (offline
-  # + grazia) va segnalato. Cadenza allineata alla soglia (15') e a detect_stalled_agents: una macchina morta
-  # è rilevata al più entro un giro. Un riavvio breve rientra prima del giro grazie alla grazia sulla soglia,
-  # non alla cadenza. Il re-alert NON spamma: la regola di default nasce con throttle a 1h (Alerting::Rules::
-  # InstallDefaults), quindi i giri da 15' su una macchina morta collassano in ~1 avviso l'ora.
-  detect_stale_agent_hosts:
-    class: Agents::DetectStaleHostsJob
-    queue: maintenance
-    schedule: every 15 minutes
-
-  # CYRA-1034 — the latest releases of the programs the machines report, for their details tab.
-  refresh_agent_runtime_versions:
-    class: Agents::RefreshRuntimeVersionsJob
-    queue: maintenance
-    schedule: at 4:15am every day
 
   # Decadimento del chip "visitatori online" analytics: ri-broadcasta i progetti con pageview recenti
   # così il conteggio scende quando il traffico cessa (il cable-su-pageview copre solo la salita).
@@ -680,14 +637,6 @@ production: &schedule
   workload_due_reminders:
     class: Workload::DueReminderJob
     queue: notifications
-    schedule: every day at 7am
-
-  # Riassunto del mattino (CYRA-1223): alle 7 scrive per ogni organizzazione con agenti cosa ha fatto da solo il
-  # giro automatico il giorno prima (ora italiana), recupera i giorni mancati degli ultimi tre e cancella i
-  # riassunti oltre i 90 giorni. Un giorno senza novità non scrive niente; rilanciato, non fa doppioni.
-  agents_daily_summary:
-    class: Agents::DailySummaryJob
-    queue: maintenance
     schedule: every day at 7am
 
   # Snapshot di salute dei servizi esterni per /valhalla/health (CYRA-166): mai sondati a

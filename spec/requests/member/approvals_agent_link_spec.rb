@@ -24,15 +24,13 @@ RSpec.describe "Member — dalla coda all'agente e ritorno (CYRA-448)", type: :r
                             planned_at: 30.minutes.ago, planned_by_host_id: planner&.id)
   end
 
-  it "la riga della coda dice quale macchina ha prodotto il lavoro, ed è cliccabile" do
+  it "la riga della coda dice quale macchina ha prodotto il lavoro" do
     plan_waiting
 
     get member_home_approvals_path
 
-    link = Nokogiri::HTML(response.body).at_css("[data-test='approvals-board-agent']")
-    expect(link).to be_present
-    expect(link.text).to include("minion-uno")
-    expect(link["href"]).to eq(member_agent_path(host))
+    label = Nokogiri::HTML(response.body).at_css("[data-test='approvals-board-agent']")
+    expect(label.text).to include("minion-uno")
   end
 
   it "una riga senza macchina lo dichiara, invece di sparire" do
@@ -60,15 +58,5 @@ RSpec.describe "Member — dalla coda all'agente e ritorno (CYRA-448)", type: :r
     expect(righe.size).to eq(1)
     expect(righe.text).to include(mio.ticket.code)
     expect(righe.text).not_to include("minion-due")
-  end
-
-  it "la scheda dell'agente dice quante decisioni aspetta e porta alla coda filtrata" do
-    plan_waiting
-
-    get member_agent_path(host)
-
-    doc = Nokogiri::HTML(response.body)
-    expect(doc.at_css("[data-test='host-waiting']").text).to include("1")
-    expect(doc.at_css("[data-test='host-waiting-link']")["href"]).to eq(member_home_approvals_path(agent_id: host.id))
   end
 end

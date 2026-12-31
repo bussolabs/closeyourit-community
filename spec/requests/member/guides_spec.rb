@@ -238,27 +238,6 @@ RSpec.describe "Member::Guides", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    # CYRA-454 — i Dataset erano l'unica funzione dell'area Automazione senza guida: chi apriva la
-    # pagina vuota non aveva nessun posto dove capire quando serve.
-    it "GET guides/datasets → 200 con l'esempio, i passi e cosa NON è" do
-      get member_guides_datasets_path
-
-      expect(response).to have_http_status(:ok)
-      pagina = Nokogiri::HTML(response.body)
-      expect(pagina.at_css("[data-test='member-guide-datasets']")).to be_present
-      expect(pagina.at_css("[data-test='member-guide-datasets-what']").text)
-        .to include(I18n.t("member.guides.datasets.what_intro"))
-      expect(pagina.at_css("[data-test='member-guide-datasets-how']")).to be_present
-      expect(pagina.at_css("[data-test='member-guide-datasets-not']").text)
-        .to include(I18n.t("member.guides.datasets.not_intro"))
-      expect(response.body).to include(member_datasets_path)
-    end
-
-    it "index: la guida dei Dataset ha la sua card" do
-      get member_guides_path
-      expect(response.body).to include("member-guides-card-datasets")
-    end
-
     # CYRA-545 — la pagina Integrazioni si legge in fretta, ma cos'è una chiave, chi ne paga il
     # consumo, perché non si rilegge più e cosa si spegne togliendola non stanno in una schermata.
     it "GET guides/integrations → 200 con i servizi, i passi e cosa si spegne" do

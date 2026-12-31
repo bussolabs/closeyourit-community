@@ -35,7 +35,6 @@ module Member
       "product" => "Member::ProductMatrix",
       "infrastructure" => "Member::InfrastructureMatrix",
       "alerts" => "Member::AlertsMatrix",
-      "automation" => "Member::AutomationMatrix",
       "seo" => "Member::SeoMatrix"
     }.freeze
 
@@ -45,7 +44,7 @@ module Member
       klass = MATRICES[@group.id]&.constantize or return
 
       projects = visible.projects
-      projects = projects.operational if %w[product automation].include?(@group.id) && !include_paused?
+      projects = projects.operational if @group.id == "product" && !include_paused?
       @matrix = klass.new(visible_projects: projects, account: Current.account, include_paused: include_paused?,
                           organization: current_organization, can: ->(key) { can?(key) },
                           visible_paths: helpers.group_leaf_items(@group).map(&:path))

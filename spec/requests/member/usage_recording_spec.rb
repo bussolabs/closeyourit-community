@@ -47,10 +47,10 @@ RSpec.describe "Member usage recording", type: :request do
   it "una pagina fuori dal catalogo resta registrata come rotta, senza funzione" do
     allow(Usage::SelfRecorder).to receive(:project_id).and_return(project.id)
 
-    get member_datasets_path
+    get member_integrations_path
 
     expect(response).to have_http_status(:ok)
-    expect(Usage::SelfRecorder.buffered.keys).to include([ "route", "Member::DatasetsController#index" ])
+    expect(Usage::SelfRecorder.buffered.keys).to include([ "route", "Member::IntegrationsController#index" ])
     expect(Usage::SelfRecorder.buffered.keys.map(&:first)).not_to include("feature_view")
   end
 
@@ -106,25 +106,13 @@ RSpec.describe "Member usage recording", type: :request do
     expect(Usage::SelfRecorder.buffered).to be_empty
   end
 
-  # CYRA-823 — la scheda di un agente ricarica da sola il suo riquadro dell'attività a ogni battito
-  # della macchina: sono richieste della pagina, non aperture di una persona.
-  it "un pezzo di pagina che si ricarica da solo non conta come apertura" do
+  # CYRA-823 — a frame that reloads by itself is a request of the page, not a person opening it.
+  it "does not count a frame that reloads by itself" do
     allow(Usage::SelfRecorder).to receive(:project_id).and_return(project.id)
-    host = create(:agent_host, organization: org)
 
-    get member_agent_path(host), headers: { "Turbo-Frame" => "host-activity" }
+    get member_tickets_path, headers: { "Turbo-Frame" => "tickets" }
 
-    expect(response).to have_http_status(:ok)
     expect(Usage::SelfRecorder.buffered).to be_empty
-  end
-
-  it "la stessa pagina aperta per intero invece conta" do
-    allow(Usage::SelfRecorder).to receive(:project_id).and_return(project.id)
-    host = create(:agent_host, organization: org)
-
-    get member_agent_path(host)
-
-    expect(Usage::SelfRecorder.buffered.keys).to include([ "route", "Member::AgentsController#show" ])
   end
 
   it "un guasto del registratore non fa fallire la pagina" do

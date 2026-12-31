@@ -96,16 +96,12 @@ RSpec.describe "Local legacy prompt boundaries" do
     expect(queue.context.fetch("learnedMemory")).to be_empty
   end
 
-  it "prevents a tool from persisting private notes or forwarding work after a revocation" do
-    run = queue(input: "Ask Delegate")
-    delegate = personal("Delegate")
+  it "prevents a tool from persisting private notes after a revocation" do
+    run = queue
     membership.update!(role: :member)
-    %w[remember hand_off].each do |name|
-      expect do
-        Coworkers::Tools.call(run:, call_id: name, name:, args: { note: "Secret", puck: delegate.name, request: "Secret" })
-      end.to raise_error(Coworkers::Tools::UnknownCall)
-    end
-    expect(delegate.runs).to be_empty
+    expect do
+      Coworkers::Tools.call(run:, call_id: "remember", name: "remember", args: { note: "Secret" })
+    end.to raise_error(Coworkers::Tools::UnknownCall)
     expect(puck.memory_notes).to be_empty
   end
 
@@ -117,14 +113,6 @@ RSpec.describe "Local legacy prompt boundaries" do
     root.destroy!
     expect(child.reload.parent_run_id).to be_nil
     expect(queue(delegate).context.fetch("history").pluck("input")).not_to include("Specialist only")
-  end
-
-  it "does not forward private requests to a legacy team puck" do
-    run = queue(input: "Ask Legacy")
-    delegate = Coworkers::Puck.create!(organization:, account:, visibility: "team", project:, name: "Legacy", instructions: "Review")
-    result = Coworkers::Tools.call(run:, call_id: "one", name: "hand_off", args: { puck: delegate.name, request: "Secret" })
-    expect(result).to have_key(:error)
-    expect(delegate.runs).to be_empty
   end
 
   it "refuses another person's puck and a changed handoff" do

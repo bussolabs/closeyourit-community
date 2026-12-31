@@ -80,8 +80,17 @@ module Coworkers
       def brief(turn)
         return { id: turn.id, role: "reviewer", offered_until: turn.offered_until.utc.iso8601, **Knowledge::LeadReview.brief(turn) } if turn.review?
 
-        { id: turn.id, role: turn.puck_id ? "lead" : "director", **goal(turn), message: turn.message&.body, history: history(turn),
+        { id: turn.id, role: turn.puck_id ? "lead" : "director", **goal(turn), message: turn.message&.body, **files(turn), history: history(turn),
           offered_until: turn.offered_until.utc.iso8601, **(turn.puck_id ? squad(turn.puck) : { teams:, **projects, **stuck(turn) }) }
+      end
+
+      # Only the person's own Mac reads them, for the plan of the same person. A video is named, never sent.
+      def files(turn)
+        rows = turn.message ? turn.message.room_files.to_a : []
+        return {} if rows.empty?
+
+        payloads = RoomFile.readable.where(id: rows.map(&:id)).pluck(:id, :payload).to_h
+        { files: rows.map { |file| { name: file.filename, type: file.content_type, data: payloads[file.id]&.then { |bytes| [ bytes ].pack("m0") } } } }
       end
 
       def squad(lead)
@@ -115,9 +124,12 @@ module Coworkers
       def keys(projects) = projects.select { |project| visible_ids.include?(project.id) }.map(&:key).sort
 
       def history(turn)
-        turns.where(status: "answered", puck_id: turn.puck_id).where.not(id: turn.id).joins(:message).merge(Chat::Message.kept)
-             .order(answered_at: :desc).limit(HISTORY).pluck("chat_messages.body", :reply).reverse
-             .map { |message, reply| { message: message.to_s.first(EXCERPT), reply: reply.first(EXCERPT) } }
+        rows = turns.where(status: "answered", puck_id: turn.puck_id).where.not(id: turn.id).joins(:message).merge(Chat::Message.kept)
+                    .order(answered_at: :desc).limit(HISTORY).pluck(:message_id, "chat_messages.body", :reply).reverse
+        names = RoomFile.where(message_id: rows.map(&:first)).order(:position).pluck(:message_id, :filename).group_by(&:first)
+        rows.map do |id, message, reply|
+          { message: message.to_s.first(EXCERPT), reply: reply.first(EXCERPT), files: names[id]&.map(&:last) }.compact
+        end
       end
 
       def teams

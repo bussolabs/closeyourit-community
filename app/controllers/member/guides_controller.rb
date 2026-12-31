@@ -119,18 +119,6 @@ module Member
       @public_key = @project.tokens.active.order(:created_at).first&.public_key if @can_read_tokens
     end
 
-    # CYRA-501 — come lavorano le macchine: il ciclo di un ticket passaggio per passaggio, cosa
-    # significa ogni esito, quando arriva una richiesta di approvazione, cosa succede se non si
-    # risponde e cosa comporta revocare la certificazione. Era la funzione da cui dipende il valore
-    # del prodotto, ed era l'unica senza una guida.
-    def agents; end
-
-    # CYRA-593 — l'elenco di tutte le lavorazioni in volo: cosa ci si trova dentro (anche ciò che non
-    # chiede niente a nessuno), i tre stati, e perché l'azione compare solo su alcune righe.
-    # CYRA-501 — la versione delle competenze: cosa significa fissarla, chi la aggiorna da solo e
-    # cosa vuol dire riportare le macchine a una versione più vecchia.
-    def skill_bundles; end
-
     def secrets; end
 
     # CYRA-79 — il valore assegnato a UNA persona: quando serve, chi può darlo, e le tre cose che non
@@ -175,11 +163,6 @@ module Member
     # (un controllo di raggiungibilità vuole una piattaforma che lo sostenga E un ambiente dichiarato),
     # e quell'incrocio si scopriva solo sbattendoci contro.
     def structure; end
-
-    # CYRA-454 — la sezione Dataset era vuota da mesi e nessuna guida la nominava: qui si spiega
-    # quando conviene insegnare una scelta ripetitiva, come si fa e cosa la funzione NON è (non ha
-    # nessun legame con le macchine che lavorano i ticket).
-    def datasets; end
 
     # CYRA-545 — i servizi esterni collegati con la chiave dell'organizzazione: cos'è una chiave,
     # dove si prende, perché non si rilegge più dopo averla incollata e cosa si spegne togliendola.

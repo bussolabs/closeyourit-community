@@ -141,13 +141,13 @@ RSpec.describe Alerting::Content do
   end
 
   # CYRA-212: allarme agenti "lavorazioni bloccate". Org-scoped: subject = l'organizzazione, project nil,
-  # url alla lista degli host di automazione.
+  # url ai Coworkers.
   it "costruisce title/body/url per l'allarme agenti (agents_stalled, org-scoped)" do
     organization = create(:organization, name: "Acme")
     content = described_class.for(event_type: "agents_stalled", subject: organization)
     expect(content.title).to include("Acme")
     expect(content.body).to be_present
-    expect(content.url).to eq("/member/agents")
+    expect(content.url).to eq("/member/coworkers")
     expect(content.project).to be_nil
   end
 
@@ -158,7 +158,7 @@ RSpec.describe Alerting::Content do
     content = described_class.for(event_type: "agents_host_failing", subject: host)
     expect(content.title).to include("minion-1.local")
     expect(content.body).to be_present
-    expect(content.url).to eq("/member/agents/#{host.id}")
+    expect(content.url).to eq("/member/coworkers")
     expect(content.project).to be_nil
   end
 
@@ -168,7 +168,7 @@ RSpec.describe Alerting::Content do
     content = described_class.for(event_type: "agents_host_stale", subject: host)
     expect(content.title).to include("minion-2.local")
     expect(content.body).to be_present
-    expect(content.url).to eq("/member/agents/#{host.id}")
+    expect(content.url).to eq("/member/coworkers")
     expect(content.project).to be_nil
   end
 
@@ -183,8 +183,7 @@ RSpec.describe Alerting::Content do
     expect(content.title).to match(/automazione/i)
     expect(content.body).to match(/automazione/i)
     expect(content.body).not_to match(/controlla che sia accesa/i)
-    # Il collegamento porta all'automazione, non al server con lo stesso nome.
-    expect(content.url).to eq("/member/agents/#{host.id}")
+    expect(content.url).to eq("/member/coworkers")
   end
 
   # CYRA-147: statistiche del sito. subject = il progetto stesso (nessun modello incident), url alla
@@ -236,7 +235,7 @@ RSpec.describe Alerting::Content do
     content = described_class.for(event_type: "dataset_training_completed", subject: training)
     expect(content.title).to include(training.dataset.name)
     expect(content.body).to be_present
-    expect(content.url).to include(training.id)
+    expect(content.url).to eq("/member/projects/#{training.dataset.project.to_param}")
     expect(content.project).to eq(training.dataset.project)
   end
 
@@ -245,7 +244,7 @@ RSpec.describe Alerting::Content do
     content = described_class.for(event_type: "dataset_training_failed", subject: training)
     expect(content.title).to include(training.dataset.name)
     expect(content.body).to eq("gateway LLM irraggiungibile")
-    expect(content.url).to include(training.id)
+    expect(content.url).to eq("/member/projects/#{training.dataset.project.to_param}")
     expect(content.project).to eq(training.dataset.project)
   end
 

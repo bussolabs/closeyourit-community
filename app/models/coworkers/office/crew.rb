@@ -29,7 +29,7 @@ module Coworkers
       def person(entry)
         task = tasks.fetch(entry.puck_id, []).min_by { |item| ORDER.index(item.status) } if entry.puck_id
         Person.new(id: entry.puck_id || "director", name: entry.title, team: entry.team_name, channel: entry.channel,
-                   state: state(entry.puck_id, task), task: task&.title, last_at: last[entry.puck_id])
+                   state: state(entry.puck_id, task), task: (task.title if task && projects.include?(task.project_id)), last_at: last[entry.puck_id])
       end
 
       ORDER = %w[working blocked delivered open].freeze
@@ -51,6 +51,9 @@ module Coworkers
         @tasks ||= Task.joins(:goal).where(account_id: @account.id, organization_id: @organization.id, puck_id: @entries.filter_map(&:puck_id), status: ORDER)
                        .where(coworkers_goals: { status: "approved" }).preload(:attempts).order(:position).group_by(&:puck_id)
       end
+
+      # Access to a project can end while a task on it is still open: the state stays true, the title stays out.
+      def projects = @projects ||= Authorization::VisibleScope.new(account: @account, organization: @organization).projects.pluck(:id).to_set
 
       # A nil Puck is the director.
       def turns = Turn.where(account_id: @account.id, organization_id: @organization.id)

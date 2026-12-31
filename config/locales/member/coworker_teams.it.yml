@@ -1,0 +1,56 @@
+it:
+  member:
+    coworker_hierarchy:
+      all: "Tutte le squadre"
+    coworker_teams:
+      chart_subtitle: "Il direttore, le squadre e chi ne fa parte."
+      level: "Livello %{number}"
+      levels:
+        director: "Direttore"
+        teams: "Squadre"
+        leads: "Capi squadra"
+        members: "Puckies"
+      no_project: "Senza progetto"
+      projects_count:
+        one: "%{count} progetto"
+        other: "%{count} progetti"
+      chat_with: "Chat con %{name}"
+      choose_projects: "Scegli i progetti"
+      projects_first: "Prima dai un progetto alla squadra, poi aggiungi i Puckies."
+      no_agents_hint: "Aggiungi il primo Puck e scegli su quali progetti lavora."
+      no_projects: "Nessun progetto"
+      no_tickets: "Nessun ticket"
+      no_tickets_hint: "Qui vedrai i ticket dei progetti della squadra."
+      search: "Cerca un ticket"
+      updated: "Aggiornato"
+      tabs:
+        label: "Pagine della squadra"
+        chat: "Chat"
+        agents: "Puckies"
+        projects: "Progetti"
+        work: "Ticket"
+        memory: "Memoria"
+      subtitles:
+        agents: "Chi fa parte della squadra e cosa sta facendo."
+        projects: "I progetti su cui la squadra può lavorare."
+        work: "I ticket dei progetti della squadra. Il lavoro si svolge sul Mac."
+      counts:
+        open: "%{count} da chiudere"
+        progress: "%{count} in lavorazione"
+        review: "%{count} in revisione"
+      categories:
+        open: "Aperti"
+        in_progress: "In lavorazione"
+        done: "Chiusi"
+      add:
+        title: "Aggiungi"
+        team: "Nuova squadra"
+        agent: "Puck in %{team}"
+        chat: "Nuova chat"
+      approvals:
+        title: "Approvazioni"
+        subtitle: "Quello che aspetta una tua risposta. Dopo il tuo sì, lavora il Mac."
+        questions: "Domande dei Puckies"
+        goals: "Obiettivi da approvare"
+        empty: "Niente da approvare"
+        empty_hint: "Quando un Puck ha bisogno di te, lo trovi qui."

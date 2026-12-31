@@ -79,8 +79,8 @@ module Coworkers
         result
       end
 
-      # The director and a team lead read only the person's own words, never an attachment. A message
-      # with a ticket keeps the approved plan path.
+      # The director and a team lead answer the person's own words. Attached files are material for them, and
+      # without words nobody is asked. A message with a ticket keeps the approved plan path.
       def asks_model?(body)
         return false if @options[:storage] || @options[:mention] == "inform" || @options[:action] || body.strip.blank?
 

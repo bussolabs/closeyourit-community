@@ -2,6 +2,10 @@ it:
   member:
     coworkers:
       navigation:
+        show_others:
+          one: "Mostra un'altra"
+          other: "Mostra altre %{count}"
+        show_less: "Mostra meno"
         overview: Panoramica
         activity: Attività
         meeting: Riunione del giorno

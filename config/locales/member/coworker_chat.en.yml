@@ -1,6 +1,10 @@
 en:
   member:
     coworker_chat:
+      no_activity: "No work yet"
+      groups:
+        team: Teams
+        puck: Puckies
       title: Conversations
       director: General director
       fixed: Always first in favorites
@@ -21,8 +25,8 @@ en:
       empty: No messages yet
       invalid: Write a message between 1 and 8,000 characters long.
       local: Messages stay local. Nothing is sent to Puckies.
-      director_notice: "Your text reaches the director on your Mac and the AI model of your subscription. Attached files and tickets stay here."
-      lead_notice: "With “Lead” your text reaches the team lead on your Mac and the AI model of your subscription. Files and tickets stay here."
+      director_notice: "Your text and the attached files reach the director on your Mac and the AI model of your subscription. Videos and tickets stay here."
+      lead_notice: "With “Lead” your text and the attached files reach the team lead on your Mac and the AI model of your subscription. Videos and tickets stay here."
       director_offline: "Pair a Mac to get an answer. For now the message is only saved."
       director_turn:
         waiting: "Saved · %{name} will answer from the Mac"

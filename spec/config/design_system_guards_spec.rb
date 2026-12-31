@@ -46,8 +46,6 @@ RSpec.describe "Design system guards" do
     app/views/member/_nav_group.html.erb
     app/views/member/_nav_sidebar.html.erb
     app/views/member/_topbar.html.erb
-    app/views/member/agents/compare.html.erb
-    app/views/member/agents/tokens/index.html.erb
     app/views/member/alerting_notifications/_notification.html.erb
     app/views/member/alerting_notifications/preview.html.erb
     app/views/member/alerting_preferences/_event_matrix.html.erb
@@ -58,10 +56,6 @@ RSpec.describe "Design system guards" do
     app/views/member/assistant_conversations/_suggestions.html.erb
     app/views/member/chat_conversations/_header.html.erb
     app/views/member/chat_conversations/_message.html.erb
-    app/views/member/datasets/_column_row.html.erb
-    app/views/member/datasets/_form.html.erb
-    app/views/member/datasets/show.html.erb
-    app/views/member/datasets/trainings/show.html.erb
     app/views/member/guides/analytics.html.erb
     app/views/member/guides/replays.html.erb
     app/views/member/home/approvals/_board.html.erb

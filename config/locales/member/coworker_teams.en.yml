@@ -1,0 +1,56 @@
+en:
+  member:
+    coworker_hierarchy:
+      all: "All teams"
+    coworker_teams:
+      chart_subtitle: "The director, the teams and who belongs to them."
+      level: "Level %{number}"
+      levels:
+        director: "Director"
+        teams: "Teams"
+        leads: "Team leads"
+        members: "Puckies"
+      no_project: "No project"
+      projects_count:
+        one: "%{count} project"
+        other: "%{count} projects"
+      chat_with: "Chat with %{name}"
+      choose_projects: "Choose projects"
+      projects_first: "Give the team a project first, then add its Puckies."
+      no_agents_hint: "Add the first Puck and choose which projects it works on."
+      no_projects: "No projects"
+      no_tickets: "No tickets"
+      no_tickets_hint: "The tickets of the team's projects appear here."
+      search: "Find a ticket"
+      updated: "Updated"
+      tabs:
+        label: "Team pages"
+        chat: "Chat"
+        agents: "Puckies"
+        projects: "Projects"
+        work: "Tickets"
+        memory: "Memory"
+      subtitles:
+        agents: "Who belongs to the team and what they are doing."
+        projects: "The projects the team can work on."
+        work: "The tickets of the team's projects. The work happens on the Mac."
+      counts:
+        open: "%{count} not closed"
+        progress: "%{count} in progress"
+        review: "%{count} in review"
+      categories:
+        open: "Open"
+        in_progress: "In progress"
+        done: "Closed"
+      add:
+        title: "Add"
+        team: "New team"
+        agent: "Puck in %{team}"
+        chat: "New chat"
+      approvals:
+        title: "Approvals"
+        subtitle: "What waits for your answer. After your yes, the Mac does the work."
+        questions: "Questions from the Puckies"
+        goals: "Goals to approve"
+        empty: "Nothing to approve"
+        empty_hint: "When a Puck needs you, you will find it here."

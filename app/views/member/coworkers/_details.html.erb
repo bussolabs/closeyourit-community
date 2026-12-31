@@ -1,5 +1,5 @@
 <aside class="w-full md:w-80 shrink-0 overflow-y-auto border-l border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-950 p-4" data-test="coworkers-details">
-  <h2 class="mb-4 text-[14px] font-semibold"><%= t("member.coworkers.#{params[:panel] == 'rules' ? 'rules_tab' : params[:panel]}") %></h2>
+  <h2 class="mb-4 text-[14px] font-semibold"><%= t("member.coworkers.#{{ 'rules' => 'rules_tab', 'tasks' => 'open_activity' }.fetch(params[:panel], params[:panel])}") %></h2>
   <% manager = puck.managed_by?(Current.account) %>
   <% unless manager %><p class="mb-4 text-[12.5px] text-amber-800 dark:text-amber-300" data-test="coworkers-team-readonly"><%= t("member.coworkers.team_puck.readonly") %></p><% end %>
   <% if params[:panel] == "rules" %>
@@ -17,18 +17,13 @@
     <p class="mt-2 text-[13px] whitespace-pre-wrap break-words"><%= puck.instructions %></p>
     <%= render "member/coworkers/memory_notes", puck: puck if manager %>
   <% else %>
-    <% tasks = puck.runs.where(kind: "task").includes(:proposal_run, :action_proposals, { child_runs: :puck }, { screen_attachment: :blob }, { video_attachment: :blob }).order(created_at: :desc).to_a %>
-    <%# The form opens on demand; with no task yet it is already open, so the first one is one step away. %>
-    <%= render Ui::ButtonComponent.new(label: t("member.coworkers.open_new_task"), icon: "plus", size: :sm, hidden: tasks.empty?, class: "mb-4 max-md:min-h-11", test_id: "coworkers-open-task",
-          data: { coworker_conversation_target: "taskOpener", action: "coworker-conversation#openTask" }) %>
-    <%= form_with url: member_coworker_runs_path(puck), class: "space-y-3 mb-6", html: { hidden: tasks.any? }, data: { coworker_conversation_target: "taskForm" } do %>
-      <%= hidden_field_tag :kind, "task" %>
-      <%= render Ui::ButtonComponent.new(label: t("member.coworkers.new_task"), type: "submit", class: "min-h-11 md:min-h-0") %>
-      <%= render Ui::InputComponent.new(name: "input", id: "coworkers-task-input", type: "textarea", label: t("member.coworkers.task"), required: true, maxlength: 8000, test_id: "coworkers-task") %>
-      <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.task_hint") %></p>
-    <% end %>
-    <%= render "member/coworkers/schedules", puck: puck if manager %>
-    <%= render "member/coworkers/procedures", puck: puck if manager %>
-    <div class="flex flex-col gap-2"><%= render partial: "run", collection: tasks, as: :run, locals: { puck: puck } %></div>
+    <p class="mb-4 text-[12.5px] text-gray-500 dark:text-zinc-400" data-test="coworkers-tasks-mac"><%= t("member.coworkers.tasks_on_mac") %></p>
+    <% tasks, others = coworker_past_runs(puck) %>
+    <% if tasks.empty? && others.empty? %><p class="text-[13px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.activity_page.empty") %></p><% end %>
+    <div class="flex flex-col gap-2" data-test="coworkers-activity">
+      <% (tasks + others).sort_by(&:created_at).reverse_each do |run| %>
+        <%= render(run.kind == "task" ? "member/coworkers/run" : "member/coworkers/activity_row", run: run, puck: puck) %>
+      <% end %>
+    </div>
   <% end %>
 </aside>

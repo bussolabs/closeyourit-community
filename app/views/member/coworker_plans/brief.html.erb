@@ -3,7 +3,8 @@
 <% content_for :head do %>
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
-<section class="max-w-3xl space-y-4 p-4 md:p-7" data-test="delegation-brief">
+<div class="p-7" data-test="delegation-brief">
+<%= render Ui::SectionComponent.new(tag: :section, body_class: "max-w-3xl space-y-4 p-4") do %>
   <h1 class="text-xl font-semibold"><%= t("#{scope}.brief") %></h1>
   <p><%= t("#{scope}.private") %></p>
   <% if @brief.entries.empty? %><p><%= t("#{scope}.empty") %></p><% end %>
@@ -15,4 +16,5 @@
     </article>
   <% end %>
   <% if @brief.more %><p><%= t("#{scope}.more") %></p><% end %>
-</section>
+<% end %>
+</div>

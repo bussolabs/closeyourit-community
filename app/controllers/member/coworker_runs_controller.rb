@@ -8,23 +8,12 @@ module Member
 
     def create
       puck = visible.coworker_puckies.find(params[:coworker_id])
-      run = Coworkers::Start.call(puck: puck, kind: params[:kind], input: params[:input], account: Current.account)
-      redirect_to member_coworker_path(puck, panel: params[:kind] == "task" ? "tasks" : nil, anchor: "coworker_run_#{run.id}"), status: :see_other
+      run = Coworkers::Start.call(puck: puck, kind: "chat", input: params[:input], account: Current.account)
+      redirect_to member_coworker_path(puck, anchor: "coworker_run_#{run.id}"), status: :see_other
     rescue Coworkers::Start::Busy
       redirect_to member_coworker_path(puck), alert: t("member.coworkers.busy")
     rescue ActiveRecord::RecordInvalid
       redirect_to member_coworker_path(puck), alert: t("member.coworkers.invalid")
-    end
-
-    def approve
-      puck = visible.coworker_puckies.find(params[:coworker_id])
-      proposal = puck.runs.find(params[:id])
-      task = Coworkers::Start.call(puck: puck, kind: "task", proposal_run: proposal, account: Current.account)
-      redirect_to member_coworker_path(puck, anchor: "coworker_task_progress_#{task.id}"), status: :see_other
-    rescue Coworkers::Start::InvalidProposal
-      redirect_to member_coworker_path(puck), alert: t("member.coworkers.proposal_expired")
-    rescue Coworkers::Start::Busy
-      redirect_to member_coworker_path(puck), alert: t("member.coworkers.busy")
     end
 
     def repeat

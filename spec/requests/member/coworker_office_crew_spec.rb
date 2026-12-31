@@ -73,7 +73,7 @@ RSpec.describe "Director and teams in the local office", type: :request do
     menu = office.at_css('[data-test="coworkers-sidebar"]')
     expect(menu.at_css('[data-test="coworkers-favorites"] a')["href"]).to eq(member_coworker_chat_path(channel: "director"))
     links = menu.css("a").map { |link| link["href"] }
-    expect(links).to include(member_coworker_hierarchy_path(team_id: team.id), member_coworker_mac_controls_path)
+    expect(links).to include(member_coworker_team_path(team.id), member_coworker_mac_controls_path)
   end
 
   it "leads from a team to its work and its chat" do

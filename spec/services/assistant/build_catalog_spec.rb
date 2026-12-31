@@ -34,16 +34,15 @@ RSpec.describe Assistant::BuildCatalog do
     end
 
     it "include una funzione .view anche col SOLO permesso .manage (manage-implies-view come i controller)" do
-      # servers/members/platforms/environments/agents consentono la lettura anche col solo .manage
+      # servers/members/platforms/environments consentono la lettura anche col solo .manage
       # (gate `require .view unless can?(.manage)` oppure `return if can_view_*?` = view || manage):
       # chi ha .manage apre comunque la pagina, quindi deve trovarla nel catalogo.
       resolver = instance_double(Authorization::Resolver)
       allow(resolver).to receive(:can?).and_return(false)
       allow(resolver).to receive(:can?).with("platforms.manage").and_return(true)
-      allow(resolver).to receive(:can?).with("agents.manage").and_return(true)
 
       keys = described_class.call(account: member_with(:member), organization: organization, resolver: resolver).map(&:key)
-      expect(keys).to include("platforms", "agents")
+      expect(keys).to include("platforms")
     end
   end
 

@@ -1,0 +1,6 @@
+<%# The pages of a team, where the page header already uses its own tabs. locals: team_id:, active: %>
+<nav aria-label="<%= t("member.coworker_teams.tabs.label") %>" class="flex shrink-0 gap-5 overflow-x-auto rounded-lg border border-stone-200 bg-white px-4 dark:border-zinc-800 dark:bg-zinc-900">
+  <% coworker_team_tabs(team_id).each do |key, href| %>
+    <%= render Ui::PageHeaderComponent::TabComponent.new(label: t("member.coworker_teams.tabs.#{key}"), href: href, active: key == active, test_id: "team-tab-#{key}") %>
+  <% end %>
+</nav>

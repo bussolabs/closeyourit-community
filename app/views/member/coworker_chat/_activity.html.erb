@@ -1,0 +1,16 @@
+<%# What this colleague worked on, newest first. %>
+<% attempts = coworker_attempts(@entry.puck_id) %>
+<details class="border-b border-stone-200 dark:border-zinc-800" data-test="puck-activity">
+  <summary class="min-h-11 cursor-pointer px-4 py-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600"><%= t("member.coworkers.open_activity") %> · <%= attempts.size %></summary>
+  <div class="max-h-72 space-y-3 overflow-y-auto px-4 pb-3 text-sm">
+    <% if attempts.empty? %><p class="text-zinc-600 dark:text-zinc-300"><%= t("member.coworker_chat.no_activity") %></p><% end %>
+    <% attempts.each do |attempt| %>
+      <% task = attempt.task %>
+      <div class="[overflow-wrap:anywhere]" data-test="puck-attempt">
+        <p class="font-medium"><% if task.ticket %><%= link_to task.title, member_ticket_path(task.ticket), class: "underline underline-offset-2" %><% else %><%= task.title %><% end %></p>
+        <p class="text-xs text-zinc-600 dark:text-zinc-300"><%= t("member.coworker_overview.attempts.#{attempt.status}") %> · <time datetime="<%= attempt.created_at.iso8601 %>"><%= l(attempt.created_at, format: "%d/%m %H:%M") %></time></p>
+        <% if attempt.note.present? %><p class="line-clamp-2 text-xs text-zinc-600 dark:text-zinc-300"><%= coworker_note(attempt.note) %></p><% end %>
+      </div>
+    <% end %>
+  </div>
+</details>

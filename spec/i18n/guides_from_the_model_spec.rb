@@ -19,27 +19,12 @@ RSpec.describe "le guide prendono il modello da dove lo prende il prodotto" do
       expect(risolutore::STEPS).to eq(%w[to_plan plan_to_approve in_progress to_review closing done])
     end
 
-    it "ogni passaggio ha un nome e una spiegazione, in tutte e due le lingue" do
-      %w[it en].each do |lingua|
-        risolutore::STEPS.each do |step|
-          nome = I18n.t("member.tickets.automation.stage.#{step}", locale: lingua, default: "")
-          corpo = I18n.t("member.guides.agents.steps.#{step}.body", locale: lingua, default: "")
-
-          expect(nome).to be_present, "#{lingua}: manca il nome di #{step}"
-          expect(corpo).to be_present, "#{lingua}: manca la spiegazione di #{step}"
-          expect(corpo).not_to eq(nome), "#{lingua}: #{step} si spiega ripetendo il proprio nome"
-        end
-      end
-    end
-
     # Il nome è UNO: quello che la plancia scrive nella colonna. Due sorgenti sono due nomi al primo
     # cambio, ed è già successo.
     it "il nome del passaggio è lo stesso che rende la plancia" do
       risolutore::STEPS.each do |step|
         expect(I18n.exists?("member.tickets.automation.stage.#{step}")).to be(true), step
       end
-      expect(I18n.exists?("member.guides.agents.phases")).to be(false),
-        "la guida tiene ancora un elenco di fasi suo"
     end
   end
 
@@ -52,38 +37,11 @@ RSpec.describe "le guide prendono il modello da dove lo prende il prodotto" do
       expect(risolutore.waiting_steps).to eq(attesi)
       expect(risolutore.waiting_steps).to be_present
     end
-
-    it "ognuno porta un testo visibile nelle due lingue, e gli altri non ce l'hanno" do
-      %w[it en].each do |lingua|
-        risolutore::STEPS.each do |step|
-          gate = I18n.t("member.guides.agents.steps.#{step}.gate", locale: lingua, default: "")
-
-          if risolutore.waiting_steps.include?(step)
-            expect(gate).to be_present, "#{lingua}: #{step} aspetta una persona e non lo dice"
-          else
-            expect(gate).to be_blank, "#{lingua}: #{step} non aspetta nessuno ma porta un segno"
-          end
-        end
-      end
-    end
   end
 
   describe "le due uscite" do
     it "sono derivate, non riscritte" do
       expect(risolutore::EXITS).to eq(risolutore::STAGES - risolutore::STEPS)
-    end
-
-    it "la guida le rende con le stesse parole della schermata, e le spiega" do
-      %w[it en].each do |lingua|
-        risolutore::EXITS.each do |uscita|
-          nome = I18n.t("member.tickets.automation.stage.#{uscita}", locale: lingua, default: "")
-          corpo = I18n.t("member.guides.agents.exits.#{uscita}.body", locale: lingua, default: "")
-
-          expect(nome).to be_present, "#{lingua}: manca il nome di #{uscita}"
-          expect(corpo).to be_present, "#{lingua}: l'uscita #{uscita} non è spiegata"
-          expect(corpo).not_to eq(nome), "#{lingua}: #{uscita} si spiega ripetendo il proprio nome"
-        end
-      end
     end
   end
 
@@ -102,18 +60,13 @@ RSpec.describe "le guide prendono il modello da dove lo prende il prodotto" do
     # Le guide che raccontano il MODELLO. Un numero dentro una loro frase è un elenco scritto a mano:
     # sopravvive al cambiamento dicendo il falso. Altrove un numero è solo un numero — «due posti»,
     # «tre giorni» — e vietarlo ovunque farebbe una prova che nessuno può tenere verde.
-    GUIDE_DEL_MODELLO = %w[agents approvals ticket_lifecycle].freeze
+    GUIDE_DEL_MODELLO = %w[approvals ticket_lifecycle].freeze
 
     # Esenzioni: numeri legittimi DENTRO quelle guide. Elenco chiuso — se cresce, questa prova
     # diventa rossa e qualcuno deve guardare perché.
     ESENTATE = [
       # Due SCHERMATE da cui si cambia lo stato, non due passaggi del modello.
       "member.guides.ticket_lifecycle.states_intro",
-      # Le uscite sono due per costruzione (STAGES meno STEPS), e la prova qui sopra lo verifica.
-      "member.guides.agents.exits_intro",
-      # Tre modi in cui una MACCHINA si guasta — spenta, senza rete, indietro con le competenze —
-      # non tre passaggi del modello.
-      "member.guides.agents.stopped_intro",
       # «Oltre tre giorni» è una soglia vera, non un conteggio di qualcosa che il modello enumera.
       "member.guides.approvals.board_b3"
     ].freeze

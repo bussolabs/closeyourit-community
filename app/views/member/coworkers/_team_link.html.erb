@@ -1,0 +1,2 @@
+<%= render Ui::NavLinkComponent.new(label: entry.title, path: member_coworker_team_path(entry.team_id), icon: "users",
+      active: open_coworker_team_id == entry.team_id, class: "max-md:min-h-11") %>

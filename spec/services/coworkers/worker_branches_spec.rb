@@ -200,12 +200,12 @@ RSpec.describe Coworkers::Worker, "concurrent assignment and cleanup" do
   end
 
   it "keeps cleanup committed and published even when the new request is refused" do
-    puck.runs.create!(kind: "task", input: "Busy")
+    puck.runs.create!(kind: "watch", input: "Busy")
     expired = puck.runs.create!(kind: "chat", input: "Old", created_at: 11.minutes.ago,
       channel: "slack", channel_ref: { "channel" => "C1", "thread_ts" => "1" })
     broadcasts = []
     allow_any_instance_of(Coworkers::Run).to receive(:publish) { |record| broadcasts << record.id }
-    expect { Coworkers::Start.call(puck: puck, kind: "task", input: "Refused") }.to raise_error(Coworkers::Start::Busy)
+    expect { Coworkers::Start.call(puck: puck, kind: "watch", input: "Refused") }.to raise_error(Coworkers::Start::Busy)
     expect(expired.reload.error_code).to eq(Coworkers::Limits::QUEUE_EXPIRED)
     expect(Coworkers::Slack).to have_received(:post).once
     expect(broadcasts).to eq([ expired.id ])

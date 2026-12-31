@@ -47,19 +47,6 @@ RSpec.describe "Member — area table bar", type: :request do
     expect(project_rows.first).to eq(quiet.id)
   end
 
-  # F122 — J4: the Automation table opens on the project with a blocked automation.
-  it "automation: the project with a blocked automation comes first" do
-    allow_n_plus_one do
-      create(:agent_workflow, ticket: create(:ticket, project: quiet, organization:), blocked_at: 1.hour.ago,
-                              blocked_phase: "planner", blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: planner failed 2 times")
-    end
-
-    get member_automation_path
-
-    rows = Capybara.string(response.body).all("[data-test^='automation-row-']").map { |row| row["data-test"].delete_prefix("automation-row-") } - [ "all" ]
-    expect(rows.first).to eq(quiet.id)
-  end
-
   it "says no project matches, with a way to clear the filters" do
     get member_product_path, params: { q: "nothing-like-this" }
 

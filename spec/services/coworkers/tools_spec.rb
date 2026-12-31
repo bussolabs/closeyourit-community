@@ -151,7 +151,7 @@ RSpec.describe Coworkers::Tools do
       it "keeps asking in the task approved from an answer given in that thread" do
         proposal = slack_run(true)
         proposal.update!(status: "completed", proposed_task: { "objective" => "Close", "activities" => "Comment", "limits" => "None" })
-        task = Coworkers::Start.call(puck: puck, kind: "task", proposal_run: proposal, account: account).tap { |r| r.update!(status: "running") }
+        task = personal_task(puck, status: "running", proposal_run: proposal)
         expect(task).to be_untrusted_thread
         expect(comment_in(task)[:status]).to eq("awaiting_confirmation")
       end

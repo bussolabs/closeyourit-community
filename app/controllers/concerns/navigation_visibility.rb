@@ -11,8 +11,8 @@ module NavigationVisibility
 
   NAV_PREDICATES = %i[
     customer_actor?
-    agents_nav_visible? alert_notifications_nav_visible? analytics_nav_visible?
-    crons_nav_visible? datasets_nav_visible? errors_nav_visible? helpdesk_nav_visible? logs_nav_visible?
+    alert_notifications_nav_visible? analytics_nav_visible?
+    crons_nav_visible? errors_nav_visible? helpdesk_nav_visible? logs_nav_visible?
     traces_nav_visible? measurements_nav_visible? performance_nav_visible? product_matrix_nav_visible? replays_nav_visible? session_health_nav_visible?
     seo_nav_visible? servers_nav_visible? session_replay_nav_visible?
     uptime_groups_nav_visible? uptime_nav_visible? vault_change_requests_nav_visible?

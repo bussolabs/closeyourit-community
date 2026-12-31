@@ -1,0 +1,43 @@
+<%# The whole company: the director, then every team with its people (CYRA-1510). %>
+<% scope = "member.coworker_hierarchy" %>
+<% words = "member.coworker_teams" %>
+<% manager = can?("organization.manage") %>
+<% content_for :title, t("#{scope}.title") %>
+<div class="p-7 space-y-3.5 md:flex md:h-[calc(100%+1px)] md:[&_[data-flush~=bottom]]:border-b-0 md:flex-col" data-test="chart">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{words}.chart_subtitle"),
+        breadcrumb: [ { label: t("#{scope}.area"), href: member_coworkers_path }, { label: t("#{scope}.title") } ], test_id: "chart-header") do |header| %>
+    <% if manager %><% header.with_actions { render("new_team", scope: scope) } %><% end %>
+  <% end %>
+  <% if @teams.empty? %>
+    <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.empty"), body: t("#{scope}.#{manager ? 'first_hint' : 'empty_hint'}"), icon: "users", framed: true, test_id: "chart-empty") %>
+  <% else %>
+    <%# Every level is a band of the same height (h-36): a size-26 square plus the lines above and below it.
+        The tree scrolls both ways inside the window; the names of the levels stay put on the left. %>
+    <div class="overflow-auto rounded-lg border border-stone-200 bg-white md:min-h-72 md:flex-1 dark:border-zinc-800 dark:bg-zinc-900" data-controller="scroll-center" tabindex="0" role="region" aria-label="<%= t("#{scope}.title") %>" data-test="chart-tree">
+      <% band = "h-36 bg-white even:bg-stone-50 dark:bg-zinc-900 dark:even:bg-zinc-950" %>
+      <div class="flex min-w-max">
+      <ol class="sticky left-0 z-10 w-20 shrink-0 border-r border-stone-200 dark:border-zinc-800">
+        <% @levels.times do |level| %>
+          <li class="<%= band %> px-2 py-5 text-[12px] text-gray-600 dark:text-zinc-400" data-test="chart-level">
+            <span class="block font-semibold text-zinc-900 dark:text-zinc-100"><%= t("#{words}.level", number: level + 1) %></span>
+            <%= t("#{words}.levels.#{%w[director teams leads][level] || 'members'}") %>
+          </li>
+        <% end %>
+      </ol>
+      <div class="relative flex-1">
+        <div class="absolute inset-0" aria-hidden="true"><% @levels.times do %><div class="<%= band %>"></div><% end %></div>
+        <div class="relative flex flex-col items-center px-1 py-5">
+          <%= render "square", label: @director.name, note: t("member.coworkers.office_crew.#{@director.state}"), href: member_coworker_chat_path(channel: "director"), look: @director.look, test_id: "chart-director" %>
+          <ul class="relative flex justify-center pt-5 before:absolute before:left-1/2 before:top-0 before:h-5 before:w-px before:bg-stone-300 dark:before:bg-zinc-600">
+            <% @teams.each do |team| %>
+              <%= render layout: "branch", locals: { test_id: "chart-team", children: @reports.fetch(team.team_id, []) } do %>
+                <%= render "square", label: team.title, note: t("#{words}.projects_count", count: @project_ids.fetch(team.team_id, []).size), href: member_coworker_team_path(team.team_id), look: nil, test_id: "chart-square" %>
+              <% end %>
+            <% end %>
+          </ul>
+        </div>
+      </div>
+      </div>
+    </div>
+  <% end %>
+</div>

@@ -76,23 +76,6 @@ RSpec.describe "Caricamento selettivo delle pagine", type: :request do
     expect(ticket.reload.status_id).to eq(next_status.id)
   end
 
-  it "il training offre un frame aggiornabile senza la navigazione del layout" do
-    dataset = create(:dataset, project: project)
-    training = create(:dataset_training, dataset: dataset, status: :pending)
-    get member_dataset_training_path(dataset, training), headers: { "Turbo-Frame" => "dataset-progress" }
-    expect(response).to have_http_status(:ok)
-    expect(response.body).to include('<turbo-frame id="dataset-progress"', 'data-datasets-poll-active-value="true"')
-    expect(response.body).not_to include('data-controller="ui--mobile-nav keyboard"')
-  end
-
-  it "il training completato ferma gli aggiornamenti e mostra il risultato" do
-    dataset = create(:dataset, project: project)
-    training = create(:dataset_training, dataset: dataset, status: :done, system_prompt: "Risultato finale")
-    get member_dataset_training_path(dataset, training), headers: { "Turbo-Frame" => "dataset-progress" }
-    expect(response).to have_http_status(:ok)
-    expect(response.body).to include('data-datasets-poll-active-value="false"', "Risultato finale")
-  end
-
   # CYRA-826 — il confronto MISURATO. Gli esempi qui sopra provano che una parte di pagina si carica
   # per conto suo; questo blocco dice quanto costa rispetto alla pagina intera, con gli stessi dati e
   # lo stesso indirizzo, tenendo distinte le quattro misure che il ticket vuole separate: richieste,

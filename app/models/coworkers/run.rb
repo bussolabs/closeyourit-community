@@ -65,14 +65,6 @@ module Coworkers
         fields.all? { |field| value[field].is_a?(String) && value[field].strip.present? && value[field].length <= 2000 }
     end
 
-    def approvable_proposal?
-      kind == "chat" && status == "completed" && !proposal_superseded? && self.class.valid_proposal?(proposed_task)
-    end
-
-    def proposal_input
-      %w[objective activities limits].map { |field| "#{field.capitalize}: #{proposed_task.fetch(field)}" }.join("\n\n")
-    end
-
     def publish
       # Both languages render the same bubble: load what it shows once.
       ActiveRecord::Associations::Preloader.new(records: [ self ], associations: [ :action_proposals, { child_runs: :puck } ]).call

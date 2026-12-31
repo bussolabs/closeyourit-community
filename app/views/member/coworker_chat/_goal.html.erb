@@ -33,21 +33,7 @@
           <p class="text-xs font-medium" data-test="goal-task-waits"><%= t("#{scope}.waits_for.#{task.waits_for}") %></p>
         <% end %>
         <% if goal.approved? && %w[blocked delivered].include?(task.status) && task.waits_for == "owner" %>
-          <%= form_with url: task_member_coworker_chat_path, method: :post, data: { turbo: false }, class: "mt-2 space-y-2" do %>
-            <%= hidden_field_tag :task_id, task.id, id: nil %>
-            <%= render Ui::InputComponent.new(name: "note", id: "task-note-#{task.id}", type: "textarea", rows: 2, maxlength: 1000, autocomplete: "off",
-                  placeholder: t("#{scope}.note"), aria: { label: t("#{scope}.note") }) %>
-            <div class="flex flex-wrap gap-2">
-              <% if task.status == "delivered" %>
-                <%= render Ui::ButtonComponent.new(label: t("#{scope}.accept"), type: "submit", name: "decision", value: "accept", size: :sm,
-                      class: "max-md:min-h-11", test_id: "task-accept") %>
-              <% end %>
-              <%= render Ui::ButtonComponent.new(label: t("#{scope}.resume"), type: "submit", name: "decision", value: "resume", size: :sm,
-                    class: "max-md:min-h-11", test_id: "task-resume") %>
-              <%= render Ui::ButtonComponent.new(label: t("#{scope}.drop"), type: "submit", name: "decision", value: "drop", size: :sm,
-                    variant: :secondary, class: "max-md:min-h-11", test_id: "task-drop") %>
-            </div>
-          <% end %>
+          <%= render "member/coworker_chat/answer", task: task, back: local_assigns[:back] %>
         <% end %>
       </li>
     <% end %>
@@ -56,6 +42,7 @@
     <p class="text-xs text-zinc-600 dark:text-zinc-300"><%= t("#{scope}.covers") %></p>
     <%= form_with url: goal_member_coworker_chat_path, method: :post, data: { turbo: false }, class: "flex flex-wrap gap-2" do %>
       <%= hidden_field_tag :goal_id, goal.id, id: nil %>
+      <%= hidden_field_tag :back, back, id: nil if local_assigns[:back] %>
       <%= render Ui::ButtonComponent.new(label: t("#{scope}.approve"), type: "submit", name: "decision", value: "approve", size: :sm,
             class: "max-md:min-h-11", test_id: "goal-approve") %>
       <%= render Ui::ButtonComponent.new(label: t("#{scope}.decline"), type: "submit", name: "decision", value: "decline", size: :sm,

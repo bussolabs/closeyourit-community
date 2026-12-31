@@ -38,7 +38,6 @@ module Navigation
       # CYRA-903 — rules, received alerts and delivery channels are one chain: they left Infrastructure,
       # which had grown to nine entries.
       "alerts" => { icon: "bell", section: "system", children: true },
-      "automation" => { icon: "bot", section: "system", children: true },
       # SEO fuori da Osservabilità: qui non si guarda se il sistema sta in piedi, ma se il sito si fa
       # trovare. Le statistiche del sito stanno DENTRO (CYRA-535): erano un nodo per una pagina sola,
       # qui accanto, e le due rispondono alla stessa domanda in due tempi — chi PUÒ arrivare sul
@@ -64,12 +63,12 @@ module Navigation
       # superficie trasversale, raggiungibile da qualsiasi punto dalla barra comandi e senza un'area
       # propria. Non e' esente dalla guardia — ha rotta (/search) e vista, quindi ci si atterra e senza
       # nodo la briciola salterebbe il livello dell'area.
-      "home" => %w[home member/home/cards member/home/first_steps_dismissals member/quick_add member/coworkers member/coworker_runs member/coworker_activity member/coworker_office member/coworker_proposals
-                   member/coworker_rules member/coworker_schedules member/coworker_watches member/coworker_memory_notes
-                   member/coworker_budgets member/coworker_controls member/coworker_procedures member/coworker_connections
+      "home" => %w[home member/home/cards member/home/first_steps_dismissals member/quick_add member/coworkers member/coworker_runs member/coworker_office member/coworker_proposals
+                   member/coworker_rules member/coworker_watches member/coworker_memory_notes
+                   member/coworker_budgets member/coworker_connections
                    member/coworker_sites member/coworker_devices member/coworker_chat member/coworker_hierarchy
                    member/coworker_knowledge member/coworker_mac_controls member/coworker_macs member/coworker_plans
-                   member/coworker_overview member/coworker_meeting
+                   member/coworker_overview member/coworker_meeting member/coworker_teams member/coworker_approvals
                    member/preferences member/referral_prompts member/saved_views
                    member/page_header_preferences member/dismissed_notices member/undos member/support_requests
                    member/organization_switches member/changelog member/errors member/base
@@ -113,8 +112,6 @@ module Navigation
                              member/monitoring/cluster_workloads member/monitoring/cluster_problems
                              member/monitoring/cluster_namespaces],
       "alerts" => %w[member/alerting_rules member/alerting_notifications member/alerting_channels],
-      "automation" => %w[member/datasets member/agents member/skill_bundles member/automation_numbers
-                        member/automation_summaries member/automation_conversations],
       # Analytics era uno spazio intero per una pagina sola (CYRA-455), poi un nodo di primo livello
       # per la stessa pagina sola: da CYRA-535 è una voce dentro SEO. `member/monitoring/analytics`
       # copre per prefisso anche analytics/goals e analytics/shares.

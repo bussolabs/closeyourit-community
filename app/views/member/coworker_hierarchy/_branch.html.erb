@@ -1,0 +1,18 @@
+<%# One square with the lines that tie it to its parent and to its own reports (CYRA-1510). %>
+<% line = "bg-stone-300 dark:bg-zinc-600" %>
+<li class="relative flex flex-col items-center px-[3px] only:px-0 pt-5" data-test="<%= test_id %>">
+  <span class="absolute left-0 top-0 h-px w-1/2 <%= line %> [li:first-child>&]:hidden" aria-hidden="true"></span>
+  <span class="absolute right-0 top-0 h-px w-1/2 <%= line %> [li:last-child>&]:hidden" aria-hidden="true"></span>
+  <span class="absolute left-1/2 top-0 h-5 w-px <%= line %>" aria-hidden="true"></span>
+  <%= yield %>
+  <% if children.any? %>
+    <ul class="relative flex justify-center pt-5 before:absolute before:left-1/2 before:top-0 before:h-5 before:w-px before:bg-stone-300 dark:before:bg-zinc-600">
+      <% children.each do |person| %>
+        <%= render layout: "branch", locals: { test_id: "chart-person", children: @reports.fetch(person.id, []) } do %>
+          <%= render "square", label: person.name, note: person.channel ? t("member.coworkers.office_crew.#{person.state}") : t("member.coworker_teams.no_project"),
+                href: person.channel ? member_coworker_chat_path(channel: person.channel) : member_coworker_team_path(person.team, tab: "agents"), look: person.look, test_id: "chart-square" %>
+        <% end %>
+      <% end %>
+    </ul>
+  <% end %>
+</li>

@@ -1,6 +1,10 @@
 it:
   member:
     coworker_chat:
+      no_activity: "Ancora nessun lavoro"
+      groups:
+        team: Squadre
+        puck: Puckies
       title: Conversazioni
       director: Direttore generale
       fixed: Sempre in cima ai preferiti
@@ -21,8 +25,8 @@ it:
       empty: Ancora nessun messaggio
       invalid: Scrivi un messaggio da 1 a 8.000 caratteri.
       local: I messaggi restano in locale. Nessun invio ai Puckies.
-      director_notice: "Il tuo testo arriva al direttore sul Mac e al modello IA del tuo abbonamento. File e ticket allegati restano qui."
-      lead_notice: "Con «Responsabile» il tuo testo arriva al capo squadra sul Mac e al modello IA del tuo abbonamento. File e ticket restano qui."
+      director_notice: "Il tuo testo e i file allegati arrivano al direttore sul Mac e al modello IA del tuo abbonamento. Video e ticket restano qui."
+      lead_notice: "Con «Responsabile» il tuo testo e i file allegati arrivano al capo squadra sul Mac e al modello IA del tuo abbonamento. Video e ticket restano qui."
       director_offline: "Collega un Mac per avere risposta. Per ora il messaggio viene solo salvato."
       director_turn:
         waiting: "Salvato · %{name} risponderà dal Mac"

@@ -123,15 +123,6 @@ module Navigation
                          customer_content_gate(:seo) { visible.seo_sites.exists? }
     end
 
-    # Gata la voce sidebar "Datasets" (sezione AI): compare se l'utente vede almeno un progetto. Mai
-    # per un cliente esterno (CYRA-586): preparare gli esempi per un modello è lavoro del team, e con
-    # zero dataset la voce sul contenuto non comparirebbe mai — resterebbe una porta senza stanza.
-    def datasets_nav_visible?
-      return @datasets_nav_visible if defined?(@datasets_nav_visible)
-
-      @datasets_nav_visible = !customer_actor? && visible.projects.exists?
-    end
-
     # Gata la voce sidebar "Ricerca variabili" (Vault, CYRA-137): la ricerca è cross-progetto tra i
     # visibili — zero progetti visibili = niente da cercare. Nessun permesso richiesto (a differenza
     # di vault_audit, gated secrets_audit.view): la ricerca non espone valori, solo la presenza del
@@ -173,14 +164,6 @@ module Navigation
       return @workload_nav_visible if defined?(@workload_nav_visible)
 
       @workload_nav_visible = visible.teams.exists?
-    end
-
-    # Gata la voce "Agents" nella sidebar member (sezione AI): org-gated dal permesso, non scope-svuotata.
-    # Memoizzato per richiesta.
-    def agents_nav_visible?
-      return @agents_nav_visible if defined?(@agents_nav_visible)
-
-      @agents_nav_visible = permissions.can_view_agents?
     end
 
     # Gata la voce "Servers" nella sidebar member (a differenza delle altre voci Monitor la risorsa è

@@ -5,20 +5,19 @@
 # --- Area organizzazione (Fase C) ---
 namespace :member do
   # Before the resources: "activity" must not be read as a Puck id (CYRA-1026).
-  get "coworkers/activity", to: "coworker_activity#index", as: :coworker_activity
   get "coworkers/overview", to: "coworker_overview#show", as: :coworker_overview
   resource :coworker_meeting, only: %i[show update], path: "coworkers/meeting", controller: "coworker_meeting"
   get "coworkers/office", to: "coworker_office#index", as: :coworker_office
   resources :coworker_macs, only: :destroy, path: "coworkers/macs"
   resources :coworker_mac_controls, only: %i[index update], path: "coworkers/mac-controls"
-  resources :coworker_plans, only: %i[index create], path: "coworkers/plans" do
-    post :decide, on: :collection
-  end
+  resources :coworker_plans, only: :index, path: "coworkers/plans"
   resource :coworker_knowledge, only: %i[show create], path: "coworkers/knowledge", controller: "coworker_knowledge" do
     post :search
     post :decide
     post :forget
   end
+  resources :coworker_teams, only: :show, path: "coworkers/teams"
+  resources :coworker_approvals, only: :index, path: "coworkers/approvals"
   resource :coworker_hierarchy, only: %i[show update], path: "coworkers/hierarchy", controller: "coworker_hierarchy"
   resource :coworker_chat, only: %i[show create], path: "coworkers/chat", controller: "coworker_chat" do
     put :favorite
@@ -30,12 +29,7 @@ namespace :member do
   end
   resources :coworkers, only: %i[index show create update] do
     resources :runs, only: %i[create update], controller: "coworker_runs" do
-      post :approve, on: :member
       post :repeat, on: :member
-      # The person takes the task's browser and gives it back (CYRA-1016).
-      member do
-        %w[take give point type].each { |action| post "control/#{action}", to: "coworker_controls##{action}", as: "control_#{action}" }
-      end
     end
     # Actions a Puck proposed and the rules that decide them (CYRA-1010, CYRA-1017).
     resources :proposals, only: [], controller: "coworker_proposals" do
@@ -44,18 +38,13 @@ namespace :member do
       post :discard, on: :member
     end
     resources :rules, only: :update, param: :action_kind, controller: "coworker_rules"
-    # Repeated tasks, watch checks, learned notes and the monthly budget (CYRA-1001, 1011, 1012, 1027).
-    resources :schedules, only: %i[create update destroy], controller: "coworker_schedules"
+    # Watch checks, learned notes and the monthly budget (CYRA-1011, 1012, 1027).
     resource :watch, only: :update, controller: "coworker_watches"
     resources :memory_notes, only: :update, path: "notes", controller: "coworker_memory_notes"
     resource :budget, only: :update, controller: "coworker_budgets"
-    # Apps, sites, the screen of a task, procedures and connected computers (CYRA-1014, 1015, 1016, 1013, 1029).
+    # Apps, sites and connected computers (CYRA-1014, 1015, 1029).
     resources :connections, only: %i[create update destroy], controller: "coworker_connections"
     resources :sites, only: %i[create destroy], controller: "coworker_sites"
-    resources :procedures, only: %i[create destroy], controller: "coworker_procedures" do
-      post :start, on: :member
-      post :repeat, on: :member
-    end
     resources :devices, only: :destroy, controller: "coworker_devices"
   end
   # Ricerca rapida cross-area della topbar (CYRA-634): risponde dentro un Turbo Frame e parte
@@ -203,7 +192,6 @@ namespace :member do
   get "infrastructure", to: "overviews#show", as: :infrastructure, defaults: { group_id: "infrastructure" }
   get "product",        to: "overviews#show", as: :product,        defaults: { group_id: "product" }
   get "alerts",         to: "overviews#show", as: :alerts,         defaults: { group_id: "alerts" }
-  get "automation",     to: "overviews#show", as: :automation,     defaults: { group_id: "automation" }
   get "seo",            to: "overviews#show", as: :seo,            defaults: { group_id: "seo" }
   get "settings",       to: "overviews#show", as: :settings,       defaults: { group_id: "settings" }
   # Gli indirizzi che spariscono, tenuti come redirect finché qualcuno li ha nei segnalibri: /application
@@ -574,21 +562,11 @@ namespace :member do
   # CYRA-441 — i contenitori dentro cui vive tutto il resto (organizzazione, gruppi, progetti,
   # ambienti, piattaforme): erano più di dieci concetti che si incrociano, spiegati in nessun posto.
   get "guides/structure",   to: "guides#structure",   as: :guides_structure
-  # CYRA-454 — i Dataset: cos'è una scelta che si può insegnare, e cosa NON è.
-  get "guides/datasets",    to: "guides#datasets",    as: :guides_datasets
   # CYRA-545 — i servizi esterni collegati con la chiave dell'organizzazione: cos'è una chiave,
   # dove si prende, perché non si rilegge più e cosa si spegne togliendola.
   get "guides/integrations", to: "guides#integrations", as: :guides_integrations
   # CYRA-1055 — GitHub issues and board aligned with the tickets: how to turn it on, what travels.
   get "guides/github-issues", to: "guides#github_issues", as: :guides_github_issues
-  # CYRA-501 — le macchine che lavorano i ticket (il ciclo, gli esiti, l'attesa di una risposta) e
-  # la versione delle competenze che eseguono: la parte da cui dipende il valore del prodotto era
-  # l'unica senza una riga di spiegazione.
-  get "guides/agents",      to: "guides#agents",      as: :guides_agents
-  # CYRA-593 — l'elenco di tutte le lavorazioni in volo: cosa ci si trova dentro, i tre stati e
-  # dove si decide. La differenza fra «aspetta una persona» e «va avanti da sola» è la cosa che
-  # nessuno indovina guardando una tabella.
-  get "guides/skill-bundles", to: "guides#skill_bundles", as: :guides_skill_bundles
   # CYRA-160 — il riepilogo periodico dei dati via email: quando arriva, cosa contiene e perché
   # non è la stessa cosa degli avvisi.
   get "guides/reports",     to: "guides#reports",     as: :guides_reports
@@ -1081,69 +1059,13 @@ namespace :member do
       resource :promotion, only: %i[new create], module: :actions
     end
   end
-  # Sezione AI — Dataset: colonne dinamiche + foto + colonna result → prompt ottimizzato per predire
-  # il result. Per-progetto (lettura = progetti visibili, anti-BOLA; gestione gated datasets.manage).
-  # Controller flat Member::DatasetsController; sub-risorse Member::Datasets::* (righe/training/
-  # predizioni) aggiunte nelle fasi successive.
-  # The numbers of the automatic round, per project, over the last 30 days. Read-only, gated agents.view.
-  get "automation/numbers", to: "automation_numbers#index", as: :automation_numbers
-  # The morning summaries of the automatic round (CYRA-1223). Read-only, gated agents.view and who decides.
-  get "automation/summaries", to: "automation_summaries#index", as: :automation_summaries
-  # Search the saved conversations of past attempts (CYRA-1140). Read-only, gated agents.view, internal people only.
-  get "automation/conversations", to: "automation_conversations#index", as: :automation_conversations
-  resources :datasets do
-    # Righe di dati (valori scalari + celle foto). Controller Member::Datasets::RowsController.
-    resources :rows, only: %i[new create edit update destroy], module: :datasets
-    # Training: genera il prompt ottimizzato (loop). create accoda Datasets::TrainJob; show polla lo stato.
-    resources :trainings, only: %i[show create], module: :datasets
-    # Inferenza: applica il prompt a una foto/riga nuova. create accoda Datasets::PredictJob; show polla.
-    resources :predictions, only: %i[new create show], module: :datasets
+  # CYRA-1512 — the Automation area and Automator are gone: agents live in Coworkers. Bookmarks and
+  # published changelog entries still point here.
+  %w[automation agents datasets skills].each do |area|
+    get area, to: redirect("/member/coworkers"), as: nil
+    get "#{area}/*rest", to: redirect("/member/coworkers"), as: nil
   end
-  # Sezione AI — Agents (host-first, CYAU-88): /member/agents elenca gli HOST (i Mac) e la loro
-  # attività (heartbeat online/offline, run attive, lease, attempt). Un host reclama la prossima fase
-  # pronta di un ticket ed esegue la skill di quella fase. Lettura = agents.view; certificazione
-  # (via libera umano all'esecuzione) = agents.manage. Qui "agent" significa host: i typed agent non
-  # esistono più, né come rotta né come tabella (CYAU-85).
-  # Token org dell'automator (cyi_a_): pagina di emissione/revoca reveal-once. Dichiarata PRIMA di
-  # resources :agents così /member/agents/tokens non finisce catturato da agents#show (:id="tokens").
-  namespace :agents do
-    resources :tokens, only: %i[index create destroy]
-    # CYAU-224 — the Claude credential lent to the machines (owner only, write-only).
-    resource :claude_credential, path: "claude", only: %i[show update destroy]
-    # CYAU-227 — who works and who reviews for every machine without a choice of its own.
-    resource :automator_setting, path: "automator", only: %i[show update]
-    # CYAU-228 — the OpenRouter key OpenCode reviews with (owner only, write-only).
-    resource :openrouter_credential, path: "openrouter", only: %i[show update destroy]
-    # CYRA-1138 — watch an automator attempt live: its files, its changes, its latest steps.
-    resources :live_sessions, path: "live", only: %i[index show] do
-      collection do
-        get "projects/:project_id", action: :project, as: :project
-        get "projects/:project_id/tree", action: :project_tree, as: :project_tree
-      end
-    end
-  end
-  # CYRA-516 — `destroy` elimina la macchina DISMESSA e con lei il suo storico: senza, un Mac buttato
-  # via resta in elenco per sempre (la revoca stacca le credenziali ma non toglie la riga).
-  resources :agents, only: %i[index show destroy] do
-    collection do
-      get :compare    # CYRA-451 — due host affiancati sullo stesso periodo
-      post :pause_all, path: "pause" # every machine finishes the work it holds and takes no new one
-      post :resume_all, path: "resume"
-    end
-    member do
-      post :certify     # B.1b — via libera umano all'esecuzione (setta certified_at/by)
-      post :decertify   # revoca la certificazione (torna ineleggibile)
-      post :pause       # the machine finishes the work it holds and takes no new one
-      post :resume
-      patch :review     # CYRA-921 — chi rilegge il lavoro: l'altro motore o lo stesso
-      patch :engine     # CYRA-921 — who does the work: Claude or Codex
-      patch :supporter  # CYAU-235 — who answers the machine's questions
-      patch :parallel   # CYRA-1175 — how many jobs the machine takes at once
-      patch :follow_organization, path: "follow" # CYAU-227 — drop the machine's own choice, follow the organization's
-    end
-    # CYRA-1052 — this machine's own Claude credential (owner only, write-only).
-    resource :claude_credential, path: "claude", controller: "agents/host_claude_credentials", only: %i[update destroy]
-  end
+  %w[agents datasets skill-bundles].each { |guide| get "guides/#{guide}", to: redirect("/member/guides"), as: nil }
   # CYRA-593 — l'elenco di TUTTE le lavorazioni in volo, comprese quelle che l'agente sta ancora
   # facendo e che non chiedono niente a nessuno. CYRA-630 le ha riportate dentro le decisioni, come
   # secondo elenco: la pagina non esiste più. Il rimando resta, e non è cortesia — l'indirizzo è nei
@@ -1151,8 +1073,6 @@ namespace :member do
   # non si riscrive. Un 404 è il modo peggiore di dire che una cosa si è spostata.
   get "workflows", to: redirect(path: "/member/home/approvals", params: { view: "in_flight" })
 
-  # Skill bundle pinnato (singleton per org, B.2): pin dei 4 valori repo/ref/version/digest. Vetrina + override manuale.
-  resource :skill_bundle, path: "skills", only: %i[show update]
   # Viste salvate delle index filtrabili (filtri nominati, personali, per risorsa). Applicare = GET
   # all'index coi param. resource_type nel payload discrimina la risorsa (tickets, error_groups, …).
   resources :saved_views, path: "views", only: %i[create destroy]

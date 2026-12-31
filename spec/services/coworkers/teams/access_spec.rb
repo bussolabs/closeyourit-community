@@ -144,7 +144,7 @@ RSpec.describe "Project access of a Puck role" do
     private_puck = Coworkers::Puck.create!(organization:, account: owner, name: "Private", instructions: "Personal")
     expect(Coworkers::Scope.capture(account: owner, organization:, puck: private_puck, parent:)["project_ids"]).to be_empty
     expect do
-      Coworkers::Start.call(puck: private_puck, account: owner, input: "Review", kind: "task", parent_run: parent)
+      Coworkers::Start.call(puck: private_puck, account: owner, input: "Review", kind: "chat", parent_run: parent)
     end.to raise_error(ActiveRecord::RecordNotFound)
     expect(private_puck.runs).to be_empty
     child = role.runs.create!(kind: "task", status: "completed", input: "Check", account: owner, parent_run: parent,
@@ -180,7 +180,6 @@ RSpec.describe "Project access of a Puck role" do
     expect(queued.reload.status).to eq("queued")
     schedule = role.schedules.create!(created_by: owner, frequency: "hourly", hour: 10, minute: 5, input: "Review", time_zone: "UTC")
     expect { Coworkers::TickJob.perform_now(schedule.next_run_at + 1.minute) }.not_to change(role.runs, :count)
-    expect(schedule.reload).to be_paused
   ensure
     ENV.update(original)
   end

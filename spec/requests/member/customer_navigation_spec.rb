@@ -144,7 +144,7 @@ RSpec.describe "Member — il menu di un cliente esterno (CYRA-586)", type: :req
 
       expect(voci_del_menu).to include(
         "member-nav-logs", "member-nav-vulnerabilities", "member-nav-errors", "member-nav-uptime",
-        "member-nav-crons", "member-nav-datasets", "member-nav-vault-personal"
+        "member-nav-crons", "member-nav-vault-personal"
       )
     end
   end

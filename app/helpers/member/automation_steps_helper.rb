@@ -76,9 +76,7 @@ module Member
     def automation_host_label(host, css: nil, plain_css: nil, test_id: nil)
       data = test_id ? { test: test_id } : {}
       name = host&.hostname.presence || t("member.tickets.automation.steps.unknown_host")
-      return tag.span(name, class: class_names(css, plain_css), data:) unless host && can_view_agents?
-
-      link_to name, member_agent_path(host), class: class_names(css, "text-indigo-700 dark:text-indigo-300 hover:underline"), data:
+      tag.span(name, class: class_names(css, plain_css), data:)
     end
 
     private

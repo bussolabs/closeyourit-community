@@ -79,6 +79,46 @@ RSpec.describe "The Mac app reads the state and passes on the owner's decisions"
     expect(panel["messages"].sole).to include("reply" => "Done.", "waiting" => nil, "changes" => [ a_string_including("Web") ])
   end
 
+  describe "files" do
+    let(:png) { "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" }
+
+    def say(files, **options)
+      request_mac(:say, { body: "Read these", token: panel["token"], input_files: files }, **options)
+    end
+
+    it "keeps the files of a message and hands them to the director, videos by name only" do
+      notes = [ "Open at nine" ].pack("m0")
+      say([ { name: "notes.txt", data: notes }, { name: "shop.png", data: png } ])
+      expect(panel["messages"].sole["files"]).to eq(%w[notes.txt shop.png])
+      message = Chat::Message.find(panel["messages"].sole["id"])
+      message.room_files.create!(filename: "tour.mp4", content_type: "video/mp4", position: 2, byte_size: 1, digest: "x", payload: "x")
+      taken = turn
+      expect(taken["files"]).to eq([ { "name" => "notes.txt", "type" => "text/plain", "data" => notes }, { "name" => "shop.png", "type" => "image/png", "data" => png },
+                                     { "name" => "tour.mp4", "type" => "video/mp4", "data" => nil } ])
+      answer(taken:)
+      request_mac(:say, { body: "And now?", token: panel["token"] })
+      later = turn
+      expect(later).not_to have_key("files")
+      expect(later["history"].sole["files"]).to eq(%w[notes.txt shop.png tour.mp4])
+    end
+
+    it "posts once when the same message with files arrives twice" do
+      body = { body: "Read these", token: panel["token"], input_files: [ { name: "notes.txt", data: [ "x" ].pack("m0") } ] }
+      expect(request_mac(:say, body)).to eq(request_mac(:say, body))
+      expect(Coworkers::RoomFile.count).to eq(1)
+    end
+
+    it "refuses a file that is not what it says, and never logs its content" do
+      say([ { name: "shop.png", data: [ "not an image" ].pack("m0") } ], status: :unprocessable_content)
+      say([ { name: "notes.txt", data: "***" } ], status: :unprocessable_content)
+      say([ { name: "notes.txt" } ], status: :unprocessable_content)
+      say("notes.txt", status: :unprocessable_content)
+      expect(Chat::Message.count).to eq(0)
+      filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+      expect(filter.filter("input_files" => [ { "data" => "abc" } ]).to_s).not_to include("abc")
+    end
+  end
+
   it "refuses unknown fields, wrong decisions and a disconnected Mac" do
     request_mac(:overview, { extra: "1" }, status: :unprocessable_content)
     request_mac(:decide, { goal_id: propose.id, decision: "delete" }, status: :unprocessable_content)

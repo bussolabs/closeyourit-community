@@ -18,23 +18,6 @@ RSpec.describe "Member sidebar — raggiungibilità", type: :request do
     post login_path, params: { email: owner.email, password: "Secret123!" }
   end
 
-  # The pinned slot that held the todo lists now opens the agents at work; the lists keep their top-bar icon.
-  it "pins the live automator entry, with its name" do
-    get root_path
-
-    entries = doc.css("#member-sidebar [data-test='member-nav-automator-live']")
-
-    expect(entries.size).to eq(1)
-    expect(entries.first.text.strip).to eq(I18n.t("member.nav.automator_live"))
-    expect(entries.first["href"]).to eq(member_agents_live_sessions_path)
-  end
-
-  it "lights the live entry when you are on it, for screen readers too" do
-    get member_agents_live_sessions_path
-
-    expect(doc.at_css("[data-test='member-nav-automator-live'][aria-current='page']")).to be_present
-  end
-
   it "keeps the todo lists one click away from the top-bar icon" do
     get root_path
 

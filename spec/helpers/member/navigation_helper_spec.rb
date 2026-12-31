@@ -70,10 +70,9 @@ RSpec.describe Member::NavigationHelper, type: :helper do
     # quello che diceva lo dice adesso il secondo numero sulla pagina delle decisioni, e due voci per
     # due tagli della stessa cosa chiedevano a chi guarda di sapere in anticipo quale aprire.
     # CYRA-903 — My work joined the pinned entries, Guides moved to the sidebar footer.
-    it "opens with the five pinned entries, in sidebar order" do
+    it "opens with the four pinned entries, in sidebar order" do
       expect(helper.member_nav_tree.pinned.map(&:test)).to eq(
-        %w[member-nav-home member-nav-my-work member-nav-approvals member-nav-conversations
-           member-nav-automator-live]
+        %w[member-nav-home member-nav-my-work member-nav-approvals member-nav-conversations]
       )
     end
 

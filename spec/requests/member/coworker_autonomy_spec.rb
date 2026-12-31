@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "Member coworker schedules, watch, notes and budget", type: :request do
+RSpec.describe "Member coworker watch, notes and budget", type: :request do
   let(:account) { create(:account) }
   let(:organization) { create(:organization) }
   let!(:membership) { create(:membership, account: account, organization: organization, role: :owner) }
@@ -9,26 +9,6 @@ RSpec.describe "Member coworker schedules, watch, notes and budget", type: :requ
   before do
     allow(Coworkers).to receive(:enabled?).and_return(true)
     post login_path, params: { email: account.email, password: "Secret123!" }
-  end
-
-  it "adds, pauses and deletes a repeating task from the tasks panel" do
-    get member_coworker_path(puck, panel: "tasks")
-    expect(response.body).to include("coworkers-schedule-form")
-    post member_coworker_schedules_path(puck), params: { schedule: { input: "Morning summary", frequency: "weekdays", hour: 7, minute: 30, time_zone: "Europe/Rome" } }
-    schedule = puck.schedules.sole
-    expect(schedule).to have_attributes(frequency: "weekdays", hour: 7, minute: 30, created_by_id: account.id)
-    get member_coworker_path(puck, panel: "tasks")
-    expect(response.body).to include("Morning summary", "Europe/Rome")
-    patch member_coworker_schedule_path(puck, schedule, paused: true)
-    expect(schedule.reload).to be_paused
-    delete member_coworker_schedule_path(puck, schedule)
-    expect(puck.schedules).to be_empty
-  end
-
-  it "refuses an invalid schedule" do
-    post member_coworker_schedules_path(puck), params: { schedule: { input: "", frequency: "daily", time_zone: "Europe/Rome" } }
-    expect(puck.schedules).to be_empty
-    expect(flash[:alert]).to be_present
   end
 
   it "turns the automatic check on and off without touching the memory version" do

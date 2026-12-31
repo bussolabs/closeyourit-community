@@ -11,12 +11,13 @@ module Search
     PEOPLE_CANDIDATES = 50
 
     # `context` is the page the search was opened from; `can` is the pages' permission check (CYRA-1145).
-    def initialize(query:, visible:, viewer:, organization:, nav_items:, context: nil, can: nil)
+    def initialize(query:, visible:, viewer:, organization:, nav_items:, coworkers: [], context: nil, can: nil)
       @query = query
       @visible = visible
       @viewer = viewer
       @organization = organization
       @nav_items = nav_items
+      @coworkers = coworkers
       @context = context
       @can = can
     end
@@ -50,6 +51,12 @@ module Search
     def nav
       needle = @query.downcase
       @nav_items.select { |entry| entry.label.downcase.include?(needle) }
+    end
+
+    # The director, the local teams and their Puckies, already limited to what the viewer can open (CYRA-1510).
+    def coworkers
+      needle = @query.downcase
+      @coworkers.select { |entry| "#{entry.title} #{entry.team_name}".downcase.include?(needle) }
     end
 
     def projects

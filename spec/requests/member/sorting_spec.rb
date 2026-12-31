@@ -413,32 +413,6 @@ RSpec.describe "Member sorting (index tabellari)", type: :request do
     end
   end
 
-  describe "GET /member/agents" do
-    let!(:zulu) { create(:agent_host, organization: org, hostname: "zulu-mac", last_heartbeat_at: 1.minute.ago, slots: 4) }
-    let!(:alpha) { create(:agent_host, organization: org, hostname: "Alpha-mini", last_heartbeat_at: 2.hours.ago, slots: 1) }
-
-    it "sorts by host both ways" do
-      sign_in(owner)
-      get member_agents_path, params: { sort: "host" }
-      ordered?(response.body, "Alpha-mini", "zulu-mac")
-
-      get member_agents_path, params: { sort: "-host" }
-      ordered?(response.body, "zulu-mac", "Alpha-mini")
-    end
-
-    it "sorts by last heartbeat" do
-      sign_in(owner)
-      get member_agents_path, params: { sort: "heartbeat" }
-      ordered?(response.body, "Alpha-mini", "zulu-mac")
-    end
-
-    it "renders sortable headers for every column" do
-      sign_in(owner)
-      get member_agents_path
-      %w[host status activity slots heartbeat].each { |key| expect(response.body).to include("sort=#{key}").or include("sort=-#{key}") }
-    end
-  end
-
   describe "GET /member/projects/:id (tickets list)" do
     let(:project) { create(:project, organization: org) }
     let!(:zulu) { create(:ticket, organization: org, project:, title: "Zulu checkout bug") }
@@ -457,42 +431,6 @@ RSpec.describe "Member sorting (index tabellari)", type: :request do
       sign_in(owner)
       get member_project_path(project)
       %w[code title priority status assignee].each { |key| expect(response.body).to include("sort=#{key}").or include("sort=-#{key}") }
-    end
-  end
-
-  describe "GET /member/agents/:id (runtimes)" do
-    let!(:host) do
-      create(:agent_host, organization: org, runtimes: [ { "name" => "ruby", "version" => "4.0.6" }, { "name" => "Node", "version" => "22.1.0" } ])
-    end
-
-    it "sorts runtimes by name both ways" do
-      sign_in(owner)
-      get member_agent_path(host), params: { tab: "details", runtimes_sort: "name" }
-      ordered?(response.body, "Node", "ruby")
-
-      get member_agent_path(host), params: { tab: "details", runtimes_sort: "-name" }
-      ordered?(response.body, "ruby", "Node")
-    end
-  end
-
-  describe "GET /member/datasets" do
-    let(:project) { create(:project, organization: org) }
-    let!(:zeta) { create(:dataset, project:, name: "Zeta receipts") }
-    let!(:alpha) { create(:dataset, project:, name: "alpha invoices") }
-
-    it "sorts by name both ways" do
-      sign_in(owner)
-      get member_datasets_path, params: { sort: "name" }
-      ordered?(response.body, "alpha invoices", "Zeta receipts")
-
-      get member_datasets_path, params: { sort: "-name" }
-      ordered?(response.body, "Zeta receipts", "alpha invoices")
-    end
-
-    it "renders sortable headers for every column" do
-      sign_in(owner)
-      get member_datasets_path
-      %w[name project columns status created].each { |key| expect(response.body).to include("sort=#{key}").or include("sort=-#{key}") }
     end
   end
 

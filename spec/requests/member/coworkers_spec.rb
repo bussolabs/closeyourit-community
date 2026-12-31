@@ -24,7 +24,7 @@ RSpec.describe "Member coworkers", type: :request do
   end
 
   %i[account organization].each do |boundary|
-    %i[read memory run approve].each do |action|
+    %i[read memory run].each do |action|
       it "rejects #{action} access across the #{boundary} boundary" do
         owner = boundary == :account ? create(:account) : account
         org = boundary == :organization ? create(:organization) : organization
@@ -33,7 +33,6 @@ RSpec.describe "Member coworkers", type: :request do
         when :read then get member_coworker_path(hidden)
         when :memory then patch member_coworker_path(hidden), params: { puck: { memory: "Overwrite", lock_version: 0 } }
         when :run then post member_coworker_runs_path(hidden), params: { kind: "chat", input: "Read secrets" }
-        when :approve then post approve_member_coworker_run_path(hidden, SecureRandom.uuid)
         end
         expect(response).to have_http_status(:not_found)
       end
@@ -84,32 +83,14 @@ RSpec.describe "Member coworkers", type: :request do
     expect(hidden.reload.stop_requested).to be(false)
   end
 
-  it "approves once, ignores forged task input and shows progress in chat" do
-    proposal = { "objective" => "Research museums", "activities" => "Read public sources", "limits" => "No writes" }
-    chat = puck.runs.create!(kind: "chat", input: "Research", status: "completed", proposed_task: proposal)
-    get member_coworker_path(puck)
-    expect(response.body).to include("coworkers-approve", "Research museums")
-    expect {
-      post approve_member_coworker_run_path(puck, chat), params: { input: "Forged task" }
-      # The replay repeats normal per-request authentication queries, not a production N+1.
-      allow_n_plus_one { post approve_member_coworker_run_path(puck, chat), params: { input: "Forged task" } }
-    }.to have_enqueued_job(Coworkers::ExecuteJob).exactly(:once)
-    expect(puck.runs.where(kind: "task").count).to eq(1)
-    expect(chat.reload.approved_task.input).not_to include("Forged task")
-    get member_coworker_path(puck)
-    expect(response.body).to include("coworkers-approved-task")
-    article = Nokogiri::HTML(response.body).at_css("#coworker_run_#{chat.id}")
-    expect(article.css('[role="status"]').length).to eq(1)
-    expect(response.body).not_to include('data-test="coworkers-approve"')
-  end
-
-  it "rejects approval from a stale tab and a proposal belonging to another Puck" do
-    chat = puck.runs.create!(kind: "chat", input: "Research", status: "completed", proposed_task: { "objective" => "Research", "activities" => "Read", "limits" => "No writes" }, proposal_superseded: true)
-    expect { post approve_member_coworker_run_path(puck, chat) }.not_to have_enqueued_job
-    expect(flash[:alert]).to be_present
-    other = Coworkers::Puck.create!(account: account, organization: organization, name: "Other", instructions: "Read")
-    post approve_member_coworker_run_path(other, chat)
-    expect(response).to have_http_status(:not_found)
+  it "offers no way to start a task and keeps the past results readable (CYRA-1510)" do
+    puck.runs.create!(kind: "task", input: "Research", status: "completed", output: "Museum list")
+    puck.runs.create!(kind: "chat", input: "Plan", status: "completed", proposed_task: { "objective" => "Museums", "activities" => "Read", "limits" => "None" })
+    get member_coworker_path(puck, panel: "tasks")
+    expect(response.body).to include("Museum list", "coworkers-tasks-mac", "Museums")
+    expect(response.body).not_to match(/coworkers-(approve|open-task|schedule-form|procedure)"/)
+    post member_coworker_runs_path(puck), params: { kind: "task", input: "Work for me" }
+    expect(puck.runs.where(input: "Work for me").pluck(:kind)).to eq([ "chat" ])
   end
 
   it "renders several proposals with task results without lazy associations or duplicate IDs" do
@@ -122,33 +103,6 @@ RSpec.describe "Member coworkers", type: :request do
     ids = Nokogiri::HTML(response.body).css('[id^="coworker_run_"]').map { |node| node["id"] }
     expect(ids.uniq).to eq(ids)
     expect(response.body.scan('data-test="coworkers-approved-task"').length).to eq(3)
-  end
-
-  it "requires a session and an enabled feature for proposal approval" do
-    chat = puck.runs.create!(kind: "chat", input: "Research", status: "completed")
-    allow(Coworkers).to receive(:enabled?).and_return(false)
-    expect { post approve_member_coworker_run_path(puck, chat) }.not_to have_enqueued_job
-    expect(response).to have_http_status(:not_found)
-    cookies.delete("session_id")
-    post approve_member_coworker_run_path(puck, chat)
-    expect(response).to redirect_to(login_path)
-  end
-
-
-  it "accepts approval with the current page CSRF header and no embedded form token" do
-    chat = puck.runs.create!(kind: "chat", input: "Research", status: "completed", proposed_task: { "objective" => "Research", "activities" => "Read", "limits" => "No writes" })
-    original_protection = ActionController::Base.allow_forgery_protection
-    ActionController::Base.allow_forgery_protection = true
-    get member_coworker_path(puck)
-    html = Nokogiri::HTML(response.body)
-    token = html.at_css('meta[name="csrf-token"]')["content"]
-    button = html.at_css('[data-test="coworkers-approve"]')
-    expect(button.ancestors("form").first.at_css('input[name="authenticity_token"]')).to be_nil
-    post approve_member_coworker_run_path(puck, chat), headers: { "X-CSRF-Token" => token }
-    expect(response).to have_http_status(:see_other)
-    expect(chat.reload.approved_task).to be_present
-  ensure
-    ActionController::Base.allow_forgery_protection = original_protection
   end
 
   # F24: New and Edit Puck open in the shared modal shell, the submit in the header inside the form.

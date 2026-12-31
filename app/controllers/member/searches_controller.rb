@@ -26,6 +26,7 @@ module Member
         query: @query, type: @type, visible: visible,
         viewer: Current.account, organization: Current.organization,
         nav_items: @query.length >= Search::Global::MIN_QUERY_LENGTH ? helpers.search_nav_entries : [],
+        coworkers: @query.length >= Search::Global::MIN_QUERY_LENGTH ? helpers.local_coworker_entries : [],
         context: Search::Address.new(@context), can: method(:can?)
       )
     end

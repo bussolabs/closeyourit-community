@@ -1,0 +1,33 @@
+<% if @rows.empty? %>
+  <%= render Ui::EmptyStateComponent.new(title: t("member.coworker_hierarchy.no_roles"), body: t("#{scope}.#{@chart.projects.any? ? 'no_agents_hint' : 'projects_first'}"),
+        icon: "users", framed: true, test_id: "team-agents-empty") do |empty| %>
+    <% if @chart.can_manage && @chart.projects.empty? %>
+      <% empty.with_action { render Ui::ButtonComponent.new(label: t("#{scope}.choose_projects"), href: member_coworker_team_path(@chart.team_id, tab: "projects"), size: :sm, test_id: "team-agents-projects") } %>
+    <% end %>
+  <% end %>
+<% else %>
+  <% names = @rows.to_h { |role| [ role.id, role.name ] } %>
+  <ul class="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
+    <% @rows.each do |role| %>
+      <% person = @people[role.id] %>
+      <li class="flex flex-wrap items-center gap-3 px-4 py-3" data-test="team-agent">
+        <%= coworker_face(Coworkers::Office::Crew.look(role.id)) %>
+        <div class="min-w-0 flex-1 break-words">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100"><%= role.name %></h2>
+            <% unless role.enabled %><%= render Ui::BadgeComponent.new(label: t("member.coworker_hierarchy.paused"), color: :amber) %><% end %>
+            <% role.projects.each do |project_id| %><%= render Ui::BadgeComponent.new(label: @chart.projects.fetch(project_id)) %><% end %>
+          </div>
+          <% facts = [ (t("member.coworkers.office_crew.#{person.state}") if person), person&.task,
+                       (t("member.coworker_hierarchy.reports", name: names.fetch(role.supervisor_id)) if role.supervisor_id) ].compact %>
+          <% if facts.any? %><p class="mt-0.5 text-[13px] text-gray-600 dark:text-zinc-400"><%= facts.join(" · ") %></p><% end %>
+        </div>
+        <% if person %>
+          <%= render Ui::ButtonComponent.new(label: t("#{scope}.tabs.chat"), href: member_coworker_chat_path(channel: person.channel), icon: "message-square", variant: :secondary_muted, size: :sm,
+                class: "max-md:min-h-11", aria: { label: t("#{scope}.chat_with", name: role.name) }, data: { turbo: false }) %>
+        <% end %>
+        <% if role.can_edit %><%= render "member/coworker_hierarchy/editor", role: role, scope: "member.coworker_hierarchy" %><% end %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

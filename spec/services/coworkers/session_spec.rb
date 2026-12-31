@@ -4,7 +4,7 @@ RSpec.describe Coworkers::Session do
   let(:organization) { create(:organization) }
   let(:account) { create(:account).tap { |a| create(:membership, account: a, organization: organization, role: :owner) } }
   let(:puck) { Coworkers::Puck.create!(organization: organization, account: account, name: "Ops", instructions: "Help") }
-  let(:run) { Coworkers::Start.call(puck: puck, kind: "task", input: "Go").tap { |r| r.update!(status: "running") } }
+  let(:run) { personal_task(puck, status: "running") }
 
   before do
     allow(Coworkers).to receive(:enabled?).and_return(true)

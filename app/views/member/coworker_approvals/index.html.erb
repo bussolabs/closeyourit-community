@@ -1,0 +1,32 @@
+<%# Everything that waits for the person. The answers go to the same endpoints as the chat (CYRA-1510). %>
+<% scope = "member.coworker_teams.approvals" %>
+<% content_for :title, t("#{scope}.title") %>
+<div class="p-7 space-y-3.5" data-test="approvals">
+  <%= render Ui::PageHeaderComponent.new(title: t("#{scope}.title"), subtitle: t("#{scope}.subtitle"),
+        breadcrumb: [ { label: t("member.coworker_hierarchy.area"), href: member_coworkers_path }, { label: t("#{scope}.title") } ]) %>
+  <% if @goals.empty? && @tasks.empty? %>
+    <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.empty"), body: t("#{scope}.empty_hint"), icon: "shield-check", framed: true, test_id: "approvals-empty") %>
+  <% end %>
+  <% if @tasks.any? %>
+    <%= render Ui::SectionComponent.new(title: t("#{scope}.questions"), tag: :section, body_class: "divide-y divide-stone-200 text-[13px] text-zinc-900 dark:divide-zinc-800 dark:text-zinc-100", test_id: "approvals-questions") do %>
+    <% @tasks.each do |task| %>
+      <article class="p-4" data-test="approvals-question">
+        <h3 class="font-semibold"><%= task.title %></h3>
+        <p class="text-xs text-zinc-600 dark:text-zinc-300"><%= [ task.team.name, task.puck&.name, task.goal.title ].compact.join(" · ") %></p>
+        <p class="mt-1"><%= task.outcome %></p>
+        <p class="mt-1 text-xs font-medium"><%= t("member.coworker_goals.task_states.#{task.status}") %></p>
+        <% if (note = task.attempts.last&.note).present? %><p class="mt-1"><%= coworker_note(note) %></p><% end %>
+        <% if task.ticket %><%= link_to task.ticket.code, member_ticket_path(task.ticket), class: "font-mono text-xs underline underline-offset-2" %><% end %>
+        <%= render "member/coworker_chat/answer", task: task, back: "approvals" %>
+      </article>
+    <% end %>
+    <% end %>
+  <% end %>
+  <% if @goals.any? %>
+    <%= render Ui::SectionComponent.new(title: t("#{scope}.goals"), tag: :section, body_class: "divide-y divide-stone-200 text-[13px] text-zinc-900 dark:divide-zinc-800 dark:text-zinc-100", test_id: "approvals-goals") do %>
+    <% @goals.each do |goal| %>
+      <article class="p-4" data-test="approvals-goal"><%= render "member/coworker_chat/goal", goal: goal, back: "approvals" %></article>
+    <% end %>
+    <% end %>
+  <% end %>
+</div>

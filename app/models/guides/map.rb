@@ -52,13 +52,6 @@ module Guides
       [ %r{\A/member/tickets\b},                                            "tickets" ],
       [ %r{\A/member/helpdesk\b},                                           "helpdesk" ],
       [ %r{\A/member/projects/[^/]+/helpdesk\b},                            "helpdesk" ],
-      # CYRA-454 — i Dataset erano l'unica funzione dell'area Automazione senza guida: chi apriva la
-      # pagina (vuota da mesi) non aveva dove leggere quando serve e cosa NON è.
-      [ %r{\A/member/datasets\b},                                           "datasets" ],
-      # CYRA-501 — le macchine che lavorano i ticket e la versione delle competenze che eseguono:
-      # dalla pagina non si arrivava a nessuna spiegazione, e non ce n'era una da raggiungere.
-      [ %r{\A/member/agents\b},                                             "agents" ],
-      [ %r{\A/member/skills\b},                                       "skill_bundles" ],
       [ %r{\A/member/product/matrix\b},                                     "feature_matrix" ],
       [ %r{\A/member/home/approvals\b},                                     "approvals" ],
       [ %r{\A/member/(organization|groups/[^/]+|projects/[^/]+)/guidance\b}, "guidance" ],

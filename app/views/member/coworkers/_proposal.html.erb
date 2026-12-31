@@ -8,10 +8,7 @@
   <% if (task = run.approved_task) %>
     <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.proposal_started") %></p>
     <%= render "member/coworkers/task_progress", run: task, puck: puck %>
-  <% elsif run.approvable_proposal? %>
-    <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.proposal_hint") %></p>
-    <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.proposal_budget") %></p>
   <% else %>
-    <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.proposal_expired") %></p>
+    <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.coworkers.tasks_on_mac") %></p>
   <% end %>
 </section>

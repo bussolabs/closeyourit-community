@@ -15,7 +15,7 @@ module Member
       "security" => %w[vulnerabilities seo],
       "infrastructure" => %w[servers],
       "vault" => %w[vault secrets secret_overrides shared_values],
-      "organization" => %w[agents skill_bundles datasets permissions activity integrations github_issues project_moves]
+      "organization" => %w[permissions activity integrations github_issues project_moves]
     }.freeze
 
     ICONS = {
@@ -26,8 +26,8 @@ module Member
       "traces" => "git-branch", "performance" => "gauge", "logs" => "align-left", "replays" => "film", "uptime" => "heart-pulse",
       "crons" => "history", "coverage" => "flask-conical", "tests" => "list-checks", "ci_health" => "activity", "analytics" => "chart-column", "reports" => "mail-open", "slack_alerts" => "messages-square",
       "vulnerabilities" => "shield-half", "seo" => "file-search", "servers" => "server", "vault" => "vault",
-      "secrets" => "key", "secret_overrides" => "user-pen", "shared_values" => "group", "agents" => "bot",
-      "skill_bundles" => "boxes", "datasets" => "wand-sparkles", "permissions" => "shield-half",
+      "secrets" => "key", "secret_overrides" => "user-pen", "shared_values" => "group",
+      "permissions" => "shield-half",
       "activity" => "history", "integrations" => "plug", "github_issues" => "github", "project_moves" => "arrow-left-right"
     }.freeze
 

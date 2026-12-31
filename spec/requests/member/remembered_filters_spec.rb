@@ -116,7 +116,7 @@ RSpec.describe "Member filtri ricordati", type: :request do
 
     it "tiene al più dieci indirizzi: il più vecchio cade" do
       paths = [
-        member_platforms_path, member_environments_path, member_agents_path,
+        member_platforms_path, member_environments_path, member_monitoring_monitors_path,
         member_groups_path, member_teams_path, member_roles_path,
         member_members_path, member_ideas_path, member_tickets_path,
         list_member_tickets_path, member_projects_path

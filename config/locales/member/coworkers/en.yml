@@ -25,6 +25,7 @@
         "conflict": "Memory changed in another window. Reload it before saving.",
         "busy": "The execution lane is busy. There is one task slot per organization. Wait for the current run or stop it, then try again.",
         "memory": "Memory",
+        "open_activity": "Activity",
         "tasks": "Tasks",
         "empty_chat": "Write your first message to this Puck.",
         "message": "Message to your Puck",
@@ -36,9 +37,7 @@
         "close": "Close",
         "save": "Save memory",
         "memory_hint": "Saved notes apply to new runs. Active runs keep their original context.",
-        "new_task": "Start task",
-        "task": "What should the Puck research?",
-        "task_hint": "Public web research only. No staging changes or virtual machines yet. Work continues when you leave this page.",
+        "tasks_on_mac": "Tasks run only on the Mac, with the teams. Past results stay here.",
         "stop": "Stop",
         "typing": "... typing ...",
         "run_failed": "The run did not finish successfully. Review any partial answer before starting another.",
@@ -60,11 +59,7 @@
         "proposal_objective": "Objective",
         "proposal_activities": "Activities",
         "proposal_limits": "Limits",
-        "proposal_hint": "Research starts only with this button. To revise the proposal, write in chat: the previous proposal will no longer be available to start.",
-        "proposal_budget": "Public sources only · up to 3 minutes · USD 1.50 model budget per start (estimate, research services excluded).",
-        "start_proposal": "Start task",
         "proposal_started": "Task started by you. Progress and results stay here and in Tasks.",
-        "proposal_expired": "This proposal can no longer be started. Ask the Puck for a new proposal in chat.",
         "presets": {
           "title": "Ready-made presets",
           "intro": "Choose a card to fill in the form. You can edit everything.",
@@ -165,7 +160,6 @@
         "copy_failed": "Not copied",
         "retry": "Retry",
         "latest": "Latest message",
-        "open_new_task": "New task",
         "working": "Working",
         "cancel": "Cancel",
         "rules_tab": "Rules",
@@ -217,32 +211,8 @@
           "cap_hint": "Applies to all Puckies of the organization. Empty: no ceiling."
         },
         "schedules": {
-          "title": "Repeating tasks",
-          "input": "What the Puck should do",
-          "frequency": "When",
           "hour": "Hour",
-          "minute": "Minutes",
-          "weekday": "Day",
-          "weekday_hint": "Used only for «once a week».",
-          "save": "Add",
-          "pause": "Pause",
-          "resume": "Resume",
-          "delete": "Delete",
-          "delete_confirm": "Delete this repeating task?",
-          "paused": "paused",
-          "next": "next: %{at}",
-          "frequencies": {
-            "hourly": "Every hour",
-            "daily": "Every day",
-            "weekdays": "On weekdays",
-            "weekly": "Once a week"
-          },
-          "every": {
-            "hourly": "Every hour at minute %{minute}",
-            "daily": "Every day at %{time}",
-            "weekdays": "On weekdays at %{time}",
-            "weekly": "Every %{day} at %{time}"
-          }
+          "minute": "Minutes"
         },
         "notes": {
           "title": "Things the Puck wants to remember",
@@ -389,23 +359,7 @@
           "noAnswer": "I have no answer."
         },
         "screen": {
-          "alt": "%{name}'s screen",
-          "take": "Take over",
-          "give": "Give back to the Puck",
-          "type": "Type into the selected field",
-          "send": "Type"
-        },
-        "procedures": {
-          "title": "Taught procedures",
-          "save": "Save as procedure",
-          "empty": "There are no steps to save: take the screen and do the work once.",
-          "click": "Click at point %{x}, %{y} of the screen",
-          "type": "Type the text that is needed",
-          "from": "Start from %{url}",
-          "follow": "Follow the procedure «%{name}». Stop and ask if something does not match.",
-          "start": "Start now",
-          "repeat": "Repeat every day at 8",
-          "remove_confirm": "Delete this procedure?"
+          "alt": "%{name}'s screen"
         },
         "apps": {
           "title": "Connected apps",

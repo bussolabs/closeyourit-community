@@ -155,7 +155,7 @@ RSpec.describe "Local Coworkers chat" do
     expect(history(team_channel).value.messages.map(&:body)).to eq([ "Text 1" ])
     expect(history(shared).value.messages.map(&:body)).to eq([ "Text 2" ])
     expect(history("puck-#{puck.id}").value.messages.map(&:body)).to eq([ "Text 3" ])
-    expect(previews.values).to contain_exactly("Text 0", "Text 1", "Text 2", "Text 3")
+    expect(previews.values).to eq([ "Text 3", "Text 2", "Text 1", "Text 0" ])
   end
 
   it "uses a deterministic cursor when 31 posts share the same timestamp" do

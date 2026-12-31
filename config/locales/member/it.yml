@@ -129,6 +129,7 @@ it:
         servers: Server
         groups: Gruppi
         teams: Team
+        coworkers: Coworkers
         people: Persone
         conversations: Conversazioni
         secrets: Segreti
@@ -277,36 +278,6 @@ it:
             one: in scadenza
             other: in scadenza
           zero: nessuno in scadenza
-      automation:
-        matrix:
-          label: Automazione per progetto
-        decisions:
-          label: Da decidere
-          caption:
-            one: in attesa nella tua coda
-            other: in attesa nella tua coda
-          zero: niente che aspetta te
-        active:
-          label: In corso
-          caption:
-            one: automazione aperta su un ticket
-            other: automazioni aperte sui ticket
-          zero: niente in corso
-        blocked:
-          label: Bloccate
-          caption:
-            one: ferma e in attesa di aiuto
-            other: ferme e in attesa di aiuto
-          zero: niente di bloccato
-        alone:
-          label: Da soli
-          caption: "in produzione senza una persona, su %{total} finiti in 7 giorni"
-        datasets:
-          label: Dataset
-          caption:
-            one: raccolta di esempi
-            other: raccolte di esempi
-          zero: nessuna raccolta
       matrix:
         project: Progetto
         all_projects: Tutti i progetti

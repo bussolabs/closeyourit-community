@@ -103,18 +103,6 @@ RSpec.describe "Aggiornamenti parziali", type: :system, js: true do
     expect(page).to have_css("a[href='#{member_ticket_path(vecchio)}']")
   end
 
-  it "mostra il training concluso senza una nuova navigazione completa" do
-    dataset = create(:dataset, project: project)
-    training = create(:dataset_training, dataset: dataset, status: :pending)
-    visit member_dataset_training_path(dataset, training)
-    expect_test "training-running"
-    page.execute_script("window.turboPerformanceMarker = true")
-    training.update!(status: :done, system_prompt: "Risultato finale")
-    expect(page).to have_css("[data-test='training-prompt']", text: "Risultato finale", wait: 10)
-    expect(page.evaluate_script("window.turboPerformanceMarker")).to be true
-    expect(page).to have_css('[data-datasets-poll-active-value="false"]')
-  end
-
   # CYRA-826 — la metà che il request spec non può vedere: il browser vero. Qui si misurano le
   # richieste che Turbo fa davvero e i byte che riceve, e si controlla che ciò che l'aggiornamento
   # parziale fa risparmiare non venga pagato altrove — la posizione nel contenuto, il telefono,

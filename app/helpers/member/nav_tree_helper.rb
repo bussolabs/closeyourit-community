@@ -27,7 +27,6 @@ module Member
       "observability" => :member_observability_path,
       "infrastructure" => :member_infrastructure_path,
       "alerts" => :member_alerts_path,
-      "automation" => :member_automation_path,
       "seo" => :member_seo_path,
       "vault" => :member_vault_path
       # CYRA-911 — Administration has no landing: its pages list the sections on the left.
@@ -122,7 +121,6 @@ module Member
         "observability" => observability_items,
         "infrastructure" => infrastructure_items,
         "alerts" => alerts_items,
-        "automation" => automation_items,
         "seo" => seo_items,
         "vault" => vault_items,
         "settings" => settings_items

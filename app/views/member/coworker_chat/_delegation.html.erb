@@ -15,7 +15,4 @@
       <% end %>
     <% end %>
   </div>
-<% elsif !@page.delegations.key?(event.id) %>
-  <%= link_to t("#{scope}.prepare"), member_coworker_plans_path(event_id: event.id),
-        class: "inline-flex min-h-11 items-center text-sm underline", data: { test: "prepare-delegation", turbo_prefetch: false } %>
 <% end %>

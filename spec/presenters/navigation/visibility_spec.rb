@@ -210,11 +210,10 @@ RSpec.describe Navigation::Visibility do
       expect(visibility.alert_notifications_nav_visible?).to be(false)
     end
 
-    it "la cassaforte e i dati per l'AI restano al team" do
+    it "la cassaforte resta al team" do
       entra_come(:customer)
 
       expect(visibility.vault_nav_visible?).to be(false)
-      expect(visibility.datasets_nav_visible?).to be(false)
     end
 
     it "per chi lavora nel team niente cambia, nemmeno con le aree vuote" do

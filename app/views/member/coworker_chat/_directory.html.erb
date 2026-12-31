@@ -2,23 +2,12 @@
   <summary class="min-h-11 cursor-pointer px-4 py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600">
     <%= t("member.coworker_chat.title") %>
   </summary>
-  <nav aria-label="<%= t("member.coworker_chat.title") %>" class="space-y-1 px-2 pb-2">
-    <% @coworker_chat_directory.entries.each do |entry| %>
-      <% active = entry.channel == @entry.channel %>
-      <% tint = active ? "bg-indigo-50 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-100" : "text-zinc-800 hover:bg-stone-100 dark:text-zinc-200 dark:hover:bg-zinc-800" %>
-      <%= link_to member_coworker_chat_path(channel: entry.channel), data: { channel: entry.channel }, aria: { current: ("page" if active) },
-            class: "flex min-h-11 items-center gap-2 rounded-md p-2 text-sm focus-visible:ring-2 focus-visible:ring-indigo-600 #{tint}" do %>
-        <%= render Ui::IconComponent.new(name: { "team" => "users", "director" => "briefcase-business", "puck" => "bot" }.fetch(entry.kind),
-              label: t("member.coworker_chat.kinds.#{entry.kind}"), class: "size-4") %>
-        <span class="min-w-0 flex-1">
-          <span class="block truncate font-medium"><%= entry.title %></span>
-          <% if entry.kind == "puck" && entry.team_name %><span class="block truncate text-xs"><%= entry.team_name %></span><% end %>
-          <% if @previews[entry.identity] %><span class="block truncate text-xs"><%= @previews[entry.identity] %></span><% end %>
-        </span>
-        <% if entry.favorite? %>
-          <%= render Ui::IconComponent.new(name: entry.director? ? "pin" : "star", label: t(entry.director? ? "member.coworker_chat.fixed" : "member.coworker_chat.favorite"), class: "size-3.5") %>
-        <% end %>
-      <% end %>
+  <nav aria-label="<%= t("member.coworker_chat.title") %>" class="space-y-3 px-2 pb-2">
+    <% coworker_rooms(@coworker_chat_directory.entries, @previews).each do |kind, entries| %>
+      <div class="space-y-0.5" data-test="chat-group-<%= kind %>">
+        <% unless kind == "director" %><p class="px-2 pb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300"><%= t("member.coworker_chat.groups.#{kind}") %></p><% end %>
+        <%= render partial: "member/coworker_chat/room", collection: entries, as: :entry %>
+      </div>
     <% end %>
   </nav>
 </details>

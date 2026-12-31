@@ -6065,9 +6065,7 @@
         "app/jobs/agents/**",
         "app/controllers/api/v1/agents/**",
         "app/controllers/api/v1/leases/**",
-        "app/controllers/api/v1/agent_host/**",
-        "app/controllers/member/agents_controller.rb",
-        "app/controllers/member/agents/**"
+        "app/controllers/api/v1/agent_host/**"
       ]
     },
     {
@@ -6079,7 +6077,6 @@
       "summary": "Una macchina si registra, una persona le dà il via libera, poi la macchina scarica cosa le serve e manda segni di vita.",
       "files": [
         "app/services/agents/hosts/register.rb",
-        "app/services/agents/hosts/certify.rb",
         "app/controllers/api/v1/hosts_controller.rb"
       ]
     },
@@ -6091,7 +6088,6 @@
       "kind": "step",
       "summary": "Un amministratore crea un token per l'automazione. Si vede una volta sola; il server ne tiene solo l'impronta.",
       "files": [
-        "app/controllers/member/agents/tokens_controller.rb",
         "app/services/agents/tokens/issue.rb",
         "app/models/agents/token.rb"
       ]
@@ -6108,19 +6104,6 @@
         "app/services/agents/hosts/register.rb",
         "app/models/agents/host.rb",
         "app/models/agents/host_token.rb"
-      ]
-    },
-    {
-      "id": "agt_hs_certify",
-      "name": "Una persona dà il via libera",
-      "level": 3,
-      "parent": "agt_flow_host_setup",
-      "kind": "step",
-      "summary": "Finché una persona non la certifica, la macchina non può prendere lavoro. Resta scritto chi l'ha abilitata.",
-      "files": [
-        "app/controllers/member/agents_controller.rb",
-        "app/services/agents/hosts/certify.rb",
-        "app/services/agents/hosts/decertify.rb"
       ]
     },
     {
@@ -6632,91 +6615,6 @@
       ]
     },
     {
-      "id": "agt_page_hosts",
-      "name": "Elenco e scheda delle macchine",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "page",
-      "summary": "Le macchine dell'organizzazione: online, bloccate o no, cosa stanno facendo, quota rimasta ai motori, ticket lavorati, prestazioni e confronto fra due macchine. Da qui si certificano, si mettono in pausa, si sceglie il motore e quanti lavori fanno insieme.",
-      "files": [
-        "app/controllers/member/agents_controller.rb",
-        "app/views/member/agents/**",
-        "app/services/agents/hosts/performance.rb",
-        "app/services/agents/hosts/comparison.rb",
-        "app/services/agents/hosts/worked_tickets.rb",
-        "app/services/agents/hosts/broadcast.rb"
-      ]
-    },
-    {
-      "id": "agt_page_numbers",
-      "name": "Numeri del giro automatico",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "page",
-      "summary": "Per ogni progetto, sugli ultimi 30 giorni: ticket chiusi, quanti senza una persona, quanti al primo colpo, tentativi per ticket, piani passati da soli, lavorazioni ripartite dopo una risposta dell’agente, ore per chiudere, spesa per ticket e guasti ogni 100 rilasci. Le azioni delle persone sono ordinate per frequenza con i ticket distinti e i dieci motivi registrati più comuni. Dove manca il dato compare un trattino. I ticket autorizzati che la coda non offre ora sono contati per primo motivo di attesa, limitatamente ai progetti visibili e attivi che corrispondono alla ricerca.",
-      "files": [
-        "app/controllers/member/automation_numbers_controller.rb",
-        "app/views/member/automation_numbers/**",
-        "app/services/agents/numbers/per_project.rb",
-        "app/services/agents/numbers/interventions.rb"
-      ]
-    },
-    {
-      "id": "agt_page_summaries",
-      "name": "Riassunto del mattino",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "page",
-      "summary": "Ogni mattina alle 7 il sistema scrive, per ogni organizzazione con agenti, cosa ha fatto il giro automatico il giorno prima (da mezzanotte a mezzanotte, ora italiana): ticket partiti, piani e consegne passati senza una persona, lavori conclusi separati dai rilasci verificati, lavori fermi con fase e motivo, decisioni in attesa. In cima, quanti lavori sono conclusi senza firma manuale sul totale, con la stessa regola della pagina dei numeri; quelli segnati come rilasciati a mano sono contati a parte. Chi legge vede solo i ticket dei progetti su cui decide e un giorno vuoto per lui non compare. Un giorno senza novità non ha riassunto; il giro rilanciato non fa doppioni, recupera i giorni mancati degli ultimi tre e cancella i riassunti oltre i 90 giorni.",
-      "files": [
-        "app/controllers/member/automation_summaries_controller.rb",
-        "app/views/member/automation_summaries/**",
-        "app/helpers/member/automation_summaries_helper.rb",
-        "app/services/agents/daily_summaries/**",
-        "app/models/agents/daily_summary.rb",
-        "app/models/agents/daily_summary_line.rb",
-        "app/jobs/agents/daily_summary_job.rb"
-      ]
-    },
-    {
-      "id": "agt_page_live",
-      "name": "Automator in diretta",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "page",
-      "summary": "Per ogni progetto, tutti gli agenti al lavoro insieme (o uno solo, come filtro): tutti i file del progetto letti da GitHub con quelli che gli agenti toccano accesi, una riga per agente (senza GitHub solo i file toccati); la pagina di una sessione apre il suo progetto con quell'agente scelto; le sue modifiche in stile revisione e gli ultimi passi, con il tempo di lavoro che avanza. Ogni agente ha il suo colore; le righe nuove entrano una alla volta e l'etichetta dell'agente sta sull'ultima scritta. Se un altro agente dello stesso progetto cambia lo stesso file, un avviso in basso a destra lo dice (rosso sulle stesse righe), apre il file e mette in pausa un ticket. Se il progetto tiene il codice sulla macchina, solo nomi e conteggi. Quando nessun agente lavora, la pagina vuota dice quanti lavori aspettano chi guarda (lo stesso numero del menu) e rimanda ad Approvazioni. Aperta su un progetto dove nessun agente lavora, la pagina lo dice; un agente appena partito e ancora senza passi dice invece che non ha ancora fatto niente.",
-      "files": [
-        "app/controllers/member/agents/live_sessions_controller.rb",
-        "app/views/member/agents/live_sessions/**",
-        "app/services/agents/live_events/session.rb",
-        "app/services/agents/live_events/project_view.rb",
-        "app/helpers/member/automator_live_helper.rb",
-        "app/javascript/controllers/automator_live_notices_controller.js",
-        "app/javascript/controllers/automator_live_elapsed_controller.js",
-        "app/javascript/controllers/automator_live_follow_controller.js",
-        "app/javascript/controllers/automator_live_tree_controller.js",
-        "app/services/agents/live_events/project_tree.rb"
-      ]
-    },
-    {
-      "id": "agt_page_settings",
-      "name": "Impostazioni dell'automazione",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "page",
-      "summary": "Token dell'automazione, credenziali Claude e OpenRouter prestate alle macchine, chi lavora e chi rilegge, versione delle skill.",
-      "files": [
-        "app/controllers/member/agents/**",
-        "app/views/member/agents/tokens/**",
-        "app/views/member/agents/automator_settings/**",
-        "app/controllers/member/skill_bundles_controller.rb",
-        "app/views/member/skill_bundles/**",
-        "app/models/agents/automator_setting.rb",
-        "app/models/agents/claude_credential.rb",
-        "app/models/agents/lent_credential.rb"
-      ]
-    },
-    {
       "id": "agt_page_decisions",
       "name": "Decisioni e lavorazioni in volo",
       "level": 2,
@@ -6760,12 +6658,6 @@
       "kind": "job",
       "summary": "Giri periodici che avvisano se l'organizzazione non chiude più lavoro, se una macchina fallisce troppo o se una macchina non dà segni di vita.",
       "files": [
-        "app/jobs/agents/detect_stalled_attempts_job.rb",
-        "app/jobs/agents/detect_failing_hosts_job.rb",
-        "app/jobs/agents/detect_stale_hosts_job.rb",
-        "app/services/agents/attempts/detect_stalled.rb",
-        "app/services/agents/attempts/detect_failing_hosts.rb",
-        "app/services/agents/hosts/detect_stale.rb",
         "config/recurring.yml"
       ]
     },
@@ -6779,9 +6671,7 @@
       "files": [
         "app/jobs/agents/sync_skill_releases_job.rb",
         "app/services/agents/skill_releases/sync.rb",
-        "app/services/agents/skill_releases/feed.rb",
-        "app/jobs/agents/refresh_runtime_versions_job.rb",
-        "app/services/agents/runtime_versions.rb"
+        "app/services/agents/skill_releases/feed.rb"
       ]
     },
     {
@@ -7747,7 +7637,7 @@
       "level": 1,
       "parent": "rails",
       "kind": "area",
-      "summary": "Colleghi AI personali o di team: rispondono, fanno compiti, controllano i progetti e propongono azioni. Ogni azione passa dalle loro regole.",
+      "summary": "Colleghi AI personali o di team: rispondono, controllano i progetti e propongono azioni. I compiti si svolgono solo sul Mac, con le squadre. Ogni azione passa dalle loro regole.",
       "files": [
         "app/services/coworkers/**",
         "app/models/coworkers/**",
@@ -7777,7 +7667,7 @@
       "level": 3,
       "parent": "cow_flow_run",
       "kind": "step",
-      "summary": "Si chiudono sotto blocco le richieste scadute della sola organizzazione, notificando il canale originale anche se il nuovo avvio viene rifiutato. Si controllano posti liberi e budget: un Puck fa un giro per tipo alla volta, un'organizzazione un compito alla volta.",
+      "summary": "Si chiudono sotto blocco le richieste scadute della sola organizzazione, notificando il canale originale anche se il nuovo avvio viene rifiutato. Si controllano posti liberi e budget: un Puck fa un giro per tipo alla volta. I compiti personali non partono più: si lavora sul Mac.",
       "files": [
         "app/controllers/member/coworker_runs_controller.rb",
         "app/services/coworkers/start.rb",
@@ -7805,7 +7695,7 @@
       "level": 3,
       "parent": "cow_flow_run",
       "kind": "step",
-      "summary": "Le stesse letture e proposte dell'assistente, più appunti, passaggi ad altri Puck, app collegate e il computer della persona.",
+      "summary": "Le stesse letture e proposte dell'assistente, più appunti, app collegate e il computer della persona.",
       "files": [
         "app/services/coworkers/tools.rb",
         "app/services/coworkers/apps.rb",
@@ -7845,7 +7735,7 @@
       "level": 2,
       "parent": "area_coworkers",
       "kind": "flow",
-      "summary": "Le azioni proposte dal Puck aspettano un clic. Un compito proposto in chat parte solo se la persona lo approva.",
+      "summary": "Le azioni proposte dal Puck aspettano un clic. Gli obiettivi e le domande delle squadre si decidono in una pagina sola.",
       "files": [
         "app/controllers/member/coworker_proposals_controller.rb",
         "app/controllers/member/coworker_runs_controller.rb"
@@ -8081,11 +7971,11 @@
     },
     {
       "id": "cow_job_tick",
-      "name": "Compiti programmati e controlli",
+      "name": "Controlli programmati",
       "level": 2,
       "parent": "area_coworkers",
       "kind": "job",
-      "summary": "Ogni minuto partono i compiti a orario e i controlli dei progetti. Il modello lavora solo se ci sono segnali nuovi, e le sue proposte aspettano una persona. Un segnale risulta riferito solo quando il suo controllo finisce bene o una persona lo ferma; un controllo fallito, interrotto o scaduto lo riprova al giro dopo, fino a tre volte. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda.",
+      "summary": "Ogni minuto partono i controlli dei progetti. Il modello lavora solo se ci sono segnali nuovi, e le sue proposte aspettano una persona. Un segnale risulta riferito solo quando il suo controllo finisce bene o una persona lo ferma; un controllo fallito, interrotto o scaduto lo riprova al giro dopo, fino a tre volte. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda.",
       "files": [
         "app/jobs/coworkers/tick_job.rb",
         "app/models/coworkers/schedule.rb",
@@ -8109,10 +7999,9 @@
       "level": 2,
       "parent": "area_coworkers",
       "kind": "page",
-      "summary": "Elenco e scheda di ogni Puck con la sua chat, attività, regole, compiti a orario, budget, app, siti, procedure e computer collegati. Dall'organigramma una persona crea le squadre e sceglie i loro progetti. La panoramica dice perché ogni compito avanza o aspetta e chi può farlo avanzare. La riunione del giorno raccoglie novità, prove e decisioni senza usare un modello. In locale l’ufficio comprende direttore e squadre, anche in elenco. La vista Ufficio mostra i Puck come personaggi in un ufficio 3D, con forme e accessori della mascotte scelta nella galleria del browser, animali reattivi nel giardino, soste su sedie e panchine, pause caffè e ombrelloni che si aprono al loro arrivo. Il parco comprende frutteto, orto, pergolato e bosco. La vista resta entro il terreno. Le foglie e i fogli reagiscono al passaggio, le lampade si possono spegnere e i libri aprono le pagine Knowledge visibili. Su iPhone e Mac la stessa scena è accessibile da Puckies. Sette piccoli segreti reagiscono al clic; archivio, osservatorio e laboratorio compaiono in base al ruolo Ricercatore, ai controlli periodici e alle app collegate ai Puck visibili. Include viste rapide, inseguimento del Puck selezionato e illuminazione automatica secondo l’ora locale, con override giorno/sera.",
+      "summary": "Elenco e scheda di ogni Puck con la sua chat, attività, regole, budget, app, siti e computer collegati, più i risultati dei compiti passati. L'organigramma mostra tutte le squadre; la pagina di una squadra riunisce Puck, progetti e ticket. Le approvazioni stanno in una pagina sola. La panoramica dice perché ogni compito avanza o aspetta e chi può farlo avanzare. La riunione del giorno raccoglie novità, prove e decisioni senza usare un modello. In locale l’ufficio comprende direttore e squadre, anche in elenco. La vista Ufficio mostra i Puck come personaggi in un ufficio 3D, con forme e accessori della mascotte scelta nella galleria del browser, animali reattivi nel giardino, soste su sedie e panchine, pause caffè e ombrelloni che si aprono al loro arrivo. Il parco comprende frutteto, orto, pergolato e bosco. La vista resta entro il terreno. Le foglie e i fogli reagiscono al passaggio, le lampade si possono spegnere e i libri aprono le pagine Knowledge visibili. Su iPhone e Mac la stessa scena è accessibile da Puckies. Sette piccoli segreti reagiscono al clic; archivio, osservatorio e laboratorio compaiono in base al ruolo Ricercatore, ai controlli periodici e alle app collegate ai Puck visibili. Include viste rapide, inseguimento del Puck selezionato e illuminazione automatica secondo l’ora locale, con override giorno/sera.",
       "files": [
         "app/controllers/member/coworkers_controller.rb",
-        "app/controllers/member/coworker_activity_controller.rb",
         "app/controllers/member/coworker_office_controller.rb",
         "app/controllers/member/coworker_overview_controller.rb",
         "app/views/member/coworker_overview/**",
@@ -8129,10 +8018,12 @@
         "app/views/member/coworker_chat/**",
         "app/views/member/coworker_hierarchy/**",
         "app/controllers/member/coworker_rules_controller.rb",
-        "app/controllers/member/coworker_schedules_controller.rb",
+        "app/controllers/member/coworker_teams_controller.rb",
+        "app/views/member/coworker_teams/**",
+        "app/controllers/member/coworker_approvals_controller.rb",
+        "app/views/member/coworker_approvals/**",
         "app/controllers/member/coworker_budgets_controller.rb",
         "app/views/member/coworkers/**",
-        "app/views/member/coworker_activity/**",
         "app/views/member/coworker_office/**",
         "app/javascript/controllers/coworker_office_controller.js",
         "app/javascript/coworker_office/**"
@@ -8223,7 +8114,7 @@
       "level": 3,
       "parent": "cow_data",
       "kind": "data",
-      "summary": "Un compito ripetuto a un'ora fissa. Salvarlo autorizza il ripetersi, non le scritture.",
+      "summary": "Un compito ripetuto a un'ora fissa, salvato prima che il lavoro passasse al Mac. Resta conservato ma non parte più.",
       "files": [
         "app/models/coworkers/schedule.rb"
       ]
@@ -10458,249 +10349,6 @@
       "summary": "Un linguaggio usato dal progetto e il suo supporto: supportato, in scadenza, fuori supporto.",
       "files": [
         "app/models/vulnerabilities/runtime_status.rb"
-      ]
-    },
-    {
-      "id": "area_datasets",
-      "name": "Dataset e previsioni",
-      "level": 1,
-      "parent": "rails",
-      "kind": "area",
-      "summary": "Tabelle di esempi (anche con foto) da cui l'intelligenza artificiale impara a indovinare dei valori, per poi prevederli su dati nuovi.",
-      "files": [
-        "app/services/datasets/**",
-        "app/models/datasets/**",
-        "app/jobs/datasets/**",
-        "app/controllers/member/datasets_controller.rb",
-        "app/controllers/member/datasets/**",
-        "app/controllers/cli/v1/datasets_controller.rb",
-        "app/controllers/cli/v1/datasets/**"
-      ]
-    },
-    {
-      "id": "dst_flow_train",
-      "name": "Addestrare un dataset",
-      "level": 2,
-      "parent": "area_datasets",
-      "kind": "flow",
-      "summary": "Dagli esempi l'intelligenza artificiale scrive istruzioni, le prova e le migliora più volte. Tiene le migliori.",
-      "files": [
-        "app/services/datasets/trainings/**",
-        "app/jobs/datasets/train_job.rb",
-        "app/services/datasets/ai/**"
-      ]
-    },
-    {
-      "id": "dst_step_train_start",
-      "name": "Si può partire?",
-      "level": 3,
-      "parent": "dst_flow_train",
-      "kind": "step",
-      "summary": "Servono almeno 3 esempi, il servizio collegato e nessun altro addestramento in corso. Poi si mette in coda.",
-      "files": [
-        "app/services/datasets/trainings/start.rb",
-        "app/controllers/member/datasets/trainings_controller.rb"
-      ]
-    },
-    {
-      "id": "dst_step_train_job",
-      "name": "Il lavoro parte",
-      "level": 3,
-      "parent": "dst_flow_train",
-      "kind": "step",
-      "summary": "Gira in sottofondo, uno per dataset alla volta. Non si ripete da solo per non pagare due volte.",
-      "files": [
-        "app/jobs/datasets/train_job.rb",
-        "app/services/datasets/trainings/run.rb"
-      ]
-    },
-    {
-      "id": "dst_step_build_prompt",
-      "name": "Scrive le istruzioni",
-      "level": 3,
-      "parent": "dst_flow_train",
-      "kind": "step",
-      "summary": "L'intelligenza artificiale guarda le colonne e alcuni esempi, e scrive le istruzioni per indovinare. Al giro dopo corregge gli sbagli.",
-      "files": [
-        "app/services/datasets/ai/build_prompt.rb"
-      ]
-    },
-    {
-      "id": "dst_step_evaluate",
-      "name": "Le mette alla prova",
-      "level": 3,
-      "parent": "dst_flow_train",
-      "kind": "step",
-      "summary": "Prova le istruzioni su esempi tenuti da parte e misura quante risposte sono giuste, colonna per colonna.",
-      "files": [
-        "app/services/datasets/ai/evaluate.rb",
-        "app/services/datasets/ai/predict.rb"
-      ]
-    },
-    {
-      "id": "dst_step_train_finish",
-      "name": "Salva e avvisa",
-      "level": 3,
-      "parent": "dst_flow_train",
-      "kind": "step",
-      "summary": "Salva le istruzioni migliori e i risultati; il dataset risulta addestrato. A fine lavoro, riuscito o no, parte un avviso.",
-      "files": [
-        "app/services/datasets/trainings/run.rb",
-        "app/models/datasets/training.rb"
-      ]
-    },
-    {
-      "id": "dst_flow_predict",
-      "name": "Chiedere una previsione",
-      "level": 2,
-      "parent": "area_datasets",
-      "kind": "flow",
-      "summary": "Si inseriscono dati nuovi e le istruzioni dell'ultimo addestramento riuscito prevedono i valori mancanti.",
-      "files": [
-        "app/services/datasets/predictions/**",
-        "app/jobs/datasets/predict_job.rb"
-      ]
-    },
-    {
-      "id": "dst_step_predict_start",
-      "name": "Inserisce i dati nuovi",
-      "level": 3,
-      "parent": "dst_flow_predict",
-      "kind": "step",
-      "summary": "Serve un addestramento riuscito. I dati si salvano come riga da prevedere e il lavoro va in coda.",
-      "files": [
-        "app/services/datasets/predictions/start.rb",
-        "app/services/datasets/rows/save.rb",
-        "app/controllers/member/datasets/predictions_controller.rb"
-      ]
-    },
-    {
-      "id": "dst_step_predict_job",
-      "name": "Il lavoro parte",
-      "level": 3,
-      "parent": "dst_flow_predict",
-      "kind": "step",
-      "summary": "Una previsione per dataset alla volta, in sottofondo. Se arriva due volte non rifà la chiamata.",
-      "files": [
-        "app/jobs/datasets/predict_job.rb",
-        "app/services/datasets/predictions/predict.rb"
-      ]
-    },
-    {
-      "id": "dst_step_predict_ai",
-      "name": "L'intelligenza artificiale risponde",
-      "level": 3,
-      "parent": "dst_flow_predict",
-      "kind": "step",
-      "summary": "Manda istruzioni, testo e foto e riceve un valore per ogni colonna da indovinare. La pagina mostra il risultato quando è pronto.",
-      "files": [
-        "app/services/datasets/ai/predict.rb"
-      ]
-    },
-    {
-      "id": "dst_page",
-      "name": "Dataset, righe e risultati",
-      "level": 2,
-      "parent": "area_datasets",
-      "kind": "page",
-      "summary": "Elenco e scheda dei dataset, modulo delle colonne, righe di esempio con foto, addestramenti e previsioni. Le stesse azioni ci sono da terminale.",
-      "files": [
-        "app/controllers/member/datasets_controller.rb",
-        "app/controllers/member/datasets/**",
-        "app/views/member/datasets/**",
-        "app/services/datasets/save.rb",
-        "app/services/datasets/rows/save.rb",
-        "app/controllers/cli/v1/datasets_controller.rb",
-        "app/controllers/cli/v1/datasets/**"
-      ]
-    },
-    {
-      "id": "dst_job_stale",
-      "name": "Addestramenti rimasti bloccati",
-      "level": 2,
-      "parent": "area_datasets",
-      "kind": "job",
-      "summary": "Ogni 5 minuti chiude gli addestramenti fermi da troppo tempo, così il dataset si può riaddestrare.",
-      "files": [
-        "app/jobs/datasets/mark_stale_trainings_job.rb",
-        "app/services/datasets/trainings/mark_stale.rb"
-      ]
-    },
-    {
-      "id": "dst_data",
-      "name": "Dati dei dataset",
-      "level": 2,
-      "parent": "area_datasets",
-      "kind": "data",
-      "summary": "Dataset con colonne e righe, addestramenti e previsioni.",
-      "files": [
-        "app/models/datasets/**"
-      ]
-    },
-    {
-      "id": "dst_data_dataset",
-      "name": "Dataset",
-      "level": 3,
-      "parent": "dst_data",
-      "kind": "data",
-      "summary": "Una tabella di un progetto: chi vede il progetto la vede. Bozza o addestrato. Le colonne si cambiano solo finché è vuoto.",
-      "files": [
-        "app/models/datasets/dataset.rb"
-      ]
-    },
-    {
-      "id": "dst_data_column",
-      "name": "Colonna",
-      "level": 3,
-      "parent": "dst_data",
-      "kind": "data",
-      "summary": "Testo, numero, categoria, sì/no o foto. Ogni colonna è un dato fornito o un valore da indovinare; le foto sono sempre fornite.",
-      "files": [
-        "app/models/datasets/column.rb"
-      ]
-    },
-    {
-      "id": "dst_data_row",
-      "name": "Riga",
-      "level": 3,
-      "parent": "dst_data",
-      "kind": "data",
-      "summary": "Una riga di valori: esempio per imparare, oppure dati nuovi da prevedere.",
-      "files": [
-        "app/models/datasets/row.rb"
-      ]
-    },
-    {
-      "id": "dst_data_cell",
-      "name": "Foto della riga",
-      "level": 3,
-      "parent": "dst_data",
-      "kind": "data",
-      "summary": "L'immagine di una riga in una colonna foto. Solo immagini vere, controllate sul contenuto.",
-      "files": [
-        "app/models/datasets/cell.rb"
-      ]
-    },
-    {
-      "id": "dst_data_training",
-      "name": "Addestramento",
-      "level": 3,
-      "parent": "dst_data",
-      "kind": "data",
-      "summary": "Una prova di apprendimento: istruzioni ottenute e precisione. In attesa, in corso, finito o fallito.",
-      "files": [
-        "app/models/datasets/training.rb"
-      ]
-    },
-    {
-      "id": "dst_data_prediction",
-      "name": "Previsione",
-      "level": 3,
-      "parent": "dst_data",
-      "kind": "data",
-      "summary": "Le istruzioni di un addestramento applicate a una riga nuova. In attesa, in corso, finita o fallita.",
-      "files": [
-        "app/models/datasets/prediction.rb"
       ]
     },
     {
@@ -15048,14 +14696,6 @@
       "to": "agt_hs_register"
     },
     {
-      "from": "agt_hs_register",
-      "to": "agt_hs_certify"
-    },
-    {
-      "from": "agt_hs_certify",
-      "to": "agt_hs_manifest"
-    },
-    {
       "from": "agt_hs_manifest",
       "to": "agt_hs_heartbeat"
     },
@@ -16155,80 +15795,6 @@
       "label": "descritta da"
     },
     {
-      "from": "dst_step_train_start",
-      "to": "dst_step_train_job"
-    },
-    {
-      "from": "dst_step_train_job",
-      "to": "dst_step_build_prompt"
-    },
-    {
-      "from": "dst_step_build_prompt",
-      "to": "dst_step_evaluate"
-    },
-    {
-      "from": "dst_step_evaluate",
-      "to": "dst_step_build_prompt",
-      "label": "migliora sugli errori"
-    },
-    {
-      "from": "dst_step_evaluate",
-      "to": "dst_step_train_finish"
-    },
-    {
-      "from": "dst_step_train_finish",
-      "to": "alr_step_enqueue",
-      "label": "addestramento finito"
-    },
-    {
-      "from": "dst_step_predict_start",
-      "to": "dst_step_predict_job"
-    },
-    {
-      "from": "dst_step_predict_job",
-      "to": "dst_step_predict_ai"
-    },
-    {
-      "from": "dst_flow_train",
-      "to": "dst_flow_predict",
-      "label": "fornisce le istruzioni"
-    },
-    {
-      "from": "dst_job_stale",
-      "to": "dst_data_training",
-      "label": "chiude"
-    },
-    {
-      "from": "dst_data_column",
-      "to": "dst_data_dataset",
-      "label": "appartiene a"
-    },
-    {
-      "from": "dst_data_row",
-      "to": "dst_data_dataset",
-      "label": "appartiene a"
-    },
-    {
-      "from": "dst_data_cell",
-      "to": "dst_data_row",
-      "label": "appartiene a"
-    },
-    {
-      "from": "dst_data_training",
-      "to": "dst_data_dataset",
-      "label": "appartiene a"
-    },
-    {
-      "from": "dst_data_prediction",
-      "to": "dst_data_training",
-      "label": "usa"
-    },
-    {
-      "from": "dst_data_prediction",
-      "to": "dst_data_row",
-      "label": "parte da"
-    },
-    {
       "from": "area_errors",
       "to": "alr_step_enqueue",
       "label": "nuovo errore"
@@ -16407,16 +15973,6 @@
       "from": "vul_page",
       "to": "area_tickets",
       "label": "promuovi a ticket"
-    },
-    {
-      "from": "dst_step_build_prompt",
-      "to": "area_ai",
-      "label": "chiamata AI"
-    },
-    {
-      "from": "dst_step_predict_ai",
-      "to": "area_ai",
-      "label": "chiamata AI"
     },
     {
       "from": "acc_login_password",
@@ -17153,11 +16709,6 @@
       "label": "registra azioni"
     },
     {
-      "from": "area_datasets",
-      "to": "use_d_activity_event",
-      "label": "registra azioni"
-    },
-    {
       "from": "use_page_activity",
       "to": "area_tickets",
       "label": "legge la cronologia"
@@ -17181,16 +16732,6 @@
       "from": "kno_page_wikitech",
       "to": "kno_flow_wikitech",
       "label": "nozioni"
-    },
-    {
-      "from": "agt_dl_live",
-      "to": "agt_page_live",
-      "label": "aggiorna"
-    },
-    {
-      "from": "agt_page_hosts",
-      "to": "agt_page_live",
-      "label": "apre in diretta"
     },
     {
       "from": "tkt_question_intake",

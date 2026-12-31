@@ -1,4 +1,4 @@
-<div data-controller="ui--dialog">
+<%= tag.div data: { controller: "ui--dialog", "ui--dialog-open-value": (true if @view == "all" && params[:new].present?) }.compact do %>
   <%= render Ui::ButtonComponent.new(label: t("#{scope}.new_team"), variant: :secondary, size: :sm, class: "max-md:min-h-11", icon: "plus",
         aria: { haspopup: "dialog" }, test_id: "hierarchy-new-team", data: { action: "ui--dialog#open" }) %>
   <%= render Ui::ModalComponent.new(title: t("#{scope}.new_team"), test_id: "hierarchy-new-team-dialog",
@@ -12,9 +12,10 @@
     <% end %>
     <%= hidden_field_tag :confirm, 1, id: nil %>
     <%= hidden_field_tag :view, @view, id: nil %>
+    <%= hidden_field_tag :back, @back, id: nil if @back %>
     <div class="space-y-4">
       <%= render Ui::InputComponent.new(name: "name", id: "hierarchy-team-name", label: t("#{scope}.team_name"), maxlength: 80, required: true, test_id: "hierarchy-team-name") %>
       <p><%= t("#{scope}.team_hint") %></p>
     </div>
   <% end %>
-</div>
+<% end %>

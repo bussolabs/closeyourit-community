@@ -7,7 +7,7 @@ const NEAR = 40
 const FAR = 120
 
 export default class extends Controller {
-  static targets = ["scroller", "jump", "day", "taskOpener", "taskForm"]
+  static targets = ["scroller", "jump", "day"]
 
   connect() {
     this.dedupeDays()
@@ -50,12 +50,6 @@ export default class extends Controller {
   restorePosition() {
     this.dedupeDays()
     this.scrollerTarget.scrollTop = this.scrollerTarget.scrollHeight - this.fromBottom
-  }
-
-  openTask() {
-    this.taskOpenerTarget.hidden = true
-    this.taskFormTarget.hidden = false
-    this.taskFormTarget.querySelector("textarea")?.focus()
   }
 
   // Every page starts with its day line: when an older page ends on the same day, drop the repeat.

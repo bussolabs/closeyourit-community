@@ -21,6 +21,8 @@ module Cli
           run = ::Coworkers::Start.call(puck: coworker_puck, kind: params[:kind].presence_in(%w[chat task]) || "chat",
                                         input: params[:input], account: Current.account, channel: "app")
           render json: { data: CoworkerRunSerializer.new(run).to_h }, status: :accepted
+        rescue ::Coworkers::Start::MacOnly
+          render_error("R422-COWORKERS-008", "Tasks run only in the Mac app", status: :unprocessable_content)
         rescue ::Coworkers::Start::Busy
           render_error("R409-COWORKERS-002", "The Puck is busy", status: :conflict)
         rescue ::Coworkers::Start::OverBudget

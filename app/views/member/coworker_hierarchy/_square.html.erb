@@ -1,0 +1,7 @@
+<%# A square of the chart: the director, a team (no face) or a Puck. The chat opens without Turbo, like everywhere else. %>
+<%= link_to href, title: label, data: { test: test_id, turbo: (false if look) }.compact,
+      class: "flex size-26 flex-col items-center justify-center gap-0.5 rounded-lg border p-1.5 text-center hover:border-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 dark:hover:border-indigo-400 #{look ? 'border-stone-300 bg-white dark:border-zinc-700 dark:bg-zinc-900' : 'border-indigo-300 bg-indigo-50 dark:border-indigo-500/50 dark:bg-indigo-950'}" do %>
+  <% if look %><%= coworker_face(look, size: "size-9") %><% else %><%= render Ui::IconComponent.new(name: "users", class: "text-[20px] text-indigo-600 dark:text-indigo-300") %><% end %>
+  <span class="block w-full line-clamp-2 break-words text-[12px] font-semibold leading-tight text-zinc-900 dark:text-zinc-100"><%= label %></span>
+  <span class="block w-full text-[11px] leading-tight text-gray-600 dark:text-zinc-400"><%= note %></span>
+<% end %>

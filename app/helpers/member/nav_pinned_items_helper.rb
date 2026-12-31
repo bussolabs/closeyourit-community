@@ -53,11 +53,7 @@ module Member
           active: cp == "member/home/approvals" },
         { id: "conversations", label: "member.nav.conversations", path: member_chat_conversations_path,
           icon: "messages-square", test: "member-nav-conversations", visible: true,
-          active: cp.start_with?("member/chat") },
-        # The todo lists keep their top-bar icon; this slot opens the agents at work (CYRA-1138).
-        { id: "automator_live", label: "member.nav.automator_live", path: member_agents_live_sessions_path,
-          icon: "radio", test: "member-nav-automator-live", visible: agents_nav_visible?,
-          active: cp == "member/agents/live_sessions" }
+          active: cp.start_with?("member/chat") }
       ] if current_organization
 
       items.filter_map { |item| build_nav_item(item) if item[:visible] }

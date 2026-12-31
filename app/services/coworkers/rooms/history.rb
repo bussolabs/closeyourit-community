@@ -83,6 +83,7 @@ module Coworkers
         Puck.where(id: own, organization: @organization).pluck(:id, :name).to_h.merge(shown)
       end
 
+      # The last line of each room, the latest room first.
       def previews
         return {} unless @options[:previews]
 
@@ -100,8 +101,9 @@ module Coworkers
         messages = Chat::Message.kept.where(organization: @organization, conversation_id: conversations.keys, coworker_ticket_id: nil)
         messages.where(conversation_id: private_ids).or(messages.where(id: receipts.select(:message_id)))
                 .order(:conversation_id, created_at: :desc, id: :desc)
-                .pluck(Arel.sql("DISTINCT ON (conversation_id) conversation_id"), :body)
-                .to_h { |id, body| [ rooms.fetch(conversations.fetch(id)), body.to_s.truncate(70) ] }
+                .pluck(Arel.sql("DISTINCT ON (conversation_id) conversation_id"), :body, :created_at)
+                .sort_by { |_id, _body, written_at| written_at }.reverse
+                .to_h { |id, body, _written_at| [ rooms.fetch(conversations.fetch(id)), body.to_s.truncate(70) ] }
       end
     end
   end

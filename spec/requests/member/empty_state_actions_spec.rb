@@ -28,12 +28,6 @@ RSpec.describe "Member empty states offer the first step", type: :request do
     expect(button[:href]).to eq(new_member_knowledge_book_path)
   end
 
-  it "datasets: New dataset sits beside the guide" do
-    create(:project, organization: organization)
-    button = empty_action(member_datasets_path, empty: "datasets-empty", action: "datasets-empty-new")
-    expect(button[:href]).to eq(new_member_dataset_path)
-  end
-
   it "delivery channels: New channel" do
     button = empty_action(member_alerting_channels_path, empty: "alerting-channels-empty", action: "alerting-channels-empty-new")
     expect(button[:href]).to eq(new_member_alerting_channel_path)

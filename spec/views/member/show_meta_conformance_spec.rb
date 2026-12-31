@@ -18,7 +18,6 @@ RSpec.describe "Conformità pill meta nelle show (CYRA-25)" do
     app/views/member/monitoring/monitors/show.html.erb
     app/views/member/monitoring/log_entries/show.html.erb
     app/views/member/ideas/show.html.erb
-    app/views/member/agents/show.html.erb
     app/views/member/workload/actions/show.html.erb
     app/views/member/knowledge/versions/show.html.erb
     app/views/member/todo_lists/show.html.erb
@@ -150,11 +149,6 @@ RSpec.describe "Conformità pill meta nelle show (CYRA-25)" do
     member.ideas.show.status_label
     member.ideas.show.project_label
     member.ideas.show.author_label
-    member.agents.show.status_label
-    member.agents.show.slots_label
-    member.agents.show.running_label
-    member.agents.show.certification_label
-    member.agents.show.heartbeat_label
     member.workload.actions.team_label
     member.workload.actions.status_label
     member.workload.actions.scheduled_label

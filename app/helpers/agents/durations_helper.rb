@@ -31,21 +31,5 @@ module Agents
       format("%d%s %#{pad ? '02' : ''}d%s",
              major, agent_duration_unit(major_unit), minor, agent_duration_unit(minor_unit))
     end
-
-    # Costo in valuta. Il costo è una STIMA dichiarata alla partenza: la vista lo scrive accanto,
-    # qui si formatta soltanto.
-    def agent_money(value)
-      return "—" if value.nil?
-
-      number_to_currency(value, unit: "$", precision: 2, locale: :en)
-    end
-
-    # Percentuale già arrotondata → testo. nil = non c'è denominatore, e "—" lo dice; "0%" direbbe
-    # invece che è stato misurato e vale zero.
-    def agent_percent(value)
-      return "—" if value.nil?
-
-      "#{number_with_precision(value, precision: 1, strip_insignificant_zeros: true, locale: I18n.locale)}%"
-    end
   end
 end

@@ -1,0 +1,37 @@
+<% here = member_coworker_team_path(@chart.team_id, tab: "work") %>
+<% if !@any && params[:q].blank? && @category.nil? %>
+  <%= render Ui::EmptyStateComponent.new(title: t("#{scope}.no_tickets"), body: t("#{scope}.no_tickets_hint"), icon: "list", framed: true, test_id: "team-work-empty") %>
+<% else %>
+  <div class="rounded-lg border border-stone-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" data-test="team-work">
+    <%= render(Ui::TableToolbarComponent.new(url: member_coworker_team_path(@chart.team_id), hidden: { tab: "work" }, query: params[:q], framed: true,
+          search_placeholder: t("#{scope}.search"), search_test_id: "team-work-search", apply_test_id: "team-work-apply", test_id: "team-work-toolbar")) do |toolbar| %>
+      <% toolbar.with_filter(key: "category", label: t("member.tickets.col_status")) do %>
+        <div class="w-40"><%= render Ui::SelectComponent.new(name: "category", summary: true, include_blank: true, selected: @category,
+          options: ::Types::TicketStatus.categories.keys.map { |key| [ t("#{scope}.categories.#{key}"), key ] },
+          placeholder: t("member.tickets.col_status"), test_id: "team-work-category") %></div>
+      <% end %>
+    <% end %>
+    <% if @pagination.records.empty? %>
+      <%= render Ui::NoResultsComponent.new(query: params[:q].presence, reset_href: here, icon: "list", test_id: "team-work-no-match") %>
+    <% else %>
+      <%= render(Ui::TableComponent.new(stacked: true, label: t("#{scope}.tabs.work"))) do |table| %>
+        <% table.with_head do %>
+          <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.tickets.col_code"), sort: "code") %>
+          <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.tickets.col_title"), sort: "title") %>
+          <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.tickets.col_status"), sort: "status") %>
+          <%= render Ui::TableComponent::HeaderComponent.new(label: t("#{scope}.updated"), sort: "updated", initial: :desc) %>
+          <%= render Ui::TableComponent::HeaderComponent.new(label: t("ui.table.open_column"), label_hidden: true) %>
+        <% end %>
+        <% @pagination.records.each do |ticket| %>
+          <%= render Ui::TableComponent::RowComponent.new(href: member_ticket_path(ticket), link_label: ticket.code, test_id: "team-ticket") do %>
+            <%= render(Ui::TableComponent::CellComponent.new(label: t("member.tickets.col_code"), mono: true, class: "whitespace-nowrap text-gray-500 dark:text-zinc-400")) { ticket.code } %>
+            <%= render(Ui::TableComponent::CellComponent.new(header: true, class: "w-full")) { link_to ticket.title, member_ticket_path(ticket), class: "line-clamp-2 text-[13px] font-medium text-zinc-900 hover:text-indigo-600 dark:text-zinc-100 dark:hover:text-indigo-400", data: { test: "team-ticket-title" } } %>
+            <%= render(Ui::TableComponent::CellComponent.new(label: t("member.tickets.col_status"))) { render Ui::BadgeComponent.new(label: ticket.status.display_label, color: ticket.status.color) } %>
+            <%= render(Ui::TableComponent::CellComponent.new(label: t("#{scope}.updated"), mono: true, class: "whitespace-nowrap text-gray-500 dark:text-zinc-400")) { milestone_short_date(ticket.updated_at.to_date) } %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+    <%= render(Ui::PaginationComponent.new(pagination: @pagination, test_id: "team-work-pagination")) %>
+  </div>
+<% end %>

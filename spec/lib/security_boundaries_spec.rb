@@ -99,26 +99,6 @@ RSpec.describe "Resource and delivery security boundaries" do
     end
   end
 
-  describe "Dataset image budgets" do
-    it "downloads only the first six matching images for prediction and training" do
-      columns = (1..7).map { |id| double(id: id, kind_photo?: true) }
-      cells = columns.map do |column|
-        image = double(attached?: true, content_type: "image/png")
-        if column.id <= 6
-          expect(image).to receive(:download).twice.and_return("test")
-        else
-          expect(image).not_to receive(:download)
-        end
-        double(column_id: column.id, image: image)
-      end
-      row = double(cells: cells)
-      predictor = Datasets::Ai::Predict.new(system_prompt: "test", row: row, input_columns: columns, target_columns: [])
-      builder = Datasets::Ai::BuildPrompt.new(dataset: nil, examples: [ row ], input_columns: columns, target_columns: [])
-      expect(predictor.send(:image_parts).size).to eq(6)
-      expect(builder.send(:example_images).size).to eq(6)
-    end
-  end
-
   describe Realtime::AuthorizedStreams do
     let(:channel) do
       Class.new do

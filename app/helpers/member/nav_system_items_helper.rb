@@ -89,33 +89,6 @@ module Member
       ]
     end
 
-    def automation_items
-      cp = controller.controller_path
-
-      [
-        { label: "member.nav.overview", path: member_automation_path, icon: "compass",
-          test: "member-nav-automation-overview", visible: true, overview: true, active: overview_active?("automation") },
-        { label: "member.nav.datasets", path: member_datasets_path, icon: "wand-sparkles",
-          test: "member-nav-datasets", visible: datasets_nav_visible?,
-          active: cp.start_with?("member/datasets") },
-        # Skill bundle versions are an admin form, not a menu entry: reached from the agents page (CYRA-453).
-        { label: "member.nav.agents", path: member_agents_path, icon: "bot",
-          test: "member-nav-agents", visible: agents_nav_visible?,
-          active: (cp.start_with?("member/agents") && cp != "member/agents/live_sessions") || cp.start_with?("member/skill_bundles") },
-        { label: "member.nav.automation_numbers", path: member_automation_numbers_path, icon: "chart-column",
-          test: "member-nav-automation-numbers", visible: agents_nav_visible?,
-          active: cp == "member/automation_numbers" },
-        # Same permission as the numbers; the page itself turns away who decides on no project (CYRA-1223).
-        { label: "member.nav.automation_summaries", path: member_automation_summaries_path, icon: "newspaper",
-          test: "member-nav-automation-summaries", visible: agents_nav_visible?,
-          active: cp == "member/automation_summaries" },
-        # Past attempts' conversations (CYRA-1140): same permission; the page itself turns customers away.
-        { label: "member.nav.automation_conversations", path: member_automation_conversations_path, icon: "messages-square",
-          test: "member-nav-automation-conversations", visible: agents_nav_visible?,
-          active: cp == "member/automation_conversations" }
-      ]
-    end
-
     # Whether the site can be found, and who reaches it (CYRA-535). `active` checks controller AND
     # action: the three SEO pages share one controller and would all light up together.
     def seo_items

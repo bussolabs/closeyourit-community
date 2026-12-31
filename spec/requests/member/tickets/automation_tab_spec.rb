@@ -294,31 +294,12 @@ RSpec.describe "Member ticket automation tab", type: :request do
       expect(text).to include(before_time, after_time)
     end
 
-    # Dal passo alla scheda dell'host: senza il collegamento, per sapere com'è messa la macchina che ha
-    # eseguito il tentativo (online, quanto lavora, come le va) bisogna ripescarla a mano nell'elenco.
-    it "il nome della macchina porta alla sua scheda" do
-      get member_ticket_path(ticket, tab: "automation")
-
-      link = Nokogiri::HTML(response.body).at_css("[data-test='automation-step-host']")
-      expect(link.name).to eq("a")
-      expect(link[:href]).to eq(member_agent_path(host))
-      expect(link.text).to eq("minion-1.local")
-    end
-
-    # `agents.view` è ORG-level, la tab la vede chi vede il PROGETTO: senza quel permesso il nome resta
-    # testo, invece di offrire un link che porta a un accesso negato.
-    it "chi non può vedere gli agenti legge il nome della macchina senza link" do
-      member = create(:account)
-      create(:membership, organization:, account: member, role: :member)
-      create(:project_membership, project:, account: member)
-      post login_path, params: { email: member.email, password: "Secret123!" }
-
+    it "names the machine that ran the step, as plain text" do
       get member_ticket_path(ticket, tab: "automation")
 
       label = Nokogiri::HTML(response.body).at_css("[data-test='automation-step-host']")
       expect(label.name).to eq("span")
       expect(label.text).to eq("minion-1.local")
-      expect(response.body).not_to include(member_agent_path(host))
     end
   end
 

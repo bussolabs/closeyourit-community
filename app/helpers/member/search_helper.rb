@@ -96,6 +96,12 @@ module Member
       hit(member_team_path(team), "users", team.name, t("member.search.meta.team"), "team-#{team.id}")
     end
 
+    def search_hit_coworkers(entry)
+      href = entry.team? ? member_coworker_team_path(entry.team_id) : member_coworker_chat_path(channel: entry.channel)
+      meta = [ t("member.coworker_chat.kinds.#{entry.kind}"), (entry.team_name unless entry.team?) ].compact.join(" · ")
+      hit(href, entry.team? ? "users" : "bot", entry.title, meta, "coworker-#{entry.channel}")
+    end
+
     # A person has no page of their own: the result opens a direct chat with them.
     def search_hit_people(account)
       hit(member_chat_conversations_path(kind: "direct", account_id: account.id), "user", account.name,

@@ -332,25 +332,6 @@ namespace :cli do
       get "context", to: "pages#context"
     end
 
-    # Dataset AI da terminale (CYRA-646): stesso canale del Member, che è FLAT e cross-progetto —
-    # il progetto è un parametro (`project`, key o UUID), non un segmento del path. Le colonne
-    # viaggiano dentro il dataset (`columns[]`): sono il suo schema, non una risorsa a sé, e sul
-    # sito si dichiarano nello stesso form. Le righe sì (valori + foto multipart). Gate
-    # `datasets.manage` sulle scritture; la lettura la governa la visibilità del progetto.
-    resources :datasets, only: %i[index show create update destroy] do
-      resources :rows, only: %i[index create update destroy], module: :datasets do
-        # La foto si scarica per CODICE di colonna: una cella non ha id proprio nel contratto CLI
-        # (la colonna È il parametro, come le celle della matrice prodotto). Mai un URL firmato in
-        # un elenco — il binario si prende solo qui.
-        get "photos/:code", on: :member, action: :photo, as: :photo
-      end
-      # Addestramenti e previsioni (CYRA-647): create avvia e mette in coda, show serve a seguire lo
-      # stato fino al risultato (l'attesa è del chiamante, come il polling della pagina). Avviare è
-      # gated `datasets.train`; leggere segue la visibilità del progetto.
-      resources :trainings, only: %i[index show create], module: :datasets
-      resources :predictions, only: %i[index show create], module: :datasets
-    end
-
     resources :projects, only: %i[index show create update destroy] do
       namespace :artifacts do
         resources :source_maps, only: %i[index show create destroy]

@@ -149,9 +149,7 @@
     <p class="px-4 pt-3 text-[12px] text-gray-500 dark:text-zinc-400">
       <%= t("member.approvals.board.agent_label") %>:
       <% if row.item.agent.present? %>
-        <%= link_to row.item.agent.name, member_agent_path(row.item.agent.id),
-              class: "font-mono text-[11.5px] hover:text-indigo-700 dark:hover:text-indigo-300 hover:underline",
-              title: t("member.approvals.agent_tip"), data: { test: "approvals-board-agent" } %>
+        <span class="font-mono text-[11.5px]" data-test="approvals-board-agent"><%= row.item.agent.name %></span>
       <% else %>
         <span class="font-mono text-[11.5px] text-gray-400 dark:text-zinc-500" data-test="approvals-board-agent"><%= t("member.approvals.board.no_agent") %></span>
       <% end %>

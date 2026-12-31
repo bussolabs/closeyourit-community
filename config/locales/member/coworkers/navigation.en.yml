@@ -2,6 +2,10 @@ en:
   member:
     coworkers:
       navigation:
+        show_others:
+          one: "Show %{count} more"
+          other: "Show %{count} more"
+        show_less: "Show less"
         overview: Overview
         activity: Activity
         meeting: Daily meeting

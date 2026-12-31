@@ -14,7 +14,7 @@ RSpec.describe "Puckies reach the team's tools" do
     allow(NetworkGuard).to receive(:private_target?).and_return(false)
   end
 
-  def start(kind = "chat") = Coworkers::Start.call(puck: puck, kind: kind, input: "Go").tap { |run| run.update!(status: "running") }
+  def start = Coworkers::Start.call(puck: puck, kind: "chat", input: "Go").tap { |run| run.update!(status: "running") }
   def call(run, name, args) = Coworkers::Tools.call(run: run, call_id: SecureRandom.uuid, name: name, args: args)
 
   describe "connected apps (CYRA-1014)" do
@@ -93,7 +93,7 @@ RSpec.describe "Puckies reach the team's tools" do
       allow(Github::Client).to receive(:new).and_return(client)
       result = call(start, "github_pull_requests", { "project" => "SHOP" })
       expect(result).to eq([ { repository: repository.full_name, data: [ { "number" => 3, "title" => "Fix", "html_url" => "u", "user" => "ann" } ] } ])
-      expect(call(start("task"), "github_pull_requests", { "project" => "NOPE" })).to include(:error)
+      expect(call(personal_task(puck, status: "running"), "github_pull_requests", { "project" => "NOPE" })).to include(:error)
     end
   end
 
@@ -103,13 +103,13 @@ RSpec.describe "Puckies reach the team's tools" do
     it "normalizes the domain, encrypts the login and lists only domains to the runtime" do
       expect(site.domain).to eq("app.example.com")
       expect(Coworkers::Site.connection.select_value("SELECT password FROM coworkers_sites")).not_to include("s3cret")
-      run = start("task")
+      run = personal_task(puck, status: "running")
       expect(run.context["sites"]).to eq([ "app.example.com" ])
       expect(run.context.to_json).not_to include("s3cret")
     end
 
     it "gives the login only to the worker of an active task, for a known site" do
-      run = start("task")
+      run = personal_task(puck, status: "running")
       expect(Coworkers::Session.call(run, "site_secret", { "domain" => "app.example.com" }))
         .to eq(values: { "{{app.example.com:username}}" => "jane", "{{app.example.com:password}}" => "s3cret" })
       expect(Coworkers::Session.call(run, "site_secret", { "domain" => "evil.example.net" })).to eq(error: "unknown_site")
@@ -117,7 +117,7 @@ RSpec.describe "Puckies reach the team's tools" do
     end
 
     it "stores the latest screen and refuses data that is not a JPEG" do
-      run = start("task")
+      run = personal_task(puck, status: "running")
       jpeg = Base64.strict_encode64("\xFF\xD8\xFF\xE0fake".b)
       expect(Coworkers::Session.call(run, "attach", { "kind" => "screen", "data" => jpeg, "url" => "https://app.example.com/home" })).to eq(status: "attached")
       expect(run.reload.screen).to be_attached
@@ -125,7 +125,7 @@ RSpec.describe "Puckies reach the team's tools" do
     end
 
     it "hands the queued clicks of the person to the worker and marks them replayed" do
-      run = start("task")
+      run = personal_task(puck, status: "running")
       run.update!(control: "person", control_steps: [ { "id" => "s1", "action" => "point", "x" => 4, "y" => 5 } ])
       expect(Coworkers::Session.call(run, "control", {})).to eq(control: "person", steps: [ { "id" => "s1", "action" => "point", "x" => 4, "y" => 5 } ])
       expect(Coworkers::Session.call(run, "control", { "done" => [ "s1" ] })).to eq(control: "person", steps: [])

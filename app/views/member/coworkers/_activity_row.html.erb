@@ -1,0 +1,10 @@
+<%# A chat or a check in the activity of its Puck: what was asked and how it went. The answer is in the conversation. %>
+<% pending = run.action_proposals.count(&:status_pending?) %>
+<div class="rounded-lg border border-stone-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900" data-test="coworkers-activity-row">
+  <p class="flex items-center gap-2 text-[11.5px] text-gray-500 dark:text-zinc-400">
+    <span><%= t("member.coworkers.activity_page.kinds.#{run.kind}") %> · <%= t(run.status_label_key) %></span>
+    <time class="ml-auto font-mono text-[11px]" datetime="<%= run.created_at.iso8601 %>"><%= l(run.created_at, format: "%d/%m %H:%M") %></time>
+  </p>
+  <p class="mt-1 line-clamp-2 text-[13px] break-words"><%= run.input.to_s.truncate(140) %></p>
+  <% if pending.positive? %><p class="mt-1 text-[12px] font-semibold text-indigo-600 dark:text-indigo-400" data-test="coworkers-activity-pending"><%= t("member.coworkers.activity_page.pending", count: pending) %></p><% end %>
+</div>

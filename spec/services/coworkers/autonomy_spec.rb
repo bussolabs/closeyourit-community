@@ -16,21 +16,15 @@ RSpec.describe "Coworkers autonomy" do
   end
 
   describe "limits (CYRA-1027)" do
-    it "admits four runs per organization, one of them a task, without blocking another organization" do
-      4.times { |n| Coworkers::Start.call(puck: other_puck, kind: n < 1 ? "task" : "chat", input: "Go") }
+    it "admits four runs per organization without blocking another organization" do
+      4.times { Coworkers::Start.call(puck: other_puck, kind: "chat", input: "Go") }
       expect { Coworkers::Start.call(puck: puck, kind: "chat", input: "Go") }.to raise_error(Coworkers::Start::Busy)
 
       stranger = create(:account)
       elsewhere = create(:organization)
       create(:membership, account: stranger, organization: elsewhere, role: :owner)
       foreign = Coworkers::Puck.create!(organization: elsewhere, account: stranger, name: "Far", instructions: "x")
-      expect(Coworkers::Start.call(puck: foreign, kind: "task", input: "Go")).to be_persisted
-    end
-
-    it "refuses a second task while one works, so it never waits in the queue (CYRA-1290)" do
-      Coworkers::Start.call(puck: puck, kind: "task", input: "First").update!(status: "running")
-      expect { Coworkers::Start.call(puck: other_puck, kind: "task", input: "Second") }.to raise_error(Coworkers::Start::Busy)
-      expect(I18n.t("member.coworkers.busy", locale: :it)).to include("corsia è occupata")
+      expect(Coworkers::Start.call(puck: foreign, kind: "chat", input: "Go")).to be_persisted
     end
 
     it "closes a run queued past the one queue timeout as queue full when new work starts (CYRA-1290)" do
@@ -44,7 +38,7 @@ RSpec.describe "Coworkers autonomy" do
     end
 
     it "keeps a long task alive within its deadline and interrupts it after" do
-      task = Coworkers::Start.call(puck: puck, kind: "task", input: "Long work")
+      task = personal_task(puck, input: "Long work")
       task.update!(status: "running", started_at: 20.minutes.ago)
       Coworkers::Start.call(puck: puck, kind: "chat", input: "Hi")
       expect(task.reload.status).to eq("running")
@@ -71,8 +65,8 @@ RSpec.describe "Coworkers autonomy" do
     end
 
     it "sends the deadline and the token budget to the runtime" do
-      run = Coworkers::Start.call(puck: puck, kind: "task", input: "Go")
-      expect(run.context["limits"]).to eq("deadlineSeconds" => 1800, "tokenBudget" => 400_000)
+      run = Coworkers::Start.call(puck: puck, kind: "chat", input: "Go")
+      expect(run.context["limits"]).to eq("deadlineSeconds" => 120, "tokenBudget" => 120_000)
     end
 
     it "tells the runtime who is asking, so mine means that person" do
@@ -105,43 +99,15 @@ RSpec.describe "Coworkers autonomy" do
       puck.schedules.create!(created_by: account, input: "Morning summary", frequency: "daily", hour: 8, minute: 0, time_zone: "Europe/Rome")
     end
 
+    it "keeps a due schedule as it was saved and starts nothing (CYRA-1510)" do
+      schedule.update_columns(next_run_at: 1.minute.ago)
+      expect { Coworkers::TickJob.perform_now }.not_to(change { [ puck.runs.count, schedule.reload.attributes ] })
+    end
+
     it "plans the next run in the schedule's time zone" do
       travel_to Time.zone.parse("2026-10-07 05:00 UTC") do
         expect(schedule.next_run_at).to eq(Time.zone.parse("2026-10-07 06:00 UTC"))
       end
-    end
-
-    it "starts a due schedule once and plans the next slot" do
-      schedule.update_columns(next_run_at: 1.minute.ago)
-      expect { Coworkers::TickJob.perform_now }.to change { puck.runs.where(kind: "task").count }.by(1)
-      expect(puck.runs.last).to have_attributes(input: "Morning summary", schedule_id: schedule.id)
-      expect(schedule.reload.next_run_at).to be > Time.current
-      expect { Coworkers::TickJob.perform_now }.not_to(change { puck.runs.count })
-    end
-
-    it "keeps the slot when the Puck is busy and runs it once it is free" do
-      schedule.update_columns(next_run_at: 3.hours.ago)
-      busy = Coworkers::Start.call(puck: other_puck, kind: "task", input: "Already working")
-      slot = schedule.reload.next_run_at
-      Coworkers::TickJob.perform_now
-      expect(schedule.reload.next_run_at).to be < Time.current
-      busy.update!(status: "completed")
-      expect { Coworkers::TickJob.perform_now }.to change { puck.runs.where(schedule: schedule).count }.by(1)
-      expect(schedule.reload.next_run_at).to be > Time.current
-      expect(puck.runs.where(schedule: schedule).sole.slot_at).to eq(slot)
-      expect { Coworkers::TickJob.perform_now }.not_to(change { puck.runs.where(schedule: schedule).count })
-    end
-
-    it "returns the existing run when the same slot is started twice" do
-      slot = 1.minute.ago.change(usec: 0)
-      first = Coworkers::Start.call(puck: puck, kind: "task", input: "x", schedule: schedule, slot_at: slot)
-      first.update!(status: "completed")
-      expect(Coworkers::Start.call(puck: puck, kind: "task", input: "x", schedule: schedule, slot_at: slot)).to eq(first)
-    end
-
-    it "does not start a paused schedule" do
-      schedule.update_columns(next_run_at: 1.minute.ago, paused: true)
-      expect { Coworkers::TickJob.perform_now }.not_to(change { puck.runs.count })
     end
 
     it "accepts a Rails zone name and refuses an impossible time instead of crashing" do
@@ -322,25 +288,6 @@ RSpec.describe "Coworkers autonomy" do
 
     def team(by = account)
       Coworkers::Puck.create!(organization: organization, account: by, name: "Shop team", instructions: "Help", visibility: "team", project: project)
-    end
-
-    it "runs a schedule as whoever saved it, inside the team project" do
-      puck = team(creator)
-      schedule = puck.schedules.create!(created_by: account, input: "Summary", frequency: "daily", hour: 8, time_zone: "UTC")
-      schedule.update_columns(next_run_at: 1.minute.ago)
-      expect { Coworkers::TickJob.perform_now }.to change { puck.runs.count }.by(1)
-      expect(puck.runs.last).to have_attributes(account_id: account.id, schedule_id: schedule.id)
-      expect(puck.runs.last.scope["project_ids"]).to eq([ project.id ])
-    end
-
-    it "pauses the schedule when its author is no longer in the organization" do
-      puck = team
-      schedule = puck.schedules.create!(created_by: account, input: "Summary", frequency: "daily", hour: 8, time_zone: "UTC")
-      schedule.update_columns(next_run_at: 1.minute.ago)
-      Connections::Membership.where(account: account, organization: organization).delete_all
-      expect { Coworkers::TickJob.perform_now }.not_to(change { puck.runs.count })
-      expect(schedule.reload).to have_attributes(paused: true)
-      expect(schedule.next_run_at).to be > Time.current
     end
 
     it "checks only the team project's signals, as the Puck's creator" do

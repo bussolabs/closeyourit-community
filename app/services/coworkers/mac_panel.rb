@@ -6,7 +6,7 @@ module Coworkers
   class MacPanel < ApplicationService
     KEYS = { overview: [], room: %w[channel], say: %w[body token], decide: %w[decision goal_id], settle: %w[decision note task_id] }.freeze
     # Without a channel a message goes to the director, as the first version of the app expects.
-    OPTIONAL = { room: %w[before], say: %w[channel] }.freeze
+    OPTIONAL = { room: %w[before], say: %w[channel input_files] }.freeze
     ROWS = 100
     TURN = "member.coworker_chat.director_turn"
 
@@ -18,7 +18,7 @@ module Coworkers
 
     def call
       return unavailable unless Coworkers.macs? && @device.purpose == "mac" && !@device.revoked_at?
-      return invalid unless (@input.keys - OPTIONAL.fetch(@operation, [])).sort == KEYS.fetch(@operation) && @input.values.compact.all?(String)
+      return invalid unless (@input.keys - OPTIONAL.fetch(@operation, [])).sort == KEYS.fetch(@operation) && @input.except("input_files").values.compact.all?(String)
 
       I18n.with_locale(@device.account.effective_locale) { send(@operation) }
     end
@@ -49,8 +49,29 @@ module Coworkers
     end
 
     def say
-      result = Rooms::Post.call(**owner, channel: @input["channel"] || "director", body: @input["body"], token: @input["token"])
+      files = attached
+      return invalid unless files
+
+      result = Rooms::Post.call(**owner, channel: @input["channel"] || "director", body: @input["body"], token: @input["token"], files:, count: files.size)
       result.ok? ? Result.ok({ id: result.value.id }) : result
+    ensure
+      files&.each { |file| file.tempfile.close! }
+    end
+
+    # The files arrive inside the message. Their name keeps them out of the logs, and the chat checks them like any upload.
+    def attached
+      rows = @input.fetch("input_files", [])
+      return unless rows.is_a?(Array) && rows.size <= Rooms::Uploads::COUNT
+      return unless rows.all? { |row| row.is_a?(Hash) && row.keys.sort == %w[data name] && row.values.all?(String) }
+
+      rows.map { |row| [ row["name"], row["data"].unpack1("m0") ] }.map do |name, bytes|
+        tempfile = Tempfile.new("coworkers", binmode: true)
+        tempfile.write(bytes)
+        tempfile.rewind
+        ActionDispatch::Http::UploadedFile.new(tempfile:, filename: name)
+      end
+    rescue ArgumentError
+      nil
     end
 
     def decide

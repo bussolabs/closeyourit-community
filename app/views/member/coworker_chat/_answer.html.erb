@@ -1,0 +1,18 @@
+<%# The person's answer to a task that nobody else can move. locals: task:, back: (page to return to) %>
+<% scope = "member.coworker_goals" %>
+<%= form_with url: task_member_coworker_chat_path, method: :post, data: { turbo: false }, class: "mt-2 space-y-2" do %>
+  <%= hidden_field_tag :task_id, task.id, id: nil %>
+  <%= hidden_field_tag :back, back, id: nil if local_assigns[:back] %>
+  <%= render Ui::InputComponent.new(name: "note", id: "task-note-#{task.id}", type: "textarea", rows: 2, maxlength: 1000, autocomplete: "off",
+        placeholder: t("#{scope}.note"), aria: { label: t("#{scope}.note") }) %>
+  <div class="flex flex-wrap gap-2">
+    <% if task.status == "delivered" %>
+      <%= render Ui::ButtonComponent.new(label: t("#{scope}.accept"), type: "submit", name: "decision", value: "accept", size: :sm,
+            class: "max-md:min-h-11", test_id: "task-accept") %>
+    <% end %>
+    <%= render Ui::ButtonComponent.new(label: t("#{scope}.resume"), type: "submit", name: "decision", value: "resume", size: :sm,
+          class: "max-md:min-h-11", test_id: "task-resume") %>
+    <%= render Ui::ButtonComponent.new(label: t("#{scope}.drop"), type: "submit", name: "decision", value: "drop", size: :sm,
+          variant: :secondary, class: "max-md:min-h-11", test_id: "task-drop") %>
+  </div>
+<% end %>

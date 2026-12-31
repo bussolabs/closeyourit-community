@@ -21,6 +21,14 @@ RSpec.describe "Cli::V1::Coworkers runs and proposals", type: :request do
     { "Authorization" => "Bearer #{secret}" }
   end
 
+  it "refuses a task: only the Mac app works on them (CYRA-1510)" do
+    puck = Coworkers::Puck.create!(organization: organization, account: owner, name: "Mine", instructions: "Help")
+    post "/cli/v1/coworkers/#{puck.id}/runs", params: { kind: "task", input: "Work" }, headers: headers_for(owner), as: :json
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(response.parsed_body.to_s).to include("R422-COWORKERS-008")
+    expect(puck.runs).to be_empty
+  end
+
   describe "stopping a run" do
     let(:team_puck) do
       Coworkers::Puck.create!(organization: organization, account: owner, name: "Shop triage", instructions: "Help",

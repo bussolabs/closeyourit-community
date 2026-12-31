@@ -136,45 +136,6 @@ RSpec.describe "Member — area landings as project tables", type: :request do
     end
   end
 
-  describe "Automation" do
-    it "counts the decisions waiting, the automations open and stuck, and the datasets per project" do
-      review = create(:ticket_status, :in_review, organization:)
-      create(:ticket, project:, status: review, reviewer: owner)
-      create(:agent_workflow, ticket: create(:ticket, project:))
-      create(:agent_workflow, ticket: create(:ticket, project:), blocked_at: 1.hour.ago, blocked_phase: "triage",
-                              blocked_kind: "attempt_limit", blocked_reason: "stuck")
-      create(:dataset, project:)
-      sign_in(owner)
-
-      get member_automation_path
-
-      expect(response).to have_http_status(:ok)
-      expect(value("automation", project.id, "decisions")).to eq("1")
-      expect(value("automation", project.id, "active")).to eq("2")
-      expect(value("automation", project.id, "blocked")).to eq("1")
-      expect(value("automation", project.id, "datasets")).to eq("1")
-      expect(cell("automation", project.id, "decisions")["href"])
-        .to eq(member_home_approvals_path(project: project.key))
-      expect(body.at_css('[data-test="automation-overview-cards"]')).to be_nil
-    end
-  end
-
-  # CYRA-1372 — the one number of the week: work that reached production with no person approving a step.
-  describe "Automation, the work that arrived alone" do
-    it "counts the runs finished in the last 7 days that reached production with no person's approval" do
-      create(:agent_workflow, ticket: create(:ticket, project:), completed_at: 1.day.ago)
-      create(:agent_workflow, ticket: create(:ticket, project:), completed_at: 2.days.ago, approved_by: owner, approved_at: 3.days.ago)
-      create(:agent_workflow, ticket: create(:ticket, project:), cancelled_at: 1.day.ago)
-      create(:agent_workflow, ticket: create(:ticket, project:), completed_at: 9.days.ago)
-      sign_in(owner)
-
-      get member_automation_path
-
-      expect(value("automation", project.id, "alone")).to eq("1")
-      expect(cell("automation", project.id, "alone").text).to include("3")
-    end
-  end
-
   describe "SEO" do
     let(:environment) { create(:environment, organization:) }
 

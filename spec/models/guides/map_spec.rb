@@ -35,11 +35,8 @@ guide_pages = {
   "/member/tickets"                    => "tickets",
   "/member/helpdesk"                   => "helpdesk",
   "/member/projects/abc-123/helpdesk"  => "helpdesk",
-  "/member/datasets"                   => "datasets",
   # CYRA-501 — le macchine che lavorano i ticket e la versione delle competenze che eseguono:
   # erano le due funzioni su cui il prodotto si gioca il valore, senza una riga di spiegazione.
-  "/member/agents"                     => "agents",
-  "/member/skills"               => "skill_bundles",
   # CYRA-593 — l'elenco di tutte le lavorazioni in volo: dalla pagina si arriva alla guida che
   # spiega la differenza fra ciò che aspetta una persona e ciò che va avanti da solo.
   "/member/product/matrix"             => "feature_matrix",

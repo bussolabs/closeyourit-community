@@ -25,6 +25,7 @@
         "conflict": "La memoria è cambiata in un’altra finestra. Ricaricala prima di salvare.",
         "busy": "La corsia è occupata. Per i compiti c'è un solo posto per organizzazione. Attendi la fine del lavoro oppure fermalo, poi riprova.",
         "memory": "Memoria",
+        "open_activity": "Attività",
         "tasks": "Incarichi",
         "empty_chat": "Scrivi il primo messaggio a questo Puck.",
         "message": "Messaggio al tuo Puck",
@@ -36,9 +37,7 @@
         "close": "Chiudi",
         "save": "Salva memoria",
         "memory_hint": "Le note salvate valgono per i nuovi lavori. Quelli attivi mantengono il contesto iniziale.",
-        "new_task": "Avvia incarico",
-        "task": "Che cosa deve ricercare il Puck?",
-        "task_hint": "Solo ricerca sul web pubblico. Modifiche su staging e macchine virtuali non ancora disponibili. Il lavoro continua quando esci dalla pagina.",
+        "tasks_on_mac": "I compiti si svolgono solo sul Mac, con le squadre. Qui restano i risultati già pronti.",
         "stop": "Ferma",
         "typing": "... sto scrivendo ...",
         "run_failed": "Il lavoro non si è concluso correttamente. Controlla l’eventuale risposta parziale prima di avviarne un altro.",
@@ -60,11 +59,7 @@
         "proposal_objective": "Obiettivo",
         "proposal_activities": "Attività",
         "proposal_limits": "Limiti",
-        "proposal_hint": "La ricerca parte solo con il pulsante. Per modificare la proposta, scrivi in chat: quella precedente non sarà più avviabile.",
-        "proposal_budget": "Solo fonti pubbliche · fino a 3 minuti · budget modello 1,50 USD per avvio (stima, servizi di ricerca esclusi).",
-        "start_proposal": "Avvia compito",
         "proposal_started": "Compito avviato da te. Avanzamento e risultato restano qui e in Incarichi.",
-        "proposal_expired": "Proposta non più avviabile. Chiedi al Puck una nuova proposta in chat.",
         "presets": {
           "title": "Preset pronti",
           "intro": "Scegli una card per compilare il form. Tutto resta modificabile.",
@@ -165,7 +160,6 @@
         "copy_failed": "Non copiato",
         "retry": "Riprova",
         "latest": "Ultimo messaggio",
-        "open_new_task": "Nuovo incarico",
         "working": "Sta lavorando",
         "cancel": "Annulla",
         "rules_tab": "Regole",
@@ -217,32 +211,8 @@
           "cap_hint": "Vale per tutti i Puckies dell'organizzazione. Vuoto: nessun tetto."
         },
         "schedules": {
-          "title": "Compiti che si ripetono",
-          "input": "Cosa deve fare il Puck",
-          "frequency": "Quando",
           "hour": "Ora",
-          "minute": "Minuti",
-          "weekday": "Giorno",
-          "weekday_hint": "Conta solo per «una volta a settimana».",
-          "save": "Aggiungi",
-          "pause": "Pausa",
-          "resume": "Riprendi",
-          "delete": "Elimina",
-          "delete_confirm": "Eliminare questo compito che si ripete?",
-          "paused": "in pausa",
-          "next": "prossimo: %{at}",
-          "frequencies": {
-            "hourly": "Ogni ora",
-            "daily": "Ogni giorno",
-            "weekdays": "Nei giorni feriali",
-            "weekly": "Una volta a settimana"
-          },
-          "every": {
-            "hourly": "Ogni ora al minuto %{minute}",
-            "daily": "Ogni giorno alle %{time}",
-            "weekdays": "Nei giorni feriali alle %{time}",
-            "weekly": "Ogni %{day} alle %{time}"
-          }
+          "minute": "Minuti"
         },
         "notes": {
           "title": "Cose che il Puck vuole ricordare",
@@ -389,23 +359,7 @@
           "noAnswer": "Non ho una risposta."
         },
         "screen": {
-          "alt": "Lo schermo di %{name}",
-          "take": "Prendo io",
-          "give": "Ridai al Puck",
-          "type": "Scrivi nel campo selezionato",
-          "send": "Scrivi"
-        },
-        "procedures": {
-          "title": "Procedure insegnate",
-          "save": "Salva come procedura",
-          "empty": "Non ci sono passi da salvare: prendi lo schermo e fai il lavoro una volta.",
-          "click": "Clic sul punto %{x}, %{y} dello schermo",
-          "type": "Scrivi il testo che serve",
-          "from": "Parti da %{url}",
-          "follow": "Segui la procedura «%{name}». Fermati e chiedi se qualcosa non torna.",
-          "start": "Avvia ora",
-          "repeat": "Ripeti ogni giorno alle 8",
-          "remove_confirm": "Eliminare questa procedura?"
+          "alt": "Lo schermo di %{name}"
         },
         "apps": {
           "title": "App collegate",

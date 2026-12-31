@@ -26,6 +26,7 @@
       <% end %>
     <% end %>
     <% if @chart.team_id %>
+      <% header.with_tab(label: t("#{scope}.all"), href: member_coworker_hierarchy_path(view: "all"), icon: "users", test_id: "hierarchy-tab-all") %>
       <% %w[tree list].each do |view| %>
         <% header.with_tab(label: t("#{scope}.#{view}"), href: member_coworker_hierarchy_path(team_id: @chart.team_id, view: view),
               active: @view == view, icon: view == "tree" ? "network" : "list", test_id: "hierarchy-tab-#{view}") %>

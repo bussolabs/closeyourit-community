@@ -1,10 +1,6 @@
 en:
   member:
     coworker_delegations:
-      prepare: "Prepare delegation"
-      path: "Team, lead and specialists"
-      read_only: "Read the Mac manifest only. The result returns to the lead under the original request. Separate approval is required."
-      unavailable: "No specialist has access to this project."
       waiting: "Waiting for the Mac or an available slot."
       coordinating: "The lead has taken the check."
       reserved: "Check delegated to the specialist."

@@ -28,7 +28,6 @@ class SavedView < ApplicationRecord
     "uptime_groups" => %w[q sort],
     "workload_actions" => %w[team_id status participant_id has_ticket q sort],
     "servers"       => %w[status q sort],
-    "agents"        => %w[kind enabled q sort],
     "cron_monitors" => %w[status project_id q sort],
     "vulnerabilities" => %w[severity status project_id q sort],
     "groups"        => %w[q sort],

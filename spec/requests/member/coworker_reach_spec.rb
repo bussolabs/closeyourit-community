@@ -1,6 +1,6 @@
 require "rails_helper"
 
-RSpec.describe "Member coworker apps, sites, screen, procedures and computers", type: :request do
+RSpec.describe "Member coworker apps, sites, screen and computers", type: :request do
   let(:account) { create(:account) }
   let(:organization) { create(:organization) }
   let!(:membership) { create(:membership, account: account, organization: organization, role: :owner) }
@@ -13,8 +13,6 @@ RSpec.describe "Member coworker apps, sites, screen, procedures and computers", 
     allow(NetworkGuard).to receive(:private_target?).and_return(false)
     post login_path, params: { email: account.email, password: "Secret123!" }
   end
-
-  def task(**attributes) = Coworkers::Start.call(puck: puck, kind: "task", input: "Download the report", account: account).tap { |run| run.update!(status: "running", **attributes) }
 
   it "connects GitHub and an MCP app, and adds a site, from the rules panel" do
     get member_coworker_path(puck, panel: "rules")
@@ -46,34 +44,13 @@ RSpec.describe "Member coworker apps, sites, screen, procedures and computers", 
     expect(response.body).to include("Notion").and match(/Non risponde|Not answering/)
   end
 
-  it "lets the person take the screen, click and type, then give it back" do
-    run = task
+  it "shows the last screen of a past task without a way to drive it (CYRA-1510)" do
+    run = personal_task(puck, status: "completed", runtime_state: { "screen_url" => "https://app.example.com/reports" })
     run.screen.attach(io: StringIO.new("\xFF\xD8\xFFfake".b), filename: "screen.jpg", content_type: "image/jpeg")
     get member_coworker_path(puck, panel: "tasks")
-    expect(response.body).to include("coworkers-take")
-    post control_point_member_coworker_run_path(puck, run), params: { x: 10, y: 20 }
-    expect(response).to have_http_status(:conflict)
-    post control_take_member_coworker_run_path(puck, run)
-    post control_point_member_coworker_run_path(puck, run), params: { x: 10, y: 20 }
-    post control_type_member_coworker_run_path(puck, run), params: { value: "123456" }
-    expect(run.reload.control_steps.map { |step| step.slice("action", "x", "y", "value") })
-      .to eq([ { "action" => "point", "x" => 10, "y" => 20 }, { "action" => "type", "value" => "123456" } ])
-    post control_give_member_coworker_run_path(puck, run)
-    expect(run.reload.control).to be_nil
-  end
-
-  it "saves the person's replayed steps as a procedure without the typed text, and reuses it" do
-    run = task(control_steps: [ { "id" => "a", "action" => "point", "x" => 1, "y" => 2, "done" => true },
-                                { "id" => "b", "action" => "type", "value" => "123456", "done" => true } ],
-               runtime_state: { "screen_url" => "https://app.example.com/reports" })
-    run.update!(status: "completed")
-    post member_coworker_procedures_path(puck, run_id: run.id, name: "Monthly report")
-    procedure = puck.procedures.sole
-    expect(procedure.steps).to include("app.example.com/reports")
-    expect(procedure.steps).not_to include("123456")
-    expect { post start_member_coworker_procedure_path(puck, procedure) }.to change { puck.runs.where(kind: "task").count }.by(1)
-    post repeat_member_coworker_procedure_path(puck, procedure)
-    expect(puck.schedules.sole.input).to include("Monthly report")
+    screen = Nokogiri::HTML(response.body).at_css('[data-test="coworkers-screen"]')
+    expect(screen.text).to include("app.example.com/reports")
+    expect(screen.css("form, button")).to be_empty
   end
 
   it "shows the connected computer and disconnects it in one click" do

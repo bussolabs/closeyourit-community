@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+## [0.301.0] - 2026-12-31
+
+### Added
+
+- **La pagina di ogni squadra**: Puckies, progetti, ticket, chat e memoria stanno insieme, come nell’app per Mac. Da lì aggiungi un Puck e dai o togli un progetto. [Organigramma](/member/coworkers/hierarchy?view=all)
+
+- **Approvazioni in una pagina sola**: obiettivi da approvare e domande dei Puckies non sono più sparsi nella chat. Nel menu vedi quanti ne aspettano. [Approvazioni](/member/coworkers/approvals)
+
+- **Aggiungi e cerca**: dal menu crei una squadra, un Puck o una chat. La ricerca in alto trova anche squadre e Puckies.
+
+- **File letti dal direttore**: direttore e capi squadra leggono testi, immagini e PDF che alleghi a un messaggio. [Direttore](/member/coworkers/chat?channel=director)
+
+### Changed
+
+- **Organigramma ad albero**: vedi il direttore e tutte le squadre insieme, un livello per riga. Ogni quadrato apre la squadra o la chat del Puck. [Organigramma](/member/coworkers/hierarchy?view=all)
+
+- **Il lavoro si svolge sul Mac**: i Puckies personali restano per chat e memoria, con i risultati già pronti. I loro compiti, quelli ripetuti e le procedure non partono più dal sito. [Coworkers](/member/coworkers)
+
+- **Menu di Coworkers più corto**: vedi le sei squadre più usate e apri le altre con un clic. L’attività ora sta nella pagina di ogni Puck. Gli incarichi li decidono direttore e capi squadra, non più una pagina a parte.
+
+- **Chat più facili da trovare**: direttore, squadre e Puckies sono divisi in gruppi, con le conversazioni più recenti in alto. [Chat](/member/coworkers/chat)
+
+### Removed
+
+- **Area Automazione**: Dataset, Agenti, Numeri, Riassunto del mattino, Conversazioni passate e Live coding non ci sono più. Gli agenti ora stanno in un posto solo. I dati già salvati restano. [Coworkers](/member/coworkers)
+
 ## [0.300.0] - 2026-12-31
 
 ### Added

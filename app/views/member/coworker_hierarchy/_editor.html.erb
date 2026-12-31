@@ -1,6 +1,6 @@
 <% prefix = role ? "hierarchy-edit-#{role.id}" : "hierarchy-add" %>
 <% title = role ? t("#{scope}.edit_role", name: role.name) : t("#{scope}.add") %>
-<div data-controller="ui--dialog">
+<%= tag.div data: { controller: "ui--dialog", "ui--dialog-open-value": (true if role.nil? && params[:new].present?) }.compact do %>
   <%= render Ui::ButtonComponent.new(label: role ? t("#{scope}.edit") : title, variant: role ? :secondary : :primary, size: :sm, class: "max-md:min-h-11",
         icon: role ? "pencil" : "plus", aria: { label: title, haspopup: "dialog" }, test_id: prefix, data: { action: "ui--dialog#open" }) %>
   <%= render Ui::ModalComponent.new(title: title, test_id: "#{prefix}-dialog",
@@ -17,6 +17,7 @@
     <%= hidden_field_tag :team_id, @chart.team_id, id: nil %>
     <%= hidden_field_tag :expected_version, @chart.version, id: nil %>
     <%= hidden_field_tag :view, @view, id: nil %>
+    <%= hidden_field_tag :back, @back, id: nil if @back %>
     <% if role %><%= hidden_field_tag :puck_id, role.id, id: nil %><% end %>
     <div class="space-y-4">
       <% if role.nil? %>
@@ -41,4 +42,4 @@
       <% end %>
     </div>
   <% end %>
-</div>
+<% end %>

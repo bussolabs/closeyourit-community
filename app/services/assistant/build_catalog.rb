@@ -35,7 +35,6 @@ module Assistant
       # --- Gated da un permesso org-level ---------------------------------------------------------
       { key: "alerts",             helper: :member_alerting_rules_path,             permission: "alerts.manage" },
       { key: "servers",            helper: :member_monitoring_servers_path,         permission: "servers.view",      manage: "servers.manage" },
-      { key: "agents",             helper: :member_agents_path,                     permission: "agents.view",       manage: "agents.manage" },
       { key: "members",            helper: :member_members_path,                    permission: "members.view",      manage: "members.manage" },
       { key: "service_accounts",   helper: :member_service_accounts_path,           permission: "members.manage" },
       { key: "teams",              helper: :member_teams_path,                      permission: "permissions.manage" },

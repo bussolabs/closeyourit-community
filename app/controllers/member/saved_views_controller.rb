@@ -24,7 +24,6 @@ module Member
       "uptime_groups" => :member_monitoring_uptime_groups_path,
       "workload_actions" => :list_member_workload_actions_path,
       "servers" => :member_monitoring_servers_path,
-      "agents" => :member_agents_path,
       "cron_monitors" => :member_monitoring_cron_monitors_path,
       "vulnerabilities" => :member_monitoring_vulnerabilities_path,
       "groups" => :member_groups_path,

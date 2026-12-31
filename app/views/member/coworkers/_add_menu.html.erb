@@ -1,0 +1,14 @@
+<%# The same three gestures as the "New" menu of the Mac app (CYRA-1510). %>
+<% scope = "member.coworker_teams.add" %>
+<% item = Ui::RowMenuComponent.item_class %>
+<div class="pb-1">
+  <%= render Ui::RowMenuComponent.new(label: t("#{scope}.title"), icon: "plus", width: :lg, aria_label: t("#{scope}.title"), test_id: "coworkers-add") do %>
+    <% if can?("organization.manage") %>
+      <%= link_to t("#{scope}.team"), member_coworker_hierarchy_path(view: "all", new: 1), class: item, data: { test: "coworkers-add-item" } %>
+      <% local_coworker_entries.select { |entry| entry.team? && entry.project_ids.present? }.each do |entry| %>
+        <%= link_to t("#{scope}.agent", team: entry.title), member_coworker_team_path(entry.team_id, tab: "agents", new: 1), class: "#{item} truncate", data: { test: "coworkers-add-item" } %>
+      <% end %>
+    <% end %>
+    <%= link_to t("#{scope}.chat"), member_coworker_chat_path, class: item, data: { test: "coworkers-add-item", turbo: false } %>
+  <% end %>
+</div>

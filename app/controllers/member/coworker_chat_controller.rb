@@ -51,14 +51,14 @@ module Member
       result = Coworkers::Goals::Decide.call(account: Current.account, organization: Current.organization, goal_id: params[:goal_id],
                                              approve: decision == "approve")
       message = result.ok? ? { notice: t("member.coworker_goals.saved.#{result.value.status}") } : { alert: t("member.coworker_goals.unavailable") }
-      redirect_to member_coworker_chat_path(channel: "director"), status: :see_other, **message
+      redirect_to after_decision, status: :see_other, **message
     end
 
     def task
       result = Coworkers::Goals::Answer.call(account: Current.account, organization: Current.organization, task_id: params[:task_id],
                                              decision: params[:decision], note: params[:note])
       message = result.ok? ? { notice: t("member.coworker_goals.answered") } : { alert: t("member.coworker_goals.task_unavailable") }
-      redirect_to member_coworker_chat_path(channel: "director"), status: :see_other, **message
+      redirect_to after_decision, status: :see_other, **message
     end
 
     def tickets
@@ -99,6 +99,10 @@ module Member
     def context
       { account: Current.account, organization: Current.organization,
         channel: params.fetch(:channel, request.get? || request.head? ? "director" : nil) }
+    end
+
+    def after_decision
+      params[:back] == "approvals" ? member_coworker_approvals_path : member_coworker_chat_path(channel: "director")
     end
 
     def back_to_room
