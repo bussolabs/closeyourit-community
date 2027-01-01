@@ -143,5 +143,19 @@ RSpec.describe "Seo — job delle misure di velocità" do
       expect(Seo::LabRun.exists?(vecchia.id)).to be(false)
       expect(Seo::LabRun.exists?(recente.id)).to be(true)
     end
+
+    it "drops two old pages with the same finding and keeps both findings" do
+      target = sito
+      findings = 2.times.map do
+        page = create(:seo_page, site: target, last_seen_at: 100.days.ago)
+        create(:seo_issue, :resolved, site: target, page:, check_key: "thin_content")
+      end
+
+      described_class.perform_now
+
+      expect(target.pages.count).to eq(0)
+      expect(Seo::Issue.where(id: findings).pluck(:page_id)).to eq([ nil, nil ])
+      expect(findings.first.reload.update(triage_note: "Still editable")).to be(true)
+    end
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_132500) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3527,7 +3527,8 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_132500) do
     t.text "triage_note"
     t.datetime "updated_at", null: false
     t.index ["page_id"], name: "index_seo_issues_on_page_id"
-    t.index ["site_id", "check_key", "page_id"], name: "index_seo_issues_on_site_id_and_check_key_and_page_id", unique: true, nulls_not_distinct: true
+    t.index ["site_id", "check_key", "page_id"], name: "index_seo_issues_unique_per_page", unique: true, where: "(page_id IS NOT NULL)"
+    t.index ["site_id", "check_key"], name: "index_seo_issues_unique_per_site", unique: true, where: "((page_id IS NULL) AND (((check_key)::text = 'sitemap_unreachable'::text) OR ((check_key)::text = 'robots_unreachable'::text) OR ((check_key)::text = 'duplicate_title'::text) OR ((check_key)::text = 'duplicate_meta_description'::text) OR ((check_key)::text = 'hreflang_not_reciprocal'::text) OR ((check_key)::text = 'hreflang_missing_x_default'::text)))"
     t.index ["site_id", "status", "severity"], name: "index_seo_issues_on_site_id_and_status_and_severity"
     t.index ["site_id"], name: "index_seo_issues_on_site_id"
     t.index ["ticket_id"], name: "index_seo_issues_on_ticket_id"

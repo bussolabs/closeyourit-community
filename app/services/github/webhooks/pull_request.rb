@@ -75,7 +75,9 @@ module Github
         # su una validazione (CYRA-720) — le altre validazioni restano errori veri, vedi sotto.
         return nil if record.html_url.blank?
 
-        record.save!
+        # Its own savepoint: the receipt holds a transaction open, and a refused INSERT would abort it
+        # before the rescue below can read the row of the twin delivery.
+        Github::PullRequest.transaction(requires_new: true) { record.save! }
         [ record, previous_state ]
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => e
         raise if e.is_a?(ActiveRecord::RecordInvalid) && !e.record.errors.of_kind?(:number, :taken)

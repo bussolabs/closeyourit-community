@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.308.2] - 2027-01-01
+
+### Fixed
+
+- **Rilascio della 0.308.1**: la 0.308.1 non è uscita perché, nelle novità, un collegamento portava a una pagina che non esiste. Questa versione porta online le stesse modifiche.
+
+## [0.308.1] - 2027-01-01
+
+### Fixed
+
+- **Avvisi di GitHub**: quando ne arrivano due insieme sulla stessa richiesta di modifica, nessuno dei due va più perso. [Ticket](/member/tickets)
+
+- **Pulizia notturna della SEO**: non si ferma più quando due pagine sparite avevano lo stesso problema. I problemi trovati restano in elenco. [SEO](/member/monitoring/seo)
+
+- **Eliminazione dei lavori programmati**: ora è rapida anche con mesi di storico. [Lavori programmati](/member/monitoring/cron)
+
 ## [0.308.0] - 2027-01-01
 
 ### Removed

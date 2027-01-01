@@ -19,6 +19,19 @@ RSpec.describe Crons::Monitor, type: :model do
     end
   end
 
+  # A job that runs every two minutes keeps 90 days of check-ins: one query per row blocked the page.
+  it "goes away with its whole history in one query" do
+    monitor = create(:cron_monitor, project:)
+    3.times { |n| monitor.check_ins.create!(checked_in_at: n.minutes.ago) }
+    deletions = []
+    counter = ->(*, payload) { deletions << payload[:sql] if payload[:sql].start_with?('DELETE FROM "crons_check_ins"') }
+
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { monitor.reload.destroy }
+
+    expect(Crons::CheckIn.where(monitor_id: monitor.id)).to be_empty
+    expect(deletions.size).to be <= 1
+  end
+
   describe "#overdue?" do
     it "mai fatto check-in → scaduto (atteso ma assente)" do
       monitor = build(:cron_monitor, last_check_in_at: nil)

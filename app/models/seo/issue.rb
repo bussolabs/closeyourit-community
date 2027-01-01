@@ -23,7 +23,7 @@ module Seo
 
     validates :check_key, presence: true,
               inclusion: { in: ->(_record) { Seo::Check.keys } },
-              uniqueness: { scope: %i[site_id page_id] }
+              uniqueness: { scope: %i[site_id page_id], unless: :page_gone? }
     validates :first_seen_at, :last_seen_at, presence: true
 
     scope :recent, -> { order(last_seen_at: :desc) }
@@ -45,6 +45,9 @@ module Seo
     def area = check&.area
 
     def promoted? = ticket_id.present?
+
+    # A finding of one page whose page was pruned: it no longer says which page, so it is nobody's duplicate.
+    def page_gone? = page_id.nil? && !check&.site_scoped?
 
     # L'URL a cui si riferisce il rilievo: quella della pagina finché esiste, altrimenti quella
     # congelata nella prova. Un rilievo che non sa più di cosa parlava non serve a nessuno.

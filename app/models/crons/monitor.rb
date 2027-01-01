@@ -11,7 +11,7 @@ module Crons
     belongs_to :project, class_name: "Projects::Project", inverse_of: :cron_monitors
     belongs_to :environment, class_name: "Types::Environment", optional: true
     has_many :check_ins, class_name: "Crons::CheckIn", foreign_key: :monitor_id,
-             inverse_of: :monitor, dependent: :destroy
+             inverse_of: :monitor, dependent: :delete_all
 
     # CYRA-696 — `failing` è il lavoro che PARTE puntuale e finisce male, distinto da `missed`, che è
     # il lavoro che non è partito affatto. Valori SOLO in append: il 3 è di missed.

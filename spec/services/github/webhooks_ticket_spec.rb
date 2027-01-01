@@ -300,6 +300,20 @@ RSpec.describe "Github::Webhooks — branch/PR ↔ ticket" do
       expect(Github::PullRequest.where(repository:, number: 5).count).to eq(1)
     end
 
+    # The receipt runs the handler inside its own transaction: a refused INSERT aborts it, and the row
+    # written by the twin delivery could no longer be read.
+    it "recovers from a real unique violation without losing the transaction around it" do
+      create(:github_pull_request, repository:, ticket:, number: 5, state: :open, github_id: 999)
+      twin = stub_concurrent_delivery
+      allow(twin).to receive(:save!) { twin.save(validate: false) }
+
+      ApplicationRecord.transaction(requires_new: true) do
+        described_class.call(payload: pr_payload(action: "edited", pr: pr("title" => "Renamed meanwhile")))
+      end
+
+      expect(Github::PullRequest.where(repository:, number: 5).pluck(:title)).to eq([ "Renamed meanwhile" ])
+    end
+
     it "una validazione fallita che non sia l'unicità del numero resta un errore" do
       doppione = stub_concurrent_delivery
       doppione.errors.add(:html_url, :blank)

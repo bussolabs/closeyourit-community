@@ -26,10 +26,15 @@ RSpec.describe Seo::Issue, type: :model do
     issue = create(:seo_issue, :site_scoped)
     duplicate = build(:seo_issue, :site_scoped, site: issue.site)
 
-    # In PostgreSQL due NULL non collidono: senza `nulls_not_distinct` sull'indice questo passerebbe
-    # e il rilievo si duplicherebbe a ogni giro.
+    # Two NULLs do not collide in PostgreSQL: the index of the site-wide checks is what refuses this.
     expect(duplicate).not_to be_valid
     expect { duplicate.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
+  end
+
+  it "the index of the site-wide findings names every check of the whole site" do
+    index = described_class.connection.indexes(:seo_issues).find { |i| i.name == "index_seo_issues_unique_per_site" }
+
+    expect(index.where.scan(/'(\w+)'/).flatten).to match_array(Seo::Check.site_scoped.map(&:key))
   end
 
   it "lo stesso controllo su pagine diverse resta un rilievo per pagina" do
