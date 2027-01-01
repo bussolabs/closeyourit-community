@@ -75,15 +75,4 @@ RSpec.describe Coworkers::Assignments::Route do
     lease.update!(expires_at: 1.second.ago)
     expect(open_to_puckies?).to be(true)
   end
-
-  it "leaves to people a ticket a person kept for them, whatever a machine thought of it" do
-    ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :automatic)
-    expect(open_to_puckies?).to be(true)
-
-    ticket.update!(agent_eligibility_source: :human)
-    expect(open_to_puckies?).to be(false)
-
-    ticket.update!(agent_eligibility: :allowed)
-    expect(open_to_puckies?).to be(true)
-  end
 end

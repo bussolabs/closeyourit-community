@@ -138,9 +138,6 @@ en:
         status:
           label: "Move to %{status}"
           terms: change status
-        automation:
-          label: Allow agents
-          terms: hand to automation agent
         blocked:
           assign: You cannot assign this project's tickets.
           edit: You cannot change this project's tickets.
@@ -1868,26 +1865,6 @@ en:
         no_reviewer: No reviewer
         origin_error: Origin error
         origin_performance: Linked slow operation
-      agent_eligibility:
-        title: AI agents
-        blocked: For people only
-        anyone: Both people and agents can work on it.
-        decided_by: "Decided by %{name} on %{when}"
-        switch:
-          label: Who can work on it
-          anyone: Everyone
-          people: People only
-        unknown_actor: Someone
-        block_title: Keep the ticket for people
-        block_effect: No agent picks it up until someone opens it to everyone again.
-        block_reason: Reason
-        block_cancel: Cancel
-        allow_confirm: Do you want to let an AI agent work on this ticket on its own?
-        updated:
-          allowed: Agents can now work on this ticket.
-          blocked: The ticket is kept for people.
-        errors:
-          invalid: Invalid choice.
       tabs:
         detail: Detail
         analysis: Technical analysis

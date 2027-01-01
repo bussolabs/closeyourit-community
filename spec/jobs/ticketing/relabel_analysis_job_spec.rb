@@ -47,14 +47,6 @@ RSpec.describe Ticketing::RelabelAnalysisJob do
     it "riaccoda l'embedding, che fuori da UpdateTicket non arriva da solo" do
       expect { run }.to have_enqueued_job(Ticketing::EmbedTicketJob)
     end
-
-    it "leaves the mark a person put on the ticket" do
-      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
-
-      run
-
-      expect(ticket.reload).to be_people_only
-    end
   end
 
   describe "quando non c'è niente da fare" do

@@ -198,13 +198,13 @@ RSpec.describe "Exclusive Puckies assignment" do
     expect(confirm(build_route(expires_at: 1.minute.ago.iso8601))).to be_err
     expect(confirm(build_route("other"))).to be_err
     expect(confirm(build_route(project_id: SecureRandom.uuid))).to be_err
-    ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
+    lease = create(:ticket_lease, ticket:, account:)
     expect(confirm).to be_err
-    expect(ticket.reload).to be_agent_eligibility_blocked
+    expect(ticket.reload.active_lease).to eq(lease)
     expect(ticket.execution_version).to eq(0)
   end
 
-  it "rechecks questions, pause and withdrawal even on replay" do
+  it "rechecks questions, pause and closing even on replay" do
     expect(confirm).to be_ok
     question = Ticketing::Question.create!(ticket:, author: account, body: "Which folder?", blocking: true)
     expect(take).to be_err
@@ -213,7 +213,7 @@ RSpec.describe "Exclusive Puckies assignment" do
     expect(take).to be_err
     project.update!(paused: false)
     expect(take).to be_ok
-    ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
+    ticket.update!(status: create(:ticket_status, :done, organization:))
     expect(take).to be_err
   end
 

@@ -100,7 +100,7 @@ module Coworkers
       # Only what the ticket and its project say now: who worked on it before does not count (CYRA-1512).
       def available?(ticket)
         return false if ticket.project.paused? || ticket.status.category_done?
-        return false if ticket.people_only? || ticket.active_lease || Projects::TestAccess::Requirement.missing?(ticket.project)
+        return false if ticket.active_lease || Projects::TestAccess::Requirement.missing?(ticket.project)
 
         ticket.unmet_dependencies.empty? && ticket.questions.blocking_open.empty?
       end

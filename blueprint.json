@@ -4225,30 +4225,6 @@
       ]
     },
     {
-      "id": "tkt_flow_eligibility",
-      "name": "Chi può lavorarlo",
-      "level": 2,
-      "parent": "area_tickets",
-      "kind": "flow",
-      "summary": "Un ticket è di tutti finché una persona non lo tiene per le persone. Da quel momento nessun Puck lo prende. Conta solo la scelta di una persona: quello che aveva scritto il vecchio parere automatico non tiene fermo niente.",
-      "files": [
-        "app/services/ticketing/set_agent_eligibility.rb",
-        "app/models/ticketing/ticket.rb"
-      ]
-    },
-    {
-      "id": "tkt_elig_human",
-      "name": "Decisione di una persona",
-      "level": 3,
-      "parent": "tkt_flow_eligibility",
-      "kind": "step",
-      "summary": "Dalla scheda si sceglie fra «Tutti» e «Solo persone»; si può scrivere il motivo. Dal terminale si consente, si blocca o si azzera: azzerare lo riapre a tutti. La cronologia dice chi ha deciso.",
-      "files": [
-        "app/controllers/member/tickets/eligibilities_controller.rb",
-        "app/controllers/cli/v1/tickets/eligibilities_controller.rb"
-      ]
-    },
-    {
       "id": "tkt_flow_github",
       "name": "Branch e pull request da un ticket",
       "level": 2,
@@ -5862,7 +5838,7 @@
       "level": 3,
       "parent": "sea_flow_global",
       "kind": "step",
-      "summary": "La finestra manda la pagina aperta. Su un ticket offre assegna a me e cambia stato e, se è riservato alle persone, consenti agli agenti, con gli stessi indirizzi dei pulsanti; senza permesso la voce è grigia col motivo. Le sezioni delle impostazioni si trovano per nome e si aprono evidenziate.",
+      "summary": "La finestra manda la pagina aperta. Su un ticket offre assegna a me e cambia stato, con gli stessi indirizzi dei pulsanti; senza permesso la voce è grigia col motivo. Le sezioni delle impostazioni si trovano per nome e si aprono evidenziate.",
       "files": [
         "app/services/search/ticket_actions.rb",
         "app/services/search/settings_catalog.rb",
@@ -13639,11 +13615,6 @@
       "from": "tkt_question_ask",
       "to": "area_coworkers",
       "label": "bloccante: nessun Puck parte"
-    },
-    {
-      "from": "tkt_elig_human",
-      "to": "area_coworkers",
-      "label": "solo persone: nessun Puck parte"
     },
     {
       "from": "tkt_github_branch",

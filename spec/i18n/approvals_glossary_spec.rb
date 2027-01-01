@@ -87,13 +87,8 @@ RSpec.describe "Glossario coda approvazioni (CYRA-318)", type: :model do
       expect(I18n.t("member.tickets.tabs.questions", locale: :it)).to eq("Domande")
     end
 
-    it "il pannello di eleggibilità del ticket si chiama «Agenti» (non più «Agenti AI»)" do
-      expect(I18n.t("member.tickets.agent_eligibility.title", locale: :it)).to eq("Agenti")
-    end
-
     it "in tutta l'area ticket l'esecutore è «agenti», mai «agenti AI»" do
-      # Anche gli eventi di cronologia dell'eleggibilità (Valutazione automatica…, impostato su…)
-      # devono dire «agenti»: erano rimasti «agenti AI», incoerenti col pannello.
+      # The old history rows about who may work the ticket say «agenti» too.
       strings = leaf_strings(I18n.t("member.tickets", locale: :it))
       offenders = strings.select { |s| s.match?(/\bagent[ei]\s+AI\b/i) }
       expect(offenders).to be_empty, "«agente/agenti AI» ancora presenti nell'area ticket: #{offenders.inspect}"

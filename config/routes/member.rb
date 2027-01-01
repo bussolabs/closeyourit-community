@@ -866,9 +866,6 @@ namespace :member do
     # A person takes the ticket for a while, the same hold the CLI uses: POST takes, DELETE releases.
     # Gate tickets.assign. CYRA-295
     resource :lease, only: %i[create destroy], module: :tickets
-    # The "only people" switch. Not a field of the edit form: saving a ticket never changes it.
-    # Gate tickets.edit. CYRA-184
-    resource :eligibility, only: :update, module: :tickets
     # Integrazione GitHub del ticket (Fase 2): crea branch / apre PR dal ticket (identità bot App).
     # Controller Member::Tickets::GithubController, gate github.manage.
     resource :github, only: [], module: :tickets, controller: "github" do

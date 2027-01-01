@@ -4,6 +4,10 @@ module Ticketing
     include LengthBudget
     include Coworkers::TicketReservation
 
+    # CYRA-1512 — dropped by the next release; no process may still name them by then.
+    self.ignored_columns += %w[agent_eligibility agent_eligibility_source agent_eligibility_reason
+                               agent_eligibility_decided_at agent_eligibility_decided_by_id]
+
     # Il progetto (e quindi l'organizzazione) è IMMUTABILE dopo la creazione: la numerazione è
     # per-progetto e, soprattutto, gli eventi di cronologia denormalizzano organization_id a
     # create-time → cambiare progetto creerebbe un leak cross-tenant negli eventi storici.
@@ -271,20 +275,6 @@ module Ticketing
     # invece di diventare un errore di campo (422). CYRA-223
     enum :kind, { bug: 0, story: 1, task: 2, epic: 3 }, prefix: true, validate: true
 
-    # The mark a person puts on a ticket (CYRA-184): read it through #people_only?, never the raw value. `pending`
-    # is the column's default and, with source `automatic`, what the removed AI assessment (CYRA-770) left: both
-    # mean open to everyone. CYRA-1512
-    enum :agent_eligibility, { pending: 0, allowed: 1, blocked: 2 }, prefix: :agent_eligibility
-    enum :agent_eligibility_source, { automatic: 0, human: 1 }, prefix: :agent_eligibility_source
-
-    # Attribuzione dell'override, non logica: la FK è nullify, quindi questo campo può sparire senza
-    # che la decisione cambi. L'attore storico completo, con nome snapshottato, vive in
-    # Ticketing::Event (action agent_eligibility_overridden).
-    belongs_to :agent_eligibility_decided_by,
-               class_name: "Accounts::Account",
-               inverse_of: false,
-               optional: true
-
     normalizes :title, with: ->(title) { Text::ItalianOrthography.correct(title).strip }
     # La correzione ortografica sta QUI e non nei service: deve valere per ogni percorso di scrittura
     # (form, CLI, promozione da errore) e per il testo di chiunque — «perché» senza accento è un
@@ -293,7 +283,6 @@ module Ticketing
                with: ->(value) { Text::ItalianOrthography.correct(LengthBudget.normalize_newlines(value)).strip }
     normalizes :technical_analysis,
                with: ->(value) { Text::ItalianOrthography.correct(LengthBudget.normalize_newlines(value)).strip }
-    normalizes :agent_eligibility_reason, with: ->(value) { Text::ItalianOrthography.correct(value).strip }
 
     validates :title, presence: true
     # Il corpo resta leggibile e sta dentro il budget dell'embedding: vedi Ticketing::Constants. Il
@@ -374,11 +363,6 @@ module Ticketing
     # Who holds the ticket now, or nil. A list passes its own time: asking the database is one query per row.
     def active_lease(at: nil)
       lease if lease&.active_at?(at || DatabaseClock.current)
-    end
-
-    # A person kept it for people: no agent may take it. Only that choice counts, never a machine's opinion.
-    def people_only?
-      agent_eligibility_blocked? && agent_eligibility_source_human?
     end
 
     # The prerequisites still open. A prerequisite is met when its ticket is closed, for everyone: code that is

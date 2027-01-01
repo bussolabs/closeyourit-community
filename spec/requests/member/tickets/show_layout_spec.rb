@@ -59,6 +59,12 @@ RSpec.describe "Member ticket page layout", type: :request do
   end
 
   describe "side column" do
+    it "starts with Details" do
+      show
+
+      expect(test_id("ticket-side").element_children.first["data-test"]).to eq("ticket-details")
+    end
+
     it "does not repeat the project in Details" do
       show
 

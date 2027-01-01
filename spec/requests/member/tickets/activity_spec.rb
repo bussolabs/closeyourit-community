@@ -97,6 +97,25 @@ RSpec.describe "Member ticket activity timeline", type: :request do
     expect(row.at_css("svg[data-icon='rotate-ccw']")).to be_present
   end
 
+  # CYRA-1512 — nobody writes these rows any more: the ones already on the tickets keep their sentence.
+  it "still tells who had kept a ticket for people, and what the AI had thought of it" do
+    choice = create(:ticket_event, ticket: ticket, action: "agent_eligibility_overridden",
+                                   data: { "agent_eligibility" => { "from" => "pending", "to" => "blocked" }, "reason" => "By hand." })
+    opinion = create(:ticket_event, ticket: ticket, action: "agent_eligibility_evaluated", actor: nil,
+                                    data: { "agent_eligibility_advice" => { "from" => "unknown", "to" => "allowed" } })
+
+    sign_in(admin)
+    get member_ticket_path(ticket, section: "history"), headers: { "Turbo-Frame" => "ticket-history" }
+
+    rows = Nokogiri::HTML(response.body)
+    sentences = "member.tickets.activity"
+    expect(rows.at_css("[data-test='member-ticket-event-#{choice.id}']").text)
+      .to include(I18n.t("#{sentences}.agent_eligibility_overridden", actor: ticket.reporter.name,
+                                                                     to: I18n.t("#{sentences}.agent_eligibility_value.blocked")))
+    expect(rows.at_css("[data-test='member-ticket-event-#{opinion.id}']").text)
+      .to include(I18n.t("#{sentences}.agent_eligibility_evaluated", to: I18n.t("#{sentences}.agent_eligibility_value.allowed")))
+  end
+
   it "a parità di created_at la timeline è ordinata in modo deterministico (tie-break su id)" do
     instant = 1.hour.ago
     comment = create(:ticket_comment, ticket: ticket, author: ticket.reporter,

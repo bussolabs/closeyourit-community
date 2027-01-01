@@ -140,9 +140,6 @@ it:
         status:
           label: "Sposta in %{status}"
           terms: cambia stato
-        automation:
-          label: Consenti agli agenti
-          terms: affida all'automazione automazione agente
         blocked:
           assign: Non puoi assegnare i ticket di questo progetto.
           edit: Non puoi modificare i ticket di questo progetto.
@@ -1910,26 +1907,6 @@ it:
         no_reviewer: Nessun revisore
         origin_error: Errore di origine
         origin_performance: Operazione lenta collegata
-      agent_eligibility:
-        title: Agenti
-        blocked: Solo per le persone
-        anyone: Possono lavorarlo sia le persone sia gli agenti.
-        decided_by: "Deciso da %{name} il %{when}"
-        switch:
-          label: Chi può lavorarlo
-          anyone: Tutti
-          people: Solo persone
-        unknown_actor: Qualcuno
-        block_title: Tieni il ticket per le persone
-        block_effect: Nessun agente lo prende finché qualcuno non lo riapre a tutti.
-        block_reason: Motivo
-        block_cancel: Annulla
-        allow_confirm: Vuoi permettere a un agente di lavorare questo ticket da solo?
-        updated:
-          allowed: Ora gli agenti possono lavorare questo ticket.
-          blocked: Il ticket resta alle persone.
-        errors:
-          invalid: Scelta non valida.
       tabs:
         detail: Dettaglio
         analysis: Analisi tecnica

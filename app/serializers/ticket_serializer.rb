@@ -10,13 +10,6 @@ class TicketSerializer < ApplicationSerializer
 
   attribute(:code) { |ticket| ticket.code }
   attribute(:kind) { |ticket| ticket.kind }
-  # Who may work it (CYRA-184): "blocked" when a person kept it for people, with the reason, else "allowed".
-  # What the old automatic check wrote counts for nothing, and "pending" is never said: local scripts file
-  # such a ticket as still to decide. CYRA-1512
-  attribute(:agent_eligibility) { |ticket| ticket.people_only? ? "blocked" : "allowed" }
-  attribute(:agent_eligibility_reason) { |ticket| ticket.agent_eligibility_reason if ticket.agent_eligibility_source_human? }
-  attribute(:agent_eligibility_source) { |ticket| ticket.agent_eligibility_source }
-  attribute(:agent_eligibility_decided_at) { |ticket| ticket.agent_eligibility_decided_at if ticket.agent_eligibility_source_human? }
   attribute(:status) { |ticket| ticket.status&.label }
   attribute(:priority) { |ticket| ticket.priority&.label }
   # Colore del badge (nome famiglia Tailwind, es. amber/emerald/orange) — la CLI lo traduce in pallino

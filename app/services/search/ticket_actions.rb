@@ -6,7 +6,7 @@ module Search
   class TicketActions
     Action = Data.define(:kind, :label, :ticket, :value, :blocked)
 
-    PERMISSIONS = { assign: "tickets.assign", status: "tickets.edit", automation: "tickets.edit" }.freeze
+    PERMISSIONS = { assign: "tickets.assign", status: "tickets.edit" }.freeze
 
     def initialize(ticket:, viewer:, organization:, can:)
       @ticket = ticket
@@ -30,7 +30,6 @@ module Search
       @organization.ticket_statuses.active.ordered.where.not(id: @ticket.status_id).each do |status|
         list << [ :status, I18n.t("member.search.actions.status.label", status: status.display_label), status.id ]
       end
-      list << [ :automation, I18n.t("member.search.actions.automation.label"), "allowed" ] if @ticket.people_only?
       list
     end
 

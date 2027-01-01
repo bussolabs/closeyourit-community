@@ -55,28 +55,14 @@ RSpec.describe "Member::Searches commands", type: :request do
       expect(html.at_css("[data-test='global-search-result-action-status-#{ticket.status_id}']")).to be_nil
     end
 
-    it "offers letting the agents work a ticket a person kept for people, through the eligibility endpoint" do
-      kept = create(:ticket, :agent_blocked, organization: organization, project: project)
-
-      search("automation", context: member_ticket_path(kept))
-
-      entry = html.at_css("[data-test='global-search-result-action-automation']")
-      expect(entry["href"]).to eq(member_ticket_eligibility_path(kept, eligibility: "allowed"))
-      expect(entry["data-turbo-confirm"]).to eq(I18n.t("member.tickets.agent_eligibility.allow_confirm"))
-    end
-
-    it "does not offer it on a ticket the agents can already work" do
-      search("automation", context: member_ticket_path(ticket))
-
-      expect(html.at_css("[data-test='global-search-result-action-automation']")).to be_nil
-    end
-
     it "shows the actions greyed out with the reason to whoever cannot change the ticket" do
+      ticket # takes the first open status, so the new one below is another
+      other = create(:ticket_status, organization: organization, label: "Waiting review")
       sign_in(visible_member)
 
-      search("automation", context: member_ticket_path(create(:ticket, :agent_blocked, organization:, project:)))
+      search("waiting", context: member_ticket_path(ticket))
 
-      entry = html.at_css("[data-test='global-search-result-action-automation']")
+      entry = html.at_css("[data-test='global-search-result-action-status-#{other.id}']")
       expect(entry.name).not_to eq("a")
       expect(entry["aria-disabled"]).to eq("true")
       expect(entry.text).to include(I18n.t("member.search.actions.blocked.edit"))

@@ -192,7 +192,7 @@ RSpec.describe "Local Mac approval" do
     another = create(:project, organization:)
     target = create(:ticket, organization:, project: another)
     expect(prepare(ticket_id: target.id)).to be_err
-    ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
+    create(:ticket_dependency, ticket:, blocker: target)
     expect(prepare).to be_err
     expect(run.action_proposals).to be_empty
   end

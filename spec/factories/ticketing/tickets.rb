@@ -86,21 +86,5 @@ FactoryBot.define do
         ticket.conditions = build_list(:ticketing_condition, evaluator.conditions_count, ticket: ticket)
       end
     end
-
-    # A ticket a person opened to the agents by choice (CYRA-184). Without a mark it is open to them just the same.
-    trait :agent_workable do
-      agent_eligibility { :allowed }
-      agent_eligibility_source { :human }
-      agent_eligibility_reason { "Lavoro di sviluppo ordinario e reversibile." }
-      agent_eligibility_decided_at { Time.current }
-    end
-
-    # A ticket a person kept for people: Ticket#people_only? is true.
-    trait :agent_blocked do
-      agent_eligibility { :blocked }
-      agent_eligibility_source { :human }
-      agent_eligibility_reason { "Il ticket chiede un'operazione distruttiva sul database di produzione." }
-      agent_eligibility_decided_at { Time.current }
-    end
   end
 end

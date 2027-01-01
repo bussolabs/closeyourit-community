@@ -60,7 +60,7 @@ RSpec.describe Assistant::Proposals::Confirm, "edge cases" do
 
     expect(result.error.code).to eq("R409-QUEUE-008")
     expect(record.reload).to have_attributes(status: "failed", error_code: "R409-QUEUE-008")
-    expect(ticket.reload).to have_attributes(agent_eligibility_source: "automatic", execution_destination: "legacy")
+    expect(ticket.reload.execution_destination).to eq("legacy")
     expect(ticket.events).to be_empty
   end
 

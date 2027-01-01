@@ -22,7 +22,6 @@ module Cli
                         .includes(:status, :priority, :assignee, :reporter, :reviewer, :milestone, :platforms,
                                   :scenarios, :conditions, :acceptance_items)
                         .order(created_at: :desc)
-        scope = by_agent_eligibility(scope, Array(params[:agent_eligibility])) if params[:agent_eligibility].present?
         if params[:assignee].present?
           return render_error("R422-TICKET-015", "Only assignee=me is supported", status: :unprocessable_content) unless params[:assignee] == "me"
 
@@ -113,17 +112,6 @@ module Cli
       end
 
       private
-
-      # Only the choice of a person counts (CYRA-184, CYRA-1512): "blocked" finds what a person kept for people,
-      # "allowed" every other ticket. Anything else, "pending" included, finds nothing: a filter never opens the
-      # whole list.
-      def by_agent_eligibility(scope, values)
-        people_only = { agent_eligibility: :blocked, agent_eligibility_source: :human }
-        found = scope.none
-        found = found.or(scope.where(people_only)) if values.include?("blocked")
-        found = found.or(scope.where.not(people_only)) if values.include?("allowed")
-        found
-      end
 
       # Anti-BOLA: il ticket si risolve DENTRO @project (già ristretto a visible_projects da set_project!);
       # un ticket di un altro progetto/org → RecordNotFound → R404 (mai 403, mai leak cross-tenant).

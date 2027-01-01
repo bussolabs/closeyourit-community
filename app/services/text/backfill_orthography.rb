@@ -29,7 +29,7 @@ module Text
   class BackfillOrthography < ApplicationService
     # Model → text columns to go through.
     TARGETS = [
-      [ "Ticketing::Ticket", %i[title description technical_analysis agent_eligibility_reason] ],
+      [ "Ticketing::Ticket", %i[title description technical_analysis] ],
       [ "Ticketing::Comment", %i[body] ],
       [ "Ticketing::Scenario", %i[title step_given step_when step_then step_expected] ],
       [ "Ticketing::Condition", %i[text] ]

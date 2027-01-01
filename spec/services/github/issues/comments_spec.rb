@@ -49,17 +49,6 @@ RSpec.describe Github::Issues::Comments do
     expect(link.ticket.comments.find_by(github_comment_id: 555).body).to eq("Anzi no, era la cache")
   end
 
-  # CYRA-1512 — "not for the agents" is a person's choice: an edit on GitHub never changes it.
-  it "leaves the ticket's agent mark alone when a GitHub comment is edited" do
-    described_class.import(link:, comment:, account:)
-    ticket = link.ticket.reload
-    ticket.update!(agent_eligibility: :allowed, agent_eligibility_source: :automatic)
-
-    described_class.edit(link:, comment: comment("body" => "Anzi no, era la cache"))
-
-    expect(ticket.reload).to be_agent_eligibility_allowed
-  end
-
   it "an empty comment, or one without an id, lands nowhere" do
     expect(described_class.import(link:, comment: comment("body" => "  "), account:)).to be_nil
     expect(described_class.import(link:, comment: comment("id" => nil), account:)).to be_nil

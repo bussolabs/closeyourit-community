@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.307.0] - 2027-01-01
+
+### Removed
+
+- **Riquadro Agenti nei ticket**: non si sceglie più fra «Tutti» e «Solo persone», e le scelte già fatte non valgono più. I Puckies possono lavorare qualsiasi ticket libero. Per fermarne uno, prendilo in carico o aprici una domanda bloccante. [Ticket](/member/tickets)
+
+- **Comando `cyi tickets eligibility`**: non risponde più, e il filtro `--agent-eligibility` di `cyi tickets list` non ha più effetto.
+
 ## [0.306.0] - 2027-01-01
 
 ### Changed

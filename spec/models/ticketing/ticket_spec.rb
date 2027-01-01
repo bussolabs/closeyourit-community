@@ -97,13 +97,6 @@ RSpec.describe Ticketing::Ticket, type: :model do
       expect(ticket.technical_analysis).to eq("la ereditarietà non è rispettata")
     end
 
-    it "mette gli accenti mancanti nella motivazione di eleggibilità agenti" do
-      ticket = create(:ticket)
-      ticket.update!(agent_eligibility_reason: "Rilievo di audit UX con proposta gia definita")
-
-      expect(ticket.agent_eligibility_reason).to eq("Rilievo di audit UX con proposta già definita")
-    end
-
     it "non tocca il codice nell'analisi tecnica" do
       ticket = create(:ticket, technical_analysis: "il campo `gia_visto` e' nullo")
 
@@ -641,37 +634,6 @@ RSpec.describe Ticketing::Ticket, type: :model do
 
       expect(ids).to include(current.id)
       expect(ids).not_to include(stale.id, never_embedded.id)
-    end
-  end
-
-  describe "the mark that keeps a ticket for people" do
-    it "leaves a new ticket open to everyone, by nobody's choice" do
-      ticket = create(:ticket)
-
-      expect(ticket).not_to be_people_only
-      expect(ticket).to be_agent_eligibility_source_automatic
-      expect(ticket.agent_eligibility_decided_by).to be_nil
-    end
-
-    it "keeps the agents away when a person blocked it" do
-      ticket = build(:ticket, agent_eligibility: :blocked, agent_eligibility_source: :human)
-
-      expect(ticket).to be_people_only
-    end
-
-    it "lets them in when a person allowed it" do
-      ticket = build(:ticket, agent_eligibility: :allowed, agent_eligibility_source: :human)
-
-      expect(ticket).not_to be_people_only
-    end
-
-    # CYRA-1512 — what the AI assessment left on the tickets of before holds nobody back.
-    it "gives no weight to what a machine had decided" do
-      %i[pending allowed blocked].each do |left_over|
-        ticket = build(:ticket, agent_eligibility: left_over, agent_eligibility_source: :automatic)
-
-        expect(ticket).not_to be_people_only, "a #{left_over} left by the machine must not hold the ticket"
-      end
     end
   end
 

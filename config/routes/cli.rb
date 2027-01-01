@@ -384,7 +384,6 @@ namespace :cli do
         resources :events,    only: :index, module: :tickets                   # GET history with full before/after (gate tickets.audit.view, CYRA-1309)
         resource  :vote,      only: %i[update destroy], module: :tickets       # PUT vota / DELETE rimuovi voto
         resource  :watch,     only: %i[update destroy], module: :tickets       # PUT segui / DELETE smetti di seguire
-        resource  :eligibility, only: :update, module: :tickets                # PUT keeps it for people, or gives it back (gate tickets.edit)
         # Taking charge for a limited time (CYRA-294): POST takes, PUT extends, DELETE gives back (gate tickets.assign).
         resource  :lease,     only: %i[create update destroy], module: :tickets
         resources :links,     only: %i[index destroy], module: :tickets        # GET link ticket↔ticket / DELETE rimuovi (gate tickets.edit)
