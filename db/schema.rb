@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_080100) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_132500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2236,7 +2236,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_080100) do
     t.uuid "ticket_id"
     t.string "title", null: false
     t.datetime "updated_at", null: false
-    t.boolean "human_created", default: false, null: false
     t.index ["repository_id", "number"], name: "index_github_pull_requests_on_repository_id_and_number", unique: true
     t.index ["repository_id"], name: "index_github_pull_requests_on_repository_id"
     t.index ["ticket_id"], name: "index_github_pull_requests_on_ticket_id"
@@ -4216,11 +4215,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_080100) do
   end
 
   create_table "ticketing_tickets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.integer "agent_eligibility", default: 0, null: false
-    t.datetime "agent_eligibility_decided_at"
-    t.uuid "agent_eligibility_decided_by_id"
-    t.text "agent_eligibility_reason"
-    t.integer "agent_eligibility_source", default: 0, null: false
     t.datetime "analysis_recomposed_at"
     t.datetime "analysis_relabeled_at"
     t.uuid "assignee_id"
@@ -4255,7 +4249,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_080100) do
     t.uuid "execution_proposal_id"
     t.uuid "execution_claim_id"
     t.datetime "execution_claim_until"
-    t.index ["agent_eligibility_decided_by_id"], name: "index_ticketing_tickets_on_agent_eligibility_decided_by"
     t.index ["assignee_id"], name: "index_ticketing_tickets_on_assignee_id"
     t.index ["closed_at"], name: "index_ticketing_tickets_on_closed_at"
     t.index ["created_by_id"], name: "index_ticketing_tickets_on_created_by_id"
@@ -4266,7 +4259,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_080100) do
     t.index ["milestone_id"], name: "index_ticketing_tickets_on_milestone_id"
     t.index ["parent_id"], name: "index_ticketing_tickets_on_parent_id"
     t.index ["priority_id"], name: "index_ticketing_tickets_on_priority_id"
-    t.index ["project_id", "agent_eligibility"], name: "index_ticketing_tickets_on_project_id_and_agent_eligibility"
     t.index ["project_id", "number"], name: "index_ticketing_tickets_on_project_id_and_number", unique: true
     t.index ["project_id"], name: "index_ticketing_tickets_on_project_id"
     t.index ["reporter_id"], name: "index_ticketing_tickets_on_reporter_id"
@@ -5325,7 +5317,6 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_080100) do
   add_foreign_key "ticketing_ticket_moves", "projects", column: "from_project_id", on_delete: :cascade
   add_foreign_key "ticketing_ticket_moves", "projects", column: "to_project_id", on_delete: :cascade
   add_foreign_key "ticketing_ticket_moves", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
-  add_foreign_key "ticketing_tickets", "accounts", column: "agent_eligibility_decided_by_id", on_delete: :nullify
   add_foreign_key "ticketing_tickets", "accounts", column: "assignee_id"
   add_foreign_key "ticketing_tickets", "accounts", column: "created_by_id", on_delete: :nullify
   add_foreign_key "ticketing_tickets", "accounts", column: "reporter_id"

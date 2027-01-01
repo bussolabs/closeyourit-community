@@ -4,10 +4,6 @@ module Ticketing
     include LengthBudget
     include Coworkers::TicketReservation
 
-    # CYRA-1512 — dropped by the next release; no process may still name them by then.
-    self.ignored_columns += %w[agent_eligibility agent_eligibility_source agent_eligibility_reason
-                               agent_eligibility_decided_at agent_eligibility_decided_by_id]
-
     # Il progetto (e quindi l'organizzazione) è IMMUTABILE dopo la creazione: la numerazione è
     # per-progetto e, soprattutto, gli eventi di cronologia denormalizzano organization_id a
     # create-time → cambiare progetto creerebbe un leak cross-tenant negli eventi storici.

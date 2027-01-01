@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.308.0] - 2027-01-01
+
+### Removed
+
+- **Scelte «Solo persone» dei ticket**: quelle fatte in passato sono cancellate per sempre. Nella cronologia di ogni ticket resta scritto chi le aveva fatte. [Ticket](/member/tickets)
+
 ## [0.307.0] - 2027-01-01
 
 ### Removed
