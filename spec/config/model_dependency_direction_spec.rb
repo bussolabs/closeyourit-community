@@ -2,12 +2,8 @@
 
 require "rails_helper"
 
-# CYRA-746 — il modello del ticket nominava per esteso le classi del dominio agenti (la presa in
-# carico, la lavorazione, le lapidi, i rinvii di coda): chi toccava gli agenti doveva aprire il
-# ticket, e il ticket cresceva ogni volta che gli agenti imparavano una cosa nuova. La direzione
-# giusta è l'opposta — sono gli agenti a conoscere il ticket — e si ottiene spostando le relazioni
-# in un concern che vive dentro `app/models/agents/`: il ticket lo include e basta, il dominio
-# agenti resta padrone di cosa quelle relazioni sono.
+# CYRA-1512 — the ticket names no class of `Agents`, which only deletes its old conversations: what people and
+# Puckies do on a ticket never goes through it.
 #
 # L'altra metà è l'account, che portava sessantasette relazioni verso cinquantuno aree diverse. La
 # maggior parte non serviva a leggere nulla: erano `has_many` di solo metadato («creato da»,
@@ -20,66 +16,14 @@ require "rails_helper"
 RSpec.describe "Le dipendenze fra modelli puntano nel verso giusto", type: :model do
   let(:sorgente_ticket) { Rails.root.join("app/models/ticketing/ticket.rb").read }
   let(:sorgente_account) { Rails.root.join("app/models/accounts/account.rb").read }
-  let(:sorgente_concern) { Rails.root.join("app/models/agents/ticket_automatable.rb") }
 
-  describe "il modello del ticket" do
-    # Si guarda il codice, non le note: un commento che dice chi ti chiama è documentazione, non una
-    # dipendenza — al contrario di una riga che nomina la classe per costruirci sopra una relazione.
-    it "non nomina nessuna classe del dominio agenti" do
-      codice = sorgente_ticket.lines.grep_v(/^\s*#/).join
-      nominate = codice.scan(/(?<![:\w])Agents::[A-Z]\w*(?:::[A-Z]\w*)*/).uniq
-                       .reject { |nome| nome == "Agents::TicketAutomatable" }
+  describe "the ticket model" do
+    # Comments do not count: only a line of code is a dependency.
+    it "names no class of the agents domain" do
+      code = sorgente_ticket.lines.grep_v(/^\s*#/).join
+      named = code.scan(/(?<![:\w])Agents::[A-Z]\w*(?:::[A-Z]\w*)*/).uniq
 
-      expect(nominate).to be_empty,
-                          "Il ticket nomina ancora #{nominate.join(', ')}: quelle relazioni vanno " \
-                          "dichiarate in Agents::TicketAutomatable, non qui."
-    end
-
-    it "include il concern del dominio agenti" do
-      expect(sorgente_ticket.match?(/^\s*include Agents::TicketAutomatable$/)).to be(true),
-                                                                                 "Il ticket non include " \
-                                                                                 "Agents::TicketAutomatable."
-    end
-
-    # Le relazioni sono le stesse di prima: spostare la dichiarazione non deve cambiare né la classe
-    # collegata, né la colonna, né cosa succede alla cancellazione del ticket. `dependent` è la parte
-    # che un refactor distratto perde per strada: `agent_workflow` cade col ticket, la presa in carico
-    # e le lapidi le porta via la chiave esterna (nessun callback, così l'ordine di lock resta
-    # ticket→lease per i service concorrenti).
-    {
-      agent_lease: { macro: :has_one, class_name: "Agents::Lease", dependent: nil },
-      agent_workflow: { macro: :has_one, class_name: "Agents::Workflow", dependent: :destroy },
-      agent_lease_tombstones: { macro: :has_many, class_name: "Agents::Leases::Tombstone", dependent: nil },
-      agent_ticket_queue_deferrals: { macro: :has_many, class_name: "Agents::TicketQueueDeferral", dependent: nil }
-    }.each do |nome, atteso|
-      it "conserva #{nome} con le stesse opzioni" do
-        relazione = Ticketing::Ticket.reflect_on_association(nome)
-
-        expect(relazione).to be_present, "Il ticket ha perso la relazione #{nome}."
-        expect(relazione.macro).to eq(atteso[:macro])
-        expect(relazione.options[:class_name]).to eq(atteso[:class_name])
-        expect(relazione.options[:foreign_key]).to eq(:ticket_id)
-        expect(relazione.options[:dependent]).to eq(atteso[:dependent])
-        expect(relazione.options[:inverse_of]).to eq(:ticket)
-      end
-    end
-  end
-
-  describe "il concern del dominio agenti" do
-    it "vive dentro app/models/agents e dichiara lui le relazioni" do
-      expect(sorgente_concern.exist?).to be(true),
-                                         "Manca app/models/agents/ticket_automatable.rb: senza, la " \
-                                         "dipendenza resta puntata da Ticketing verso Agents."
-
-      testo = sorgente_concern.read
-      %w[agent_lease agent_workflow agent_lease_tombstones agent_ticket_queue_deferrals].each do |nome|
-        expect(testo).to include(nome), "Il concern non dichiara #{nome}."
-      end
-    end
-
-    it "è un concern del namespace Agents" do
-      expect(Agents::TicketAutomatable).to be_a(Module)
-      expect(Ticketing::Ticket.ancestors).to include(Agents::TicketAutomatable)
+      expect(named).to be_empty, "The ticket still names #{named.join(', ')}."
     end
   end
 

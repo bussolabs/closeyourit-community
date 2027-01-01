@@ -104,6 +104,30 @@ RSpec.describe "Member::AlertingRules — il form (CYRA-481)", type: :request do
     end
   end
 
+  # Same rule as the temperature: an alert nobody can raise is not offered, an existing rule keeps its own (CYRA-1512).
+  describe "the alerts of the machines that used to work tickets" do
+    let(:machine_events) { %w[agents_stalled agents_host_failing agents_host_stale release_error_new] }
+
+    def event_values(body)
+      Nokogiri::HTML(body).css("[data-test='alerting-rule-event-select'] option").map { |option| option["value"] }
+    end
+
+    it "are not offered for a new rule" do
+      get new_member_alerting_rule_path
+
+      expect(event_values(response.body)).to include("error_new", "server_down")
+      expect(event_values(response.body)).not_to include(*machine_events)
+    end
+
+    it "stay on the rule that already uses one" do
+      rule = create(:alerting_rule, organization: org, event_type: :agents_stalled)
+
+      get edit_member_alerting_rule_path(rule)
+
+      expect(event_values(response.body) & machine_events).to eq([ "agents_stalled" ])
+    end
+  end
+
   it "il campo del raggruppamento non si chiama più «Throttle»" do
     get new_member_alerting_rule_path
 

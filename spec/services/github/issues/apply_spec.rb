@@ -112,13 +112,11 @@ RSpec.describe Github::Issues::Apply do
   end
 
   it "a change the ticket refuses stays written in its history" do
-    create(:agent_workflow, ticket:, triage_started_at: Time.current)
-    original_title = ticket.title
+    allow(Ticketing::UpdateTicket).to receive(:call).and_return(Result.err(AppError.new("no", code: "R422-TICKET-002")))
 
     described_class.call(link:, issue: issue("title" => "Titolo rifiutato", "updated_at" => Time.current.iso8601))
 
-    expect(ticket.reload.title).to eq(original_title)
-    expect(ticket.events.find_by(action: "github_change_declined").data).to include("fields" => %w[title], "reason" => "R409-TICKET-006")
+    expect(ticket.events.find_by(action: "github_change_declined").data).to include("fields" => %w[title], "reason" => "R422-TICKET-002")
   end
 
   it "a closed issue with no done status to move to stays written in the history" do

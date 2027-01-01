@@ -5,8 +5,8 @@ require "rails_helper"
 RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
   let(:organization) { create(:organization) }
 
-  # Eventi org-scoped senza soglia che ogni org deve avere pronti senza configurazione manuale:
-  # server (macchina della flotta) e agenti di automazione (CYRA-242).
+  # Org-scoped events without a threshold that every organization must have ready with no manual setup:
+  # the server ones (a machine of the fleet, CYRA-242).
   let(:server_default_events) do
     %w[server_down server_up server_service_failed server_smart_failing
        server_container_down server_container_up server_db_down
@@ -25,8 +25,7 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
     %w[server_db_connection_usage server_data_volume_disk server_inode]
   end
   let(:org_scoped_default_events) do
-    server_default_events + capacity_default_events + cluster_default_events +
-      %w[agents_stalled agents_host_failing agents_host_stale]
+    server_default_events + capacity_default_events + cluster_default_events
   end
   # CYRA-147: statistiche (solo crollo, il picco è opt-in), idee, attività.
   let(:cyra147_default_events) do
@@ -40,19 +39,17 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
   let(:service_default_events) { %w[embedding_down ai_unavailable ai_available cache_unavailable] }
   # CYRA-528: il rilievo SEO grave. Project-scoped come gli errori.
   let(:seo_default_events) { %w[seo_issue_new] }
-  # CYRA-1196: the new production error after a release. Project-scoped like the errors.
-  let(:release_default_events) { %w[release_error_new] }
   let(:all_default_events) do
     %w[uptime_down uptime_up uptime_slow cron_missed cron_failed] + org_scoped_default_events +
-      cyra147_default_events + vulnerability_default_events + seo_default_events + release_default_events
+      cyra147_default_events + vulnerability_default_events + seo_default_events
   end
 
-  # AC-10 of CYRA-1196: a new organization gets the rule once, even when the install runs again.
-  it "installs one org-wide rule for the new error after a release, once even when repeated" do
-    2.times { described_class.call(organization: organization) }
+  # Nothing raises these alerts any more: a rule would promise a notice that never comes (CYRA-1512).
+  it "does not install the alerts of the machines that used to work tickets" do
+    described_class.call(organization: organization)
 
-    rule = Alerting::Rule.where(organization: organization, event_type: :release_error_new).sole
-    expect(rule).to have_attributes(enabled: true, project_id: nil, environment_id: nil)
+    machine_events = %w[agents_stalled agents_host_failing agents_host_stale release_error_new]
+    expect(Alerting::Rule.where(organization: organization, event_type: machine_events)).to be_empty
   end
 
   it "does not install the internal service alerts in a customer organization (CYRA-875)" do
@@ -117,7 +114,7 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
     expect(rule.threshold).to be_nil
   end
 
-  it "installa tutte le regole server e la regola agenti org-wide e attive" do
+  it "installs every server rule org-wide and enabled" do
     described_class.call(organization: organization)
 
     org_scoped_default_events.each do |event|
@@ -127,17 +124,6 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
       expect(rule.project_id).to be_nil
       expect(rule.environment_id).to be_nil
     end
-  end
-
-  # CYRA-450: una macchina ferma resta ferma; col rilevamento ogni 15' il throttle di default (5') la
-  # ri-notificherebbe di continuo → la regola nasce con throttle a 1h, mentre le altre restano al default.
-  it "la regola agents_host_stale nasce con throttle a 1h, le altre al default" do
-    described_class.call(organization: organization)
-
-    stale = Alerting::Rule.find_by(organization: organization, event_type: :agents_host_stale)
-    failing = Alerting::Rule.find_by(organization: organization, event_type: :agents_host_failing)
-    expect(stale.throttle_seconds).to eq(3600)
-    expect(failing.throttle_seconds).to eq(300)
   end
 
   # CYRA-775: il giro che giudica la salute gira ogni minuto e un episodio di rifiuti dura decine di

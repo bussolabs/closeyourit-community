@@ -60,6 +60,18 @@ RSpec.describe Notifications::DigestJob, type: :job do
         .not_to have_enqueued_mail(Notifications::DigestMailer, :summary)
     end
 
+    # CYRA-1512 — an old alert about a machine may still wait for its digest: it must not stop the others.
+    it "sends the old alerts about the machines together with the rest" do
+      old = queued(via: :email, bucket: :daily, title: "Old silent machine")
+      old.update!(event_type: :agents_host_stale, subject: organization)
+      other = queued(via: :email, bucket: :daily)
+
+      perform_enqueued_jobs { described_class.perform_now("daily", "email") }
+
+      expect([ old, other ].map(&:reload)).to all(be_status_sent)
+      expect(ActionMailer::Base.deliveries.last.html_part.decoded).to include("Old silent machine")
+    end
+
     it "il run daily NON tocca le righe weekly" do
       weekly = queued(via: :email, bucket: :weekly)
       described_class.perform_now("daily", "email")

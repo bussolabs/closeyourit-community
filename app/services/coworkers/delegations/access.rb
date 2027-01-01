@@ -32,7 +32,7 @@ module Coworkers
 
       def current(item, device)
         work = item.assignment
-        return unavailable unless item.delegated_at && item.delegated_at + Assignments::Preview::CHECK_LIMIT > Agents::Leases::Clock.current
+        return unavailable unless item.delegated_at && item.delegated_at + Assignments::Preview::CHECK_LIMIT > DatabaseClock.current
 
         # A reserved claim revalidates the current attempt without extending it or consuming another slot.
         result = Assignments::Claim.call(device:, organization: @organization, account: @account, ticket_id: work.ticket_id,

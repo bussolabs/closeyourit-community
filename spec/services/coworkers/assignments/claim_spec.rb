@@ -8,7 +8,7 @@ RSpec.describe "Exclusive Puckies assignment" do
   let(:organization) { create(:organization) }
   let(:account) { create(:account).tap { |a| create(:membership, organization:, account: a, role: :owner) } }
   let(:project) { create(:project, organization:) }
-  let!(:ticket) { create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true) }
+  let!(:ticket) { create(:ticket, organization:, project:) }
   let(:puck) { Coworkers::Puck.create!(organization:, account:, name: "Review", instructions: "Inspect") }
   let!(:run) do
     puck.runs.create!(kind: "chat", status: "completed", input: "Check", account:,
@@ -32,8 +32,6 @@ RSpec.describe "Exclusive Puckies assignment" do
                                       proposal_id: proposal.id, version: 1, attempt_id: attempt, **options)
   end
 
-  def queue = Agents::TicketQueues::Candidates.new(project:, host: nil)
-
   describe "a durable assignment" do
     def assignment = Coworkers::Assignment.find_by!(proposal_id: proposal.id)
 
@@ -56,7 +54,6 @@ RSpec.describe "Exclusive Puckies assignment" do
         expect(Coworkers::Limits.reservations(organization)).to eq(0)
         expect(Coworkers::Limits.available?(organization, "task")).to be(true)
         expect(puck.runs.count).to eq(1)
-        expect(queue.head_id).to be_nil
         expect(cancel).to be_ok
         expect(cancel).to be_ok
       end
@@ -65,7 +62,6 @@ RSpec.describe "Exclusive Puckies assignment" do
       expect(assignment.status).to eq("cancelled")
       expect(assignment.events.pluck(:kind)).to eq(%w[approved cancelled])
       expect(ticket.reload.execution_claim_id).to be_nil
-      expect(queue.head_id).to be_nil
     end
 
     it "rolls back approval, assignment and history together in the caller's transaction" do
@@ -90,10 +86,10 @@ RSpec.describe "Exclusive Puckies assignment" do
     end
 
     it "never replays a withdrawn decision or an old deadline, even if its payload changes" do
-      deadline = Agents::Leases::Clock.current + 1.second
+      deadline = DatabaseClock.current + 1.second
       proposal.update!(payload: proposal.payload.merge("expires_at" => deadline.iso8601(6)))
       expect(confirm).to be_ok
-      wait_until("PostgreSQL deadline", timeout: 5) { Agents::Leases::Clock.current >= deadline }
+      wait_until("PostgreSQL deadline", timeout: 5) { DatabaseClock.current >= deadline }
       proposal.reload.update!(payload: proposal.payload.merge("expires_at" => 1.day.from_now.iso8601))
       expect(confirm).to be_err
       expect(take).to be_err
@@ -175,23 +171,16 @@ RSpec.describe "Exclusive Puckies assignment" do
     end
   end
 
-  it "reserves one checked assignment without starting a legacy worker" do
-    expect(queue.head_id).to eq(ticket.id)
+  it "reserves one checked assignment without starting a run" do
     expect { expect(confirm).to be_ok }.not_to change(Coworkers::Run, :count)
     expect(ticket.reload).to have_attributes(execution_destination: "puckies", execution_version: 1,
                                              execution_proposal_id: proposal.id)
-    expect(queue.head_id).to be_nil
-    expect(queue.hold_reason(ticket.id)).to eq(:assigned_elsewhere)
-    expect(queue.held_ids([ ticket.id ])).to eq(ticket.id => :assigned_elsewhere)
-    expect(queue.snapshot(ticket.id)).to be_nil
     expect(take).to be_ok
     expect(take).to be_ok
     expect(take(attempt_id: SecureRandom.uuid)).to be_err
     expect(ticket.reload.execution_claim_id).to eq(attempt)
     expect(ticket.execution_claim_until).to be <= 45.seconds.from_now
-    expect(ticket.agent_lease).to be_nil
-    expect(ticket.agent_workflow.attempts).to be_empty
-    expect(confirm(build_route("automator", version: 1))).to be_err
+    expect(confirm(build_route("manual", version: 1))).to be_err
   end
 
   it "checks the version, identity and organization before granting a claim" do
@@ -209,7 +198,7 @@ RSpec.describe "Exclusive Puckies assignment" do
     expect(confirm(build_route(expires_at: 1.minute.ago.iso8601))).to be_err
     expect(confirm(build_route("other"))).to be_err
     expect(confirm(build_route(project_id: SecureRandom.uuid))).to be_err
-    ticket.update!(agent_eligibility: :blocked)
+    ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
     expect(confirm).to be_err
     expect(ticket.reload).to be_agent_eligibility_blocked
     expect(ticket.execution_version).to eq(0)
@@ -224,7 +213,7 @@ RSpec.describe "Exclusive Puckies assignment" do
     expect(take).to be_err
     project.update!(paused: false)
     expect(take).to be_ok
-    ticket.update!(agent_eligibility: :blocked)
+    ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
     expect(take).to be_err
   end
 
@@ -256,30 +245,13 @@ RSpec.describe "Exclusive Puckies assignment" do
     expect(take).to be_ok
   end
 
-  it "allows a fresh host selection only after confirmation for Automator" do
-    create(:github_repository, project:)
-    service_account = Accounts::Service::Create.call(organization:, name: "Host SA", project_ids: [ project.id ]).value
-    host = create(:agent_host, organization:, service_account:, last_heartbeat_at: Time.current,
-                               repositories: [ project.key ], runtimes: [ { "name" => "claude", "present" => true } ])
-    expect(confirm(build_route("automator"))).to be_ok
-    token = Agents::TicketQueues::Selection.issue(ticket: ticket.reload, host:)
-    result = Agents::TicketQueues::Claim.call(organization:, host:, selection_token: token,
-      params: { host_id: host.id, run_id: "fresh", ttl_seconds: Agents::PhaseProfile.fetch("triage").ttl })
-    expect(result).to be_ok
-    expect(ticket.reload.agent_lease.host_id).to eq(host.id)
-    expect(confirm(build_route(version: 1))).to be_err
-  end
-
   it "reserves manual work for a human even when a service account belongs to the project" do
     service = Accounts::Service::Create.call(organization:, name: "Host SA", project_ids: [ project.id ]).value
     expect(confirm(build_route("manual"))).to be_ok
-    acquire = lambda do |actor|
-      Agents::Leases::Acquire.call(organization:, ticket_reference: ticket.code, holder: Agents::Leases::Holder.account(actor),
-                                   params: { ticket: ticket.code, run_id: SecureRandom.uuid, ttl_seconds: 45 })
-    end
+    acquire = ->(actor) { Ticketing::Leases::Acquire.call(ticket: ticket.reload, account: actor, run_id: SecureRandom.uuid, ttl_seconds: 45) }
     expect(acquire.call(service)).to be_err
     expect(acquire.call(account)).to be_ok
-    expect(ticket.reload.agent_lease.account_id).to eq(account.id)
+    expect(ticket.reload.active_lease.account_id).to eq(account.id)
   end
 
   it "bounds the receipt by the original deadline and keeps the slot reserved when expired" do
@@ -294,14 +266,14 @@ RSpec.describe "Exclusive Puckies assignment" do
 
   it "rolls back a reservation if the deadline passes during the write" do
     run
-    deadline = Agents::Leases::Clock.current + 2.seconds
+    deadline = DatabaseClock.current + 2.seconds
     record = build_route(expires_at: deadline.iso8601(6))
     expect(confirm(record)).to be_ok
     observed = false
     observer = lambda do |*args|
       if args.last[:name] == "Ticketing::Ticket Update"
         observed = true
-        wait_until("PostgreSQL deadline", timeout: 5) { Agents::Leases::Clock.current >= deadline }
+        wait_until("PostgreSQL deadline", timeout: 5) { DatabaseClock.current >= deadline }
       end
     end
     ActiveSupport::Notifications.subscribed(observer, "sql.active_record") do
@@ -313,23 +285,13 @@ RSpec.describe "Exclusive Puckies assignment" do
     expect(Coworkers::Limits.reservations(organization)).to eq(0)
   end
 
-  it "retains an approved automated route after the decision expires" do
-    run
-    deadline = Agents::Leases::Clock.current + 1.second
-    record = build_route("automator", expires_at: deadline.iso8601(6))
-    expect(confirm(record)).to be_ok
-    wait_until("PostgreSQL deadline", timeout: 5) { Agents::Leases::Clock.current >= deadline }
-    expect(queue.head_id).to eq(ticket.id)
-    expect(take(proposal_id: record.id)).to be_err
-  end
-
   it "counts unresolved reservations against future monthly budgets" do
     run
-    deadline = Agents::Leases::Clock.current + 1.second
+    deadline = DatabaseClock.current + 1.second
     record = build_route(expires_at: deadline.iso8601(6))
     expect(confirm(record)).to be_ok
     expect(take(proposal_id: record.id)).to be_ok
-    wait_until("PostgreSQL deadline", timeout: 5) { Agents::Leases::Clock.current >= deadline }
+    wait_until("PostgreSQL deadline", timeout: 5) { DatabaseClock.current >= deadline }
     expect(take(proposal_id: record.id)).to be_err
     expect(Coworkers::Budget.used_this_month(organization, at: 1.month.from_now)).to eq(Coworkers::Limits.tokens("task"))
     expect(Coworkers::Limits.available?(organization, "task")).to be(false)
@@ -366,9 +328,8 @@ RSpec.describe "Exclusive Puckies assignment" do
     expect(confirm).to be_ok
     expect(confirm(build_route("manual", version: 1))).to be_ok
     expect(take).to be_err
-    expect(confirm(build_route("automator", version: 2))).to be_ok
+    expect(confirm(build_route("puckies", version: 2))).to be_ok
     expect(ticket.reload.execution_version).to eq(3)
-    expect(queue.head_id).to eq(ticket.id)
     expect(take).to be_err
   end
 end

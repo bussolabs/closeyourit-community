@@ -18,11 +18,8 @@ module Cli
         end
 
         def create
-          # Marcare una domanda BLOCCANTE ferma la coda degli agenti: è una leva sul lavoro, non una
-          # conversazione. Senza il permesso la domanda si pone lo stesso, semplicemente non blocca —
-          # rifiutarla per intero punirebbe chi voleva solo chiedere.
-          # `authorization.can?` e non `require_permission!`: qui non si nega la richiesta, si decide
-          # se una spunta vale. `can?` è helper delle viste e lato CLI non esiste.
+          # A blocking question keeps the Puckies away until it is answered, so it needs tickets.edit. Without the
+          # permission the question is asked anyway and does not block: hence `can?`, not `require_permission!`.
           blocking = ActiveModel::Type::Boolean.new.cast(params[:blocking]).present? &&
                      authorization.can?("tickets.edit", scope: @project)
           result = ::Ticketing::Questions::Ask.call(

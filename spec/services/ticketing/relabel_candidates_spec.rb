@@ -18,13 +18,13 @@ RSpec.describe Ticketing::RelabelCandidates do
   it "prende le analisi senza etichette" do
     ticket = ticket_with("Un muro di prosa senza nessun appiglio.")
 
-    expect(candidates[:workable]).to include(ticket)
+    expect(candidates).to include(ticket)
   end
 
   it "salta le analisi che le etichette ce l'hanno già" do
     ticket_with("**Approccio:** già a posto.")
 
-    expect(candidates[:workable]).to be_empty
+    expect(candidates).to be_empty
   end
 
   # Basta UNA etichetta del vocabolario: un'analisi che apre con **Fatto:** è già nella forma, anche
@@ -32,56 +32,43 @@ RSpec.describe Ticketing::RelabelCandidates do
   it "riconosce anche una sola etichetta" do
     ticket_with("Testo introduttivo.\n\n**Rischi:** qualcosa può rompersi.")
 
-    expect(candidates[:workable]).to be_empty
+    expect(candidates).to be_empty
   end
 
   it "salta i ticket senza analisi" do
     ticket_with(nil)
     ticket_with("")
 
-    expect(candidates[:workable]).to be_empty
+    expect(candidates).to be_empty
   end
 
   it "salta i ticket già riscritti" do
     ticket_with("Prosa da riscrivere.", analysis_relabeled_at: 1.hour.ago)
 
-    expect(candidates[:workable]).to be_empty
+    expect(candidates).to be_empty
   end
 
-  describe "l'automazione in corso" do
-    let!(:ticket) { ticket_with("Prosa da riscrivere.", with_agent_workflow: true) }
+  # CYRA-1512 — the machines are off for good: a run they left open locks no text any more.
+  it "takes a ticket with an old run still open" do
+    ticket = ticket_with("Prosa da riscrivere.")
+    leave_old_run(ticket, triage_started_at: 1.minute.ago)
 
-    before { ticket.agent_workflow.update!(triage_started_at: 1.minute.ago) }
-
-    it "lo mette fra i bloccati, non fra i lavorabili" do
-      result = candidates
-
-      expect(result[:locked]).to include(ticket)
-      expect(result[:workable]).to be_empty
-    end
-
-    # Una lavorazione conclusa non blocca più niente: il ticket torna normale.
-    it "torna lavorabile a lavorazione finita" do
-      ticket.agent_workflow.update!(completed_at: Time.current)
-
-      expect(candidates[:workable]).to include(ticket)
-    end
+    expect(candidates).to eq([ ticket ])
   end
 
   describe "il limite" do
     before { 3.times { |i| ticket_with("Prosa numero #{i} da riscrivere.") } }
 
     it "conta i ticket presi, non quelli scartati" do
-      expect(candidates(limit: 2)[:workable].length).to eq(2)
+      expect(candidates(limit: 2).length).to eq(2)
     end
 
     it "senza limite li prende tutti" do
-      expect(candidates[:workable].length).to eq(3)
+      expect(candidates.length).to eq(3)
     end
   end
 
-  # CYRA-765 — l'AI la offre il sistema: non esiste più una terza lista di ticket esclusi perché la
-  # loro organizzazione non ha collegato niente. I ticket di qualunque organizzazione sono lavorabili.
+  # CYRA-765 — the AI comes with the system: the tickets of every organization count.
   describe "organizzazioni diverse" do
     it "prende anche i ticket di un'altra organizzazione" do
       altra = create(:organization)
@@ -89,13 +76,7 @@ RSpec.describe Ticketing::RelabelCandidates do
       altrui = create(:ticket, organization: altra, project: progetto,
                                technical_analysis: "Prosa di un'altra organizzazione.")
 
-      expect(candidates[:workable]).to include(altrui)
-    end
-
-    it "non torna più la lista dei non collegati" do
-      ticket_with("Prosa da riscrivere.")
-
-      expect(candidates.keys).to contain_exactly(:workable, :locked)
+      expect(candidates).to include(altrui)
     end
   end
 end

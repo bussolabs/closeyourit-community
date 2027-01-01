@@ -151,7 +151,7 @@ RSpec.describe "Lessico di stato e priorità nei menu", type: :request do
       sign_in(owner)
 
       strisce_dei_due.each do |nodo|
-        expect(nodo.text).to include("Dettaglio", "Analisi tecnica", "Automazione", "Domande", "Discussione")
+        expect(nodo.text).to include("Dettaglio", "Analisi tecnica", "Domande", "Discussione")
         expect(nodo.text).not_to include("Questions")
         # Il segnaposto di i18n: è così che «Questions» era arrivato in pagina, non come traduzione.
         expect(nodo.to_html).not_to include("translation_missing")
@@ -163,7 +163,7 @@ RSpec.describe "Lessico di stato e priorità nei menu", type: :request do
       sign_in(owner)
 
       strisce_dei_due.each do |nodo|
-        expect(nodo.text).to include("Detail", "Technical analysis", "Automation", "Questions", "Discussion")
+        expect(nodo.text).to include("Detail", "Technical analysis", "Questions", "Discussion")
         expect(nodo.text).not_to include("Domande")
         expect(nodo.to_html).not_to include("translation_missing")
       end

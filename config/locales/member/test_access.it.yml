@@ -2,15 +2,13 @@ it:
   member:
     project_settings:
       test_access_section: Test
-      test_access_required: Il lavoro automatico su questo progetto è fermo. Il progetto ha uno staging, quindi servono link, utente e password dell'account di prova.
+      test_access_required: I Puckies sono fermi su questo progetto. Il progetto ha uno staging, quindi servono link, utente e password dell'account di prova.
       test_access_optional: Questo progetto non ha un ambiente di staging, quindi l'account di prova non è richiesto.
       test_access_not_needed_state: Questo progetto ha dichiarato di non avere un accesso da provare, quindi l'account di prova non è richiesto.
       test_access_not_needed_label: Accesso da provare
       test_access_not_needed_off: C'è un accesso da provare
       test_access_not_needed_on: Nessun accesso da provare
-      test_access_not_needed_hint: Per i progetti con uno staging ma senza una pagina dove entrare. Con «Nessun accesso» gli agenti lavorano anche senza account di prova.
-      tester_label: Tester
-      tester_hint: Un agente separato esegue le prove del piano. Acceso, un lavoro con prove da eseguire passa da solo solo se le ha superate tutte. In prova, scrive nella storia cosa avrebbe fermato.
+      test_access_not_needed_hint: Per i progetti con uno staging ma senza una pagina dove entrare. Con «Nessun accesso» i Puckies lavorano anche senza account di prova.
       test_access_url_label: Link di accesso
       test_access_url_hint: La pagina di staging da cui si entra per provare il lavoro.
       test_access_username_label: Utente

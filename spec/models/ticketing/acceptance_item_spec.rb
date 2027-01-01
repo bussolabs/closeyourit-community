@@ -35,6 +35,15 @@ RSpec.describe Ticketing::AcceptanceItem do
     expect(item.reload.revision).to eq(2)
   end
 
+  it "sums itself up in one line: the text, or the title of a case, or what the case expects" do
+    condition = build(:ticketing_condition, ticket:, text: "The link is visible")
+    titled = build(:ticketing_scenario, ticket:, title: "Client opens the link", step_expected: "the client area")
+    untitled = build(:ticketing_scenario, ticket:, title: "", step_expected: "the client area")
+
+    expect([ condition, titled, untitled ].map(&:summary))
+      .to eq([ "The link is visible", "Client opens the link", "the client area" ])
+  end
+
   it "numbers the items of a ticket created with them in one save" do
     created = create(:ticket, scenarios_attributes: [ { step_given: "a client", step_expected: "a link" } ],
                               conditions_attributes: [ { text: "Templates inspected" } ])

@@ -15,7 +15,7 @@ module Home
     # selezione diventerebbe lo stesso commento copiato su N ticket diversi.
     #
     #   Home::Approvals::BulkApprove.call(account:, organization:, visible_projects:,
-    #     visible_tickets:, keys: ["review:…", "agent_plan:…"]) → Result<Outcome>
+    #     visible_tickets:, keys: ["review:…", "secret_change:…"]) → Result<Outcome>
     class BulkApprove < ApplicationService
       # Tetto alle chiavi accettate in una volta: la pila non ne mostra più di così (Queue::PAGE_LIMIT),
       # quindi oltre non c'è una selezione ma un payload costruito a mano. Si rifiuta invece di tagliare:
@@ -72,13 +72,8 @@ module Home
       # è mia" — ed è esattamente ciò che si vuole (anti-BOLA).
       # One read per family for the whole selection, not one per key. CYRA-1048
       def resolve_all
-        cards = Detail.call_many(account: @account, organization: @organization, visible_projects: @visible_projects,
-                                 visible_tickets: @visible_tickets, keys: @keys)
-        # A saved selection can still contain both keys for one decision. CYRA-1422
-        deliveries = cards.values.compact.filter_map do |card|
-          card.ticket.id if card.phase == Agents::Workflows::RejectedDelivery::PHASE && card.bulk_approvable?
-        end.to_set
-        cards.reject { |_, card| card&.kind == "review" && deliveries.include?(card.ticket.id) }
+        Detail.call_many(account: @account, organization: @organization, visible_projects: @visible_projects,
+                         visible_tickets: @visible_tickets, keys: @keys)
       end
 
       # Best-effort vuol dire anche questo: un service di dominio che SOLLEVA conta come una card
@@ -126,13 +121,8 @@ module Home
       # committate, e un broadcast che fallisce non deve trasformarle in un errore: il peggio che può
       # succedere è una board che si aggiorna al prossimo caricamento.
       #
-      # Riceve SOLO i ticket che hanno davvero cambiato stato (il Result di Ticketing::ApproveReview,
-      # l'unico che ritorna un ticket), non tutte le card che ne portano uno. La differenza non è
-      # cosmetica: DependentsBoardRefresh esclude i progetti dei ticket passati perché dà per scontato
-      # che quelle board le abbia già rinfrescate broadcast_status_change. Un piano approvato
-      # (Agents::Workflows::ApprovePlan) non cambia stato al ticket e non rinfresca niente: infilarlo qui
-      # farebbe escludere il suo progetto da un refresh che nessuno ha fatto, e un dependent che vive lì
-      # resterebbe col badge "bloccato" vecchio fino al prossimo caricamento.
+      # Only the tickets that changed status get here: DependentsBoardRefresh skips their projects, whose boards
+      # the approval itself has just refreshed.
       def refresh_dependents_boards(tickets)
         return if tickets.empty?
 

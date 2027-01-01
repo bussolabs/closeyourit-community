@@ -46,6 +46,9 @@ module Ticketing
 
     def scenario? = format == "scenario"
 
+    # The item in one line, to list it. A case with no title is named by what it expects.
+    def summary = scenario? ? title.presence || step_expected : text
+
     # The wire shape for the CLI and the agents: the code and revision a plan refers to, then the content.
     def to_payload
       { code:, revision:, format:, title:, text:, step_given:, step_when:, step_then:, step_expected: }.compact

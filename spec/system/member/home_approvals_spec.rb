@@ -12,7 +12,6 @@ RSpec.describe "Plancia delle approvazioni", type: :system do
 
   before do
     create(:membership, account: owner, organization: org, role: :owner)
-    org.update_column(:cto_id, owner.id)
   end
 
   def sign_in_as(account)
@@ -38,16 +37,8 @@ RSpec.describe "Plancia delle approvazioni", type: :system do
                     status: review_status, reviewer: owner, **attributes)
   end
 
-  # Una lavorazione col piano pronto e in attesa del via libera: il piano vero serve, o l'approvazione
-  # non trova niente da approvare e resta in coda.
-  def planned_workflow(planned_at: Time.current, **attributes)
-    ticket = create(:ticket, organization: org, project:, **attributes)
-    workflow = create(:agent_workflow, ticket:, triaged_at: planned_at, planned_at:,
-                                       ticket_snapshot_digest: "snapshot")
-    Agents::Plan.create!(workflow:, attempt: create(:agent_attempt, workflow:, organization: org),
-                         technical_analysis: "Il piano", scenarios: [ "Uno" ], definition_of_done: [],
-                         notes: [], ticket_snapshot_digest: "snapshot")
-    workflow
+  def secret_request
+    create(:secret_change_request, organization: org, project:, requested_by: create(:account), name: "STRIPE_KEY")
   end
 
   it "dice che non c'è niente da decidere quando la coda è vuota" do
@@ -90,95 +81,6 @@ RSpec.describe "Plancia delle approvazioni", type: :system do
     expect(prima.comments.pluck(:body)).to include("Occhio al deploy")
   end
 
-  # CYRA-267 — il giro intero del riaccodo: una sola pressione dentro la card, e la fase che la revisione
-  # aveva lasciato ferma torna proposta alle macchine.
-  it "il riaccodo dentro la card rimette in coda la lavorazione ferma" do
-    ticket = create(:ticket, organization: org, project:, title: "Lavorazione ferma")
-    workflow = create(:agent_workflow, ticket:, triage_requested_at: 2.days.ago, triage_started_at: 1.day.ago)
-    create(:agent_attempt, workflow:, organization: org, phase: "triage", status: :review_failed)
-
-    sign_in_as(owner)
-    visit member_home_approvals_path(item: "agent_plan:#{workflow.id}")
-    click_on_test "approvals-requeue"
-
-    expect(workflow.reload.ready_execution_phase).to eq("triage")
-  end
-
-  # CYRA-675 — il giro intero della rivalutazione: un clic sul piano che aspetta un sì, e la
-  # pianificazione torna reclamabile perché rilegga il codice di oggi.
-  it "la rivalutazione rimanda il piano alla pianificazione" do
-    workflow = planned_workflow(title: "Da rivalutare")
-
-    sign_in_as(owner)
-    visit member_home_approvals_path(item: "agent_plan:#{workflow.id}")
-    click_on_test "approvals-reassess"
-
-    expect(workflow.reload).to have_attributes(planned_at: nil, ready_execution_phase: "planner")
-  end
-
-  # CYRA-504 metteva qui il giro intero del via libera: la produzione si fermava dopo lo staging e
-  # una sola pressione sbloccava la fase che tagga. CYRA-629 ha tolto quella fermata — era la terza
-  # volta che si chiedeva il permesso sullo stesso lavoro, e fra la seconda approvazione e il sito
-  # vero non c'è nessuna scelta da fare, solo fatti da guardare.
-  #
-  # La prova ora è l'ASSENZA, e un'assenza va provata con cura: una pagina vuota perché mancano i
-  # permessi o perché la coda non si carica supererebbe un `have_no_content` senza dire niente. Per
-  # questo in coda c'è ANCHE un'altra lavorazione, che deve vedersi.
-  it "conclusa la prova di staging non c'è nessuna card: il rilascio è già in coda" do
-    ticket = create(:ticket, organization: org, project:,
-                             title: "Pronta per la produzione")
-    workflow = create(:agent_workflow, :closer_staging_completed, ticket:)
-    create(:agent_attempt, workflow:, organization: org, phase: "closer_staging", status: :approved,
-                           result: { "state" => "staging-released", "tag" => "v1.4.0-beta.1", "commit" => "3f2a91c0d4e6b8079a1c5f3d2e7b4a6c8d0f1e29" })
-    planned_workflow(title: "Questa invece aspetta me")
-
-    sign_in_as(owner)
-    visit member_home_approvals_path(item: "agent_plan:#{workflow.id}")
-
-    # La coda si vede e ha dentro qualcosa: l'assenza di sotto è un'assenza, non un vuoto.
-    expect(page).to have_content("Questa invece aspetta me")
-    expect(page).to have_no_content("Pronta per la produzione")
-    expect(page).to have_no_selector("[data-test='approvals-approve']", visible: :all)
-
-    # E non è ferma ad aspettare: è già in coda per il rilascio, senza che nessuno abbia premuto.
-    expect(workflow.reload.ready_execution_phase).to eq("closer_production")
-    expect(workflow.closer_production_approved_at).to be_nil
-  end
-
-  # CYRA-317 / CYRA-630 — il giro intero di ciò che va avanti da solo: non sta nella coda, si
-  # raggiunge dal rimando nell'intestazione, da lì si apre la scheda della lavorazione — la stessa
-  # che si apre da ogni altro elenco — vi si legge cosa la revisione ha respinto, e da lì si chiude
-  # se si è impiantata. Chiudendola si torna nell'elenco da cui si era partiti, non nella coda.
-  it "l'elenco si apre dalla coda, porta alla scheda e lascia chiudere la lavorazione" do
-    ticket = create(:ticket, organization: org, project:, title: "Riprova da sola")
-    workflow = create(:agent_workflow, ticket:, triage_requested_at: 2.days.ago,
-                                       triage_started_at: 1.day.ago, triaged_at: 1.day.ago)
-    create(:agent_attempt, workflow:, organization: org, phase: "planner", status: :review_failed,
-                           review: { "summary" => "Il piano non copre il rollback" },
-                           review_status: :changes_requested)
-    review_ticket(title: "Questa aspetta me")
-
-    sign_in_as(owner)
-    visit member_home_approvals_path
-
-    # La coda parla solo di ciò che aspetta una decisione: la lavorazione che riprova non è lì.
-    expect(page).to have_no_content("Riprova da sola")
-    click_on_test "approvals-in-flight-link"
-
-    expect(page).to have_content("Riprova da sola")
-    click_on_test "approvals-in-flight-ticket"
-
-    expect(page).to have_content("Il piano non copre il rollback")
-
-    fill_hidden "approvals-reject-reason", with: "Non serve più"
-    click_hidden "approvals-reject-submit"
-
-    expect(workflow.reload.cancelled_at).to be_present
-    # Si torna nell'elenco di partenza, che adesso è vuoto — non nella coda delle decisioni, dove
-    # quella lavorazione non è mai stata.
-    expect_test "approvals-in-flight-empty"
-  end
-
   it "respingere pretende il motivo e riporta il ticket in lavorazione" do
     create(:ticket_status, :in_progress, organization: org)
     ticket = review_ticket(title: "Da respingere")
@@ -209,57 +111,49 @@ RSpec.describe "Plancia delle approvazioni", type: :system do
     expect(ticket.comments.pluck(:body)).to include("E il rollback?")
   end
 
-  # CYRA-284 — la selezione multipla nella coda. La barra vive dentro un contenitore [hidden] mostrato
-  # dal JS: senza browser sta nel DOM ma non è "visibile", quindi si preme col visible: :all — è
-  # esattamente ciò che fa un browser dopo aver spuntato la prima casella.
-  it "accetta in blocco le card spuntate e lascia in coda quelle senza casella" do
+  # CYRA-284 — more than one card at a time. The bar is [hidden] until the JS shows it: without a browser it is
+  # in the DOM but not "visible", so it is pressed with visible: :all, as a browser does after the first tick.
+  it "approves in bulk the ticked cards and leaves the others in the queue" do
     create(:ticket_status, :done, organization: org)
-    primo = review_ticket(title: "Primo")
-    primo.update_column(:updated_at, 1.year.ago)
-    secondo = review_ticket(title: "Secondo")
-    con_domanda = create(:ticket, organization: org, project:, title: "Con domanda")
-    workflow = create(:agent_workflow, ticket: con_domanda, triage_started_at: 1.hour.ago)
-    attempt = create(:agent_attempt, workflow:, organization: org)
-    domanda = create(:agent_clarification, workflow:, attempt:, questions: [ "Quale ambiente?" ])
+    first = review_ticket(title: "First")
+    first.update_column(:updated_at, 1.year.ago)
+    second = review_ticket(title: "Second")
+    left_out = review_ticket(title: "Left out")
 
     sign_in_as(owner)
     visit member_home_approvals_path
 
-    # Alla domanda dell'automa si risponde e basta: nessuna casella, né visibile né nascosta.
-    expect(page).to have_no_css("[data-test='approvals-select-clarification:#{domanda.id}']", visible: :all)
-
-    fill_test "approvals-select-review:#{primo.id}", with: true
-    fill_test "approvals-select-review:#{secondo.id}", with: true
+    fill_test "approvals-select-review:#{first.id}", with: true
+    fill_test "approvals-select-review:#{second.id}", with: true
     click_hidden "approvals-bulk-approve"
 
-    expect(primo.reload.status.category).to eq("done")
-    expect(secondo.reload.status.category).to eq("done")
-    expect(domanda.reload.answered_at).to be_nil
+    expect(first.reload.status.category).to eq("done")
+    expect(second.reload.status.category).to eq("done")
+    expect(left_out.reload.status.review_gate?).to be(true)
+    expect(page).to have_content("Left out")
   end
 
-  # CYRA-290 — il giro intero del filtro: accendo uno stato, ci resto dentro mentre decido, e la
-  # coppia filtro + accettazione in blocco smaltisce un gruppo omogeneo in due mosse.
-  it "accendere un filtro lascia in elenco solo quello stato e lo tiene acceso dopo la decisione" do
+  # CYRA-290 — the whole round of the filter: choose a state and stay inside it while deciding.
+  it "keeps the chosen state in the list and in the menu after a decision" do
     create(:ticket_status, :done, organization: org)
-    review_ticket(title: "Da revisionare")
-    workflow = planned_workflow(planned_at: 1.year.ago, title: "Col piano pronto")
+    ticket = review_ticket(title: "To review")
+    secret_request
 
     sign_in_as(owner)
-    # CYRA-651 — lo stato si sceglie dal menu a tendina della barra filtri; qui si entra dal link già
-    # filtrato (il menu si accende con JS, e questa prova gira senza).
-    visit member_home_approvals_path(state: "awaiting_approval")
-    expect(find("select[data-test='approvals-filter-state']").value).to eq("awaiting_approval")
+    # CYRA-651 — the state is chosen from the menu of the filter bar, which needs JS: here the link is already
+    # filtered.
+    visit member_home_approvals_path(state: "review")
+    expect(find("select[data-test='approvals-filter-state']").value).to eq("review")
 
     expect(all("[data-test='approvals-board-row']").size).to eq(1)
     click_on_test "approvals-board-decide"
-    within_test("approvals-detail") { expect(page).to have_content("Col piano pronto") }
+    within_test("approvals-detail") { expect(page).to have_content("To review") }
 
     click_on_test "approvals-approve"
 
-    # Il filtro è ancora acceso: l'elenco è vuoto perché quello stato si è svuotato, non perché il
-    # filtro sia caduto — e il ticket in review resta fuori.
-    expect(workflow.reload.approved_at).to be_present
-    expect(page).to have_current_path(member_home_approvals_path(state: "awaiting_approval"))
+    # The filter is still on: the list is empty because that state is, and the secret change stays out.
+    expect(ticket.reload.status.category).to eq("done")
+    expect(page).to have_current_path(member_home_approvals_path(state: "review"))
     expect_test "approvals-board-empty"
 
     # CYRA-1194 — the notice says what the filter hides, and one click clears it for good.
@@ -267,31 +161,31 @@ RSpec.describe "Plancia delle approvazioni", type: :system do
       expect(page).to have_content(I18n.t("member.approvals.filters.hidden.awaiting", count: 1))
     end
     click_on_test "approvals-board-reset"
-    expect(page).to have_content("Da revisionare")
+    expect(page).to have_content("STRIPE_KEY")
     visit member_home_approvals_path
     expect(page).to have_current_path(member_home_approvals_path)
-    expect(page).to have_content("Da revisionare")
+    expect(page).to have_content("STRIPE_KEY")
   end
 
-  it "col filtro acceso si accetta in blocco e si torna nello stesso stato" do
+  it "approves in bulk with a state chosen and comes back to the same state" do
     create(:ticket_status, :done, organization: org)
-    primo = review_ticket(title: "Primo")
-    primo.update_column(:updated_at, 1.year.ago)
-    secondo = review_ticket(title: "Secondo")
-    workflow = planned_workflow(planned_at: 1.hour.ago, title: "Col piano pronto")
+    first = review_ticket(title: "First")
+    first.update_column(:updated_at, 1.year.ago)
+    second = review_ticket(title: "Second")
+    request = secret_request
 
     sign_in_as(owner)
     visit member_home_approvals_path(state: "review")
 
-    fill_test "approvals-select-review:#{primo.id}", with: true
-    fill_test "approvals-select-review:#{secondo.id}", with: true
+    fill_test "approvals-select-review:#{first.id}", with: true
+    fill_test "approvals-select-review:#{second.id}", with: true
     click_hidden "approvals-bulk-approve"
 
     expect(page).to have_current_path(member_home_approvals_path(state: "review"))
-    expect(primo.reload.status.category).to eq("done")
-    expect(secondo.reload.status.category).to eq("done")
-    # Il piano era fuori dal filtro: la sforbiciata non lo ha toccato.
-    expect(workflow.reload.approved_at).to be_nil
+    expect(first.reload.status.category).to eq("done")
+    expect(second.reload.status.category).to eq("done")
+    # The secret change was out of the filter: approving in bulk did not touch it.
+    expect(request.reload).to be_pending
   end
 
   it "si raggiunge dalla voce di menu" do

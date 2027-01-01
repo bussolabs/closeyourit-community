@@ -1,47 +1,31 @@
-<%# locals: batch, plan, frame (CYRA-825: il riquadro in cui tornare dopo l'accettazione in blocco) %>
-<%# CYRA-592 — La plancia. Una riga per lavorazione, una colonna per ciascuna delle cinque fasi.
-    Una riga si legge da sinistra a destra (dove è arrivata), una colonna dall'alto in basso (dove si
-    fermano tutte): la seconda lettura è il motivo per cui questa pagina esiste, e funziona solo se
-    le colonne ci sono SEMPRE tutte — anche quelle non ancora raggiunte. Una riga con meno celle
-    sposterebbe le altre di posto e la verticale salterebbe.
-
-    I nomi delle fasi stanno SOLO qui nelle intestazioni: ripeterli su ogni riga scriverebbe la
-    stessa parola centodieci volte.
-
-    Le caselle di selezione (CYRA-284) restano quelle della pila: stesso form, stesso controller,
-    stesse righe idonee. Cambia solo dove stanno — la prima colonna invece del margine sinistro. %>
-<% selectable = plan.page.records.any? { |row| row.item.bulk_approvable || approval_row_retryable?(row) } %>
+<%# locals: (batch:, plan:, frame:, unfiltered: nil) %>
+<%# The queue as a table, one row per request, grouped by kind of decision. CYRA-592 %>
+<% selectable = plan.page.records.any?(&:bulk_approvable) %>
 <%# CYRA-899 — the keyboard controller sits on the whole board: rows, their buttons and checkboxes. %>
-<%# CYRA-1059 — Approve and Retry on a row run without reloading (approvals-row-actions). %>
+<%# CYRA-1059 — Approve on a row runs without reloading (approvals-row-actions). %>
 <div class="space-y-3" data-test="approvals-board" data-controller="approvals-board-keys approvals-row-actions"
      data-action="submit->approvals-row-actions#submit"
-     data-approvals-row-actions-forms-value='["approvals-approve-one","approvals-row-actions"]'
+     data-approvals-row-actions-form-value="approvals-approve-one"
      data-approvals-row-actions-counts-frame-value="<%= Member::Home::ApprovalsController::COUNTS_FRAME %>"
      data-approvals-row-actions-count-labels-value="<%= t("member.approvals.board.group_count").to_json %>"
      data-keyboard-doc="<%= approvals_board_keyboard_docs.to_json %>">
   <%# CYRA-899 — approving from the row: one empty form OUTSIDE the bulk one, which each row button
       joins through its `form` attribute. The button sends only its own key; inside the bulk form it
       would also send every ticked checkbox. %>
-  <%= form_with url: member_home_approvals_bulk_path(state: batch.filter, project: batch.project, agent_id: batch.agent,
-                                                     phase: plan.phase),
-                method: :post, id: "approvals-approve-one", class: "hidden", data: { turbo_frame: local_assigns[:frame] } do %>
+  <%= form_with url: member_home_approvals_bulk_path(state: batch.filter, project: batch.project),
+                method: :post, id: "approvals-approve-one", class: "hidden", data: { turbo_frame: frame } do %>
     <%# CYRA-1059 — tells the row Approve from the bulk one: only the row answers with a stream. %>
     <%= hidden_field_tag :from_row, "1", id: nil %>
   <% end %>
-  <%# CYRA-1057 — retry from the row: same reason, a shared form outside the bulk one. %>
-  <%= render Ui::RowActionsFormComponent.new(id: "approvals-row-actions", test_id: "approvals-row-actions-form") %>
   <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden" data-test="approvals-board-panel">
     <%# CYRA-924 — the filter bar sits inside the panel (C61) but OUTSIDE the bulk form: it is a GET
         form, and HTML forbids nested forms (CYRA-651). %>
-    <%= render "member/home/approvals/filters", batch: batch, phase: plan.phase %>
-    <%# CYRA-825 — l'indirizzo dell'azione porta TUTTI e tre i filtri accesi, non il solo stato: dopo
-        una sforbiciata in blocco si torna nella stessa coda, e con progetto e agente fuori la coda si
-        riallargava da sola. `turbo_frame` tiene il resoconto e i conteggi dentro il riquadro. %>
-    <%= form_with url: member_home_approvals_bulk_path(state: batch.filter, project: batch.project,
-                                                       agent_id: batch.agent, phase: plan.phase),
+    <%= render "member/home/approvals/filters", batch: batch %>
+    <%# The address carries both filters, so after a cut the queue is still the same one. CYRA-825 %>
+    <%= form_with url: member_home_approvals_bulk_path(state: batch.filter, project: batch.project),
                   method: :post,
-                  data: { controller: "ui--bulk-select", turbo_frame: local_assigns[:frame] } do %>
-      <%# La barra sta sopra la tabella, fuori da ciò che scorre: dentro sparirebbe appena si scende. %>
+                  data: { controller: "ui--bulk-select", turbo_frame: frame } do %>
+      <%# The bar is above the table and out of what scrolls, or it would leave with the first rows. %>
       <% if selectable %>
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 py-2 border-b border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-800"
              data-ui--bulk-select-target="bar" hidden data-test="approvals-bulk-bar">
@@ -49,28 +33,19 @@
             <span data-ui--bulk-select-target="count">0</span> <%= t("member.approvals.bulk.selected") %>
           </span>
           <span class="ml-auto flex items-center gap-1.5">
-            <%# CYRA-1060 — same ticked keys, another endpoint: rows it cannot restart are skipped. %>
-            <%= render Ui::ButtonComponent.new(label: t("member.approvals.bulk.retry"), type: "submit",
-                  formaction: member_home_approvals_bulk_retry_path(state: batch.filter, project: batch.project,
-                                                                     agent_id: batch.agent, phase: plan.phase),
-                  variant: :secondary, size: :sm, icon: "rotate-cw", test_id: "approvals-bulk-retry") %>
             <%= render Ui::ButtonComponent.new(label: t("member.approvals.bulk.approve"), type: "submit",
                   variant: :success, size: :sm, icon: "check", test_id: "approvals-bulk-approve") %>
           </span>
         </div>
       <% end %>
 
-      <%# Filtro acceso su uno stato che si è svuotato: lo si dice, invece di mostrare una tabella muta. %>
       <%# CYRA-1194 — the filter is often a remembered one: the notice names it, says how much of the
           queue it hides (the menu number, then what waits on others) and clears it for good — the
           reset of Ui::NoResultsComponent carries `ft`, so the menu does not bring it back. %>
-      <% unfiltered = local_assigns[:unfiltered] %>
       <% if plan.page.records.empty? && unfiltered %>
         <% project = batch.projects.find { |ref| ref.key == batch.project } %>
         <% names = [ (t("member.approvals.filters.#{batch.filter}") if batch.filter),
-                     (project ? "#{project.key} · #{project.name}" : batch.project),
-                     batch.agents.find { |ref| ref.id.to_s == batch.agent }&.name,
-                     (approval_phase_name(plan.phase) if plan.phase) ].compact_blank %>
+                     (project ? "#{project.key} · #{project.name}" : batch.project) ].compact_blank %>
         <% others = unfiltered.totals[Home::Approvals::Queue::WAITING_STATE].to_i %>
         <%= render Ui::NoResultsComponent.new(reset_href: member_home_approvals_path, icon: "filter",
               title: t("member.approvals.filters.hidden.title", count: names.size,
@@ -92,23 +67,19 @@
           <% table.with_head do %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.approvals.board.columns.ticket")) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.approvals.board.columns.project")) %>
-            <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.approvals.board.columns.version"), sort: "version", initial: :desc) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.approvals.board.columns.wait"), sort: "wait", initial: :desc, test_id: "approvals-board-head-wait") %>
-            <%# CYRA-904 — the six steps are one narrow column of dots: six wide columns pushed wait,
-                agent and the approve button past the right edge. %>
-            <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.approvals.board.columns.steps"), test_id: "approvals-board-head-steps") %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.approvals.board.columns.state")) %>
             <%= render Ui::TableComponent::HeaderComponent.new(label: t("member.approvals.board.columns.action"), align: :right) %>
           <% end %>
 
           <% plan.groups.each do |group| %>
-            <% key = group.key %>
+            <% key = group.state %>
             <%# CYRA-899 — the group header is the kind of decision, with the words of the state filter
                 and how many rows it holds HERE. Without JS it stays open and the board still reads. %>
             <%# CYRA-904 — rows without a report are ticked together from here, not tagged one by one. %>
-            <% bare = selectable ? group.rows.count { |row| row.item.no_report && row.item.bulk_approvable } : 0 %>
-            <% label = safe_join([ tag.span(class: "inline-block w-1.5 h-1.5 mr-2 rounded-full align-middle #{Ui::Colors.swatch(group.rows.first.item.tone)}", "aria-hidden": "true"),
-                                   t("member.approvals.filters.#{group.state}") ]) %>
+            <% bare = selectable ? group.rows.count { |item| item.no_report && item.bulk_approvable } : 0 %>
+            <% label = safe_join([ tag.span(class: "inline-block w-1.5 h-1.5 mr-2 rounded-full align-middle #{Ui::Colors.swatch(group.rows.first.tone)}", "aria-hidden": "true"),
+                                   t("member.approvals.filters.#{key}") ]) %>
             <%= render(Ui::TableComponent::GroupRowComponent.new(key: key, colspan: table.column_count, label: label,
                   count: count_label("member.approvals.board.group_count", group.size), test_id: "approvals-board-group",
                   toggle_test_id: "approvals-board-group-#{key}")) do |group_row| %>
@@ -122,8 +93,8 @@
                 <% end %>
               <% end %>
             <% end %>
-            <% group.rows.each do |row| %>
-              <%= render "member/home/approvals/board_row", row: row, batch: batch,
+            <% group.rows.each do |item| %>
+              <%= render "member/home/approvals/board_row", item: item, batch: batch,
                     selectable: selectable, group_key: key, columns: table.column_count %>
             <% end %>
           <% end %>

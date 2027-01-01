@@ -30,7 +30,7 @@ module Search
       @organization.ticket_statuses.active.ordered.where.not(id: @ticket.status_id).each do |status|
         list << [ :status, I18n.t("member.search.actions.status.label", status: status.display_label), status.id ]
       end
-      list << [ :automation, I18n.t("member.search.actions.automation.label"), "allowed" ] unless @ticket.agent_eligibility_allowed?
+      list << [ :automation, I18n.t("member.search.actions.automation.label"), "allowed" ] if @ticket.people_only?
       list
     end
 

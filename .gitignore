@@ -77,7 +77,7 @@
 /cache/
 /vendor/bundle/
 
-# Ambiente/editor montati nel worktree dall'automator (dotfile shell, IDE, MCP) — mai committare.
+# Shell, IDE and MCP files of the local machine: never commit them.
 /.bash_profile
 /.bashrc
 /.gitconfig

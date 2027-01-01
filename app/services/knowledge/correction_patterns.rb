@@ -2,7 +2,6 @@
 
 module Knowledge
   class CorrectionPatterns
-    include ::Ingest::PiiScrubbing
     Pattern = Data.define(:event, :tickets)
 
     def self.events(organization:, tickets:)
@@ -19,15 +18,6 @@ module Knowledge
 
     def recent
       groups.first(5).map { |rows| Pattern.new(rows.first, rows.map(&:ticket_id).uniq.size) }
-    end
-
-    def for_attempt(ticket)
-      groups.filter_map do |rows|
-        ids = rows.map(&:ticket_id).uniq
-        next unless ids.include?(ticket.id)
-
-        "Human review (#{ids.size} distinct tickets): #{scrub_message(rows.first.data.fetch('reason')).squish.first(500)}"
-      end.first(8)
     end
 
     private

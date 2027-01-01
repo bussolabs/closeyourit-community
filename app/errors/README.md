@@ -10,7 +10,6 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 
 ### TOKEN — gestione credenziali ingest (`Projects::Token`)
 - `R422-TOKEN-001` — emissione token fallita (validazione)
-- `R422-TOKEN-002` — revoca fallita
 - `R422-TOKEN-003` — rotazione fallita
 
 > **Scope del token (`projects_tokens.scopes`, CYRA-37)**: un bearer `cyi_` è SERVER-ONLY e porta due
@@ -136,7 +135,7 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R422-TICKET-005` — domanda vuota al RAG "chiedi ai ticket" (`Ticketing::AskTickets`)
 - `R422-TICKET-006` — decisione di review su un ticket non in review (`Ticketing::RejectReview`/`ApproveReview`)
 - `R422-TICKET-007` — rifiuto review senza motivo (`Ticketing::RejectReview`)
-- `R422-TICKET-008` — nessuno status di destinazione attivo per la decisione di review (`Ticketing::RejectReview`/`ApproveReview`) o per la fase da proiettare (`Agents::Workflows::StatusProjection`, CYRA-622)
+- `R422-TICKET-008` — nessuno status di destinazione attivo per la decisione di review (`Ticketing::RejectReview`/`ApproveReview`)
 - `R404-TICKET-003` — ticket da collegare non trovato nello scope del gate duplicati (anti-BOLA, `Ticketing::ResolveDuplicate`)
 - `R404-TICKET-004` — nessuno snapshot del contesto di lavoro (ticket mai preso in carico; audit CYRA-76, `Cli::V1::Tickets::WorkContextController`)
 - `R422-TICKET-009` — "crea comunque" senza motivazione nel gate duplicati (`Ticketing::ResolveDuplicate`)
@@ -144,21 +143,15 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R422-TICKET-011` — esito del confronto duplicati sconosciuto (`Ticketing::ResolveDuplicate`)
 - `R422-TICKET-012` — testo vuoto per la composizione AI del ticket / AI Buddy (`Ticketing::ComposeTicket`, `Member::TicketsController#compose`)
 - `R422-TICKET-013` — dipendenza tra ticket che chiuderebbe un ciclo (`Connections::TicketDependency` validazione `no_cycle` + rivalutazione sotto lock; sollevato al create sia dalla CLI sia da `Ticketing::AddDependency` nell'area Member, CYRA-80/82)
-- `R422-TICKET-014` — cambio stato bloccato da prerequisiti aperti: ingresso in category in_progress/done con blocker non ancora done (`Ticketing::DependencyGuard`, invocato da `Ticketing::ChangeStatus`/`ApproveReview`/`Agents::Workflows::ApproveAutopilot`; ricontrollo sotto lock nella stessa transazione, CYRA-81)
-- `R403-TICKET-001` — prerequisito aggiunto o tolto da un'utenza che non è una persona (`account.service?`, o attore assente): `Ticketing::AddDependency`/`RemoveDependency` rifiutano PRIMA di leggere il dato, così la risposta non dipende da cosa esiste sul ticket e non rivela quali prerequisiti ci sono. Il discriminante è l'attore, non il canale: operatore e host usano lo stesso canale CLI e lo stesso tipo di token. Blindato anche sul model (`Connections::TicketDependency`, validazione `on: :create`), che è il punto che nessun canale aggira. Nel disegno nuovo i prerequisiti sono l'unica cosa che tiene in piedi l'ordine deciso da chi approva il piano (CYRA-596)
+- `R422-TICKET-014` — cambio stato bloccato da prerequisiti aperti: ingresso in category in_progress/done con blocker non ancora done (`Ticketing::DependencyGuard`, invocato da `Ticketing::ChangeStatus`/`ApproveReview`; ricontrollo sotto lock nella stessa transazione, CYRA-81)
+- `R403-TICKET-001` — prerequisito aggiunto o tolto da un'utenza che non è una persona (`account.service?`, o attore assente): `Ticketing::AddDependency`/`RemoveDependency` rifiutano PRIMA di leggere il dato, così la risposta non dipende da cosa esiste sul ticket e non rivela quali prerequisiti ci sono. Il discriminante è l'attore, non il canale: una persona e un account di servizio usano lo stesso canale CLI e lo stesso tipo di token. Blindato anche sul model (`Connections::TicketDependency`, validazione `on: :create`), che è il punto che nessun canale aggira (CYRA-596)
 - `R404-TICKET-015` — blocker non trovato/non visibile nell'aggiunta di una dipendenza (anti-BOLA, `Ticketing::AddDependency`, CYRA-82)
 - `R404-TICKET-016` — dipendenza non trovata nella rimozione: risalita attraverso il ticket visibile corrente (anti-BOLA + idempotenza della seconda rimozione, `Ticketing::RemoveDependency`, CYRA-82)
 - `R422-TICKET-017` — aggiunta dipendenza fallita per validazione non-ciclo: auto-dipendenza, cross-organizzazione o prerequisito già associato (`Ticketing::AddDependency`, CYRA-82)
 - `R422-TICKET-018` — motivo di un respingimento oltre `Ticketing::Constants::REVIEW_REASON_MAX_CHARS`, cioè oltre il tetto del resoconto in cui la motivazione lunga viene salvata (`Ticketing::RejectReview`, CYRA-389)
 - `R422-TICKET-019` — "Crea e collega" senza nessun ticket spuntato sulla pagina di confronto (`Ticketing::ResolveDuplicate`, CYRA-633). Distinto da `R404-TICKET-003`, che vale per un id che non esiste o non è visibile: qui non è stato scelto niente, e la risposta deve dirlo.
-- `R409-TICKET-020` — stato di un ticket la cui lavorazione automatica è avviata e non conclusa: la leva ha un padrone solo (`Ticketing::ChangeStatus`, CYRA-609). Bloccato sempre da CLI e webhook; dal web passa solo se chi lo sposta è una persona che ha preso in carico il ticket. Il `019` del piano era già occupato da `R422-TICKET-019`: la numerazione è progressiva sul dominio, non per prefisso.
-- `R403-TICKET-021` — approvazione del lavoro consegnato firmata da un'utenza che non è una persona, o da un attore assente (`Ticketing::ApproveReview`, CYRA-611). È la SECONDA fermata umana: il permesso `tickets.edit` non basta a distinguere, perché ce l'ha anche il service account dell'host, che lo usa per portare il ticket in revisione quando consegna. Gemello di `R403-WORKFLOW-001`, che chiude allo stesso modo la prima fermata (il piano). Il `R403-TICKET-001` che il piano proponeva era già occupato dai prerequisiti (CYRA-596): la numerazione è progressiva sul dominio, non per prefisso. Il discriminante è l'ATTORE, non il canale né lo stato della lavorazione — rifiutare «a lavorazione in corso» bloccherebbe l'operatore, perché quel comando È la fermata
-- `R409-TICKET-022` — approvazione come review di un ticket il cui lavoro approvato è ancora in chiusura (`Ticketing::ApproveReview`, CYRA-1066): lo risolvono i closer quando il rilascio è in piedi in produzione; approvarlo qui lo chiuderebbe prima.
+- `R403-TICKET-021` — approvazione del lavoro consegnato firmata da un'utenza che non è una persona, o da un attore assente (`Ticketing::ApproveReview`, CYRA-611). Il permesso `tickets.edit` non basta a distinguere, perché lo può avere anche un service account: il discriminante è l'ATTORE, non il canale
 - `R422-TICKET-023` — segnalatore scelto che non è dell'organizzazione o non vede il progetto del ticket (`Ticketing::CreateTicket`, `Ticketing::SetReporter`, CYRA-1086)
-- `R422-TICKET-033` — note on delivered lines not saved: empty or too long text, missing file, wrong line range (`Ticketing::SaveReviewNote`, CYRA-1135)
-- `R422-TICKET-034` — note on delivered lines asked on a ticket with no delivery that recorded its code (`Ticketing::SaveReviewNote`, CYRA-1135)
-- `R422-TICKET-035` — select between one and ten GitHub review threads (CYRA-1136).
-- `R409-TICKET-031` — the delivery is no longer waiting for review (CYRA-1136).
 - `R422-TICKET-036` — modifica in blocco senza nessun ticket selezionato (`Ticketing::Tidy::BulkChange`, CYRA-1149)
 - `R422-TICKET-025` — modifica in blocco oltre `Ticketing::Constants::TIDY_GROUP_LIMIT` ticket: la pagina non ne seleziona di più, quindi è un invio costruito a mano e si rifiuta invece di tagliare (`Ticketing::Tidy::BulkChange`, CYRA-1149)
 - `R422-TICKET-026` — tipo di modifica in blocco sconosciuto: ammessi chiudi, metti da parte, sposta, doppione (`Ticketing::Tidy::BulkChange`, CYRA-1149)
@@ -168,29 +161,7 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R422-TICKET-030` — modifica in blocco più vecchia di `Ticketing::Constants::TIDY_UNDO_WINDOW` (24 ore): non si annulla più (`Ticketing::Tidy::Undo`, CYRA-1149)
 - `R422-TICKET-037` — invalid duplicate pair or missing edit permission on its twin (CYRA-1149)
 - `R422-TICKET-024` — dalla CLI arrivano insieme la lista unica delle voci di accettazione (`acceptance_items`) e le liste vecchie di scenari e condizioni (`Cli::V1::TicketsController`, CYRA-1318): direbbero due cose diverse sulle stesse voci, quindi la richiesta si rifiuta
-- `R409-ATTEMPT-006` — lavoro dichiarato «già consegnato» e riletto sul solo resoconto, ma nessun tentativo precedente della stessa lavorazione aveva fatto rileggere sul diff quel commit (`Agents::Attempts::DeliveryContract`, CYRA-1004). Senza questo controllo, un codice la cui rilettura era fallita tornava al giro dopo come «già consegnato» e andava avanti senza che nessuno lo avesse letto
-- `R409-ATTEMPT-005` — rilascio consegnato con un numero di versione (o un punto di codice) diverso da quello che il server aveva assegnato prima che la fase partisse (`Agents::Attempts::Deliver`, CYRA-621). Il numero non è un'etichetta qualsiasi: è il nome con cui una versione viene chiamata per sempre. Vale solo sui rami che hanno davvero pubblicato: uno stato che non rilascia niente non ha un numero da confrontare
-- `R409-WORKFLOW-008` — non è stato possibile leggere le versioni già uscite sul deposito, quindi non si sa da dove partire per calcolare la prossima (`Agents::Releases::NextVersion`, CYRA-621). Inventarne una rischierebbe di riusare un nome già pubblicato. Lo stesso errore ferma il rimando allo staging (`Agents::Workflows::SendBackToStaging`, CYRA-1092): senza le prove già nel deposito il numero di prova potrebbe ricadere su una fatta a mano
-- `R409-WORKFLOW-009` — il numero calcolato è stato assegnato a un'altra lavorazione nel frattempo, due volte di fila (`Agents::Releases::Assign`, CYRA-621; anche il numero di prova successivo di `Agents::Workflows::SendBackToStaging`, CYRA-1030). La corsa la perde il database invece di GitHub a pubblicazione avvenuta
-- `R409-WORKFLOW-010` — la versione definitiva non ha un punto di codice verificato da pubblicare (`Agents::Releases::Assign`, CYRA-621): senza, si pubblicherebbe «da qualche parte»
-- `R409-WORKFLOW-011` — il progetto non dichiara come si prova che un rilascio è vivo (`Agents::Probes::Bind`, CYRA-624): la lavorazione si ferma subito invece di aspettare un'ora per una prova che nessuno andrà mai a guardare
-- `R409-WORKFLOW-012` — manca la credenziale di sola lettura per il registro delle immagini (`Agents::Probes::Bind`, CYRA-625): la prova non si arma e chiama subito una persona, invece di aspettare un'ora in silenzio
-- `R409-WORKFLOW-013` — su un ticket già concluso non si decide, da nessuna parte (`Agents::Workflows::ConcludedTicketGate`, CYRA-630): la guardia vive nei service, così nessuna pagina può aggirarla
-- `R409-WORKFLOW-015` — «Ferma» su una lavorazione che non sta aspettando la produzione (`Agents::Workflows::HoldProduction`, CYRA-871)
-- `R409-WORKFLOW-016` — «Riavvia» su una lavorazione che non è annullata (`Agents::Workflows::Restart`, CYRA-1070)
-- `R409-WORKFLOW-017` — «Rimanda allo staging» su una lavorazione che non è ferma in produzione (`Agents::Workflows::SendBackToStaging`, CYRA-1030): ferma nella prova, già conclusa, o già rimandata da un clic precedente
-- `R409-WORKFLOW-018` — la divisione proposta dal piano non vale più per il ticket al momento dell'approvazione (`Agents::Workflows::SplitEpic`, CYRA-1152): il ticket non è più un epic, o la proposta non regge. Non nasce nessun figlio
-- `R409-WORKFLOW-019` — le voci di accettazione del ticket sono cambiate dopo che il piano le ha lette (una voce modificata, tolta o aggiunta), quindi il piano non prova più quello che il ticket chiede (`Agents::Plans::TicketItems`, CYRA-1319). Il piano va rifatto: approvarlo legherebbe la consegna a voci che non esistono più
-- `R409-WORKFLOW-020` — lavoro approvato respinto «da rifare» su una lavorazione ferma per sicurezza (`Ticketing::RejectReview`, CYRA-1377): solo lo sblocco di una persona toglie quella fermata, e il rifacimento la riconsegnerebbe alla macchina fermata. Niente cambia, né il ticket né la lavorazione
-- `R409-WORKFLOW-021` — lavoro approvato respinto «da rifare» mentre una macchina lo sta rilasciando, o cambiato fra la prima lettura e il lock (`Ticketing::RejectReview`, CYRA-1377): azzerare la fase sotto la macchina farebbe atterrare la sua consegna su una lavorazione che non la aspetta più. Niente cambia; si riprova. Anche `R409-WORKFLOW-008` e `R409-WORKFLOW-009` valgono qui, quando il numero di prova da far avanzare non si può scegliere
-- `R403-WORKFLOW-003` — solo admin e owner riavviano una lavorazione annullata (`Agents::Workflows::Restart`, CYRA-1070)
-- `R422-REGISTRY-001` — nome del pacchetto o versione fuori dall'alfabeto della loro famiglia (`Agents::Registries::Client`, CYRA-625): si rifiuta PRIMA che parta qualunque chiamata, perché un nome che è a sua volta un indirizzo cambierebbe lo scaffale interrogato
-- `R502-REGISTRY-001` — il registro pubblico non ha risposto o ha risposto con un errore suo (CYRA-625): linea storta, si riprova
-- `R502-REGISTRY-002` — il registro ha risposto con un corpo che non si legge (CYRA-625): è una linea storta, non una negazione
-- `R502-REGISTRY-003` — il registro ha risposto «troppe richieste» (CYRA-625): si riprova più in là
-- `R409-WORKFLOW-005` — il codice della proposta è cambiato dopo il controllo, e l'approvazione arriva su un codice diverso da quello mostrato (`Agents::Workflows::ApproveAutopilot`, CYRA-617). Non è un errore di chi approva: la lavorazione esce dalla pila delle decisioni, il verbale si azzera e ne nasce uno nuovo da controllare. In produzione non va niente.
-- `R409-WORKFLOW-006` — non è stato possibile leggere lo stato vivo della proposta al momento dell'approvazione (`Agents::Workflows::ApproveAutopilot`, CYRA-617). Distinto da `005` di proposito: «non ho potuto guardare» non è «il codice è cambiato». Niente si azzera, la lavorazione non risulta ferma, e si riprova.
-- `R409-WORKFLOW-007` — la proposta di modifica non esiste più (cancellata o chiusa) al momento dell'approvazione (`Agents::Workflows::ApproveAutopilot`, CYRA-617). Risposta definitiva: non si rimette nessuna riga da controllare, perché non c'è niente da guardare.
+- `R409-WORKFLOW-013` — su un ticket già concluso non si decide, da nessuna parte (`Ticketing::ConcludedGuard`, CYRA-630): la guardia vive nei service, così nessuna pagina può aggirarla
 
 ### COMMENT — commenti ai ticket (`Ticketing::AddComment`, CLI `Cli::V1::Tickets::CommentsController`)
 - `R422-COMMENT-001` — creazione commento fallita (validazione: corpo vuoto/non valido)
@@ -279,7 +250,6 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R422-ALERT-004` — webhook rifiutato in modo definitivo: HTTP non-2xx fuori da `TransientFailure::RETRYABLE_STATUSES` (es. 404, 403), risposta troppo grande o URL non valida. `Alerting::DeliverChannelJob` non ritenta e libera la finestra (CYRA-1227)
 - `R422-ALERT-005` — app Slack: messaggio rifiutato da Slack (canale inesistente, app tolta, token revocato: tutto tranne `ratelimited`), app senza credenziali o errore non transitorio. `Alerting::DeliverChannelJob` non ritenta e libera la finestra (CYRA-1227)
 - `R502-ALERT-001` — webhook irraggiungibile (timeout, connessione rifiutata, host irrisolvibile) o HTTP ritentabile (5xx, 408, 429): `Alerting::DeliverChannelJob` ritenta fino a 3 tentativi con attese crescenti, poi libera la finestra (CYRA-1227)
-- `R502-ALERT-002` — Telegram irraggiungibile o HTTP non-200 (fire-and-forget, loggato)
 - `R502-ALERT-003` — app Slack irraggiungibile o `ratelimited`: `Alerting::DeliverChannelJob` ritenta come per `R502-ALERT-001` (CYRA-1227)
 
 ### MILESTONE — milestone di progetto (`Projects::Milestone`, CRUD inline condiviso Member + CLI `Cli::V1::MilestonesController`)
@@ -363,10 +333,7 @@ Dal CYRA-765 il trasporto verso il fornitore emette codici `R50x-LLM-00x` (vedi 
 - `R502-AI-003` — output AI illeggibile: la risposta non ha la forma attesa (es. non è un oggetto)
 - `R502-AI-004` — la bozza del ticket non è arrivata in fondo nemmeno al secondo giro (`Ticketing::ComposeTicket`)
 - `R502-AI-005` — risposta del servizio embeddings/rerank malformata o di dimensione inattesa (`Ai::Embedding::Client`, `Embeddings::EmbedText`)
-- `R502-AI-006` — config AI mancante per il RAG della KB (KeyError su ENV, `Knowledge::AskPages`)
 - `R422-AI-008` — l'indirizzo del provider AI scritto da un'organizzazione porta dentro la rete interna (`Ai::ProviderHttp`, CYRA-914): nessuna chiamata parte
-- `R422-AI-007` — allegato testuale non UTF-8 nel vaglio agenti: nessuna chiamata AI o sostituzione dei byte (`Ticketing::EvaluateAgentEligibility`)
-- `R502-AI-007` — output AI illeggibile nel RAG della KB (`Knowledge::AskPages`)
 - `R404-AI-001` — richiesta AI asincrona non trovata o scaduta (`Member::Ai::RequestsController#show`, ownership anti-BOLA)
 - `R422-AI-001` — kind di richiesta AI sconosciuto (`Ai::RunJob`, difensivo)
 - `R422-AI-002` — testo da embeddare vuoto (`Embeddings::EmbedText`; guardato a monte dai chiamanti UI)
@@ -419,7 +386,7 @@ Dal CYRA-766 **non esiste più la famiglia `*-CHAT-*` del trasporto AI**: quei c
 ### PUSH — notifiche sul telefono (registro `Cli::V1::PushDevicesController` + invio `PushNotifications::Send`, CYRA-1137)
 - `R422-PUSH-001` — registrazione del telefono non valida: sistema diverso da ios/android o codice di recapito mancante (`Cli::V1::PushDevicesController#create`)
 - `R422-PUSH-002` — messaggio oltre i 3000 byte: non parte (`PushNotifications::Send`)
-- `R404-PUSH-001` — nessun telefono registrato per la persona (`PushNotifications::Send`; la riga della notifica resta `failed`)
+- `R404-PUSH-001` — nessun telefono registrato per la persona (`PushNotifications::Send`)
 - `R502-PUSH-001` — nessun telefono ha accettato la notifica: chiavi di Apple o Google mancanti, servizio irraggiungibile o telefono rifiutato (`PushNotifications::Send`, loggato con i soli conteggi)
 
 ### TELEGRAM — bot ufficiale (webhook inbound `Telegram::WebhooksController` + comandi `Telegram::*` + trasporto `Telegram::Send`)
@@ -453,81 +420,14 @@ Dal CYRA-766 **non esiste più la famiglia `*-CHAT-*` del trasporto AI**: quei c
 - `R422-HOMEDEFERRAL-001` — salvataggio del rimando fallito (validazione: chiave o scadenza mancante)
 - `R422-HOMEDEFERRAL-002` — nessuna decisione indicata da rimandare (chiave vuota)
 
-### AGENT — Agent Host e coda (`Agents::*`, canali Member + `Api::V1::Agents*`/`agent_host` automator)
-- `R401-AGENT-001` — token automator mancante/non valido o autorità errata: cyi_a_ solo bootstrap,
-  cyi_ah_ solo pull/report (anche host/token revocati; `AutomatorAuthentication`)
-- `R422-AGENT-003` — emissione token automator fallita (validazione; `Agents::Tokens::Issue`)
-- `R422-AGENT-004` — registrazione o telemetria host automator fallita, inclusa una piattaforma diversa da Linux (payload/validazione; `Agents::Hosts::*`)
-- `R422-AGENT-005` — runtime non valido nella richiesta di policy dei limiti (`Api::V1::LimitsController`)
-- `R409-AGENT-001` — idempotency key reservation riutilizzata con parametri diversi
-- `R409-AGENT-002` — pin dello skill bundle rifiutato: la `version` è più vecchia di quella già pinnata (monotonico anti-downgrade; `force: true` per un rollback intenzionale; `Agents::SkillBundles::Pin`)
-- `R409-AGENT-003` — registrazione host rifiutata: il fingerprint è già legato a un ALTRO service account (un host = una macchina = un service account; `Agents::Hosts::Register`)
-- `R409-AGENT-004` — registrazione host rifiutata: il service account è già legato a un ALTRO host (relazione 1-1 host↔service account, indice unico `service_account_id`; `Agents::Hosts::Register`)
-- `R404-AGENT-009` — nessuna versione delle skill cyi disponibile per l'organizzazione: elenco vuoto o tutte ritirate (`Agents::SkillReleases::Resolve`)
-- `R422-AGENT-010` — versione delle skill da fissare inesistente o ritirata (`Agents::SkillReleases::Pin`)
-- `R422-AGENT-011` — pausa di una macchina rifiutata: durata sconosciuta o motivo troppo lungo (`Agents::Hosts::Pause`)
-- `R502-AGENT-001` — release pubbliche delle skill cyi non leggibili: GitHub o il mirror non rispondono o rispondono male; l'elenco resta com'era (`Agents::SkillReleases::Sync`)
-- `R403-AGENT-001` — host automator revocato: la stessa identità non può ri-registrarsi
-- `R403-AGENT-002` — registrazione host negata: solo un service account (`account.service?`) può registrare un host, non una sessione utente umana (`Api::V1::HostsController`)
-- `R403-AGENT-007` — chiamata host-bound negata: l'host storico non usa Linux (`AutomatorAuthentication`, `Agents::Hosts::RecordHeartbeat`)
-- `R404-AGENT-002` — progetto/repository non trovato nell'organizzazione del token host (anti-BOLA; `Api::V1::LimitsController`)
-- `R404-AGENT-003` — host heartbeat non trovato, revocato o legato a un altro progetto ingest (anti-BOLA)
-- `R404-AGENT-004` — nessuno skill bundle pinnato per l'organizzazione (host resta in prompt-mode; `Agents::Hosts::SkillManifest`)
-- `R403-AGENT-009` — token GitHub negato: l'host non tiene un lease attivo sul ticket (`Agents::Hosts::GithubToken`)
-- `R403-AGENT-010` — token GitHub negato: l'host non è certificato (`Agents::Hosts::GithubToken`)
-- `R404-AGENT-007` — token GitHub: ticket non trovato fra i progetti visibili all'host (anti-BOLA; `Agents::Hosts::GithubToken`)
-- `R404-AGENT-008` — token GitHub: il progetto del ticket non ha un repository GitHub collegato (`Agents::Hosts::GithubToken`)
-- `R422-AGENT-006` — pin dello skill bundle fallito (validazione repo/ref/version/digest; `Agents::SkillBundles::Pin`)
-- `R422-AGENT-007` — certificazione host fallita (validazione; `Agents::Hosts::Certify`)
-
-### ATTEMPT — consegna del risultato di una fase (`Agents::Attempts::*`, canale `Api::V1` `agent_attempts`)
-- `R404-ATTEMPT-001` — tentativo, lease o scope non più validi alla consegna: host diverso da quello del
-  tentativo, lease scaduto o di un altro run, fase/impronta del profilo non più corrispondenti, host non
-  più eleggibile (`Agents::Attempts::Deliver#lock_scope!`, rivalidato sotto lock)
-- `R409-ATTEMPT-001` — gemello del precedente sul canale HTTP: la consegna arriva su un tentativo che non è
-  più consegnabile (409, l'host non deve ritentare identico)
-- `R409-ATTEMPT-002` — consegna già registrata con un payload DIVERSO: il replay idempotente vale solo a
-  parità di `delivery_digest` (`Deliver#replay_result`)
-- `R409-ATTEMPT-003` — revisione incrociata mancante o non approvata: runtime/reviewer non coerenti col
-  tentativo, oppure `review.status` diverso da `accepted` (`Deliver#validate_delivery`)
-- `R422-ATTEMPT-001` — risultato strutturato non valido: fuori dallo schema `agent-result/v1` della fase,
-  codice ticket di un altro ticket (anti cross-ticket), o domande di chiarimento non semplici
-  (`Agents::Clarification`: massimo 3, ≤180 caratteri, senza comandi/path/URL)
-
-Gli stati terminali di un tentativo sono `approved`, `review_failed`, `rejected`, `failed`, `stale`,
-`cancelled`. `stale` è assegnato dal controllo periodico `Agents::MarkStaleAttemptsJob` a una lavorazione
-la cui prenotazione è scaduta senza consegna; `cancelled` solo da un'azione umana con motivazione
-(`Agents::Workflows::Cancel`). Un tentativo terminale è audit immutabile: `Attempt#ensure_mutable` rifiuta
-ogni aggiornamento successivo, e un claim che vi ricadesse riceve `R409-QUEUE-001`.
-
-### QUEUE — selezione e claim della coda ticket Automator (`Agents::TicketQueues::*`)
-- `R404-QUEUE-001` — selezione firmata riferita a un altro tenant/agente o agente queue non più attivo
-- `R409-QUEUE-001` — selezione firmata stale: candidato, target, repository o stato non più eleggibile
-  (incluso un tentativo della stessa lavorazione già chiuso come terminale)
-- `R409-QUEUE-002` — claim negato da un limite server-side (kill switch, runtime, parallelismo o budget)
-- `R409-QUEUE-003` — claim escluso da un defer attivo per lo stesso agente (include reason/retry_at)
-- `R409-QUEUE-004` — defer rifiutato perché un lease attivo ha già reclamato il ticket
-- `R409-QUEUE-005` — TTL del claim diverso dal `timeout_seconds` autoritativo dell'agente
-- `R409-QUEUE-007` — il rilascio in produzione aspetta il freno (`Agents::Workflows::ProductionHold`, CYRA-871): l'attesa di prova dello staging scelta su progetto, organizzazione o piattaforma (CYRA-1000: da 0 a 72 ore, 2 se nessuno sceglie; con 0 non c'è attesa), poi nessun errore nuovo aperto in staging, controllo che resta anche a 0 ore. Il motivo è nei details (`staging_soak` con `until`, oppure `staging_errors` con `error_group_id`). CYRA-1424: se il repository ha un ambiente di staging collegato, l'attesa parte dal rilascio di prova riuscito (`closer_staging_deployed_at`, letto da GitHub) e non dal merge; finché non c'è, il motivo è `staging_deploy`, anche con attesa a 0 ore. Vale solo un rilascio finito entro 90 minuti dalla consegna, con l'ora detta da GitHub: senza l'ora si richiede (`staging_deploy_untimed`) e l'ora del controllo non la sostituisce mai; un rilascio finito oltre la finestra ferma il lavoro con `staging_deploy_late`, uno mai arrivato con `staging_not_deployed`. Anche GitHub che non risponde fa riprovare (`staging_deploy_unreadable`): alla scadenza, una lettura ancora impossibile conserva il motivo specifico del fermo. Una risposta letta per un commit che il lavoro non dichiara più (tornato in staging nel frattempo) non registra, non riarma e non ferma niente. CYRA-1427: fino alla produzione ogni controllo ricostruisce da capo la storia dei rilasci di prova in staging (i passaggi salvati dal webhook `workflow_job`, più quelli mai arrivati letti da GitHub) e chiede a GitHub se ciascun rilascio contiene il lavoro: l'attesa parte dal primo rilascio del tratto continuo più recente che lo contiene. Un rilascio senza il lavoro svuota l'inizio (`staging_deploy_replaced`, motivo `staging_deploy`) senza fermare il lavoro né far scattare i 90 minuti: si aspetta il rilascio successivo che lo contiene. La produzione parte solo con un controllo completo (`staging_history_checked_at`) fatto dopo la fine dell'attesa; finché manca, il motivo resta `staging_deploy`.
-- `R422-QUEUE-001` — selezione firmata mancante, malformata, alterata o scaduta
-- `R422-QUEUE-002` — claim senza una stima server-side mentre è attivo `max_daily_cost`
-- `R422-QUEUE-003` — ragione di defer assente o fuori dalla policy server-side
-- `R403-QUEUE-001` — `host_id` del defer diverso dall'Agent Host autenticato
-
-### LEASE — mutua esclusione ticket fra titolari (`Agents::Leases::*`, canali `Api::V1::Leases::*` per gli Agent Host e `Cli::V1::Tickets::LeasesController` per gli account)
-- `R403-LEASE-001` — `host_id` del payload diverso dall'Agent Host autenticato
-- `R403-LEASE-002` — account autenticato non appartenente all'organizzazione del ticket
-- `R404-LEASE-001` — ticket inesistente o di un'altra organizzazione (anti-BOLA)
-- `R404-LEASE-002` — lease mai acquisito o scaduto (renew/release senza tombstone nota)
-- `R409-LEASE-001` — lease attivo detenuto da un altro host o run
-- `R409-LEASE-002` — acquire ritardato di una lavorazione già rilasciata (nessun holder riutilizzabile)
-- `R409-LEASE-003` — renew con TTL diverso dal TTL autoritativo fissato dal claim queue
-- `R409-LEASE-004` — scadenza autoritativa del claim trascorsa prima dell'acquisizione del lease
-- `R409-LEASE-005` — renew host-first su un lease il cui profilo di fase pinnato è cambiato (drift del PhaseProfile)
-- `R409-LEASE-006` — acquire dello stesso run su un lease attivo già pinnato per un'altra execution_phase
-- `R409-LEASE-007` — Pausa, Riprendi o Ferma su un ticket che nessuna macchina sta lavorando: libero, scaduto o tenuto da una persona (`Agents::Leases::Steering`, CYRA-1134)
-- `R422-LEASE-001` — payload lease non valido (ticket/path, run/agent fino a 255 caratteri, TTL da 1 secondo a 30 giorni, o `host_id` dichiarato sul canale account — lì il titolare viene dal token)
-- `R503-LEASE-001` — stato lease modificato ripetutamente durante acquire; il client può riprovare
+### LEASE — presa in carico di un ticket da parte di un account (`Ticketing::Leases::*`, dalla pagina del ticket e da `Cli::V1::Tickets::LeasesController`)
+- `R403-LEASE-002` — account non appartenente all'organizzazione del ticket
+- `R404-LEASE-001` — ticket cancellato nel frattempo
+- `R404-LEASE-002` — nessuna presa in carico attiva da rinnovare o rilasciare: mai presa, rilasciata o scaduta
+- `R409-LEASE-001` — ticket già tenuto da un altro account, o da un'altra lavorazione dello stesso; `details.holder` dice chi e fino a quando
+- `R422-LEASE-001` — lavorazione (`run_id`, testo da 1 a 255 caratteri) o durata (da 1 secondo a 30 giorni) non valida
+- `R409-QUEUE-008` — ticket affidato ai Puckies, oppure riservato alle persone e chiesto da un account di servizio (`Coworkers::Assignments::Route.conflict`)
+- `R409-QUEUE-009` — un ticket tenuto da un Puck non si cancella (`Coworkers::TicketReservation`)
 
 ### GITHUB — integrazione GitHub App (repo↔progetto 1:1, binding tag→release, branch/PR↔ticket)
 - `R502-GITHUB-001` — errore/timeout API GitHub (`Github::Client::Error`; installation token, ref, create_ref, create_pull)
@@ -546,7 +446,6 @@ ogni aggiornamento successivo, e un claim che vi ricadesse riceve `R409-QUEUE-00
 - `R409-GITHUB-014` — il ticket è già allineato a una segnalazione GitHub: «Pubblica su GitHub» non ne crea una seconda (`Ticketing::Github::PublishIssue`, CYRA-1055).
 - `R422-GITHUB-015` — pubblicazione non confermata; `details[:github]` porta il codice del client (`Ticketing::Github::PublishIssue`, CYRA-1055).
 - `R409-GITHUB-016` — pubblicazione in corso o da riconciliare: risposta incerta o legame locale non salvato; non viene creata una seconda segnalazione.
-- `R409-GITHUB-017` — a selected discussion is no longer open on this pull request (CYRA-1136).
 - `R502-GITHUB-013` — failed to read the review discussions from GitHub (CYRA-1136).
 - `R422-GITHUB-009` — il sync del vault ha trovato una variabile/sorgente senza plaintext (`nil`) e fallisce chiuso senza scrivere nulla (`Secrets::Github::Preflight`, `Secrets::Github::SecretsJson`). Una stringa vuota passata esplicitamente resta valida e viene serializzata come `""`, mai come `null`; il guard evita la conversione `null` → stringa `"null"` che ha corrotto la master key dei file segreti (CYRA-213).
 
@@ -556,7 +455,7 @@ ogni aggiornamento successivo, e un claim che vi ricadesse riceve `R409-QUEUE-00
 - `R422-INTEGRATION-005` — la chiave è valida ma le sue **restrizioni** non la lasciano passare (`API_KEY_*_BLOCKED`: servizio, referrer HTTP, indirizzo IP, app Android/iOS). Si allargano le restrizioni della chiave — è un terzo posto ancora, diverso sia dal ricopiare sia dall'accendere il servizio.
 - `R504-INTEGRATION-003` — il fornitore non si raggiunge (timeout, socket, TLS, connessione chiusa a metà). Si riprova: non dice niente sulla chiave.
 - `R502-INTEGRATION-004` — risposta del fornitore che non sappiamo classificare, servizio sconosciuto al registro, o guasto a monte. È il ripiego, mai un «va tutto bene» travestito.
-- `R503-INTEGRATION-006` — l'organizzazione non ha collegato quel servizio, quindi la funzione non parte (`Integrations::Providers.not_connected_error`, CYRA-548). 503 e non 502: il fornitore sta benissimo, manca il collegamento da questa parte. Chi lo emette non chiama niente e non scrive niente — il vaglio dei ticket, per esempio, lascia il ticket `pending`, cioè fuori dalla coda degli agenti.
+- `R503-INTEGRATION-006` — l'organizzazione non ha collegato quel servizio, quindi la funzione non parte (`Integrations::Providers.not_connected_error`, CYRA-548). 503 e non 502: il fornitore sta benissimo, manca il collegamento da questa parte. Chi lo emette non chiama niente e non scrive niente.
 
 > L'esito viaggia anche come slug in `details[:outcome]` (`invalid_key`, `service_disabled`,
 > `key_restricted`, `unreachable`, `upstream_error`): è quel valore che finisce in `integrations_credentials.verification_error`

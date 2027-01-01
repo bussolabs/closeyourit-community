@@ -9,7 +9,7 @@ module Coworkers
         page = @options.fetch(:page, 1)
         reject(:invalid) unless page.is_a?(Integer) && page.between?(1, 100_000)
 
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         pending = records.where(status: "pending", proposal_id: Assistant::Proposal.status_pending.select(:id))
                          .where("expires_at > ?", now)
         open = records.where(status: "approved", proposal_id: Assignment.open_work.select(:proposal_id))

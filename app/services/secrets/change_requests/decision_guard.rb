@@ -2,9 +2,8 @@
 
 module Secrets
   module ChangeRequests
-    # Guardie condivise dai service di DECISIONE su una Secrets::ChangeRequest (Approve/Reject/Cancel —
-    # CYRA-138, Fase 4 pezzo C2a). Pattern gemello di Agents::Workflows::CtoGate: predicati + errori di
-    # dominio riusati da più service dello stesso mini-workflow, mai duplicati.
+    # Guards shared by the services that DECIDE a Secrets::ChangeRequest (Approve, Reject, Cancel): predicates and
+    # domain errors in one place, never copied in each. CYRA-138
     #
     # - stale?/stale: idempotenza — una CR non più `pending` (già applied/rejected/cancelled) non è
     #   ridecidibile una seconda volta: R409 (conflitto), mai un no-op silenzioso.

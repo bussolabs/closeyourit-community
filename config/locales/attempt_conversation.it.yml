@@ -1,9 +1,0 @@
-it:
-  attempt_conversation:
-    title: Conversazione del tentativo
-    omitted: Alcune parti sono state oscurate o omesse.
-    roles:
-      user: Richiesta
-      assistant: Agente
-      tool: Strumento
-      system: Sistema

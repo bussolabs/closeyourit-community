@@ -2,8 +2,8 @@
 
 module Ui
   # Testo libero scritto in markdown → HTML reso (CYRA-261). Un solo componente per tutti i campi che
-  # riempiono persone, riga di comando e agenti (descrizione e commenti di un ticket, piano e passi
-  # della lavorazione, idee, chat, aggiornamenti di un disservizio): prima ognuno stampava il grezzo
+  # riempiono persone, riga di comando e agenti (descrizione e commenti di un ticket, idee, chat,
+  # aggiornamenti di un disservizio): prima ognuno stampava il grezzo
   # con `whitespace-pre-line` e si leggevano asterischi e cancelletti.
   #
   # `remote_images: false` DI DEFAULT, al contrario dell'helper: qui il testo lo scrive qualcun altro

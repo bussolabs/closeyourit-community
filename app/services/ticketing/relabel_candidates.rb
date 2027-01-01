@@ -1,20 +1,12 @@
 # frozen_string_literal: true
 
 module Ticketing
-  # Quali ticket hanno un'analisi tecnica da riscrivere a etichette (CYRA-266), e quali di questi
-  # sono lavorabili adesso.
+  # The tickets whose technical analysis still has to be rewritten with labels (CYRA-266).
   #
-  # PORO senza scritture, come Ticketing::TechnicalAnalysisCandidates: è la decisione che, sbagliata,
-  # salta in silenzio dei ticket o ne riscrive di sbagliati — e sta dentro un rake, cioè nell'unico
-  # posto che nessuno testa. Qui è testabile da sola.
+  # It writes nothing: it is the choice that, when wrong, skips tickets in silence or rewrites the wrong ones.
+  # Inside the rake nobody would test it; here it can be tested alone.
   #
-  # => { workable: [...], locked: [...] }
-  #   workable = da riscrivere adesso
-  #   locked   = da riscrivere, ma con l'automazione in corso: si saltano SENZA marcarli, li riprende
-  #              il rilancio. Il corpo di quei ticket è la specifica che un agente sta seguendo.
-  #
-  # Dal CYRA-765 non esiste più la terza lista «organizzazione senza il servizio collegato»: l'AI la
-  # offre il sistema, quindi o c'è per tutti o non c'è per nessuno.
+  # Organizations do not matter: the AI comes with the system, so it is there for all or for none. CYRA-765
   class RelabelCandidates < ApplicationService
     def initialize(limit: nil)
       @limit = limit
@@ -22,10 +14,7 @@ module Ticketing
 
     def call
       candidates = scope.reject { |ticket| already_labelled?(ticket) }
-      candidates = candidates.first(@limit) if @limit.present?
-
-      locked, workable = candidates.partition { |ticket| ticket.agent_workflow&.body_locked? }
-      { workable: workable, locked: locked }
+      @limit.present? ? candidates.first(@limit) : candidates
     end
 
     private
@@ -33,7 +22,7 @@ module Ticketing
     def scope
       Ticketing::Ticket.where(analysis_relabeled_at: nil)
                        .where.not(technical_analysis: [ nil, "" ])
-                       .includes(:project, :agent_workflow)
+                       .includes(:project)
                        .order(:created_at)
     end
 

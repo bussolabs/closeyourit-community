@@ -35,7 +35,6 @@ module Ticketing
       event = nil
       ApplicationRecord.transaction do
         ticket.save!
-        ticket.create_agent_workflow!(triage_requested_at: Time.current)
         # reporter è l'attore di creazione (i ticket non hanno created_by).
         event = RecordActivity.call(ticket: ticket, actor: @reporter, true_actor: @true_actor,
                                     action: "created",
@@ -50,11 +49,6 @@ module Ticketing
       Ticketing::EmbedTicketJob.perform_later(ticket_id: ticket.id)
       # CYRA-1163 — the cards of the links in the description, read in the background.
       Ticketing::LinkPreviews::RefreshJob.enqueue_for(ticket)
-      # Gate di eleggibilità agenti (CYRA-184): il ticket nasce `pending` — quindi già fuori dalla
-      # coda — e questo job produce il primo verdetto. Il debounce copre il caso "creo e correggo
-      # subito": la raffica di job che ne segue costa una sola chiamata LLM (guardia sul checksum).
-      # Senza il servizio collegato non si accoda niente e il ticket resta pending (CYRA-548).
-      Ticketing::AgentEligibilityQueue.enqueue(ticket: ticket)
       Result.ok(ticket)
     rescue ActiveRecord::RecordInvalid => e
       # Solo l'invalidità del TICKET è un 422 utente; un evento invalido (bug) deve propagare

@@ -27,14 +27,12 @@ module Text
   #
   # Idempotente: alla seconda passata non trova più niente da correggere.
   class BackfillOrthography < ApplicationService
-    # Modello → colonne di testo da ripassare. Le colonne jsonb (scenari, DoD e note di un piano)
-    # passano da correct_deep, che tocca le sole stringhe di valore.
+    # Model → text columns to go through.
     TARGETS = [
       [ "Ticketing::Ticket", %i[title description technical_analysis agent_eligibility_reason] ],
       [ "Ticketing::Comment", %i[body] ],
       [ "Ticketing::Scenario", %i[title step_given step_when step_then step_expected] ],
-      [ "Ticketing::Condition", %i[text] ],
-      [ "Agents::Plan", %i[technical_analysis scenarios definition_of_done notes] ]
+      [ "Ticketing::Condition", %i[text] ]
     ].freeze
 
     # dry_run: true è il default perché qui si riscrive il testo scritto da qualcun altro — stessa
@@ -79,7 +77,7 @@ module Text
         current = record.public_send(column)
         next if current.blank?
 
-        fixed = Text::ItalianOrthography.correct_deep(current)
+        fixed = Text::ItalianOrthography.correct(current)
         next if fixed == current
 
         [ column, fixed ]

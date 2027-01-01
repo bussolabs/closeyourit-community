@@ -140,52 +140,6 @@ RSpec.describe Alerting::Content do
     expect(content.project).to eq(project)
   end
 
-  # CYRA-212: allarme agenti "lavorazioni bloccate". Org-scoped: subject = l'organizzazione, project nil,
-  # url ai Coworkers.
-  it "costruisce title/body/url per l'allarme agenti (agents_stalled, org-scoped)" do
-    organization = create(:organization, name: "Acme")
-    content = described_class.for(event_type: "agents_stalled", subject: organization)
-    expect(content.title).to include("Acme")
-    expect(content.body).to be_present
-    expect(content.url).to eq("/member/coworkers")
-    expect(content.project).to be_nil
-  end
-
-  # CYRA-282: allarme "una macchina butta via il lavoro". Org-scoped ma subject = l'host, url alla SUA
-  # scheda dove il rendimento mostra la quota di fallimenti.
-  it "costruisce title/body/url per l'allarme host in errore (agents_host_failing)" do
-    host = create(:agent_host, hostname: "minion-1.local")
-    content = described_class.for(event_type: "agents_host_failing", subject: host)
-    expect(content.title).to include("minion-1.local")
-    expect(content.body).to be_present
-    expect(content.url).to eq("/member/coworkers")
-    expect(content.project).to be_nil
-  end
-
-  # CYRA-450: allarme "una macchina è ferma". Org-scoped, subject = l'host, url alla SUA scheda.
-  it "costruisce title/body/url per l'allarme host fermo (agents_host_stale)" do
-    host = create(:agent_host, hostname: "minion-2.local")
-    content = described_class.for(event_type: "agents_host_stale", subject: host)
-    expect(content.title).to include("minion-2.local")
-    expect(content.body).to be_present
-    expect(content.url).to eq("/member/coworkers")
-    expect(content.project).to be_nil
-  end
-
-  # CYRA-520 — il testo diceva «Macchina ferma — controlla che sia accesa e connessa», ma il nome è
-  # quello del server, che nel caso reale era acceso e verde per tutti e 49 gli avvisi: chi leggeva
-  # andava a controllare la cosa sbagliata. Ferma è l'automazione che gira sulla macchina.
-  it "l'allarme host fermo parla dell'automazione, non della macchina" do
-    host = create(:agent_host, hostname: "minion-2.local")
-
-    content = I18n.with_locale(:it) { described_class.for(event_type: "agents_host_stale", subject: host) }
-
-    expect(content.title).to match(/automazione/i)
-    expect(content.body).to match(/automazione/i)
-    expect(content.body).not_to match(/controlla che sia accesa/i)
-    expect(content.url).to eq("/member/coworkers")
-  end
-
   # CYRA-147: statistiche del sito. subject = il progetto stesso (nessun modello incident), url alla
   # dashboard analytics filtrata sul progetto.
   %w[analytics_traffic_drop analytics_traffic_spike].each do |event_type|

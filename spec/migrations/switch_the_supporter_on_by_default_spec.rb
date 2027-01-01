@@ -11,18 +11,20 @@ RSpec.describe SwitchTheSupporterOnByDefault do
   end
 
   it "switches the supporter on for the projects that were born off" do
-    project = create(:project, organization:, supporter_enabled: false)
+    project = create(:project, organization:)
+    store_old_values(project, supporter_enabled: false)
 
     run_backfill
 
-    expect(project.reload.supporter_enabled).to be(true)
+    expect(old_values(project, "supporter_enabled")).to eq([ true ])
   end
 
   it "can run twice" do
-    project = create(:project, organization:, supporter_enabled: false)
+    project = create(:project, organization:)
+    store_old_values(project, supporter_enabled: false)
 
     2.times { run_backfill }
 
-    expect(project.reload.supporter_enabled).to be(true)
+    expect(old_values(project, "supporter_enabled")).to eq([ true ])
   end
 end

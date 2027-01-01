@@ -89,63 +89,6 @@ namespace :api do
     namespace :clusters do
       resources :snapshots, only: :create
     end
-    # Automator (closeyourit-automator): cyi_a_ è solo bootstrap host; pull agenti e report run
-    # richiedono cyi_ah_. Entrambi sono org-scoped e restano fuori da resources :projects.
-    resources :hosts, only: :create
-    # Struttura repo da clonare servita all'host autenticato (cyi_ah_) per il provisioning OneClick.
-    namespace :agent_host do
-      resource :workspace_manifest, only: :show
-      # Bundle skill versionato pinnato (repo/ref/version/digest) servito all'host cyi_ah_ per il clone del plugin.
-      resource :skill_manifest, only: :show
-      resource :skill_release, only: :show # CYRA-912: cyi skills version to run (replaces skill_manifest with CYAU-216)
-      # CYRA-1058 — a GitHub token for the only repository of the ticket the host holds.
-      resource :github_token, only: :create
-      # CYAU-235 — the next question round for the machine's supporter, and its answers to it.
-      resource :supporter_round, only: :show
-      resources :supporter_rounds, only: [] do
-        resource :answer, only: :create, controller: "supporter_answers"
-      end
-      # CYRA-1193 — the next plan for the machine's supporter to judge, and its verdict on it.
-      resource :supporter_plan, only: :show
-      resources :supporter_plans, only: [] do
-        resource :verdict, only: :create, controller: "supporter_plan_verdicts"
-      end
-      # CYRA-1197 — the next stopped workflow for the machine's supporter to look at, and its verdict on it.
-      resource :supporter_consult, only: :show
-      resources :supporter_consults, only: [] do
-        resource :verdict, only: :create, controller: "supporter_consult_verdicts"
-      end
-      # CYRA-1133 — the council's next project slice for this machine, and the machine's proposals and votes.
-      resource :council_slice, only: :show
-      resources :council_slices, only: [] do
-        resource :result, only: :create, controller: "council_results"
-      end
-    end
-    # Coda agenti host-scoped (CYAU-84): appiattita, senza agent_id nell'URL. L'host è identificato dal token
-    # cyi_ah_ (Current.agent_host); scope/capability/claim sono host-only (token host-bound + ProjectScope +
-    # Eligibility). Il catalogo di enumerazione `GET /api/v1/agents` è stato rimosso con i typed agent
-    # (MT-9): l'host scopre cosa gli compete dal workspace_manifest, non da un elenco di agenti.
-    resource :ticket_queue, only: :show, module: :agents
-    resources :ticket_queue_claims, path: "ticket_queue/claims", only: :create, module: :agents
-    # Presa in carico atomica (CYRA-588): sceglie il candidato e lo prende in carico in un colpo solo,
-    # così due postazioni sulla stessa coda ottengono ticket diversi. Additiva: le due rotte sopra
-    # restano il percorso in due passi.
-    resources :ticket_queue_next_claims, path: "ticket_queue/next_claim", only: :create, module: :agents
-    resources :ticket_queue_deferrals, path: "ticket_queue/deferrals", only: :create, module: :agents
-    resources :agent_attempts, only: [], path: "agent_attempts" do
-      resource :result, only: :update, module: :agents, controller: "attempt_results"
-      # Canale del fallimento (CYRA-282): la macchina riporta che la sessione è morta, col motivo.
-      resource :failure, only: :create, module: :agents, controller: "attempt_failures"
-      resource :conversation, only: :create, module: :agents, controller: "attempt_conversations"
-    end
-    post "leases", to: "leases/acquisitions#create"
-    post "leases/:ticket/renew", to: "leases/renewals#create", format: false
-    post "leases/:ticket/release", to: "leases/releases#create", format: false
-    # La policy dei limiti resta leggibile dall'host. La prenotazione via HTTP
-    # (POST /api/v1/limits/reservations) è stata rimossa con i typed agent (MT-9): risolveva lo scope
-    # dall'agente e dal suo target, autorità che non esiste più, e non aveva clienti — l'automator
-    # prenota in locale e il claim host-scoped chiama Agents::Limits::Reserve direttamente.
-    resource :limits, only: :show
   end
 
   # Ingest Sentry-compatibile (path dettato dagli SDK, FUORI da /api/v1; auth via DSN public key).

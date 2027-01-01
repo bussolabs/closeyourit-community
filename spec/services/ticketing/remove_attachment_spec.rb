@@ -40,6 +40,20 @@ RSpec.describe Ticketing::RemoveAttachment do
     end.to raise_error(ActiveRecord::RecordNotFound)
   end
 
+  # CYRA-1219 — the bytes go only after the commit: a rolled back removal must lose nothing.
+  it "keeps the file and its bytes when the history cannot be saved" do
+    attachment = attach!
+    allow(Ticketing::RecordActivity).to receive(:call).and_raise("history failed")
+    ActiveJob::Base.queue_adapter.enqueued_jobs.clear
+
+    expect do
+      described_class.call(ticket: ticket, attachment_id: attachment.id, actor: actor)
+    end.to raise_error("history failed")
+
+    expect(ticket.reload.files.find(attachment.id).blob).to be_present
+    expect(ActiveJob::Base.queue_adapter.enqueued_jobs).to be_empty
+  end
+
   it "registra true_actor in impersonation" do
     attachment = attach!
     god = create(:account)

@@ -2,16 +2,13 @@
 
 require "rails_helper"
 
-# CYRA-261 — il markdown si legge RESO, non coi suoi simboli. Il testo di queste schede lo scrivono
-# agenti e riga di comando, che scrivono in markdown per natura: la scheda Automazione era la peggiore
-# (piano e passi sono i testi più lunghi dell'app). Qui si inchioda il contratto sulle pagine vere,
-# non solo sul componente: che il markdown arrivi reso, che il testo semplice non cambi, e che l'HTML
-# di chi scrive resti testo.
+# CYRA-261 — agents and the command line write these texts in markdown, and people read them rendered. Checked
+# on the real pages, not only on the component: markdown arrives rendered, plain text does not change, and the
+# HTML of who writes stays text.
 RSpec.describe "Member ticket markdown rendering", type: :request do
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
-  let(:ticket) { create(:ticket, organization:, project:, with_agent_workflow: true) }
-  let(:workflow) { ticket.agent_workflow }
+  let(:ticket) { create(:ticket, organization:, project:) }
   let(:cto) { create(:account) }
 
   before do
@@ -81,50 +78,11 @@ RSpec.describe "Member ticket markdown rendering", type: :request do
     end
   end
 
-  describe "la scheda Automazione" do
-    let(:attempt) { create(:agent_attempt, organization:, workflow:) }
-
-    it "rende il piano: analisi, scenari, condizioni e note" do
-      workflow.update!(triaged_at: 2.minutes.ago, planned_at: Time.current, ticket_snapshot_digest: "snapshot")
-      Agents::Plan.create!(workflow:, attempt:, ticket_snapshot_digest: "snapshot",
-                           technical_analysis: "### Passi\n\n1. toccare `app/models/foo.rb`\n2. aggiornare la spec",
-                           scenarios: [ { "given" => "un piano con `codice`", "when" => "apro la scheda",
-                                          "then" => "leggo formattato", "expected" => "nessun simbolo" } ],
-                           definition_of_done: [ "La spec `foo_spec` passa" ],
-                           notes: [ "Attenzione al **tetto** di revisione" ])
-
-      get member_ticket_path(ticket, tab: "automation")
-
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("<h3>Passi</h3>")
-      expect(response.body).to include("<code>app/models/foo.rb</code>")
-      expect(response.body).to include("<code>codice</code>")
-      expect(response.body).to include("<code>foo_spec</code>")
-      expect(response.body).to include("<strong>tetto</strong>")
-      expect(response.body).not_to include("### Passi")
-    end
-
-    it "rende le considerazioni del passo e il verdetto della revisione" do
-      create(:agent_attempt, organization:, workflow:, phase: "planner", status: :review_failed,
-                             started_at: 1.minute.ago, finished_at: 30.seconds.ago,
-                             result: { "technical_analysis" => "Serve **una** migrazione" },
-                             review: { "status" => "changes_requested", "summary" => "Manca la prova su `bin/ci`" })
-
-      get member_ticket_path(ticket, tab: "automation")
-
-      expect(response.body).to include("Serve <strong>una</strong> migrazione")
-      expect(response.body).to include("<code>bin/ci</code>")
-    end
-
-    # Le domande non possono contenere codice o percorsi (devono restare semplici), quindi qui il
-    # markdown che conta è l'enfasi; la risposta invece è testo libero di una persona e ci finisce di
-    # tutto. CYRA-782 — si leggono nella scheda Domande, non più in quella dell'automazione.
-    it "rende le domande e la risposta nella scheda Domande" do
-      autore = create(:account).tap { |a| create(:membership, account: a, organization:, role: :member) }
-      question = Ticketing::Question.create!(ticket:, author: autore, origin: :agent,
-                                             body: "Vale anche per la **riga di comando**?")
-      Ticketing::Questions::Answer.call(question:, author: autore,
-                                        body: "Sì, **anche** da `cyi tickets update`")
+  describe "the Questions tab" do
+    it "renders the markdown of a question and of its answer" do
+      asker = create(:account).tap { |account| create(:membership, account:, organization:, role: :member) }
+      question = Ticketing::Question.create!(ticket:, author: asker, body: "Vale anche per la **riga di comando**?")
+      Ticketing::Questions::Answer.call(question:, author: cto, body: "Sì, **anche** da `cyi tickets update`")
 
       get member_ticket_path(ticket, tab: "questions")
 

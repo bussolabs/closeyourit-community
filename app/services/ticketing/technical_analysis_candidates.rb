@@ -43,14 +43,9 @@ module Ticketing
     # spostare. Fuori le righe di servizio scritte dall'app e le domande di chiarimento, che hanno già
     # casa nelle righe di primo livello (stessa esclusione di MigrateCommentsToReports).
     def long_comments
-      @long_comments ||= begin
-        comments = @ticket.comments.order(:created_at).reject do |comment|
-          comment.full_body.to_s.length <= Ticketing::Constants::COMMENT_MAX_CHARS || comment.kind_service?
-        end
-        # Una query sola per ticket, non una per commento, e solo sui commenti rimasti.
-        question_ids = Agents::Clarification.where(question_comment_id: comments.map(&:id))
-                                            .pluck(:question_comment_id)
-        comments.reject { |comment| question_ids.include?(comment.id) }
+      @long_comments ||= @ticket.comments.order(:created_at).reject do |comment|
+        comment.full_body.to_s.length <= Ticketing::Constants::COMMENT_MAX_CHARS || comment.kind_service? ||
+          comment.full_body.match?(Ticketing::CommentShape::QUESTION_MARKER)
       end
     end
 

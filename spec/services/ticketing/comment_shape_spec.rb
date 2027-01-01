@@ -2,7 +2,7 @@ require "rails_helper"
 
 RSpec.describe Ticketing::CommentShape do
   let(:organization) { create(:organization) }
-  let(:ticket) { create(:ticket, organization: organization, with_agent_workflow: true) }
+  let(:ticket) { create(:ticket, organization: organization) }
 
   # `save!(validate: false)`: sono righe storiche, scritte prima che il tetto esistesse — è esattamente
   # lo stato in cui il classificatore le incontra in produzione.
@@ -11,9 +11,7 @@ RSpec.describe Ticketing::CommentShape do
       .tap { |record| record.save!(validate: false) }
   end
 
-  def shape_of(record, **options)
-    described_class.call(comment: record, **options)
-  end
+  def shape_of(record) = described_class.call(comment: record)
 
   describe "commenti corti" do
     it "classifica corto ciò che sta già entro il tetto" do
@@ -40,20 +38,6 @@ RSpec.describe Ticketing::CommentShape do
 
     it "riconosce una domanda dal marker legacy nel corpo" do
       question = comment("#{long_body}\n<!-- closeyourit-autopilot:waiting:v1 cycle=1 -->")
-
-      expect(shape_of(question)).to eq(:question)
-    end
-
-    it "riconosce una domanda dalla foreign key, anche senza marker nel corpo" do
-      question = comment(long_body)
-
-      expect(shape_of(question, question_comment_ids: [ question.id ])).to eq(:question)
-    end
-
-    it "risolve la foreign key da sola se non gliela si passa" do
-      question = comment(long_body)
-      # La factory :ticket crea già il workflow: crearne un secondo violerebbe l'unicità.
-      create(:agent_clarification, workflow: ticket.agent_workflow, question_comment: question)
 
       expect(shape_of(question)).to eq(:question)
     end

@@ -71,7 +71,7 @@ module Coworkers
           raise Expired unless Limits.available?(@organization, "task")
           raise Expired unless Budget.allows?(@organization, Limits.tokens("task"))
 
-          now = Agents::Leases::Clock.current
+          now = DatabaseClock.current
           raise Expired if deadline <= now
           raise Expired if @device && deadline <= now + MINIMUM_CHECK
 
@@ -80,7 +80,7 @@ module Coworkers
         end
         # Expiration never transfers ownership. The previous effect has to be reconciled first.
         return Route.conflict unless assignment.status == "reserved" && ticket.execution_claim_id == @attempt_id
-        raise Expired if ticket.execution_claim_until <= Agents::Leases::Clock.current
+        raise Expired if ticket.execution_claim_until <= DatabaseClock.current
 
         Result.ok(Receipt.new(ticket.id, @version, @attempt_id, ticket.execution_claim_until))
       end

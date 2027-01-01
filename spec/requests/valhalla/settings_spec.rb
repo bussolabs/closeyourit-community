@@ -71,24 +71,12 @@ RSpec.describe "Valhalla::Settings", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    # CYRA-1000 — the platform's wait before production is optional: blank keeps the system value.
-    it "saves the platform's wait before production, blank clears it" do
-      patch valhalla_settings_path, params: { production_hold_hours: "1" }
+    # CYRA-1512 — the wait before production belonged to the removed automation: a page left open may still send it.
+    it "ignores the wait before production of the removed automation" do
+      patch valhalla_settings_path, params: { logs_retention_days: 21, production_hold_hours: "5" }
+
       expect(response).to redirect_to(valhalla_settings_path)
-      expect(Settings::Global.instance.production_hold_hours).to eq(1)
-
-      patch valhalla_settings_path, params: { production_hold_hours: "" }
-      expect(Settings::Global.instance.production_hold_hours).to be_nil
-    end
-
-    # One request per example: Prosopite reads a second request in the same example as an N+1.
-    %w[73 1.5].each do |value|
-      it "refuses #{value} hours with a clear message" do
-        patch valhalla_settings_path, params: { production_hold_hours: value }
-        expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(CGI.escapeHTML(I18n.t("errors.messages.production_hold_hours")))
-        expect(Settings::Global.instance.production_hold_hours).to be_nil
-      end
+      expect(old_values(Settings::Global.instance, "logs_retention_days", "production_hold_hours")).to eq([ 21, nil ])
     end
   end
 
@@ -99,12 +87,12 @@ RSpec.describe "Valhalla::Settings", type: :request do
 
     it "spegne un servizio e risponde 200 senza redirect" do
       patch valhalla_settings_path,
-            params: { ai_agent_gate_enabled: "0" }.to_json,
+            params: { ai_ticket_composition_enabled: "0" }.to_json,
             headers: { "Content-Type" => "application/json", "Accept" => "application/json" }
 
       expect(response).to have_http_status(:ok)
-      expect(Settings::Global.instance.ai_agent_gate_enabled).to be(false)
-      expect(Ai::Feature.enabled?(:agent_gate)).to be(false)
+      expect(Settings::Global.instance.ai_ticket_composition_enabled).to be(false)
+      expect(Ai::Feature.enabled?(:ticket_composition)).to be(false)
     end
 
     it "riaccende un servizio spento" do
@@ -124,7 +112,7 @@ RSpec.describe "Valhalla::Settings", type: :request do
 
       settings = Settings::Global.instance
       expect(settings.ai_embeddings_enabled).to be(false)
-      expect(settings.ai_agent_gate_enabled).to be(true)
+      expect(settings.ai_ticket_composition_enabled).to be(true)
       expect(settings.ai_assistant_chat_enabled).to be(true)
     end
 
@@ -133,10 +121,10 @@ RSpec.describe "Valhalla::Settings", type: :request do
       sign_in_as(create(:account, god: false))
 
       patch valhalla_settings_path,
-            params: { ai_agent_gate_enabled: "0" }.to_json,
+            params: { ai_ticket_composition_enabled: "0" }.to_json,
             headers: { "Content-Type" => "application/json", "Accept" => "application/json" }
 
-      expect(Settings::Global.instance.ai_agent_gate_enabled).to be(true)
+      expect(Settings::Global.instance.ai_ticket_composition_enabled).to be(true)
     end
   end
 

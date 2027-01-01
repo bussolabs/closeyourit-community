@@ -57,7 +57,7 @@ default: &default
       processes: <%= ENV.fetch("EMBEDDINGS_JOB_CONCURRENCY", 1) %>
       polling_interval: 0.1
     # Corsia dei controlli periodici (CYRA-714): i giri che scattano ogni minuto o pochi minuti —
-    # lavorazioni degli agenti, cron utente, salute dei servizi esterni, decadimento dei contatori.
+    # cron utente, salute dei servizi esterni, decadimento dei contatori.
     # Durano secondi e la loro unica utilità è partire in orario. Fino al 09/2026 stavano nello stesso
     # pool dell'AI: un addestramento (fino a un'ora) li teneva fermi per tutta la sua durata, perché
     # l'ordine delle code è una priorità stretta e non c'è prelazione. Gli orari dei giri notturni

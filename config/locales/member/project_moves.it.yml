@@ -31,7 +31,7 @@ it:
         person_not_member: "%{detail} non è membro dell'organizzazione di arrivo."
         provision_crosses: "Un secret passa da %{detail}: spostali insieme."
         shared_conflict: "Il secret dell'organizzazione %{detail} esiste già nell'arrivo con un valore diverso."
-        agent_running: "Un agent sta lavorando su %{detail}."
+        agent_running: "Qualcuno ha preso in carico %{detail}: aspetta che lo rilasci."
         team_puck_bound: "Il Puck di squadra «%{detail}» è legato a questo progetto: eliminalo prima di spostarlo."
         move_in_progress: "C'è già uno spostamento in corso per %{detail}."
         subject_left_source: "%{detail} non è più nell'organizzazione di partenza."
@@ -64,12 +64,6 @@ it:
         github_repositories:
           one: "Un repository GitHub si scollega: ricollegalo dall'organizzazione di arrivo."
           other: "%{count} repository GitHub si scollegano: ricollegali dall'organizzazione di arrivo."
-        agents_delivery_candidates:
-          one: "Una consegna degli agent perde il suo repository."
-          other: "%{count} consegne degli agent perdono il loro repository."
-        agents_release_assignments:
-          one: "Un'assegnazione di rilascio degli agent viene tolta."
-          other: "%{count} assegnazioni di rilascio degli agent vengono tolte."
         github_issues:
           one: "Un ticket smette di essere allineato alla sua segnalazione GitHub. Il ticket resta."
           other: "%{count} ticket smettono di essere allineati alle loro segnalazioni GitHub. I ticket restano."

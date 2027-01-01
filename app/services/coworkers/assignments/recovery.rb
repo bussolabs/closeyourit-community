@@ -107,7 +107,7 @@ module Coworkers
       end
 
       def stop
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         @record.update!(status: "stopped", stop_requested_at: @record.stop_requested_at || now)
         @record.events.create!(position: 3, kind: "stopped", reason: @phase, created_at: now)
         @ticket.update!(execution_claim_id: nil, execution_claim_until: nil)

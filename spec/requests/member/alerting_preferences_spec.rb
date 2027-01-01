@@ -70,6 +70,16 @@ RSpec.describe "Member::AlertingPreferences", type: :request do
       expect(gruppi.css("summary").size).to eq(gruppi.size)
     end
 
+    # An event nobody sends any more is not a choice to offer (CYRA-1512).
+    it "lists every event that still has a sender and no other" do
+      rows = doc_for(account).css("[data-test^='pref-row-']").map { |row| row["data-test"].delete_prefix("pref-row-") }
+
+      shown = Notifications::Catalog.groups_for(account).flat_map(&:event_types) - Notifications::Catalog::WITHOUT_SENDER
+      expect(rows).to eq(shown)
+      expect(rows).to include("ticket_assigned", "puck_decision_needed")
+      expect(rows).not_to include("ticket_question_asked", "ticket_work_finished", "agents_stalled", "release_error_new")
+    end
+
     # CYRA-875 — CloseYourIt's own services are the gods' business.
     it "does not show the internal services group to a regular member" do
       expect(doc_for(account).at_css("[data-test='pref-group-services']")).to be_nil
@@ -480,23 +490,26 @@ RSpec.describe "Member::AlertingPreferences", type: :request do
     end
   end
 
-  describe "the phone channel (CYRA-1137)" do
-    it "without a phone it only explains how to get one, with no switch to save" do
+  # No notice goes to the phone: its switches leave the page, never the wire, because installed apps still use them.
+  # CYRA-1512
+  describe "the phone channel" do
+    it "is not on the page, and saving the page leaves the stored choice as it is" do
+      create(:push_device, account: account)
+      preference = create(:alerting_preference, account:, organization:, push_enabled: false)
       sign_in(account)
-      get member_notification_preferences_path
 
+      get member_notification_preferences_path
       doc = Nokogiri::HTML(response.body)
-      expect(doc.at_css("[data-test='pref-push']").text).to include(I18n.t("member.notifications.channels.push_no_device"))
-      expect(doc.css("[data-test='pref-push-enabled']")).to be_empty
+      expect(doc.css("[data-test='alerting-preferences-form']")).to be_present
+      expect(doc.css("[name^='push_'], [data-test^='pref-push']")).to be_empty
+
+      patch member_notification_preferences_path, params: { email_enabled: "1" }
+
+      expect(preference.reload).to have_attributes(push_enabled: false, push_questions_enabled: true, push_work_finished_enabled: true)
     end
 
-    it "with a phone the switches are on by default and each one turns off" do
-      create(:push_device, account: account)
+    it "is still saved when an installed app sends it" do
       sign_in(account)
-      get member_notification_preferences_path
-      doc = Nokogiri::HTML(response.body)
-      expect(doc.at_css("[data-test='pref-push-enabled']")["checked"]).to be_present
-      expect(doc.at_css("[data-test='pref-push-questions-enabled']")["checked"]).to be_present
 
       patch member_notification_preferences_path,
             params: { push_enabled: "1", push_questions_enabled: "0", push_work_finished_enabled: "1" }

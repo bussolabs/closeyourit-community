@@ -4,10 +4,9 @@ require "rails_helper"
 
 # CYRA-855 — il ticket finto di serie non conia più un mondo intero a ogni chiamata.
 #
-# La factory creava sempre organizzazione, progetto, stato, priorità, autore e flusso agenti: 22
-# query per ticket contro le 9 che bastano riusando ciò che la prova ha già in scena, su 326 file
-# che creano ticket. Il riuso è invisibile leggendo la factory e si perde alla prima modifica
-# distratta: queste prove lo tengono fermo.
+# The factory used to create an organization, a project, a status, a priority and an author every time: 22 queries
+# a ticket instead of the 9 that are enough reusing what the example already has. The reuse cannot be seen by
+# reading the factory, and a careless change loses it: these examples hold it.
 RSpec.describe "Costo della factory :ticket" do
   # Un'organizzazione già arredata: la condizione normale di una prova che crea più di un ticket.
   let!(:organization) { create(:organization) }
@@ -25,8 +24,7 @@ RSpec.describe "Costo della factory :ticket" do
       statuses: Types::TicketStatus.count,
       priorities: Types::TicketPriority.count,
       accounts: Accounts::Account.count,
-      memberships: Connections::Membership.count,
-      agent_workflows: Agents::Workflow.count
+      memberships: Connections::Membership.count
     }
   end
 
@@ -71,13 +69,5 @@ RSpec.describe "Costo della factory :ticket" do
 
     expect(ticket.status).not_to eq(done)
     expect(ticket.status).to be_category_open
-  end
-
-  it "non conia il flusso agenti se nessuno lo chiede" do
-    expect(create(:ticket, organization:).agent_workflow).to be_nil
-  end
-
-  it "conia il flusso agenti quando la prova lo chiede" do
-    expect(create(:ticket, organization:, with_agent_workflow: true).agent_workflow).to be_present
   end
 end

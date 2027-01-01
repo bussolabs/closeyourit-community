@@ -44,11 +44,11 @@ RSpec.describe "Member ticket move", type: :request do
 
   it "shows the reason when the move is refused" do
     sign_in(owner)
-    ticket.create_agent_workflow!(triage_requested_at: Time.current)
+    ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
 
     patch move_member_ticket_path(ticket), params: { project_id: office.id }
 
-    expect(flash[:alert]).to eq(I18n.t("member.tickets.move.errors.machine_working"))
+    expect(flash[:alert]).to eq(I18n.t("member.tickets.move.errors.given_to_coworkers"))
     expect(ticket.reload.project).to eq(site)
   end
 

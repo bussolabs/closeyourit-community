@@ -9,7 +9,6 @@ en:
       assistant: Chat assistant
       ask: Questions on tickets and knowledge
       summaries: Summaries and relabelling
-      agent_gate: Ticket check for agents
       site_speed: Site speed
       quick_bug_report: Quick problem report
       triage: Assisted triage

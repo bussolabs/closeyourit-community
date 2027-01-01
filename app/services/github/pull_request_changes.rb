@@ -1,34 +1,27 @@
 # frozen_string_literal: true
 
 module Github
-  # CYRA-1135 — the changes of a delivered pull request, file by file and line by line, for the ticket's
-  # Changes tab. Cached per head sha: the same code always gives the same changes, so the page asks
-  # GitHub once per delivery. Large deliveries stop at MAX_FILES files and MAX_LINES lines, and say so.
+  # CYRA-1135 — the changes of a ticket's pull request, file by file and line by line, for its Changes
+  # tab. Cached per head sha: the same code always gives the same changes, so the page asks GitHub once
+  # per version. Large pull requests stop at MAX_FILES files and MAX_LINES lines, and say so.
   class PullRequestChanges < ApplicationService
     MAX_FILES = 100
     MAX_LINES = 3_000
     CACHE_TTL = 1.day
     HUNK_HEADER = /\A@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
 
-    Line = Data.define(:kind, :old_number, :new_number, :text) do
-      def selectable? = new_number.present? && kind != "hunk"
-    end
+    Line = Data.define(:kind, :old_number, :new_number, :text)
     FileChange = Data.define(:path, :status, :additions, :deletions, :lines, :omitted)
-    Changes = Data.define(:files, :truncated, :url)
+    Changes = Data.define(:files, :truncated)
 
-    def initialize(delivery:, client: nil)
-      @delivery = delivery
+    def initialize(pull_request:, client: nil)
+      @pull_request = pull_request
       @client = client
     end
 
     def call
-      repository = @delivery&.repository
-      if repository.nil? || @delivery.head_sha.blank?
-        message = I18n.t("member.tickets.changes.errors.no_repository")
-        return Result.err(AppError.new(message, code: "R404-GITHUB-002", status: :not_found))
-      end
-
-      data = Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) { build(repository) }
+      # An old pull request may have no head sha yet: without it a kept answer could be of older code.
+      data = @pull_request.head_sha.present? ? Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) { build } : build
       Result.ok(changes_from(data))
     rescue Github::Client::Error => e
       Result.err(AppError.new(I18n.t("member.tickets.changes.errors.unreachable"), code: e.code, status: :bad_gateway))
@@ -38,14 +31,16 @@ module Github
 
     def client = @client ||= Github::Client.new
 
+    def repository = @pull_request.repository
+
     def cache_key
-      "github:pull_request_changes:v1:#{@delivery.repository_full_name}:#{@delivery.number}:#{@delivery.head_sha}"
+      "github:pull_request_changes:v1:#{repository.full_name}:#{@pull_request.number}:#{@pull_request.head_sha}"
     end
 
     # Plain hashes and arrays only: this is what the cache stores.
-    def build(repository)
-      listing = client.pull_request_files(repository.github_installation_id, @delivery.repository_full_name,
-                                          @delivery.number, max_files: MAX_FILES)
+    def build
+      listing = client.pull_request_files(repository.github_installation_id, repository.full_name,
+                                          @pull_request.number, max_files: MAX_FILES)
       budget = MAX_LINES
       truncated = listing[:truncated]
       files = listing[:files].map do |file|
@@ -87,8 +82,7 @@ module Github
                        deletions: file["deletions"], omitted: file["omitted"],
                        lines: file["lines"].map { |kind, old, new, text| Line.new(kind:, old_number: old, new_number: new, text:) })
       end
-      Changes.new(files:, truncated: data["truncated"],
-                  url: "https://github.com/#{@delivery.repository_full_name}/pull/#{@delivery.number}/files")
+      Changes.new(files:, truncated: data["truncated"])
     end
   end
 end

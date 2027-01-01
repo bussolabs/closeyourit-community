@@ -6,8 +6,9 @@
 <%# CYRA-443 — apertura selettiva dei gruppi: aperti quelli dove hai già scelto qualcosa, e se non
     hai mai toccato niente solo il primo. Tutti aperti insieme era il difetto di questa pagina. %>
 <% customized = @preference.customized_event_types %>
-<% open_group_keys = ::Notifications::Catalog.groups_for(Current.account).select { |g| g.event_types.intersect?(customized) }.map(&:key) %>
-<% open_group_keys = [ ::Notifications::Catalog.groups_for(Current.account).first.key ] if open_group_keys.empty? %>
+<% groups = ::Notifications::Catalog.configurable_groups_for(Current.account) %>
+<% open_group_keys = groups.select { |g| g.event_types.intersect?(customized) }.map(&:key) %>
+<% open_group_keys = [ groups.first.key ] if open_group_keys.empty? %>
 <%# telegram_connected gata il toggle Telegram e la colonna cadenze; la CONNESSIONE vive nella tab Telegram. %>
 <% telegram_connected = Current.account.connected_telegram? || Alerting::TelegramGroup.for_recipient(account: Current.account, organization: Current.organization).present? %>
 <%# CYRA-444 — chi arriva dalla tab Telegram cerca una colonna fra due: gliela indichiamo. Il ring ha
@@ -29,8 +30,7 @@
 
     <div class="mt-6 space-y-5">
       <!-- Channels -->
-      <%= render "member/alerting_preferences/channels_panel", telegram_connected: telegram_connected,
-            phone_registered: ::PushNotifications::Device.exists?(account_id: Current.account.id) %>
+      <%= render "member/alerting_preferences/channels_panel", telegram_connected: telegram_connected %>
 
       <%# CYRA-160 — il riepilogo periodico dei DATI. Sta qui, sotto i canali, perché è un'email in
           più che si sceglie di ricevere: la matrice sotto decide quali AVVISI arrivano, questo

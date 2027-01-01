@@ -7,8 +7,6 @@ FactoryBot.define do
       # Il factory aggiunge uno scenario di default (corpo minimo) se non c'è description né scenari.
       # Metti a false per costruire un ticket a corpo vuoto (test della validazione requires_some_body).
       with_default_body { true }
-      # Il flusso agenti è un dominio a parte: lo chiede la prova che lo verifica (CYRA-855).
-      with_agent_workflow { false }
     end
 
     project { organization.projects.order(:created_at, :id).first || create(:project, organization: organization) }
@@ -51,16 +49,6 @@ FactoryBot.define do
       ticket.scenarios << build(:ticketing_scenario, ticket: ticket)
     end
 
-    after(:create) do |ticket, evaluator|
-      ticket.create_agent_workflow!(triage_requested_at: Time.current) if evaluator.with_agent_workflow && !ticket.agent_workflow
-    end
-
-    # CYRA-1219 — typed in the form by the reporter, as Ticketing::CreateTicket records it.
-    trait :team_created do
-      origin { "form" }
-      created_by { reporter }
-    end
-
     # Ticket "da testo semplice": solo la description libera, nessuno scenario.
     trait :plain_bug do
       kind { :bug }
@@ -99,11 +87,7 @@ FactoryBot.define do
       end
     end
 
-    # Ticket che una persona ha consentito agli agenti (CYRA-184, CYRA-770). La sorgente è `human`
-    # perché dal CYRA-770 è l'UNICA che possa muovere la decisione: un parere dell'AI non mette
-    # niente in coda. Il default della factory resta `pending` come quello della colonna — un ticket
-    # non è lavorabile finché qualcuno non lo consente, e gli spec del dominio agenti devono
-    # dichiarare questa precondizione invece di ereditarla di nascosto.
+    # A ticket a person opened to the agents by choice (CYRA-184). Without a mark it is open to them just the same.
     trait :agent_workable do
       agent_eligibility { :allowed }
       agent_eligibility_source { :human }
@@ -111,21 +95,12 @@ FactoryBot.define do
       agent_eligibility_decided_at { Time.current }
     end
 
-    # Ticket fermato da una persona: nessun agente può reclamarlo.
+    # A ticket a person kept for people: Ticket#people_only? is true.
     trait :agent_blocked do
       agent_eligibility { :blocked }
       agent_eligibility_source { :human }
       agent_eligibility_reason { "Il ticket chiede un'operazione distruttiva sul database di produzione." }
       agent_eligibility_decided_at { Time.current }
-    end
-
-    # Solo il PARERE dell'AI, senza nessuna decisione: è lo stato in cui il percorso automatico
-    # lascia un ticket, e quello in cui il ticket NON deve raggiungere la coda degli agenti.
-    trait :agent_advice_allowed do
-      agent_eligibility_advice { :allowed }
-      agent_eligibility_advice_reason { "Lavoro di sviluppo ordinario e reversibile." }
-      agent_eligibility_checksum { "checksum-del-parere" }
-      agent_eligibility_evaluated_at { Time.current }
     end
   end
 end

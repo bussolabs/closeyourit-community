@@ -106,6 +106,13 @@ RSpec.describe "Member::ProjectSettings", type: :request do
         expect(anchors).to eq(links)
       end
 
+      # CYRA-1512 — the panels of the removed automation are gone; the test account stays, the Puckies need it.
+      it "lists the panels of the page and none of the removed automation" do
+        links = page_doc.css("[data-test='project-settings-nav'] a").map { |a| a["href"].delete_prefix("#") }
+
+        expect(links).to eq(%w[tokens ingest tickets retention thresholds test features dashboard danger])
+      end
+
       it "la card delle funzionalità dichiara che gli interruttori si applicano subito" do
         avviso = page_doc.at_css("[data-test='project-features-hint']")
 
@@ -182,86 +189,6 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
-    # CYRA-1291 — the check on the files a delivery really changed: off, dry run or on.
-    it "saves the delivery check mode and returns to its panel" do
-      patch member_project_settings_path(project), params: { delivery_scope_check: "dry_run", section: "delivery" }
-
-      expect(response).to redirect_to(member_project_settings_path(project, section: "delivery"))
-      expect(project.reload.delivery_scope_check_mode).to eq("dry_run")
-    end
-
-    it "refuses a delivery check mode that does not exist" do
-      patch member_project_settings_path(project), params: { delivery_scope_check: "always", section: "delivery" }
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(project.reload.delivery_scope_check_mode).to eq("off")
-    end
-
-    # CYRA-1293 — the triage's risk as the floor under the supporter's score: off, dry run or on.
-    it "saves the triage risk rule and returns to the supporter panel" do
-      patch member_project_settings_path(project), params: { triage_risk_floor: "on", section: "supporter" }
-
-      expect(response).to redirect_to(member_project_settings_path(project, section: "supporter"))
-      expect(project.reload.triage_risk_floor_mode).to eq("on")
-    end
-
-    it "refuses a triage risk rule that does not exist" do
-      patch member_project_settings_path(project), params: { triage_risk_floor: "sometimes", section: "supporter" }
-
-      expect(response).to have_http_status(:unprocessable_content)
-    end
-
-    # CYRA-1294 — staging counts as verified only after its trial release went through.
-    it "switches the staging release proof on and off" do
-      patch member_project_settings_path(project), params: { staging_deploy_proof: "1", section: "production" }
-      expect(project.reload).to be_staging_deploy_proof
-
-      patch member_project_settings_path(project), params: { staging_deploy_proof: "0", section: "production" }
-      expect(project.reload).not_to be_staging_deploy_proof
-    end
-
-    # CYRA-1300 — the fast lane for small low-risk plans.
-    it "saves the fast lane mode and refuses an unknown one" do
-      patch member_project_settings_path(project), params: { fast_lane: "dry_run", section: "delivery" }
-      expect(project.reload.fast_lane_mode).to eq("dry_run")
-
-      patch member_project_settings_path(project), params: { fast_lane: "sometimes", section: "delivery" }
-      expect(project.reload.fast_lane_mode).to eq("dry_run")
-
-      patch member_project_settings_path(project), params: { fast_lane: "code_first", section: "delivery" }
-      expect(project.reload.fast_lane_mode).to eq("code_first")
-    end
-
-    # CYRA-1301 — the engine for triage and releases.
-    it "saves the engine for the light phases, clears it and refuses an unknown one" do
-      patch member_project_settings_path(project), params: { light_phase_engine: "claude:claude-sonnet-5-5", section: "delivery" }
-      expect(project.reload.light_phase_engine).to eq("claude:claude-sonnet-5-5")
-
-      patch member_project_settings_path(project), params: { light_phase_engine: "claude:made-up", section: "delivery" }
-      expect(project.reload.light_phase_engine).to eq("claude:claude-sonnet-5-5")
-
-      patch member_project_settings_path(project), params: { light_phase_engine: "", section: "delivery" }
-      expect(project.reload.light_phase_engine).to be_nil
-    end
-
-    # CYRA-1299 — strict caps for the supporter and the planner.
-    it "switches the strict caps on and off" do
-      patch member_project_settings_path(project), params: { strict_caps: "1", section: "supporter" }
-      expect(project.reload).to be_strict_caps
-
-      patch member_project_settings_path(project), params: { strict_caps: "0", section: "supporter" }
-      expect(project.reload).not_to be_strict_caps
-    end
-
-    # CYRA-1295 — a new open error born in the live release holds the next production release.
-    it "switches the watch after the release on and off" do
-      patch member_project_settings_path(project), params: { production_watch: "1", section: "production" }
-      expect(project.reload).to be_production_watch
-
-      patch member_project_settings_path(project), params: { production_watch: "0", section: "production" }
-      expect(project.reload).not_to be_production_watch
-    end
-
     # CYRA-1303 — the test account of the project: link and user on the project, password in the vault.
     describe "the test access" do
       def declare_staging
@@ -286,18 +213,6 @@ RSpec.describe "Member::ProjectSettings", type: :request do
         expect(response.body).to include("tester@example.com")
         expect(response.body).not_to include("S3cret-pass")
         expect(response.body).to include(I18n.t("member.project_settings.test_access_password_set"))
-      end
-
-      # CYAU-329 — the Tester is chosen per project: off, dry run or on.
-      it "saves the Tester mode and refuses a value outside the three" do
-        patch member_project_settings_path(project), params: { tester: "dry_run", section: "test" }
-        expect(project.reload.tester_mode).to eq("dry_run")
-
-        get member_project_settings_path(project)
-        expect(response.body).to include("project-tester-mode")
-
-        patch member_project_settings_path(project), params: { tester: "always", section: "test" }
-        expect(project.reload.tester_mode).to eq("dry_run")
       end
 
       # CYRA-1304 — a project with staging and no page to sign in to opts out of the test account.
@@ -379,45 +294,18 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       end
     end
 
-    # CYRA-1302 — a plan with a proof in a browser waits for a person before production.
-    it "switches the go-ahead for the proofs in a browser on and off" do
-      patch member_project_settings_path(project), params: { browser_proof_go_ahead: "1", section: "production" }
-      expect(project.reload).to be_browser_proof_go_ahead
-      expect(Projects::Project.browser_proof_go_ahead).to include(project)
+    # CYRA-1512 — a page left open from the version before still sends these fields.
+    it "saves its own fields and ignores the ones of the removed automation" do
+      patch member_project_settings_path(project), params: {
+        logs_retention_days: 7, production_hold_hours: "5", delivery_scope_check: "on", triage_risk_floor: "on",
+        staging_deploy_proof: "1", production_watch: "1", strict_caps: "1", fast_lane: "on", scripted_release: "1",
+        light_phase_engine: "claude:claude-sonnet-5-5", browser_proof_go_ahead: "1", tester: "on",
+        supporter_reserved_topics: "paypal", supporter_guarded_topics: "exports", section: "supporter"
+      }
 
-      patch member_project_settings_path(project), params: { browser_proof_go_ahead: "0", section: "production" }
-      expect(project.reload).not_to be_browser_proof_go_ahead
-      expect(Projects::Project.browser_proof_go_ahead).not_to include(project)
-    end
-
-    it "switches the production release without an AI session on and off" do
-      expect(project).not_to be_scripted_release
-
-      patch member_project_settings_path(project), params: { scripted_release: "1", section: "delivery" }
-      expect(project.reload).to be_scripted_release
-
-      patch member_project_settings_path(project), params: { scripted_release: "0", section: "delivery" }
-      expect(project.reload).not_to be_scripted_release
-    end
-
-    # CYRA-1000 — the wait before production: 0..72 whole hours, blank inherits, 0 stays 0.
-    it "saves the wait before production, including 0" do
-      patch member_project_settings_path(project), params: { production_hold_hours: "0", section: "production" }
-      expect(response).to redirect_to(member_project_settings_path(project, section: "production"))
-      expect(project.reload.production_hold_hours).to eq(0)
-
-      patch member_project_settings_path(project), params: { production_hold_hours: "" }
-      expect(project.reload.production_hold_hours).to be_nil
-    end
-
-    # One request per example: Prosopite reads a second request in the same example as an N+1.
-    %w[73 1.5].each do |value|
-      it "refuses #{value} hours with a clear message" do
-        patch member_project_settings_path(project), params: { production_hold_hours: value, section: "production" }
-        expect(response).to have_http_status(:unprocessable_content)
-        expect(response.body).to include(CGI.escapeHTML(I18n.t("errors.messages.production_hold_hours")))
-        expect(project.reload.production_hold_hours).to be_nil
-      end
+      expect(response).to redirect_to(member_project_settings_path(project))
+      expect(project.reload.preferences).to eq("logs_retention_days" => 7)
+      expect(old_values(project, "supporter_reserved_topics", "supporter_guarded_topics")).to all(be_nil)
     end
 
     it "BOLA: progetto di un'altra org → 404" do
@@ -518,29 +406,6 @@ RSpec.describe "Member::ProjectSettings", type: :request do
   end
 
   describe "gate projects.edit (visibile ma senza permesso)" do
-    it "does not let a visible member enable automatic approval" do
-      member = create(:account)
-      create(:membership, account: member, organization: org, role: :member)
-      create(:project_membership, account: member, project:)
-      project.update!(auto_go_ahead_enabled: false)
-      sign_in(member)
-
-      patch member_project_settings_path(project), params: { auto_go_ahead_enabled: "1" }, as: :json
-
-      expect(project.reload.auto_go_ahead_enabled).to be(false)
-      expect(response).not_to have_http_status(:no_content)
-    end
-
-    it "cannot enable automatic approval for another organization" do
-      other_project = create(:project, organization: create(:organization), auto_go_ahead_enabled: false)
-      sign_in(owner)
-
-      patch member_project_settings_path(other_project), params: { auto_go_ahead_enabled: "1" }, as: :json
-
-      expect(response).to have_http_status(:not_found)
-      expect(other_project.reload.auto_go_ahead_enabled).to be(false)
-    end
-
     it "member assegnato al progetto ma senza projects.edit → bloccato, nessuna modifica" do
       member = create(:account)
       create(:membership, account: member, organization: org, role: :member)
@@ -645,6 +510,18 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
 
+    # CYRA-1512 — the switches of the removed automation: their columns stay for one release, nothing writes them.
+    %w[supporter_enabled auto_go_ahead_enabled council_enabled production_approval_required reviewer_can_decide].each do |flag|
+      it "no longer switches #{flag}" do
+        before = old_values(project, flag)
+
+        patch member_project_settings_path(project), params: { flag => (before.first ? "0" : "1") }, as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(old_values(project, flag)).to eq(before)
+      end
+    end
+
     it "BOLA: toggle su progetto di un'altra org → 404" do
       foreign = create(:project)
       patch member_project_settings_path(foreign), params: { quick_bug_report_enabled: "1" }, as: :json
@@ -694,56 +571,6 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       container = Nokogiri::HTML(response.body).at_css("[data-controller~='section-panels']")
       expect(container["data-section-panels-initial-value"]).to eq("retention")
-    end
-  end
-  # CYRA-1325 — the supporter starts switched on; the project adds its own reserved topics.
-  describe "supporter" do
-    before { sign_in(owner) }
-
-    it "shows the switch, on, and the reserved topics field" do
-      get member_project_settings_path(project)
-      expect(response.body).to include('data-test="project-supporter-toggle"', 'data-test="project-supporter-reserved-topics"')
-      expect(project.supporter_enabled).to be(true)
-    end
-
-    it "switches the supporter off, and on again, by itself" do
-      patch member_project_settings_path(project), params: { supporter_enabled: "0" }, as: :json
-      expect(response).to have_http_status(:no_content)
-      expect(project.reload.supporter_enabled).to be(false)
-
-      patch member_project_settings_path(project), params: { supporter_enabled: "1" }, as: :json
-      expect(project.reload.supporter_enabled).to be(true)
-    end
-
-    # CYRA-1219 — the automatic go-ahead has its own switch. CYRA-1383 — born on; here a project that has it off.
-    it "shows the automatic go-ahead switch, off, and switches it on by itself" do
-      project.update!(auto_go_ahead_enabled: false)
-      get member_project_settings_path(project)
-      expect(response.body).to include('data-test="project-auto-go-ahead-toggle"')
-      expect(project.auto_go_ahead_enabled).to be(false)
-
-      patch member_project_settings_path(project), params: { auto_go_ahead_enabled: "1" }, as: :json
-      expect(response).to have_http_status(:no_content)
-      expect(project.reload.auto_go_ahead_enabled).to be(true)
-      expect(project.supporter_enabled).to be(true)
-    end
-
-    it "saves the project's reserved topics and returns to the supporter panel" do
-      patch member_project_settings_path(project), params: { section: "supporter", supporter_reserved_topics: " PayPal \napp/services/billing/" }
-      expect(response).to redirect_to(member_project_settings_path(project, section: "supporter"))
-      expect(project.reload.supporter_reserved_topic_list).to eq(%w[paypal app/services/billing/])
-    end
-
-    # CYRA-1221 — the second list sits next to the first and saves with it.
-    it "saves the project's topics with extra proof next to the reserved ones" do
-      get member_project_settings_path(project, section: "supporter")
-      expect(response.body).to include('data-test="project-supporter-guarded-topics"')
-
-      patch member_project_settings_path(project),
-            params: { section: "supporter", supporter_reserved_topics: "paypal", supporter_guarded_topics: " Analytics \napp/services/exports/" }
-
-      expect(project.reload).to have_attributes(supporter_reserved_topic_list: %w[paypal],
-                                                supporter_guarded_topic_list: %w[analytics app/services/exports/])
     end
   end
 end

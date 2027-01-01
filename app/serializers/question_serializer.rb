@@ -2,10 +2,7 @@
 
 # Domanda di un ticket per la CLI (CYRA-783), con le sue risposte accanto.
 #
-# `additionalProperties` NON è chiuso qui, al contrario di `agent-clarification/v1`: quel contratto ha
-# già dimostrato che una forma chiusa costa una versione nuova per ogni campo, e che un campo in più
-# arrivato a un lettore `.strict()` non dà un errore — dà uno stato illeggibile e una coda ferma in
-# silenzio. Qui i campi si aggiungono in coda, e chi legge ignora quelli che non conosce.
+# New fields go at the end: whoever reads ignores the ones it does not know.
 #
 # `state` è calcolato, non una colonna: chi legge da fuori non deve dedurre «aperta» dall'assenza di
 # due date. `blocking` da solo non basta a dire che il ticket è fermo — lo è solo finché la domanda è

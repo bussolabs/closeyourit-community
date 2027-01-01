@@ -63,10 +63,6 @@ module Ticketing
     # a fianco dove mettere il testo lungo. Vedi Ideas::Constants::COMMENT_MAX_CHARS.
     COMMENT_MAX_CHARS = 240
 
-    # Cap of a review note on delivered lines (CYRA-1135): it travels to the machine as untrusted
-    # material, so it stays short enough to read as a remark and not as a set of instructions.
-    REVIEW_NOTE_MAX_CHARS = 1_000
-
     # Tetto di una DOMANDA e di una RISPOSTA (CYRA-779). Lo stesso del commento, e per la stessa
     # ragione: una domanda che non sta in due righe non è una domanda, è un capitolo del resoconto.
     # Sono due costanti e non un alias perché il giorno che una risposta avrà bisogno di più spazio —
@@ -76,12 +72,7 @@ module Ticketing
     # CYRA-1338 — that day came: answers to the agents' questions did not fit in 240 characters.
     ANSWER_MAX_CHARS = 2_000
 
-    # Tetto delle domande poste da un AGENTE. Più stretto, e non è una scelta di stile: 180 è il
-    # numero scritto nel contratto verso gli host (agent-clarification/v1) e ricopiato in
-    # closeyourit-automator (MAX_CLARIFICATION_QUESTION_LENGTH). Accettare qui più di quanto quel
-    # gemello lascia passare farebbe entrare domande che il lettore esterno rifiuta; accettarne meno
-    # farebbe rifiutare consegne di triage valide, e una consegna rifiutata è una lavorazione che
-    # riprova all'infinito.
+    # Cap of a question a machine asked: only the stored ones are left, still checked when they are answered.
     AGENT_QUESTION_MAX_CHARS = 180
 
     # Tetto del resoconto di lavorazione (CYRA-220). Molto più alto dei due qui sopra e per un motivo
@@ -103,10 +94,8 @@ module Ticketing
     # service accetterebbe testo che il resoconto rifiuta.
     REVIEW_REASON_MAX_CHARS = REPORT_MAX_CHARS
 
-    # Quanti commenti al minuto accoda la compattazione (CYRA-222). Stesso numero e stessa ragione di
-    # AGENT_ELIGIBILITY_BACKFILL_PER_MINUTE: il tetto non è il nostro throughput ma il rate limit del
-    # provider, che al primo backfill reale ha risposto 429 per 327 volte di fila. Con 562 commenti
-    # storici fanno circa 70 minuti — un'attesa accettabile per un'operazione che si fa una volta.
+    # How many comments a minute the compaction enqueues (CYRA-222): the provider's rate limit decides it, not our
+    # throughput. At eight a minute the 562 old comments take about 70 minutes, fine for a job done once.
     COMMENT_COMPACTION_PER_MINUTE = 8
 
     # Quanto possono distare due commenti dello stesso autore per essere letti come UN testo solo
@@ -128,50 +117,6 @@ module Ticketing
     #
     # Frazione e non numero fisso: la regola è "il campo era pieno", e resta vera se il tetto cambia.
     ANALYSIS_SATURATION_RATIO = 0.93
-
-    # --- Gate di eleggibilità agenti (CYRA-184) ---------------------------------------------------
-
-    # Tetti degli allegati spediti inline al server AI per la valutazione. Il vincolo duro è il limite
-    # di 20 MB per RICHIESTA (prompt inclusi): con ATTACHMENT_MAX_SIZE a 10 MB e l'inflazione
-    # base64 (+33%) due soli allegati grandi lo sfonderebbero. Si contano i byte GREZZI, pre-base64.
-    AGENT_ELIGIBILITY_MAX_INLINE_ATTACHMENTS = 6
-    AGENT_ELIGIBILITY_MAX_INLINE_BYTES = 6.megabytes
-    # I text/plain non viaggiano come binario ma inlinati nel prompt: più economici e più affidabili.
-    AGENT_ELIGIBILITY_MAX_INLINE_TEXT_CHARS = 4_000
-
-    # Tipi che il gateway vision (Qwen via Proxanything) sa davvero leggere. NON è
-    # App::Constants::ATTACHMENT_CONTENT_TYPES meno qualcosa:
-    #  - `image/gif` è accettato come allegato ma non è un formato vision supportato;
-    #  - `application/pdf` lo leggeva il fornitore di allora, questo no.
-    # Ciò che resta fuori non viene ignorato in silenzio: finisce nell'elenco degli allegati NON
-    # analizzati dichiarato nel prompt, così un ticket che rimanda a materiale invisibile al modello
-    # diventa un caso di `underspecified` invece di un punto cieco.
-    AGENT_ELIGIBILITY_INLINE_IMAGE_TYPES = %w[image/png image/jpeg image/webp].freeze
-    AGENT_ELIGIBILITY_INLINE_TEXT_TYPES = %w[text/plain].freeze
-    # CYRA-1342 — PDFs go to the model as their extracted text, inlined like text/plain.
-    AGENT_ELIGIBILITY_INLINE_PDF_TYPES = %w[application/pdf].freeze
-
-    # Debounce dell'enqueue: chi salva cinque volte in mezzo minuto accoda cinque job che partono
-    # tutti dopo il testo definitivo, e la guardia sul checksum ne fa lavorare uno solo.
-    AGENT_ELIGIBILITY_DEBOUNCE = 30.seconds
-
-    # Quanti ticket al minuto accoda il backfill. Il tetto NON è il nostro throughput ma il rate
-    # limit del fornitore: al primo backfill reale (169 ticket in una volta) il fornitore di allora ha
-    # risposto 429 e sono stati prodotti 7 verdetti su 169. Meglio un backfill lento che uno che
-    # fallisce — e il server AI di casa serve quattro richieste per volta, poi mette in coda.
-    AGENT_ELIGIBILITY_BACKFILL_PER_MINUTE = 8
-
-    # Tetto per giro del recupero automatico dei pareri mancanti (CYRA-847). Il giro è orario, quindi
-    # il tetto è anche il ritmo con cui si smaltisce un arretrato: 40 all'ora drenano in circa due
-    # giorni e mezzo i 2.372 ticket rimasti senza parere in cinque settimane di guasto, senza mai
-    # chiedere al server AI più di quanto gli chieda una giornata di lavoro normale. Un giro SENZA
-    # tetto, sullo stesso arretrato, sarebbe una raffica di 2.372 chiamate: il rate limit la punisce
-    # e il recupero non si fa — è esattamente com'è andata al primo backfill in produzione.
-    AGENT_ELIGIBILITY_RECOVERY_PER_RUN = 40
-
-    # Budget di output del verdetto: un oggetto con motivazione discorsiva. Più alto del default
-    # della chat perché un troncamento qui non dà testo parziale ma JSON invalido.
-    AGENT_ELIGIBILITY_MAX_TOKENS = 2048
 
     # --- Snapshot del contesto di lavoro (CYRA-76) ------------------------------------------------
 
@@ -198,7 +143,7 @@ module Ticketing
     # CYRA-901 — filters that board and list both understand: the Board | List switch carries these
     # and drops the rest (status is the board's column axis, sort and page are list-only).
     VIEW_SHARED_FILTERS = %w[kind project_id group_id priority_id assignee_id reviewer_id
-                             agent_eligibility awaiting questions q semantic].freeze
+                             awaiting questions q semantic].freeze
 
     # CYRA-901 — the board card's priority arrow, by priority code; a custom code falls back to a flag.
     PRIORITY_ICONS = { "high" => "arrow-up", "medium" => "equal", "low" => "arrow-down" }.freeze

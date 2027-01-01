@@ -67,16 +67,6 @@
 
     <div id="ticket-manual" class="space-y-6" data-ticket-entry-target="panel">
 
-    <%# CYRA-398 — sui ticket veri la valutazione automatica parte entro il minuto dal salvataggio:
-        scriverlo accanto al pulsante è l'unico modo perché non sia una sorpresa. %>
-    <% unless ticket.persisted? %>
-      <%# T1 — the notice sits in a panel, not on the page ground. %>
-      <p class="flex items-start gap-2 rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 text-[12px] text-gray-500 dark:text-zinc-400" data-test="ticket-triage-notice">
-        <%= render Ui::IconComponent.new(name: "bot", class: "text-[11px] text-gray-400 dark:text-zinc-500 mt-0.5") %>
-        <span><%= t("member.tickets.form.triage_notice") %></span>
-      </p>
-    <% end %>
-
     <%# Il ticket da cui viene il consiglio (CYRA-264): serve al create per scrivere il collegamento,
         che si può fare solo quando il ticket nuovo esiste. Nessun campo visibile da compilare. %>
     <%= hidden_field_tag :source_ticket_id, source_ticket_id, id: nil if source_ticket_id.present? %>

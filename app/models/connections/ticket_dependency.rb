@@ -51,40 +51,11 @@ module Connections
     # ha senso solo mentre si sta per inserire una riga nuova.
     before_create :reject_cycle_under_lock
 
-    # CYRA-623 — «prerequisito non soddisfatto» in un posto solo. La domanda cambia col momento —
-    # per cominciare a lavorare basta che il codice sia unito, per rilasciare in produzione il
-    # prerequisito dev'essere vivo là — ma il criterio è uno, e chi lo chiede non lo riscrive.
-    #
-    # Lo usano il cancello (`Ticketing::DependencyGuard` via `Ticket#unmet_dependencies`), il badge
-    # «bloccato» di bacheca ed elenchi, e la coda da cui la macchina prende il lavoro. Erano tre copie
-    # della stessa condizione: il giorno che una cambia, le altre restano indietro e la coda serve
-    # ticket che il cancello rifiuta — cioè giri di macchina pagati per niente.
-    def self.unmet(mode: :released)
-      open_scope = joins(blocker: :status)
-                 .where.not(types_ticket_statuses: { category: Types::TicketStatus.categories[:done] })
-      return open_scope if mode.to_sym == :released
-
-      # `:merged` — il fatto che soddisfa è `closer_staging_verified_at`, scritto dal verificatore
-      # dopo aver VISTO la proposta unita (CYRA-620). Mai `closer_staging_completed_at`, che è la
-      # dichiarazione della macchina.
-      open_scope.where.not(blocker_id: Agents::Workflow.where.not(closer_staging_verified_at: nil).select(:ticket_id))
-    end
-
-    # Il prerequisito non soddisfatto correlato alla riga della query esterna: serve alla coda, che
-    # deve escludere in SQL — un giro in Ruby ticket per ticket costerebbe una query a riga.
-    #
-    # Il criterio NON viene riscritto: entra come insieme di blocker (`blocker_id IN (unmet)`). Serve
-    # a tenerlo un livello più in dentro, perché `unmet` porta con sé un join su `ticketing_tickets`
-    # per leggere lo stato del PREREQUISITO: allo stesso livello quel nome coprirebbe il ticket della
-    # query esterna, la correlazione confronterebbe il prerequisito con se stesso e il filtro non
-    # escluderebbe niente — verde, silenzioso e inutile. L'insieme interno non dipende da chi dipende
-    # da chi, quindi il database lo valuta una volta sola.
-    # La colonna esterna è SCRITTA QUI, non ricevuta: interpolare un nome di colonna in una
-    # condizione SQL è la forma esatta che un lettore automatico segnala come iniezione, e avrebbe
-    # ragione a segnalarla — oggi arriva da una costante, domani da un parametro.
-    def self.unmet_for_outer(mode: :released)
-      where("connections_ticket_dependencies.ticket_id = ticketing_tickets.id")
-        .where(blocker_id: unmet(mode:).select(:blocker_id))
+    # One rule for everyone who asks: a prerequisite is met when its ticket is closed. The guard, the "blocked"
+    # badge and the route to the Puckies all read it from here. CYRA-623, CYRA-1512
+    def self.unmet
+      joins(blocker: :status)
+        .where.not(types_ticket_statuses: { category: Types::TicketStatus.categories[:done] })
     end
 
     # Id (tra quelli passati) con almeno un prerequisito NON ancora done — i "bloccati". UNA query

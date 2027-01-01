@@ -24,14 +24,11 @@ RSpec.describe "Member home", type: :system do
     expect_test "home-empty-done"
   end
 
-  # CYRA-658 — qui c'erano i quattro riquadri del feed. Adesso la pagina mostra UNA decisione, con
-  # il progetto a sinistra e i pulsanti a destra.
-  it "mostra una decisione sola, col progetto e con le azioni" do
+  # CYRA-658 — ONE decision, with its project above and the buttons on the right.
+  it "shows one decision only, with its project and the actions" do
     project = create(:project, organization: org)
-    org.update_column(:cto_id, owner.id)
-    ticket = create(:ticket, organization: org, project:,
-                             title: "Ricerca coi caratteri strani")
-    create(:agent_workflow, ticket:, planned_at: 2.days.ago)
+    ticket = create(:ticket, organization: org, project:, reviewer: owner, title: "Search with odd characters",
+                             status: create(:ticket_status, :in_review, organization: org))
 
     sign_in_as(owner)
 
@@ -40,35 +37,6 @@ RSpec.describe "Member home", type: :system do
     expect_test "decision-project"
     expect_test "approvals-decision"
     expect_test "decision-not-now"
-  end
-
-  # CYRA-504 chiedeva il via libera alla produzione dalla pagina iniziale, e finché non si premeva la
-  # produzione non partiva. CYRA-629 ha tolto quella fermata: conclusa la prova di staging il
-  # rilascio parte da solo, e la pagina iniziale non chiede più niente.
-  #
-  # L'assenza si prova con qualcosa accanto: il feed deve avere DENTRO un'altra riga, o una pagina
-  # vuota per un motivo qualsiasi passerebbe lo stesso.
-  it "conclusa la prova di staging la pagina iniziale non chiede più niente" do
-    project = create(:project, organization: org)
-    org.update_column(:cto_id, owner.id)
-    ticket = create(:ticket, organization: org, project:,
-                             title: "Pronta per la produzione")
-    workflow = create(:agent_workflow, :closer_staging_completed, ticket:)
-    create(:agent_attempt, workflow:, organization: org, phase: "closer_staging", status: :approved,
-                           result: { "state" => "staging-released", "tag" => "v1.4.0-beta.1", "commit" => "3f2a91c0d4e6b8079a1c5f3d2e7b4a6c8d0f1e29" })
-    da_approvare = create(:ticket, organization: org, project:,
-                                   title: "Questa invece aspetta me")
-    create(:agent_workflow, ticket: da_approvare, triaged_at: 1.day.ago, planned_at: Time.current)
-
-    sign_in_as(owner)
-
-    # La decisione mostrata è quella che aspetta davvero; il rilascio non chiede più niente.
-    expect(page).to have_content(da_approvare.code)
-    expect(page).to have_no_content(ticket.code)
-
-    # Nessuno ha premuto, e il rilascio è comunque in coda.
-    expect(workflow.reload.ready_execution_phase).to eq("closer_production")
-    expect(workflow.closer_production_approved_at).to be_nil
   end
 
   # CYRA-630 — qui c'erano le decisioni della riga: due pulsanti icon-only e il motivo del rifiuto in

@@ -13,7 +13,7 @@ module Coworkers
 
       def call
         ticket = create_ticket
-        # The goal is the approval behind the route. Every door of the automation refuses this destination.
+        # The goal is the approval behind the route.
         ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: @goal.id)
         @task.update!(ticket:, status: "open")
         blockers = Task.where(id: TaskLink.where(task_id: @task.id).select(:blocker_id)).where.not(ticket_id: nil)

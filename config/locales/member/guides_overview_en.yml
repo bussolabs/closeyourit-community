@@ -11,7 +11,7 @@ en:
         title: How CloseYourIt is built
         subtitle: On day one you need a map, not one feature at a time.
         what_title: In two lines
-        what_intro: "CloseYourIt keeps the work to do and the health of what you already shipped in one place: reports and tickets on one side, errors, response times, logs, machines and visits on the other. Automations work the tickets for you and ask for your go-ahead where it matters."
+        what_intro: "CloseYourIt keeps the work to do and the health of what you already shipped in one place: reports and tickets on one side, errors, response times, logs, machines and visits on the other."
         spaces_title: How the menu is arranged
         spaces_intro: "There is one menu and it always holds everything. The five things you open daily sit on top; below them the groups, split in three parts — what you build, the system that carries it, your account."
         spaces_switch: "Groups open and close when you press their name, and stay the way you left them next time too. Open a page and the group holding it opens on its own."
@@ -22,7 +22,6 @@ en:
           observability: Errors, response times, logs and session replays for what you shipped.
           infrastructure: The machines, the databases, the reachability checks and the scheduled jobs.
           alerts: The rules that fire an alert, the notifications you receive and the channels that carry them out.
-          automation: The machines that work the tickets for you and the decisions waiting for your word.
           seo: "The sites you watch: whether their pages get found by search engines, what keeps them out, and how many visits actually arrive."
           vault: The sensitive information — keys, passwords, tokens — stored and delegated to the right projects.
           settings: People, roles, permissions, environments and platforms of the organisation.

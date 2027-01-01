@@ -1,9 +1,0 @@
-<%= form_with url: member_ticket_release_response_path(ticket), method: :post,
-              class: "flex flex-wrap items-center gap-2", data: { test: "release-response" } do %>
-  <%= hidden_field_tag :release, released_at.iso8601(6) %>
-  <span class="text-sm"><%= t("release_outcomes.question") %></span>
-  <% Ticketing::ReleaseResponse::ANSWERS.each do |answer| %>
-    <%= render Ui::ButtonComponent.new(label: t("release_outcomes.answers.#{answer}"), size: :sm,
-          variant: :secondary_muted, type: "submit", name: "answer", value: answer) %>
-  <% end %>
-<% end %>

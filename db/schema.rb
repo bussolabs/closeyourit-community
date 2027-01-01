@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -2985,8 +2985,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
     t.index ["staging_environment_id"], name: "index_github_repositories_on_staging_environment_id"
     t.check_constraint "issue_sync = ANY (ARRAY[0, 1, 2])", name: "github_repositories_issue_sync_known"
     t.check_constraint "registry IS NULL OR (registry = ANY (ARRAY[0, 1, 2, 3, 4]))", name: "github_repositories_registry_known"
-    t.check_constraint "release_probe <> 0 OR production_environment_id IS NOT NULL", name: "github_repositories_deploy_smoke_needs_production"
-    t.check_constraint "release_probe <> 1 OR registry IS NOT NULL AND package_name IS NOT NULL", name: "github_repositories_publish_needs_registry"
     t.check_constraint "release_probe IS NULL OR (release_probe = ANY (ARRAY[0, 1, 2]))", name: "github_repositories_release_probe_known"
   end
 
@@ -4832,6 +4830,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
     t.index ["true_actor_id"], name: "index_ticketing_events_on_true_actor_id"
   end
 
+  create_table "ticketing_leases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "ticket_id", null: false
+    t.uuid "account_id", null: false
+    t.string "run_id", null: false
+    t.datetime "expires_at", null: false
+    t.index ["account_id"], name: "index_ticketing_leases_on_account_id"
+    t.index ["ticket_id"], name: "index_ticketing_leases_on_ticket_id", unique: true
+  end
+
   create_table "ticketing_link_previews", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "organization_id", null: false
     t.string "url", null: false
@@ -5591,7 +5600,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
   add_foreign_key "activity_events", "accounts", column: "true_actor_id"
   add_foreign_key "activity_events", "organizations"
   add_foreign_key "agents_attempt_conversations", "agents_attempts", column: "attempt_id", on_delete: :cascade
-  add_foreign_key "agents_attempts", "accounts", column: "service_account_id", on_delete: :restrict
+  add_foreign_key "agents_attempts", "accounts", column: "service_account_id", on_delete: :nullify
   add_foreign_key "agents_attempts", "agents_hosts", column: "host_id", on_delete: :restrict
   add_foreign_key "agents_attempts", "agents_workflows", column: "workflow_id", on_delete: :cascade
   add_foreign_key "agents_attempts", "organizations", on_delete: :cascade
@@ -5610,9 +5619,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
   add_foreign_key "agents_council_runs", "agents_hosts", column: "host_id"
   add_foreign_key "agents_council_runs", "organizations", on_delete: :cascade
   add_foreign_key "agents_council_runs", "projects", on_delete: :cascade
-  add_foreign_key "agents_delivery_candidates", "agents_attempts", column: "attempt_id"
-  add_foreign_key "agents_delivery_candidates", "agents_workflows", column: "workflow_id"
-  add_foreign_key "agents_delivery_candidates", "github_repositories", column: "repository_id"
+  add_foreign_key "agents_delivery_candidates", "agents_attempts", column: "attempt_id", on_delete: :cascade
+  add_foreign_key "agents_delivery_candidates", "agents_workflows", column: "workflow_id", on_delete: :cascade
+  add_foreign_key "agents_delivery_candidates", "github_repositories", column: "repository_id", on_delete: :nullify
   add_foreign_key "agents_host_tokens", "agents_hosts", column: "host_id", on_delete: :cascade
   add_foreign_key "agents_hosts", "accounts", column: "certified_by_id", on_delete: :nullify
   add_foreign_key "agents_hosts", "accounts", column: "paused_by_id", on_delete: :nullify
@@ -5641,7 +5650,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
   add_foreign_key "agents_pull_request_operations", "github_repositories", column: "repository_id", on_delete: :cascade
   add_foreign_key "agents_pull_request_operations", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "agents_release_assignments", "agents_workflows", column: "workflow_id", on_delete: :nullify
-  add_foreign_key "agents_release_assignments", "github_repositories"
+  add_foreign_key "agents_release_assignments", "github_repositories", on_delete: :cascade
   add_foreign_key "agents_release_assignments", "ticketing_tickets", column: "ticket_id", on_delete: :nullify
   add_foreign_key "agents_review_comments", "accounts", column: "sent_by_id", on_delete: :nullify
   add_foreign_key "agents_review_comments", "agents_attempts", column: "attempt_id", on_delete: :nullify
@@ -5649,7 +5658,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
   add_foreign_key "agents_review_comments", "agents_workflows", column: "workflow_id", on_delete: :cascade
   add_foreign_key "agents_skill_bundles", "organizations", on_delete: :cascade
   add_foreign_key "agents_skill_release_pins", "agents_skill_releases", column: "skill_release_id"
-  add_foreign_key "agents_skill_release_pins", "organizations"
+  add_foreign_key "agents_skill_release_pins", "organizations", on_delete: :cascade
   add_foreign_key "agents_supporter_decisions", "accounts", column: "seen_by_id", on_delete: :nullify
   add_foreign_key "agents_supporter_decisions", "agents_workflows", column: "workflow_id", on_delete: :cascade
   add_foreign_key "agents_supporter_decisions", "organizations", on_delete: :cascade
@@ -5658,7 +5667,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
   add_foreign_key "agents_ticket_queue_deferrals", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "agents_tokens", "accounts", column: "created_by_id", on_delete: :nullify
   add_foreign_key "agents_tokens", "organizations", on_delete: :cascade
-  add_foreign_key "agents_workflow_probes", "agents_workflows", column: "workflow_id"
+  add_foreign_key "agents_workflow_probes", "agents_workflows", column: "workflow_id", on_delete: :cascade
   add_foreign_key "agents_workflows", "accounts", column: "approved_by_id", on_delete: :nullify
   add_foreign_key "agents_workflows", "accounts", column: "autopilot_approved_by_id", on_delete: :nullify
   add_foreign_key "agents_workflows", "accounts", column: "autopilot_by_service_account_id", on_delete: :nullify
@@ -6161,6 +6170,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_070000) do
   add_foreign_key "ticketing_events", "accounts", column: "true_actor_id", on_delete: :nullify
   add_foreign_key "ticketing_events", "organizations"
   add_foreign_key "ticketing_events", "ticketing_tickets", column: "ticket_id"
+  add_foreign_key "ticketing_leases", "accounts", on_delete: :cascade
+  add_foreign_key "ticketing_leases", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "ticketing_link_previews", "organizations", on_delete: :cascade
   add_foreign_key "ticketing_questions", "accounts", column: "author_id"
   add_foreign_key "ticketing_questions", "accounts", column: "closed_by_id", on_delete: :nullify

@@ -3,15 +3,6 @@
 require "rails_helper"
 
 RSpec.describe PushNotifications::Message do
-  it "sends the approval round separately from the question used to withdraw a notification" do
-    round = create(:agent_clarification)
-    question = round.questions.first
-    notification = described_class.ticket(kind: "question_asked", ticket: question.ticket, question:)
-    expect(notification.apns_payload).to include("round_id" => round.id, "question_id" => question.id)
-    expect(notification.fcm_message("test").dig("message", "data", "round_id")).to eq(round.id)
-    expect(notification.apns_payload).not_to have_key("organization_id")
-  end
-
   let(:ticket) { create(:ticket, title: "Customer password reset leaks the old password") }
   let(:question) { create(:ticket_question, :from_agent, ticket: ticket, body: "Can I read the payroll table?") }
 
@@ -24,7 +15,8 @@ RSpec.describe PushNotifications::Message do
       expect(message.title).to eq(ticket.code)
       expect(message.body).to eq(I18n.t("push_notifications.messages.question_asked"))
       expect(payload).not_to include("payroll", "password")
-      expect(message.data).to include("ticket_code" => ticket.code, "question_id" => question.id, "kind" => "question_asked")
+      expect(message.data).to eq("ticket_id" => ticket.id, "ticket_code" => ticket.code,
+                                 "question_id" => question.id, "kind" => "question_asked")
     end
 
     it "stays under 3000 bytes" do

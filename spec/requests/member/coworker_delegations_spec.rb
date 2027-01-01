@@ -56,7 +56,7 @@ RSpec.describe "Authorized team handoffs", type: :request do
     knowledge = thread_page.at_css("[data-test='delegation-knowledge']")
     expect(knowledge).to be_present
     expect(page(knowledge["href"]).at_css("[data-test='delegation-brief']")).to be_present
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     step { expect(dispatch(:renew)).to be_ok }
     step { expect(dispatch(:deliver, outcome: "passed")).to be_ok }
     html = thread_page

@@ -18,6 +18,20 @@ RSpec.describe Github::Issues::Outbound do
     expect { change_status }.to have_enqueued_job(Github::Issues::PushJob).with(ticket_id: ticket.id)
   end
 
+  it "an approval and a rejection of a linked ticket queue the push to its issue" do
+    create(:ticket_status, :done, organization:)
+    in_progress
+    ticket.update!(status: create(:ticket_status, :in_review, organization:))
+    decision = { organization:, ticket:, actor: ticket.reporter }
+
+    expect { Ticketing::RejectReview.call(**decision, reason: "The edge case has no test") }
+      .to have_enqueued_job(Github::Issues::PushJob).with(ticket_id: ticket.id)
+
+    ticket.update!(status: organization.ticket_statuses.find_by!(review_gate: true))
+    expect { Ticketing::ApproveReview.call(**decision) }
+      .to have_enqueued_job(Github::Issues::PushJob).with(ticket_id: ticket.id)
+  end
+
   it "a change applied from GitHub queues nothing back" do
     expect { described_class.suppress { change_status } }.not_to have_enqueued_job(Github::Issues::PushJob)
   end

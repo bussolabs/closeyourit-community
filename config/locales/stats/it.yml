@@ -16,7 +16,6 @@ it:
     categories:
       one: Categoria
       other: Categorie
-    pending_agent_eligibility: Da valutare
     # CYRA-374 — le decisioni che aspettano la persona collegata, in testa a board e lista ticket.
     awaiting_me: Aspettano te
     # CYRA-844 — i ticket con domande senza risposta, in testa a board e lista ticket.
@@ -74,9 +73,6 @@ it:
     workload_actions:
       one: Attività
       other: Attività
-    agents: Agenti
-    agents_enabled: Attivi
-    agents_failing: In errore
     conversations:
       one: Conversazione
       other: Conversazioni

@@ -8,9 +8,7 @@
 # dice di verificare il contratto e lo verifica con altre regole è verde e non verifica niente — ed è
 # il tipo di verde che nessuno va a riaprire.
 #
-# La regola sta qui e in un posto solo: prima viveva copiata in tre contract spec, ed è così che due
-# delle tre copie sono rimaste indietro quando CYAU-173 ha sistemato la terza (e il servizio che
-# valida davvero, Agents::Attempts::Deliver).
+# The rule lives here and nowhere else: with a copy in each contract spec, a fix reached one and not the others.
 module ContractSchemer
   def contract_errors(schema, definition, document)
     validator = JSONSchemer.schema(

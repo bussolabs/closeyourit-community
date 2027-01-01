@@ -84,7 +84,7 @@ RSpec.describe "Member ticket questions", type: :request do
 
       get member_ticket_path(ticket)
 
-      expect(response.body).to include(I18n.t("member.tickets.automation.questions.pending", count: 2))
+      expect(response.body).to include(I18n.t("member.tickets.questions.pending", count: 2))
     end
   end
 
@@ -94,7 +94,7 @@ RSpec.describe "Member ticket questions", type: :request do
 
     # Una GET per esempio: più richieste nello stesso esempio fanno leggere al guard N+1 i lookup di
     # sessione come una lettura a raffica, ed è una trappola già annotata in questo repository.
-    %w[detail automation discussion].each do |scheda|
+    %w[detail analysis discussion].each do |scheda|
       it "lo dichiara in testa alla scheda #{scheda}" do
         domanda(blocking: true)
 
@@ -207,6 +207,23 @@ RSpec.describe "Member ticket questions", type: :request do
       post member_ticket_question_answers_path(ticket, riga), params: { choice: 1 }
 
       expect(riga.reload.resolved_answer).to have_attributes(body: "Solo mostrato", choice_index: 1)
+    end
+
+    # CYRA-1512 — the questions of the old machine work stay on the ticket, to read and to answer.
+    it "answers a question a machine left open, and the ticket stops waiting" do
+      left_open = domanda(origin: :agent, blocking: true, body: "Which rounding?")
+
+      post member_ticket_question_answers_path(ticket, left_open), params: { body: "Half up." }
+
+      expect(left_open.reload.resolved_answer.body).to eq("Half up.")
+      expect(ticket.questions.blocking_open).to be_empty
+    end
+
+    # A page left open may still name the Automation tab as the way back: that tab is gone. CYRA-1512
+    it "goes back to the Questions tab, whatever way back the page sends" do
+      post member_ticket_question_answers_path(ticket, domanda), params: { body: "Yes.", return_tab: "automation" }
+
+      expect(response).to redirect_to(member_ticket_path(ticket, tab: "questions"))
     end
   end
 

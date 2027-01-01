@@ -18,7 +18,6 @@ module Notifications
       "Clusters::Cluster" => ->(r, s) { r.member_monitoring_cluster_path(s) },
       "Clusters::Node" => ->(r, s) { r.member_monitoring_cluster_path(s.cluster_id) },
       "Clusters::Workload" => ->(r, s) { r.member_monitoring_cluster_path(s.cluster_id) },
-      "Agents::Host" => ->(r, _s) { r.member_coworkers_path },
       "Vulnerabilities::Finding" => ->(r, s) { r.member_monitoring_vulnerability_path(s) },
       "Vulnerabilities::RuntimeStatus" => ->(r, _s) { r.runtimes_member_monitoring_vulnerabilities_path },
       "Seo::Issue" => ->(r, s) { r.member_monitoring_seo_path(s) },
@@ -31,8 +30,7 @@ module Notifications
       "Secrets::Variable" => ->(r, _s) { r.member_vault_attention_path },
       "Secrets::Consolidation::Suggestion" => ->(r, s) { r.member_vault_consolidation_path(s) },
       "Projects::Token" => ->(r, s) { r.member_project_tokens_path(s.project_id) },
-      "Coworkers::Run" => ->(r, s) { r.member_coworker_path(s.puck_id) },
-      "Agents::Workflow" => ->(r, s) { r.member_ticket_path(s.ticket) }
+      "Coworkers::Run" => ->(r, s) { r.member_coworker_path(s.puck_id) }
     }.freeze
 
     # A project or an organization stands for many events: the event picks the page.
@@ -47,7 +45,10 @@ module Notifications
       "server_ingest_rejected" => ->(r, _s) { r.member_monitoring_servers_path },
       "cache_unavailable" => ->(r, _s) { r.member_monitoring_servers_path },
       "embedding_down" => ->(r, _s) { r.member_integrations_path },
+      # Old alerts about the machines, kept until their rows go (CYRA-1512).
       "agents_stalled" => ->(r, _s) { r.member_coworkers_path },
+      "agents_host_failing" => ->(r, _s) { r.member_coworkers_path },
+      "agents_host_stale" => ->(r, _s) { r.member_coworkers_path },
       "ai_unavailable" => ->(r, _s) { r.member_integrations_path },
       "ai_available" => ->(r, _s) { r.member_integrations_path },
       "ingest_limit_reached" => ->(r, s) { r.member_project_settings_path(s, section: "ingest") }

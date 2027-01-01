@@ -27,7 +27,7 @@ it:
           assign_ticket: "Assegnazione"
           create_todo: "Nuovo todo"
           create_idea: "Nuova idea"
-          start_agent_work: "Affida all'automazione"
+          start_agent_work: "Lavoro su un ticket"
           external_tool: "Azione in un'app collegata"
         done:
           create_ticket: "Ticket creato"
@@ -37,7 +37,7 @@ it:
           assign_ticket: "Assegnato"
           create_todo: "Todo aggiunto"
           create_idea: "Idea creata"
-          start_agent_work: "Affidato all'automazione"
+          start_agent_work: "Lavoro avviato"
           external_tool: "Fatto nell'app collegata"
         fields:
           title: "Titolo"

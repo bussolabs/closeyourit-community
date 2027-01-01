@@ -99,85 +99,16 @@ RSpec.describe Projects::Moves::Plan do
     expect(codes).to include("provision_crosses")
   end
 
-  it "blocks while an agent holds a ticket of the project" do
+  it "blocks while a person holds a ticket of the project" do
     ticket = create(:ticket, project:)
-    create(:agent_lease, ticket:, organization: source, host: create(:agent_host, organization: source))
+    create(:ticket_lease, ticket:, account: source_member)
     expect(report.blockers).to include({ code: "agent_running", detail: ticket.code })
   end
 
   it "ignores an expired lease" do
     ticket = create(:ticket, project:)
-    create(:agent_lease, ticket:, organization: source, host: create(:agent_host, organization: source))
-      .update_columns(expires_at: 1.minute.ago)
+    create(:ticket_lease, ticket:, account: source_member, expires_at: 1.minute.ago)
     expect(codes).not_to include("agent_running")
-  end
-
-  it "blocks while an agent workflow of a ticket is open" do
-    create(:ticket, project:, with_agent_workflow: true)
-    expect(codes).to include("agent_running")
-  end
-
-  it "ignores an open agent workflow untouched for longer than the stale window" do
-    ticket = create(:ticket, project:, with_agent_workflow: true)
-    ticket.agent_workflow.update_columns(updated_at: (Projects::Move::STALE_AFTER + 1.minute).ago)
-    expect(codes).not_to include("agent_running")
-  end
-
-  it "ignores a blocked agent workflow even when it was updated recently" do
-    ticket = create(:ticket, project:, with_agent_workflow: true)
-    ticket.agent_workflow.update_columns(blocked_at: Time.current, blocked_kind: "agent_blocked", blocked_reason: "agent_blocked: it cannot be done here", updated_at: Time.current)
-    expect(codes).not_to include("agent_running")
-  end
-
-  describe "live automation on an idle workflow" do
-    let(:workflow) do
-      create(:ticket, project:, with_agent_workflow: true).agent_workflow.tap do |workflow|
-        workflow.update_columns(updated_at: 1.day.ago)
-      end
-    end
-
-    it "blocks while a release probe is open and within its window" do
-      workflow.probes.create!(kind: "deploy_smoke", bound_at: 10.minutes.ago, next_check_at: 1.minute.from_now)
-      expect(codes).to include("agent_running")
-    end
-
-    it "ignores an open probe past its window on a blocked workflow" do
-      workflow.update_columns(blocked_at: 1.day.ago, blocked_kind: "release_probe", blocked_reason: "release_probe: release_run_failed")
-      workflow.probes.create!(kind: "deploy_smoke", bound_at: 3.days.ago, next_check_at: 3.days.ago)
-      expect(codes).not_to include("agent_running")
-    end
-
-    it "ignores an open probe past its window on an open workflow" do
-      workflow.probes.create!(kind: "deploy_smoke", bound_at: (Agents::WorkflowProbe::GRACE_WINDOW + 1.minute).ago)
-      expect(codes).not_to include("agent_running")
-    end
-
-    it "ignores an open probe on a cancelled workflow" do
-      workflow.update_columns(cancelled_at: 1.hour.ago)
-      workflow.probes.create!(kind: "deploy_smoke", bound_at: 10.minutes.ago, next_check_at: 1.minute.from_now)
-      expect(codes).not_to include("agent_running")
-    end
-
-    it "ignores a delivery candidate awaiting a check on a completed workflow" do
-      workflow.update_columns(completed_at: 1.hour.ago)
-      create(:agent_delivery_candidate, :unreachable, workflow:, organization: source)
-      expect(codes).not_to include("agent_running")
-    end
-
-    it "ignores a closed release probe" do
-      workflow.probes.create!(kind: "deploy_smoke", bound_at: 1.day.ago, closed_at: 1.hour.ago)
-      expect(codes).not_to include("agent_running")
-    end
-
-    it "blocks while a delivery candidate awaits its next check" do
-      create(:agent_delivery_candidate, :unreachable, workflow:, organization: source)
-      expect(codes).to include("agent_running")
-    end
-
-    it "ignores a delivery candidate with no check scheduled" do
-      create(:agent_delivery_candidate, :rejected, workflow:, organization: source)
-      expect(codes).not_to include("agent_running")
-    end
   end
 
   it "blocks while another move of the same subject is active" do

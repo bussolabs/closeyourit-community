@@ -55,18 +55,26 @@ RSpec.describe "Member::Searches commands", type: :request do
       expect(html.at_css("[data-test='global-search-result-action-status-#{ticket.status_id}']")).to be_nil
     end
 
-    it "offers handing the ticket to the agents through the eligibility endpoint" do
-      search("automation", context: member_ticket_path(ticket))
+    it "offers letting the agents work a ticket a person kept for people, through the eligibility endpoint" do
+      kept = create(:ticket, :agent_blocked, organization: organization, project: project)
+
+      search("automation", context: member_ticket_path(kept))
 
       entry = html.at_css("[data-test='global-search-result-action-automation']")
-      expect(entry["href"]).to eq(member_ticket_eligibility_path(ticket, eligibility: "allowed"))
-      expect(entry["data-turbo-confirm"]).to be_present
+      expect(entry["href"]).to eq(member_ticket_eligibility_path(kept, eligibility: "allowed"))
+      expect(entry["data-turbo-confirm"]).to eq(I18n.t("member.tickets.agent_eligibility.allow_confirm"))
+    end
+
+    it "does not offer it on a ticket the agents can already work" do
+      search("automation", context: member_ticket_path(ticket))
+
+      expect(html.at_css("[data-test='global-search-result-action-automation']")).to be_nil
     end
 
     it "shows the actions greyed out with the reason to whoever cannot change the ticket" do
       sign_in(visible_member)
 
-      search("automation", context: member_ticket_path(ticket))
+      search("automation", context: member_ticket_path(create(:ticket, :agent_blocked, organization:, project:)))
 
       entry = html.at_css("[data-test='global-search-result-action-automation']")
       expect(entry.name).not_to eq("a")

@@ -21,7 +21,7 @@ module Coworkers
 
         @history = PlanBranch.where(ticket_id: @ticket.id)
         @previous = @history.where(account_id: @account.id).order(version: :desc).first
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         base = Assignments::Preview.payload(run: @run, ticket: @ticket, version: @ticket.execution_version,
                                              expires_at: (now + Assignments::Prepare::VALID_FOR).utc.iso8601(6), check: Terms::BUNDLE)
         reject(:missing) unless base && base["check_device_id"] == @device.id

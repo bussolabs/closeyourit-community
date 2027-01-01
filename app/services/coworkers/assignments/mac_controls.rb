@@ -22,13 +22,13 @@ module Coworkers
         checks = ordered.first(SIZE)
         active = checks.select { |record| record.status == "reserved" }
         deadlines = Ticketing::Ticket.where(id: active.map(&:ticket_id)).pluck(:execution_claim_id, :execution_claim_until).to_h
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         live_ids = Device.macs.live.where(organization: @organization, account: @account, id: checks.map(&:check_device_id)).ids.to_set
         rows = checks.map { |record| self.class.row(record, deadlines:, now:, live_ids:) }
         Result.ok(Page.new(rows, ordered.size > SIZE))
       end
 
-      def self.row(record, deadlines: {}, now: Agents::Leases::Clock.current, live_ids: nil)
+      def self.row(record, deadlines: {}, now: DatabaseClock.current, live_ids: nil)
         live_ids ||= Device.macs.live.where(organization_id: record.organization_id, account_id: record.account_id, id: record.check_device_id).ids
         start = record.events.find { |event| event.kind == "reserved" }
         status = record.status

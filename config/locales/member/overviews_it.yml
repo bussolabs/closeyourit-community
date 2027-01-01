@@ -6,7 +6,6 @@ it:
         observability: Gli errori, i log e la velocità delle tue applicazioni.
         infrastructure: "Le macchine, i siti e i lavori programmati: cosa non sta funzionando adesso."
         alerts: Quando il sistema ti avvisa, cosa ti ha già detto e dove ti arriva.
-        automation: Le macchine che lavorano per te e le decisioni che aspettano.
         seo: Come i motori di ricerca vedono i tuoi siti, pagina per pagina.
         settings: Chi entra, cosa può fare e le impostazioni che valgono per tutti.
       settings_sections:

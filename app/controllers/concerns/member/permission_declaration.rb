@@ -31,8 +31,7 @@ module Member
     EVERY_ACTION = "*"
 
     included do
-      # L'ereditarietà è voluta: una base che dichiara il motivo lo passa ai figli (le azioni
-      # dell'automazione, per esempio, sono tutte autorizzate dentro il proprio service).
+      # L'ereditarietà è voluta: una base che dichiara il motivo lo passa ai figli.
       class_attribute :permission_exemptions, instance_writer: false, default: {}.freeze
 
       after_action :verify_permission_declared

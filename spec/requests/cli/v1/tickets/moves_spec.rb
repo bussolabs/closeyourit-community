@@ -66,7 +66,7 @@ RSpec.describe "Cli::V1::Tickets::Moves", type: :request do
   end
 
   it "passes on the reason when the move is refused" do
-    ticket.create_agent_workflow!(triage_requested_at: Time.current)
+    ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
 
     move("LBRA")
 

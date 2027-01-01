@@ -21,7 +21,7 @@ RSpec.describe "Delivering a local file change" do
 
   def renewed
     expect(dispatch(:claim)).to be_ok
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     expect(dispatch(:renew)).to be_ok
   end
 

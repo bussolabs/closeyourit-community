@@ -13,10 +13,7 @@ module Search
       "tickets" => [ "member.project_settings.tickets_section", "ticket", %w[projects.edit] ],
       "retention" => [ "member.project_settings.retention_section", "history", %w[projects.edit] ],
       "thresholds" => [ "member.project_settings.thresholds_section", "timer", %w[projects.edit] ],
-      "production" => [ "member.project_settings.production_hold_section", "hourglass", %w[projects.edit] ],
       "features" => [ "member.project_settings.features_section", "toggle-right", %w[projects.edit] ],
-      "supporter" => [ "member.project_settings.supporter_section", "life-buoy", %w[projects.edit] ],
-      "council" => [ "member.project_settings.council_section", "users", %w[projects.edit] ],
       "dashboard" => [ "member.dashboards.settings.title", "gauge", %w[projects.edit] ],
       "danger" => [ "member.projects.show.danger_title", "triangle-alert", %w[projects.edit projects.delete] ]
     }.freeze

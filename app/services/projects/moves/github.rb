@@ -15,15 +15,10 @@ module Projects
         repositories.map { { table: "github_repositories", count: 1 } } + dependents
       end
 
-      # Agent rows keep no cascade on the repository: the nullable link is cleared, the required one
-      # goes with its row; destroy! then removes branches and pull requests (CYRA-879).
+      # Branches and pull requests go with their repository (CYRA-879).
       def apply!(subject)
-        repositories = repositories(subject)
-        ids = repositories.map(&:id)
-        Agents::DeliveryCandidate.where(repository_id: ids).update_all(repository_id: nil)
-        Agents::ReleaseAssignment.where(github_repository_id: ids).delete_all
         drop_github_signature(subject)
-        repositories.each(&:destroy!)
+        repositories(subject).each(&:destroy!)
       end
 
       # The source's GitHub account stops seeing the moved projects: it is not a member over there (CYRA-1055).
@@ -34,9 +29,7 @@ module Projects
 
       # The issue links go with their repository; the tickets stay, unlinked (CYRA-1055).
       def dependent_counts(ids)
-        { "agents_delivery_candidates" => Agents::DeliveryCandidate.where(repository_id: ids).count,
-          "agents_release_assignments" => Agents::ReleaseAssignment.where(github_repository_id: ids).count,
-          "github_issues" => ::Github::Issue.where(repository_id: ids).count }
+        { "github_issues" => ::Github::Issue.where(repository_id: ids).count }
       end
 
       def repositories(subject) = ::Github::Repository.where(project_id: subject.project_ids).to_a

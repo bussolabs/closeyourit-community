@@ -22,7 +22,7 @@ en:
         blocker_person: Someone working on the project is not a member of the destination organization. Invite them first, then try again.
         blocker_provision: A secret passes from this project to one that stays. Move them together, for example by moving their group.
         blocker_shared: The destination already has an organization secret or file with the same name but a different value.
-        blocker_agent: An agent is working right now on a ticket of the project. Wait for it to finish. Work idle for more than 15 minutes, or on hold, does not count.
+        blocker_agent: Someone has taken over a ticket of the project. Wait until they release it, or until the time written on the ticket has passed.
         blocker_book: A Knowledge book that stays would lose all its projects and its staying pages have none. Link it to a project that stays first.
         blocker_knowledge: A Knowledge page that moves has a publication key already used in the destination organization.
         notes_title: Good to know

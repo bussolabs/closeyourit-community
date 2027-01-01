@@ -34,7 +34,7 @@
     <div class="px-4 py-4 space-y-3">
       <p class="text-[13px] text-gray-600 dark:text-zinc-400 leading-relaxed"><%= t("member.guides.approvals.what_intro") %></p>
       <ul class="space-y-2 text-[12.5px] text-gray-600 dark:text-zinc-400">
-        <% %w[what_b1 what_b2 what_b3 what_b4].each do |key| %>
+        <% %w[what_b1 what_b2].each do |key| %>
           <li class="flex items-start gap-2.5"><%= render Ui::IconComponent.new(name: "check", class: "text-indigo-500 dark:text-indigo-400 text-[12px] mt-0.5 w-4 text-center") %><span><%= t("member.guides.approvals.#{key}") %></span></li>
         <% end %>
       </ul>
@@ -57,14 +57,13 @@
     </div>
   </div>
 
-  <%# CYRA-592 — la plancia: come si legge una riga, come si legge una colonna, e cosa si apre
-      premendo un pallino. Sta subito dopo «come si usa» perché è la prima cosa che si vede. %>
+  <%# How to read a row of the board: right after "how to use it", because it is the first thing one sees. CYRA-592 %>
   <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="member-guide-approvals-board">
     <div class="px-4 py-3 border-b border-stone-200 dark:border-zinc-800"><h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.guides.approvals.board_title") %></h2></div>
     <div class="px-4 py-4 space-y-3">
       <p class="text-[13px] text-gray-600 dark:text-zinc-400 leading-relaxed"><%= t("member.guides.approvals.board_intro") %></p>
       <ul class="space-y-2 text-[12.5px] text-gray-600 dark:text-zinc-400">
-        <% %w[board_b1 board_b2 board_b3 board_b4].each do |key| %>
+        <% %w[board_b1 board_b2 board_b3].each do |key| %>
           <li class="flex items-start gap-2.5"><%= render Ui::IconComponent.new(name: "check", class: "text-indigo-500 dark:text-indigo-400 text-[12px] mt-0.5 w-4 text-center") %><span><%= t("member.guides.approvals.#{key}") %></span></li>
         <% end %>
       </ul>
@@ -74,7 +73,7 @@
   <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="member-guide-approvals-buttons">
     <div class="px-4 py-3 border-b border-stone-200 dark:border-zinc-800"><h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.guides.approvals.buttons_title") %></h2></div>
     <dl class="divide-y divide-stone-100 dark:divide-zinc-800">
-      <% %w[accept reject ask reassess].each do |key| %>
+      <% %w[accept reject ask].each do |key| %>
         <div class="px-4 py-3.5">
           <dt class="text-[13px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.guides.approvals.buttons.#{key}.title") %></dt>
           <dd class="mt-1 text-[12.5px] text-gray-600 dark:text-zinc-400 leading-relaxed"><%= t("member.guides.approvals.buttons.#{key}.body") %></dd>
@@ -101,34 +100,6 @@
       <p class="text-[13px] text-gray-600 dark:text-zinc-400 leading-relaxed"><%= t("member.guides.approvals.bulk_intro") %></p>
       <ul class="space-y-2 text-[12.5px] text-gray-600 dark:text-zinc-400">
         <% %w[bulk_b1 bulk_b2 bulk_b3 bulk_b4].each do |key| %>
-          <li class="flex items-start gap-2.5"><%= render Ui::IconComponent.new(name: "check", class: "text-indigo-500 dark:text-indigo-400 text-[12px] mt-0.5 w-4 text-center") %><span><%= t("member.guides.approvals.#{key}") %></span></li>
-        <% end %>
-      </ul>
-    </div>
-  </div>
-
-  <%# CYRA-1038 — the production release starts on its own after the staging wait (CYRA-871): there is
-      no go-ahead to give, only «Ferma». Whoever does not know it looks in the queue for a missing button. %>
-  <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="member-guide-approvals-production">
-    <div class="px-4 py-3 border-b border-stone-200 dark:border-zinc-800"><h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.guides.approvals.production_title") %></h2></div>
-    <div class="px-4 py-4 space-y-3">
-      <p class="text-[13px] text-gray-600 dark:text-zinc-400 leading-relaxed"><%= t("member.guides.approvals.production_intro") %></p>
-      <ul class="space-y-2 text-[12.5px] text-gray-600 dark:text-zinc-400">
-        <% %w[production_b1 production_b2 production_b3].each do |key| %>
-          <li class="flex items-start gap-2.5"><%= render Ui::IconComponent.new(name: "check", class: "text-indigo-500 dark:text-indigo-400 text-[12px] mt-0.5 w-4 text-center") %><span><%= t("member.guides.approvals.#{key}") %></span></li>
-        <% end %>
-      </ul>
-    </div>
-  </div>
-
-  <%# CYRA-317 — l'elenco separato di ciò che riprova da solo: sta fuori dalla coda, e chi non sa
-      che esiste non lo cerca. %>
-  <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900" data-test="member-guide-approvals-retrying">
-    <div class="px-4 py-3 border-b border-stone-200 dark:border-zinc-800"><h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.guides.approvals.retrying_title") %></h2></div>
-    <div class="px-4 py-4 space-y-3">
-      <p class="text-[13px] text-gray-600 dark:text-zinc-400 leading-relaxed"><%= t("member.guides.approvals.retrying_intro") %></p>
-      <ul class="space-y-2 text-[12.5px] text-gray-600 dark:text-zinc-400">
-        <% %w[retrying_b1 retrying_b2 retrying_b3].each do |key| %>
           <li class="flex items-start gap-2.5"><%= render Ui::IconComponent.new(name: "check", class: "text-indigo-500 dark:text-indigo-400 text-[12px] mt-0.5 w-4 text-center") %><span><%= t("member.guides.approvals.#{key}") %></span></li>
         <% end %>
       </ul>

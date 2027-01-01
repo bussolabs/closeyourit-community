@@ -92,14 +92,14 @@ RSpec.describe Ops::RecurringQueueCoverage, type: :service do
     end
 
     it "il prefisso copre le code che iniziano così" do
-      con_pool([ "agents*" ])
+      con_pool([ "servers*" ])
 
-      expect(described_class.covered?("agents_slow")).to be(true)
-      expect(described_class.covered?("agents")).to be(true)
+      expect(described_class.covered?("servers_ingest")).to be(true)
+      expect(described_class.covered?("servers")).to be(true)
     end
 
     it "il prefisso non copre chi non inizia così" do
-      con_pool([ "agents*" ])
+      con_pool([ "servers*" ])
 
       expect(described_class.covered?("batch")).to be(false)
     end

@@ -26,8 +26,17 @@ RSpec.describe "db/seeds.rb in development" do
       helpdesk: Helpdesk::Request.where(project_id: project_ids).count,
       pages: Knowledge::Page.where(organization: org).count,
       todos: Todos::Item.joins(:list).where(todos_lists: { organization_id: org.id }).count,
+      open_questions: Ticketing::Question.blocking_open.joins(:ticket).where(ticketing_tickets: { project_id: project_ids }).count,
+      reviews: Ticketing::Ticket.awaiting_review_by(Accounts::Account.find_by!(god: true)).where(project_id: project_ids).count,
+      secret_changes: Secrets::ChangeRequest.where(project_id: project_ids, status: :pending).count,
       notifications: Alerting::Notification.where(organization: org).count
     }
+  end
+
+  # The tables of the removed engine, read by name: its classes are gone and the tables drop later. CYRA-1512
+  def engine_tables_with_rows
+    connection = ApplicationRecord.connection
+    connection.tables.grep(/\Aagents_/).select { |table| connection.select_value("SELECT EXISTS (SELECT 1 FROM #{table})") }
   end
 
   it "fills the demo organization past one page, keeps the empty one bare, and adds nothing twice" do
@@ -42,6 +51,7 @@ RSpec.describe "db/seeds.rb in development" do
 
     seed
     expect(demo_counts(demo)).to eq(first)
+    expect(engine_tables_with_rows).to be_empty
   end
 end
 

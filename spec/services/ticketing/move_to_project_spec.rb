@@ -57,6 +57,14 @@ RSpec.describe Ticketing::MoveToProject do
     expect(ticket.reload.platforms).to contain_exactly(shared)
   end
 
+  # CYRA-1512 — the machines are off for good: a run they left open holds no ticket in its project.
+  it "moves a ticket with an old run still open" do
+    leave_old_run(ticket, triage_started_at: 1.hour.ago)
+
+    expect(move).to be_ok
+    expect(ticket.reload.project).to eq(office)
+  end
+
   it "can move a ticket back to a project it left, and every old code still names it" do
     move
     expect(move(to: site)).to be_ok
@@ -80,16 +88,10 @@ RSpec.describe Ticketing::MoveToProject do
       refused(move(to: create(:project)), "R422-TICKET-026")
     end
 
-    it "refuses while the machine is working on it" do
-      ticket.create_agent_workflow!(triage_requested_at: Time.current)
+    it "refuses a ticket given to the Puckies" do
+      ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
 
       refused(move, "R409-TICKET-027")
-    end
-
-    it "moves a ticket whose machine work is over" do
-      ticket.create_agent_workflow!(triage_requested_at: Time.current, cancelled_at: Time.current)
-
-      expect(move).to be_ok
     end
 
     it "refuses a ticket with a branch in the old repository" do

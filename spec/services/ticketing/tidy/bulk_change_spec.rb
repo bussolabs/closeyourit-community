@@ -68,9 +68,9 @@ RSpec.describe Ticketing::Tidy::BulkChange do
     expect { bulk_change(tickets.map(&:id), kind: "close") }.to change(Ticketing::Event.where(action: "status_changed"), :count).by(2)
   end
 
-  it "applies the same guards: a ticket whose automated run is in progress fails, the others still change" do
+  it "applies the same guards: a ticket with an open prerequisite fails, the others still change" do
     held = ticket
-    create(:agent_workflow, ticket: held, triage_started_at: 1.hour.ago)
+    create(:ticket_dependency, ticket: held, blocker: ticket)
     free = ticket
 
     outcome = bulk_change([ held.id, free.id ], kind: "close").value

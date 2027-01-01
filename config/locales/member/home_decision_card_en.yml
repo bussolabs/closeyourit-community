@@ -3,15 +3,8 @@ en:
   member:
     home:
       bar:
-        others: others
         oldest: "oldest: %{time}"
     approvals:
-      compact:
-        if_approved: If you approve
-        release_contents: What the release contains
-        show_all_warnings:
-          one: "+1 more"
-          other: "+%{count} more"
       secret:
         headline:
           set: "New value for %{name} in %{environment}"
@@ -20,46 +13,11 @@ en:
           set: "High risk: if the value is wrong, whatever uses it in Production stops working."
           remove: "High risk: if something still uses it, it stops working in Production."
       approve_hint:
-        awaiting_approval: "Then the agent works on the approved plan and comes back to you for review."
-        awaiting_autopilot_approval: "Then the work moves on to closing, starting with staging."
-        review_blocked: "The work restarts from the step where it stopped."
         review: "The ticket is closed as done."
-        release_interrupted: "The code is in staging only. The machine takes it to production, then closes the ticket."
         secret_change: "The change is applied to the secret right away."
-      decision_card:
-        risk_levels:
-          none: No risk
-          low: Low risk
-          high: High risk
       delivery_questions:
         counter: "%{current} of %{total}"
         all_answered: You answered them all.
         missing:
           one: 1 answer missing
           other: "%{count} answers missing"
-      delivery_more:
-        title: To go deeper
-        report: Full report, proofs and changed files
-        request: Request and criteria
-      evidence:
-        criteria: "%{done}/%{total} criteria"
-        tests: "%{done}/%{total} tests passed"
-        tests_failed:
-          one: "1 failed"
-          other: "%{count} failed"
-        tests_not_run:
-          one: "1 not run"
-          other: "%{count} not run"
-        deviations:
-          zero: "no deviations"
-          one: "1 deviation"
-          other: "%{count} deviations"
-        no_criteria: "No criteria"
-        no_tests: "No tests reported"
-        agent_only: "Agent results without CI verification"
-        reported: "stated by the agent"
-        deviation: "Deviation"
-      clarification:
-        options_legend: "Proposed answers to question %{position}"
-        recommended: recommended
-        other: Other

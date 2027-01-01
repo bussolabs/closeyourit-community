@@ -2,14 +2,11 @@
 
 module Alerting
   module Rules
-    # Installa le regole di alerting di DEFAULT di un'organizzazione. Copre gli eventi uptime (sito giù /
-    # ripristinato), i server (macchina della flotta giù / rientrata / servizio failed / disco SMART in
-    # errore / database irraggiungibile) e gli agenti di automazione fermi: senza una regola default
-    # l'evento apre l'incident/lo stato sul pannello ma non avvisa NESSUNO — Alerting::Evaluate non trova
-    # regole e ritorna zero consegne (CYRA-207 per l'uptime, CYRA-242 per server e agenti). Le regole sono
-    # org-wide (project/environment nil) → coprono tutti i monitor dell'org. Idempotente: se l'org ha già
-    # una regola ORG-WIDE per quell'evento (anche disabilitata a mano) non la ri-crea. Chiamata dal
-    # provisioning (Provision/seed) e dal backfill delle org esistenti.
+    # Installs an organization's DEFAULT alert rules. Without a rule an uptime or server event opens the
+    # incident on the panel but warns NOBODY: Alerting::Evaluate finds no rule and delivers nothing
+    # (CYRA-207, CYRA-242). The rules are org-wide (project/environment nil), so they cover every monitor.
+    # Idempotent: an ORG-WIDE rule already there for that event, even one switched off by hand, is not
+    # created again. Called by the provisioning (Provision/seed) and by the backfill of existing organizations.
     class InstallDefaults < ApplicationService
       # name = label canonico dell'event_type (member.alerting.event_types.*), coerente coi default
       # inglesi di Types::InstallDefaults. L'utente può rinominarle/disattivarle dalla pagina Avvisi.
@@ -52,10 +49,9 @@ module Alerting
         # con dati fermi) era documentato come pericoloso nel modello e restava muto.
         { event_type: :server_security_updates, name: "Aggiornamenti di sicurezza in attesa" },
         { event_type: :server_silent,           name: "Dati fermi" },
-        # CYRA-775: senza questa regola il rifiuto resterebbe scritto solo nei log, e la scelta di
-        # NON dichiarare giù quelle macchine sarebbe indistinguibile da un sistema che tace. throttle
-        # a 1h (non i 5' di default) per la stessa ragione di agents_host_stale: il giro gira ogni
-        # minuto e un episodio lungo ripeterebbe l'avviso venticinque volte.
+        # CYRA-775: without this rule the refusal would only be in the logs, and choosing NOT to declare
+        # those machines down would look like a system that stays silent. Throttle of 1h (not the default
+        # 5'): the check runs every minute and a long episode would repeat the alert twenty-five times.
         { event_type: :server_ingest_rejected,  name: "Dati delle macchine respinti", throttle_seconds: 3600 },
         # CYRA-679: predittivo, il valore è la stima in giorni (non una soglia percentuale).
         { event_type: :server_disk_forecast,    name: "Spazio dati in esaurimento" },
@@ -70,14 +66,6 @@ module Alerting
         { event_type: :cluster_node_pressure,      name: "Macchina del cluster sotto sforzo" },
         { event_type: :cluster_workload_crashloop, name: "App che riparte di continuo" },
         { event_type: :cluster_workload_degraded,  name: "App a metà" },
-        { event_type: :agents_stalled,        name: "Automazione bloccata" },
-        { event_type: :agents_host_failing,   name: "Macchina in errore" },
-        # CYRA-450: una macchina ferma senza regola non avviserebbe nessuno. throttle a 1h (non i 5' di
-        # default): una macchina morta resta morta e il giro di rilevamento ogni 15' la ri-notificherebbe
-        # 4 volte l'ora — il throttle collassa i re-alert in ~1/h mantenendo tempestivo il primo avviso.
-        { event_type: :agents_host_stale,     name: "Macchina silenziosa", throttle_seconds: 3600 },
-        # CYRA-1196: without a rule the new production error after a release would reach nobody.
-        { event_type: :release_error_new,     name: "New error after a release" },
         # CYRA-147: statistiche, idee, attività — senza una regola default nessuno riceverebbe
         # questi avvisi appena creata l'org. Il PICCO di traffico (analytics_traffic_spike) resta opt-in:
         # spesso è benigno (campagna, bot), lo attiva chi lo vuole. Tutti senza soglia.
@@ -116,7 +104,7 @@ module Alerting
         # - eventi PROJECT-SCOPED (uptime_*): solo una regola ORG-WIDE (project/environment nil) copre
         #   tutti i monitor; una scoped su un progetto/ambiente lascia gli altri scoperti → non conta come
         #   installata e la org-wide va comunque creata.
-        # - eventi ORG-SCOPED (server_*/agents_*): Evaluate#matching_org_rules IGNORA project/environment,
+        # - eventi ORG-SCOPED (server_*): Evaluate#matching_org_rules IGNORA project/environment,
         #   quindi QUALSIASI regola per quell'evento (anche scoped, anche disabilitata a mano) copre già
         #   tutta l'org. Crearne una org-wide sarebbe un doppione (Evaluate consegnerebbe due volte, il
         #   dedup_key non distingue le regole) o riaccenderebbe un avviso spento di proposito.
@@ -131,7 +119,7 @@ module Alerting
           Alerting::Rule.create!(
             organization: @organization, created_by: @created_by,
             event_type: default[:event_type], name: default[:name], enabled: true,
-            # Throttle esplicito solo dove serve (agents_host_stale = 1h); altrimenti il default del model (5').
+            # Explicit throttle only where it is needed (cron_failed = 1h); otherwise the model's default (5').
             **default.slice(:threshold, :throttle_seconds)
           )
         end

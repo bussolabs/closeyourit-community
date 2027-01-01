@@ -44,10 +44,7 @@
         <%# frame: "_top" — the row sits in the list's frame; opening a ticket leaves the list. %>
         <%= render Ui::TableComponent::RowComponent.new(href: member_ticket_path(ticket), link_label: ticket.code, frame: "_top", test_id: "project-ticket-row") do %>
           <%= render Ui::TableComponent::CellComponent.new(label: t("member.projects.show.col_code"), mono: true, class: "text-gray-500 dark:text-zinc-400 whitespace-nowrap") do %>
-            <span class="inline-flex items-center gap-1.5">
-              <%= render "member/tickets/agent_indicator", ticket: ticket %>
-              <%= link_to ticket.code, member_ticket_path(ticket), class: "hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline", data: { test: "project-ticket-link", turbo_frame: "_top" } %>
-            </span>
+            <%= link_to ticket.code, member_ticket_path(ticket), class: "hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline", data: { test: "project-ticket-link", turbo_frame: "_top" } %>
           <% end %>
           <%= render Ui::TableComponent::CellComponent.new(header: true) do %>
             <div class="flex max-w-[280px] items-center gap-2 text-[13px] font-medium text-zinc-900 dark:text-zinc-100">

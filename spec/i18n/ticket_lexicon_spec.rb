@@ -10,16 +10,6 @@ RSpec.describe "Lessico ticket in italiano (CYRA-392)", type: :model do
 
   STATUS_CODES = %w[open in_progress in_review resolved closed].freeze
   PRIORITY_CODES = %w[low medium high].freeze
-  # CYRA-615 — l'elenco si LEGGE dal dominio invece di essere riscritto qui. Riscritto, un passaggio
-  # nuovo poteva comparire in pagina senza il suo nome italiano: la copia in questo file restava
-  # ferma, questa prova passava, e la parola inglese arrivava a chi guarda. Ora aggiungere una fase
-  # senza la sua etichetta e la sua frase rende la suite rossa da sé.
-  PHASE_KEYS = Agents::Workflows::PhaseResolver::PHASES
-  # Valori di result["state"]/verdict del contratto agent-result mostrati come chip.
-  STATE_KEYS = %w[
-    workable needs_clarification waiting escalated submitted_for_approval delivered blocked
-    already_delivered staging_released production_released approved changes_requested unavailable
-  ].freeze
   # La striscia delle schede del ticket: unica sorgente dei nomi resi in pagina.
   STRISCIA = Rails.root.join("app/views/member/tickets/_ticket_tabs.html.erb")
 
@@ -35,6 +25,8 @@ RSpec.describe "Lessico ticket in italiano (CYRA-392)", type: :model do
     node = yaml_node(file, dotted)
     node.is_a?(Hash) ? node.keys.map(&:to_s).sort : []
   end
+
+  def texts_in(node) = node.is_a?(Hash) ? node.values.flat_map { |value| texts_in(value) } : Array(node)
 
   # CYRA-820 — l'elenco delle schede si LEGGE dalla striscia invece di essere ricopiato qui. Copiato,
   # una scheda nuova poteva comparire in pagina senza il suo nome: l'elenco in questo file restava
@@ -88,88 +80,6 @@ RSpec.describe "Lessico ticket in italiano (CYRA-392)", type: :model do
     end
   end
 
-  describe "fasi dell'automazione (niente più 'Triage queued' in pagina italiana)" do
-    it "ogni fase del workflow ha una label in it e in en" do
-      %w[it en].each do |locale|
-        PHASE_KEYS.each do |phase|
-          expect(I18n.t("member.tickets.automation.phase.#{phase}", locale: locale, raise: true)).to be_present
-        end
-      end
-    end
-
-    it "traduce triage_queued in italiano" do
-      expect(I18n.t("member.tickets.automation.phase.triage_queued", locale: :it)).to eq("In coda per la valutazione")
-    end
-  end
-
-  describe "stati del payload agente localizzati (workable/blocked/…)" do
-    it "ogni state del contratto ha una label in it e in en" do
-      %w[it en].each do |locale|
-        STATE_KEYS.each do |state|
-          expect(I18n.t("member.tickets.automation.steps.state.#{state}", locale: locale, raise: true)).to be_present
-        end
-      end
-    end
-
-    # Il fallback [:it] maschererebbe una chiave en mancante ricadendo sull'italiano: la parità la
-    # garantisce solo il confronto diretto dei file.
-    it "tiene it ed en allineati su fasi e stati dell'automazione" do
-      %w[member.tickets.automation.phase member.tickets.automation.steps.state].each do |group|
-        it_keys = yaml_keys("config/locales/member/it.yml", group)
-        en_keys = yaml_keys("config/locales/member/en.yml", group)
-        expect(it_keys).to eq(en_keys)
-      end
-    end
-  end
-
-  # CYRA-384 — tradurre la sigla non bastava: «Lavorazione ferma» dice come si chiama lo stato, non
-  # cosa comporta né chi si deve muovere. Ogni sigla porta la sua frase, e la frase c'è per TUTTE —
-  # una spiegazione che compare a intermittenza è peggio di nessuna, perché fa sembrare speciali
-  # proprio gli stati che l'hanno.
-  describe "ogni sigla di stato ha la frase che la spiega" do
-    it "ogni state del contratto ha la sua frase in it e in en" do
-      %w[it en].each do |locale|
-        STATE_KEYS.each do |state|
-          expect(I18n.t("member.tickets.automation.steps.state_hint.#{state}", locale:, raise: true)).to be_present
-        end
-      end
-    end
-
-    it "ogni esito di un tentativo ha la sua frase, e una forma plurale per la riga che ne raccoglie tanti" do
-      %w[it en].each do |locale|
-        %w[approved rejected failed interrupted running awaiting_review].each do |outcome|
-          expect(I18n.t("member.tickets.automation.steps.outcome_hint.#{outcome}", locale:, raise: true)).to be_present
-          expect(I18n.t("member.tickets.automation.steps.outcome_plural.#{outcome}", locale:, raise: true)).to be_present
-        end
-      end
-    end
-
-    # Le fasi di ESECUZIONE hanno un vocabolario loro: tre nomi su cinque coincidono con una fase del
-    # workflow che vuol dire un'altra cosa, e tenerli nello stesso albero li faceva scambiare.
-    it "ogni fase di esecuzione ha il suo nome in it e in en" do
-      %w[it en].each do |locale|
-        %w[triage planner autopilot closer_staging closer_production].each do |phase|
-          expect(I18n.t("member.tickets.automation.execution_phase.#{phase}", locale:, raise: true)).to be_present
-        end
-      end
-    end
-
-    it "tiene it ed en allineati su frasi, esiti e fasi di esecuzione" do
-      %w[
-        member.tickets.automation.execution_phase
-        member.tickets.automation.steps.state_hint
-        member.tickets.automation.steps.outcome_hint
-        member.tickets.automation.steps.outcome_plural
-        member.tickets.automation.summary.stopped
-        member.tickets.automation.summary.needs
-      ].each do |group|
-        it_keys = yaml_keys("config/locales/member/it.yml", group)
-        en_keys = yaml_keys("config/locales/member/en.yml", group)
-        expect(it_keys).to eq(en_keys), group
-      end
-    end
-  end
-
   # CYRA-820 — in mezzo a cinque nomi italiani la striscia diceva «Questions»: la voce non esisteva
   # in NESSUNA delle due lingue, quindi la parità restava verde (locale_parity_spec confronta it con
   # en) e i18n stampava a chi legge l'humanize della chiave. I nomi delle schede si compongono a
@@ -204,6 +114,14 @@ RSpec.describe "Lessico ticket in italiano (CYRA-392)", type: :model do
       expect(I18n.t("member.tickets.tabs.questions", locale: :it)).to eq("Domande")
       expect(I18n.t("member.tickets.tabs.questions", locale: :en)).to eq("Questions")
     end
+  end
+
+  # The Automation tab left with the machines: no text of the ticket pages, old history rows included, sends
+  # the reader there. CYRA-1512
+  it "names no tab that is gone" do
+    texts = %w[it en].flat_map { |locale| texts_in(yaml_node("config/locales/member/#{locale}.yml", "member.tickets")) }
+
+    expect(texts.grep(/scheda «?Automazione|Automation tab/)).to be_empty
   end
 
   describe "durate relative localizzate" do

@@ -14,7 +14,6 @@ it:
       chat: Conversazioni
       settings: Impostazioni
       people: Persone
-      automation: Automazione
       product: Prodotto
     permissions:
       "tickets.edit": Modifica ticket
@@ -22,7 +21,7 @@ it:
       "tickets.delete": Elimina ticket
       "tickets.comment.delete_any": Elimina commenti altrui
       "tickets.attachments.manage": Gestisci allegati
-      "tickets.audit.view": Consulta l'audit della presa in carico
+      "tickets.audit.view": Vedi le modifiche nella storia dei ticket
       "ideas.edit": Modifica idee altrui
       "ideas.delete": Elimina idee altrui
       "ideas.convert": Converti in ticket idee altrui
@@ -68,8 +67,6 @@ it:
       "permissions.manage": Gestisci ruoli e permessi
       "organization.manage": Gestisci impostazioni org
       "ai.manage": Gestisci l'AI dell'organizzazione
-      "agents.view": Vedi agenti di automazione
-      "agents.manage": Gestisci agenti di automazione
       "product_features.view": Vedi la matrice funzionalità
       "product_features.manage": Gestisci la matrice funzionalità
       "errors.destroy": Fondi ed elimina errori

@@ -3,7 +3,7 @@
 module Coworkers
   module Assignments
     class Presentation
-      def initialize(now: Agents::Leases::Clock.current)
+      def initialize(now: DatabaseClock.current)
         @now = now
         @capacity = {}
       end

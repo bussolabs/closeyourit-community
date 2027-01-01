@@ -75,7 +75,7 @@ module Navigation
                    member/ai member/assistant_conversations member/assistant_messages member/assistant_proposals
                    member/assistant_voice member/assistant_dictation
                    member/overviews member/searches],
-      "approvals" => %w[member/home/approvals member/home/approval_counts member/home/workflow_cancellations],
+      "approvals" => %w[member/home/approvals member/home/approval_counts],
       "conversations" => %w[member/chat_conversations member/chat_messages member/chat_mutes
                             member/alerting_preferences
                             member/telegram_connections member/telegram_groups],

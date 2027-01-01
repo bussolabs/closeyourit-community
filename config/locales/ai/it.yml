@@ -9,7 +9,6 @@ it:
     feature:
       disabled: "Funzione AI non disponibile: %{service} è spento dalla configurazione di sistema."
       services:
-        agent_gate: "il gate di eleggibilità agenti"
         assistant_chat: "l'assistente in chat"
         assistant_tools: "l'assistente che legge i tuoi dati"
         assistant_voice: "l'assistente a voce"

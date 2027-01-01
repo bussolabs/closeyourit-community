@@ -76,4 +76,11 @@ RSpec.describe Settings::Global, type: :model do
     expect(build(:settings_global, uptime_retention_days: 730)).to be_valid
     expect(build(:settings_global, uptime_retention_days: nil)).not_to be_valid
   end
+
+  # CYRA-1512 — what the removed automation stored stays for one release: no rule reads it.
+  it "is saved whatever wait before production it still holds" do
+    store_old_values(described_class.instance, production_hold_hours: 900)
+
+    expect(described_class.instance.update(logs_retention_days: 21)).to be(true)
+  end
 end

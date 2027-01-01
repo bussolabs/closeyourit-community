@@ -18,7 +18,7 @@ module Member
         # CYRA-694 — the board remembers its filters (per-path memory).
         # Qui manca status_id: è l'asse delle colonne.
         remembers_filters :kind, :project_id, :group_id, :priority_id, :assignee_id, :reviewer_id,
-                          :agent_eligibility, :awaiting, :questions, :q, :semantic, only: :index
+                          :awaiting, :questions, :q, :semantic, only: :index
 
         # Path del «mostra altre» reso nei footer di colonna (CYRA-390): la view lo chiama per
         # costruire il link Turbo Stream con i filtri correnti al seguito.
@@ -31,11 +31,11 @@ module Member
         statuses = Current.organization.ticket_statuses.active.ordered.to_a
         # Filtri board (stesse chiavi param della list, senza status che è l'asse colonne) come base
         # condivisa: le CARD si riducono anche per la ricerca (searched sotto), i CHIP no (CYRA-387).
-        # agent_lease col suo titolare: la card mostra chi sta lavorando il ticket, e senza il preload
-        # nidificato ogni card farebbe due query in più (lease + account/host).
+        # The lease with its holder: the card shows who is on the ticket, and without this preload every card
+        # would cost two queries more.
         filtered = apply_ticket_filters(visible.tickets)
         scope = searched(filtered.with_attached_files
-          .includes(:project, :priority, :assignee, :status, agent_lease: %i[account host]))
+          .includes(:project, :priority, :assignee, :status, lease: :account))
         # Conteggi header (chip): totale ticket sulla board + quelli in stato "in corso". Contati sullo
         # scope FILTRATO ma NON cercato (CYRA-387): una ricerca senza risultati non deve dire "0 ticket"
         # a chi ne ha. Ristretti agli status attivi = le colonne mostrate, così il chip non conta ticket
@@ -86,7 +86,7 @@ module Member
         @status = Current.organization.ticket_statuses.active.find(params[:status_id])
         page = [ params[:page].to_i, 2 ].max
         base = apply_ticket_filters(visible.tickets).with_attached_files
-          .includes(:project, :priority, :assignee, :status, agent_lease: %i[account host])
+          .includes(:project, :priority, :assignee, :status, lease: :account)
         batch = Ticketing::BoardScope.cards(scope: searched(base), status: @status, page: page,
                                                 searching: search_q.present?)
         @cards = batch.tickets
@@ -128,12 +128,11 @@ module Member
         Ticketing::BoardDefaults.collapsed_codes(statuses, operational_tickets)
       end
 
-      # Path del «mostra altre» di una colonna (CYRA-390) con i filtri correnti della board al seguito
-      # (ricerca, kind/progetto/priorità/assegnatario, gate agenti), più stato e pagina freschi: così il
-      # blocco successivo è coerente con ciò che l'utente sta guardando. Solo le chiavi note (whitelist).
+      # CYRA-390 — the "show more" address of a column: the board's current filters plus status and page, so
+      # the next block matches what the reader is looking at. Known keys only.
       def board_more_path(status, page)
         filters = params.permit(:q, :semantic, :awaiting, :questions, kind: [], project_id: [], group_id: [], priority_id: [],
-                                assignee_id: [], reviewer_id: [], agent_eligibility: [])
+                                assignee_id: [], reviewer_id: [])
         column_member_tickets_path(filters.to_h.merge(status_id: status.id, page: page))
       end
     end

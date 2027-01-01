@@ -11,7 +11,7 @@ RSpec.describe Ticketing::DependencyGuard do
   let(:in_progress) { create(:ticket_status, :in_progress, organization: org) }
   let(:done) { create(:ticket_status, :done, organization: org) }
   let(:ticket) { create(:ticket, organization: org, project: project, status: open_status) }
-  let(:blocker) { create(:ticket, organization: org, project: project, status: open_status, with_agent_workflow: true) }
+  let(:blocker) { create(:ticket, organization: org, project: project, status: open_status) }
 
   def block_with(status)
     create(:ticket_dependency, ticket: ticket, blocker: blocker)
@@ -109,56 +109,6 @@ RSpec.describe Ticketing::DependencyGuard do
 
       codes = result.error.details[:dependencies].map { |d| d[:code] }
       expect(codes).to contain_exactly(blocker.code, other.code)
-    end
-  end
-
-  # ── CYRA-622 ──────────────────────────────────────────────────────────────────────────────────
-  #
-  # Il guard impara una seconda domanda. Non la sostituisce: sono due domande diverse per due momenti
-  # diversi, e confonderle costa da una parte un giro di rilascio e dall'altra un ticket chiuso su un
-  # prerequisito che in produzione non c'è.
-  describe "quale domanda si fa al prerequisito" do
-    def blocker_unito!
-      blocker.agent_workflow.update!(closer_staging_completed_at: 10.minutes.ago,
-                                     closer_staging_verified_at: 5.minutes.ago)
-    end
-
-    it "`:merged` accetta un prerequisito col codice unito e provato, anche se non è Fatto" do
-      block_with(open_status)
-      blocker_unito!
-
-      expect(described_class.call(ticket:, target_category: "in_progress", mode: :merged)).to be_ok
-    end
-
-    # La regola severa è quella che protegge la chiusura a mano: lì «Fatto» vuol dire rilasciato e
-    # provato vivo in produzione, e non si tocca.
-    it "il default resta severo: lo stesso prerequisito non basta per chiudere a mano" do
-      block_with(open_status)
-      blocker_unito!
-
-      result = described_class.call(ticket:, target_category: "done")
-
-      expect(result.error.code).to eq("R422-TICKET-014")
-    end
-
-    # Il fatto lo scrive il verificatore dopo aver visto la proposta unita (CYRA-620). La sola
-    # dichiarazione della macchina non è una prova, nemmeno per la domanda più mite.
-    it "`:merged` non si accontenta della dichiarazione della macchina" do
-      block_with(open_status)
-      blocker.agent_workflow.update!(closer_staging_completed_at: 10.minutes.ago)
-
-      result = described_class.call(ticket:, target_category: "in_progress", mode: :merged)
-
-      expect(result.error.code).to eq("R422-TICKET-014")
-      expect(result.error.details[:dependencies].map { |d| d[:id] }).to eq([ blocker.id ])
-    end
-
-    # Un prerequisito Fatto soddisfa entrambe le domande: la più mite non può essere più severa della
-    # severa, o metterebbe in fila ticket che la chiusura a mano lascia passare.
-    it "`:merged` accetta comunque un prerequisito Fatto" do
-      block_with(done)
-
-      expect(described_class.call(ticket:, target_category: "done", mode: :merged)).to be_ok
     end
   end
 end

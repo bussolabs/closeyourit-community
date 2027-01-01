@@ -151,6 +151,17 @@ RSpec.describe Alerting::Notification, type: :model do
       expect(notification(:project_token_expiring, token, project:).url).to eq(routes.member_project_tokens_path(project))
     end
 
+    # The rows of the machines that used to work tickets now point at their organization, or at the ticket (CYRA-1512).
+    it "opens Coworkers for an old alert about a machine and the ticket for an old alert about its release" do
+      organization = create(:organization)
+      ticket = create(:ticket)
+
+      %i[agents_stalled agents_host_failing agents_host_stale].each do |event_type|
+        expect(notification(event_type, organization).url).to eq(routes.member_coworkers_path)
+      end
+      expect(notification(:release_error_new, ticket).url).to eq(routes.member_ticket_path(ticket))
+    end
+
     it "keeps the stored path when the subject is gone" do
       group = create(:error_group)
       stored = notification(:error_new, group)

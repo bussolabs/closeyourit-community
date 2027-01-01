@@ -31,20 +31,4 @@ RSpec.describe "Ticket filters from area overviews", type: :request do
     expect(ticket_codes).to include(wanted.code)
     expect(ticket_codes).not_to include(assigned.code, future.code, hidden.code)
   end
-
-  it "shows only open blocked workflows and preserves the project boundary" do
-    blocked = create(:ticket, :story, organization:, project:, status:)
-    active = create(:ticket, :story, organization:, project:, status:)
-    finished = create(:ticket, :story, organization:, project:, status:)
-    hidden = create(:ticket, :story, organization:, project: hidden_project, status:)
-    [ blocked, hidden ].each { |ticket| create(:agent_workflow, ticket:, blocked_at: Time.current, blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: the phase failed 2 times") }
-    create(:agent_workflow, ticket: active)
-    create(:agent_workflow, ticket: finished, blocked_at: 1.day.ago, blocked_kind: "attempt_limit", blocked_reason: "attempt_limit: the phase failed 2 times", completed_at: Time.current)
-
-    get list_member_tickets_path, params: { ft: 1, workflow: "blocked" }
-
-    expect(response).to have_http_status(:ok)
-    expect(ticket_codes).to include(blocked.code)
-    expect(ticket_codes).not_to include(active.code, finished.code, hidden.code)
-  end
 end

@@ -27,7 +27,7 @@ RSpec.describe "Authorized handoff knowledge" do
     expect(read(create(:membership, organization:).account)).to be_err
     publish("Replacement", previous_id: first.id, expected_version: 1)
     expect(read.value.entries.map(&:title)).to contain_exactly("Replacement", "Local")
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     expect(dispatch(:renew)).to be_ok
     expect(dispatch(:deliver, outcome: "passed")).to be_ok
     expect(read).to be_err

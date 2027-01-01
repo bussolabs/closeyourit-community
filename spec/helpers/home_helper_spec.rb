@@ -33,27 +33,18 @@ RSpec.describe HomeHelper, type: :helper do
     end
   end
 
-  # CYRA-326 — la frase che apre la Home: le tre forme che può prendere, comprese quelle limite.
-
-  # CYRA-884 — same labels as the approvals filters, at most three states, the rest summed.
+  # CYRA-884 — the same labels and the same order as the approvals filter.
   describe "#queue_breakdown" do
-    it "keeps chip order, shows at most three states and sums the rest" do
-      totals = { "review" => 18, "awaiting_approval" => 3, "clarification" => 3, "secret_change" => 1, "waiting" => 2 }
+    it "splits the queue by state, in the order of the filter" do
+      totals = { "waiting" => 2, "secret_change" => 1, "review" => 18 }
 
-      shown, rest = helper.queue_breakdown(totals)
-
-      expect(shown.map(&:first)).to eq([ I18n.t("member.approvals.filters.awaiting_approval"),
-                                         I18n.t("member.approvals.filters.review"),
-                                         I18n.t("member.approvals.filters.clarification") ])
-      expect(shown.map(&:last)).to eq([ 3, 18, 3 ])
-      expect(rest).to eq(3)
+      expect(helper.queue_breakdown(totals)).to eq([ [ I18n.t("member.approvals.filters.review"), 18 ],
+                                                     [ I18n.t("member.approvals.filters.secret_change"), 1 ],
+                                                     [ I18n.t("member.approvals.filters.waiting"), 2 ] ])
     end
 
     it "skips states with no decisions" do
-      shown, rest = helper.queue_breakdown({ "review" => 2 })
-
-      expect(shown).to eq([ [ I18n.t("member.approvals.filters.review"), 2 ] ])
-      expect(rest).to eq(0)
+      expect(helper.queue_breakdown({ "review" => 2 })).to eq([ [ I18n.t("member.approvals.filters.review"), 2 ] ])
     end
   end
 end

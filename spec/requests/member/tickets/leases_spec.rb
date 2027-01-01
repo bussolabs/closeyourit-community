@@ -17,11 +17,15 @@ RSpec.describe "Member::Tickets::Leases", type: :request do
     create(:membership, account: member, organization: org, role: :member)
     create(:membership, account: stranger, organization: other_org, role: :member)
     create(:project_membership, account: member, project:)
-    allow(Agents::Leases::Clock).to receive(:current).and_return(database_now)
+    allow(DatabaseClock).to receive(:current).and_return(database_now)
   end
 
   def sign_in(account)
     post login_path, params: { email: account.email, password: "Secret123!" }
+  end
+
+  def held_by_another(**attributes)
+    create(:ticket_lease, ticket:, account: create(:account, name: "Ann Lee"), expires_at: database_now + 2.hours, **attributes)
   end
 
   it "refuses a direct claim on a ticket reserved for Puckies" do
@@ -30,29 +34,26 @@ RSpec.describe "Member::Tickets::Leases", type: :request do
     post member_ticket_lease_path(ticket)
 
     expect(flash[:alert]).to be_present
-    expect(Agents::Lease.where(ticket:)).to be_empty
+    expect(Ticketing::Lease.where(ticket:)).to be_empty
   end
 
-  describe "POST create (prendi in carico)" do
-    it "non autenticato → redirect login" do
+  describe "POST create" do
+    it "sends to the login whoever is not signed in" do
       post member_ticket_lease_path(ticket)
 
       expect(response).to redirect_to(login_path)
     end
 
-    it "manager prende il ticket → lease con titolare account e scadenza a 8 ore" do
+    it "takes the ticket for eight hours" do
       sign_in(manager)
 
       post member_ticket_lease_path(ticket)
 
-      expect(Agents::Lease.where(ticket:).sole).to have_attributes(
-        account_id: manager.id, host_id: nil, expires_at: database_now + 8.hours
-      )
+      expect(Ticketing::Lease.where(ticket:).sole)
+        .to have_attributes(account_id: manager.id, expires_at: database_now + 8.hours)
     end
 
-    # Con un run id stabile per account, il rilascio scriverebbe un tombstone che rende il ticket non
-    # più prendibile da quella persona per sempre. Prendere, rilasciare e riprendere è il ciclo normale.
-    it "dopo un rilascio la stessa persona può riprendere il ticket" do
+    it "lets the same person take the ticket again after a release" do
       sign_in(manager)
       post member_ticket_lease_path(ticket)
       delete member_ticket_lease_path(ticket)
@@ -60,43 +61,41 @@ RSpec.describe "Member::Tickets::Leases", type: :request do
       post member_ticket_lease_path(ticket)
 
       expect(flash[:alert]).to be_nil
-      expect(Agents::Lease.where(ticket:).sole.account_id).to eq(manager.id)
+      expect(Ticketing::Lease.where(ticket:).sole.account_id).to eq(manager.id)
     end
 
-    it "riprende anche dopo che il proprio lease è scaduto" do
+    it "takes the ticket again once the lease has expired" do
       sign_in(manager)
       post member_ticket_lease_path(ticket)
-      Agents::Lease.where(ticket:).update_all(expires_at: database_now - 1.second)
+      Ticketing::Lease.where(ticket:).update_all(expires_at: database_now - 1.second)
 
       post member_ticket_lease_path(ticket)
 
       expect(flash[:alert]).to be_nil
-      expect(Agents::Lease.where(ticket:).sole.expires_at).to eq(database_now + 8.hours)
+      expect(Ticketing::Lease.where(ticket:).sole.expires_at).to eq(database_now + 8.hours)
     end
 
-    it "ticket già tenuto da un host → avviso che dice chi lo tiene, senza toccare il lease" do
-      host = create(:agent_host, organization: org, hostname: "mac-mini-1")
-      lease = create(:agent_lease, organization: org, ticket:, host:, expires_at: database_now + 2.hours)
+    it "says who holds the ticket, and leaves that lease alone" do
+      lease = held_by_another
       sign_in(manager)
 
       post member_ticket_lease_path(ticket)
 
-      expect(flash[:alert]).to include("mac-mini-1")
-      expect(lease.reload.host_id).to eq(host.id)
+      expect(flash[:alert]).to include("Ann Lee")
+      expect(lease.reload.account.name).to eq("Ann Lee")
     end
 
-    # Nel canale member il permesso negato rimanda alla home con un avviso (redirect_to root_path in
-    # PermissionGates#require_permission!), non risponde 403 come il canale CLI.
-    it "membro senza tickets.assign → rimandato indietro, nessun lease" do
+    # On the member channel a missing permission goes back home with a notice, not to a 403.
+    it "sends back a member without tickets.assign, with no lease" do
       sign_in(member)
 
       post member_ticket_lease_path(ticket)
 
       expect(response).to redirect_to(root_path)
-      expect(Agents::Lease.count).to eq(0)
+      expect(Ticketing::Lease.count).to eq(0)
     end
 
-    it "ticket di un'altra organizzazione → 404 (anti-BOLA)" do
+    it "answers 404 for a ticket of another organization" do
       foreign = create(:ticket, organization: other_org, project: create(:project, organization: other_org))
       sign_in(stranger)
 
@@ -106,70 +105,65 @@ RSpec.describe "Member::Tickets::Leases", type: :request do
     end
   end
 
-  describe "DELETE destroy (rilascia)" do
-    it "il titolare rilascia → il ticket torna libero" do
+  describe "DELETE destroy" do
+    it "frees the ticket for whoever holds it" do
       sign_in(manager)
       post member_ticket_lease_path(ticket)
 
       delete member_ticket_lease_path(ticket)
 
-      expect(Agents::Lease.where(ticket:)).not_to exist
+      expect(Ticketing::Lease.where(ticket:)).not_to exist
     end
 
-    # Il pulsante compare a chiunque tenga il ticket, anche se l'ha preso dalla riga di comando: il
-    # rilascio deve trovare il run di quel lease invece di presumerne uno "web".
-    it "rilascia un lease preso dalla riga di comando" do
-      create(:agent_lease, organization: org, ticket:, host: nil, agent: nil, account: manager,
-                           run_id: "cli:#{SecureRandom.uuid}", expires_at: database_now + 2.hours)
+    # The button shows to whoever holds the ticket, even when it was taken from the command line.
+    it "releases a lease taken from the command line" do
+      create(:ticket_lease, ticket:, account: manager, run_id: "cli:#{SecureRandom.uuid}", expires_at: database_now + 2.hours)
       sign_in(manager)
 
       delete member_ticket_lease_path(ticket)
 
       expect(flash[:alert]).to be_nil
-      expect(Agents::Lease.where(ticket:)).not_to exist
+      expect(Ticketing::Lease.where(ticket:)).not_to exist
     end
 
-    it "lease di un altro titolare → avviso, e il lease resta" do
-      create(:agent_lease, organization: org, ticket:, host: create(:agent_host, organization: org),
-                           expires_at: database_now + 2.hours)
+    it "warns about the lease of someone else, and leaves it alone" do
+      held_by_another
       sign_in(manager)
 
       delete member_ticket_lease_path(ticket)
 
       expect(flash[:alert]).to be_present
-      expect(Agents::Lease.where(ticket:)).to exist
+      expect(Ticketing::Lease.where(ticket:)).to exist
     end
   end
 
-  describe "resa nella pagina" do
-    it "mostra chi sta lavorando il ticket e il pulsante per rilasciarlo al titolare" do
+  describe "on the pages" do
+    it "shows the holder's name, and the button that releases the ticket" do
       sign_in(manager)
       post member_ticket_lease_path(ticket)
 
       get member_ticket_path(ticket)
 
       expect(response.body).to include("ticket-lease")
-      # Il nome si confronta sul testo reso: un apostrofo (Faker ne genera) nel sorgente è `&#39;`.
+      # Compared on the rendered text: an apostrophe in a Faker name is escaped in the source.
       expect(Nokogiri::HTML(response.body).text).to include(manager.name)
       expect(response.body).to include("ticket-lease-release")
       expect(response.body).not_to include("ticket-lease-take")
     end
 
-    it "a chi non tiene il ticket non offre nessun pulsante, solo l'avviso" do
-      host = create(:agent_host, organization: org, hostname: "mac-mini-1")
-      create(:agent_lease, organization: org, ticket:, host:, expires_at: database_now + 2.hours)
+    it "shows only the notice, and no button, to whoever does not hold the ticket" do
+      held_by_another
       sign_in(manager)
 
       get member_ticket_path(ticket)
 
-      expect(response.body).to include("mac-mini-1")
+      expect(response.body).to include("Ann Lee")
       expect(response.body).not_to include("ticket-lease-take")
       expect(response.body).not_to include("ticket-lease-release")
     end
 
-    it "un lease scaduto non viene mostrato e il ticket torna prendibile" do
-      create(:agent_lease, organization: org, ticket:, host: create(:agent_host, organization: org),
-                           expires_at: database_now - 1.second)
+    it "does not show an expired lease, and offers the ticket again" do
+      held_by_another(expires_at: database_now - 1.second)
       sign_in(manager)
 
       get member_ticket_path(ticket)
@@ -178,30 +172,30 @@ RSpec.describe "Member::Tickets::Leases", type: :request do
       expect(response.body).to include("ticket-lease-take")
     end
 
-    it "l'indicatore compare nella lista dei ticket" do
-      create(:agent_lease, organization: org, ticket:, host: create(:agent_host, organization: org),
-                           expires_at: 2.hours.from_now)
-      sign_in(manager)
+    { list: :list_member_tickets_path, board: :member_tickets_path }.each do |page, path|
+      it "shows the holder on the #{page}, never an expired one" do
+        create(:ticket_lease, ticket: create(:ticket, organization: org, project:), expires_at: 1.second.ago)
+        held_by_another(expires_at: 2.hours.from_now)
+        sign_in(manager)
 
-      get list_member_tickets_path
+        get public_send(path)
 
-      expect(response.body).to include("ticket-lease-indicator-#{ticket.id}")
+        indicators = Nokogiri::HTML(response.body).css("[data-test^=ticket-lease-indicator]")
+        expect(indicators.map { it["data-test"] }.uniq).to eq([ "ticket-lease-indicator-#{ticket.id}" ])
+        expect(indicators.first["title"]).to include("Ann Lee")
+      end
     end
   end
 
-  # La pagina in italiano è la resa reale per questo utente: il progetto non monta rails-i18n e i
-  # formati data/ora di Rails sollevano in `it` se non dichiarati — un badge con l'ora è esattamente
-  # il punto dove quel guasto uscirebbe come 500.
-  describe "resa in italiano" do
-    it "non solleva sui formati data e mostra il badge tradotto" do
-      sign_in(manager)
-      manager.update!(locale: "it") if manager.respond_to?(:locale)
-      post member_ticket_lease_path(ticket)
+  # rails-i18n is not mounted: a time format missing in Italian would answer 500 exactly here.
+  it "shows the badge on the Italian page" do
+    sign_in(manager)
+    manager.update!(locale: "it")
+    post member_ticket_lease_path(ticket)
 
-      get member_ticket_path(ticket), headers: { "Accept-Language" => "it" }
+    get member_ticket_path(ticket), headers: { "Accept-Language" => "it" }
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("ticket-lease")
-    end
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("In lavorazione da")
   end
 end

@@ -18,27 +18,14 @@ module Ticketing
         filename = attachment.filename.to_s
         blob = attachment.blob
         attachment.destroy!
-        SetAgentEligibility.call(ticket: @ticket, source: :invalidate, locked: true)
         RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
                             action: "attachment_removed", data: { filename: filename })
-        # Detach and withdraw atomically; physical storage is touched only after commit. CYRA-1219.
+        # Detach and log atomically; physical storage is touched only after commit. CYRA-1219.
         ActiveRecord.after_all_transactions_commit { blob.purge_later }
       end
-      # Il fingerprint degli allegati entra nel checksum del gate agenti (CYRA-184): togliere un
-      # allegato cambia ciò che il modello vedrebbe, quindi va rivalutato. `files.reload` è
-      # necessario: senza, l'associazione in memoria porta ancora l'allegato appena purgato e il
-      # checksum risulterebbe invariato.
-      @ticket.files.reload
-      enqueue_agent_eligibility if @ticket.agent_eligibility_stale?
       # Its link leaves the text of a linked issue (CYRA-1055).
       ::Github::Issues::Outbound.ticket_changed(@ticket)
       Result.ok(@ticket)
-    end
-
-    private
-
-    def enqueue_agent_eligibility
-      Ticketing::AgentEligibilityQueue.enqueue(ticket: @ticket)
     end
   end
 end

@@ -23,7 +23,6 @@
           test_id: "tickets-count-open-questions") %>
     <%= render Ui::StatLabelComponent.new(label: t("stats.tickets", count: @tickets_total), value: @tickets_total, test_id: "tickets-count-tickets") %>
     <%= render Ui::StatLabelComponent.new(label: t("stats.in_progress"), value: @list_in_progress, value_color: :indigo, test_id: "tickets-count-in-progress", title: in_progress_chip_title(@in_progress_labels)) %>
-    <%= render Ui::StatLabelComponent.new(label: t("stats.pending_agent_eligibility"), value: @list_pending_eligibility, value_color: :amber, test_id: "tickets-count-pending-eligibility") %>
   <% end %>
   <%# Tutti i ruoli possono aprire ticket %>
   <% h.with_actions do %>

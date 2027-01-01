@@ -1,39 +1,17 @@
 <%# locals: () %>
-<%# A floating notice, not a band: when the automation waits for its plan, the plan card is where the
-    decision is taken, so the notice only points there and never offers a second pair of buttons. %>
+<%# A ticket in review waits for a person. The decision is offered even when nobody told what was done yet:
+    the notice says so, and leaves it to the person. CYRA-1512 %>
+<% told = @review_evidence_tab.present? %>
 <% content_for :floating_notice do %>
-  <%# CYRA-1310 — a customer cannot unblock a review the release holds: no Approva, just what is going on. %>
-  <% if @team_holds_review %>
-    <%= render Ui::FloatingNoticeComponent.new(key: "ticket_review:#{@ticket.id}",
-          title: t("member.tickets.review.team_holds_title"), test_id: "ticket-decision-team-holds") do %>
-      <%= t("member.tickets.review.team_holds_body") %>
-    <% end %>
-  <% elsif @review_evidence_tab && @automation_summary&.decision == :plan %>
-    <%= render Ui::FloatingNoticeComponent.new(key: "ticket_review:#{@ticket.id}", tone: :success,
-          title: t("member.tickets.review.banner_title"), test_id: "ticket-decision-banner") do %>
-      <p><%= t("member.tickets.review.plan_first") %></p>
-      <%= link_to t("member.tickets.review.plan_first_link"), member_ticket_path(@ticket, tab: "automation"),
-            class: "mt-1 inline-block font-medium text-emerald-800 dark:text-emerald-200 hover:underline",
-            data: { test: "ticket-decision-plan" } %>
-    <% end %>
-  <% elsif @review_evidence_tab %>
-    <%= render Ui::FloatingNoticeComponent.new(key: "ticket_review:#{@ticket.id}", tone: :success,
-          title: t("member.tickets.review.banner_title"), test_id: "ticket-decision-banner") do %>
-      <p><%= t("member.tickets.review.banner_body") %></p>
-      <div class="mt-2.5 flex flex-wrap items-center gap-2">
-        <%= render Ui::ButtonComponent.new(label: t("member.tickets.review.approve"),
-              href: member_ticket_review_approval_path(@ticket), method: :post, variant: :primary, size: :sm,
-              icon: "circle-check", test_id: "ticket-review-approve",
-              confirm: t("member.tickets.review.approve_confirm")) %>
-        <%= render "member/tickets/review_reject_modal", ticket: @ticket, pending_notes: @pending_review_notes.to_i %>
+  <%= render Ui::FloatingNoticeComponent.new(key: "ticket_review:#{@ticket.id}", tone: (told ? :success : :info),
+        title: t(told ? "member.tickets.review.banner_title" : "member.tickets.review.nothing_title"), test_id: "ticket-decision-banner") do %>
+    <p><%= t(told ? "member.tickets.review.banner_body" : "member.tickets.review.nothing_body") %></p>
+    <div class="mt-2.5 flex flex-wrap items-center gap-2">
+      <%= render "member/tickets/review_actions", ticket: @ticket %>
+      <% if told %>
         <%= link_to t("member.tickets.review.banner_see"), member_ticket_path(@ticket, tab: @review_evidence_tab),
               class: "font-medium text-emerald-800 dark:text-emerald-200 hover:underline", data: { test: "ticket-decision-see" } %>
-      </div>
-    <% end %>
-  <% else %>
-    <%= render Ui::FloatingNoticeComponent.new(key: "ticket_review:#{@ticket.id}",
-          title: t("member.tickets.review.nothing_title"), test_id: "ticket-decision-nothing") do %>
-      <%= t("member.tickets.review.nothing_body") %>
-    <% end %>
+      <% end %>
+    </div>
   <% end %>
 <% end %>

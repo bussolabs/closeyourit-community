@@ -4,12 +4,11 @@ module Home
   # La prossima decisione da mettere davanti a questo account: la più vecchia della coda, saltando
   # quelle rimandate a domani e quelle messe da parte in questa sessione (CYRA-655).
   #
-  # NON è una coda nuova: è un modo di leggere Home::Approvals::Queue, che resta l'unico posto in
-  # cui vivono le quattro sorgenti, i loro gate e il loro ordine. La plancia continua a chiamarla
-  # com'è sempre stata chiamata — i rimandi sono una faccenda della sola home, e infilarli nella
-  # coda vorrebbe dire nascondere righe anche a chi guarda l'arretrato per capire dove si accumula.
+  # Not a second queue: a way of reading Home::Approvals::Queue, the only place where the sources, their gates and
+  # their order live. Deferring belongs to the home alone: inside the queue it would hide rows from who looks at
+  # the whole backlog.
   #
-  # Sola lettura → ritorna un value object, non un Result (pattern Home::ActionInbox).
+  # Read only: it returns a value object, not a Result.
   #
   #   Home::NextDecision.call(account:, organization:, visible_projects:, visible_tickets:,
   #     skipped: []) → Next
@@ -21,9 +20,7 @@ module Home
     RESOLVE_ATTEMPTS = 10
 
     # `card` è già passata dai gate di Detail (nil se non c'è niente da decidere).
-    # `item` è la RIGA DI CODA da cui la card è stata scelta: porta da quanto aspetta e quale
-    # macchina l'ha lasciata lì, che la card non sa e che riderivare qui vorrebbe dire copiare la
-    # logica della coda in un secondo posto.
+    # `item` is the queue row the card was picked from: it knows how long it has been waiting, the card does not.
     # `total` è il conteggio PIENO della coda, non al netto dei rimandi: dice quante decisioni ci
     # sono, non quante me ne sono nascoste. I rimandi hanno un numero loro.
     # `skipped_count` sono quelle messe da parte in questa sessione, che tornano domani da sé.

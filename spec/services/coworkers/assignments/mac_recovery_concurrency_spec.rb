@@ -9,7 +9,7 @@ RSpec.describe "Competing Mac controls" do
   let!(:organization) { create(:organization) }
   let!(:account) { create(:membership, organization:, role: :owner).account }
   let!(:project) { create(:project, organization:) }
-  let!(:ticket) { create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true) }
+  let!(:ticket) { create(:ticket, organization:, project:) }
   let!(:puck) { Coworkers::Puck.create!(organization:, account:, name: "Reader", instructions: "Review") }
   let!(:run) do
     puck.runs.create!(kind: "chat", status: "completed", input: "Review", account:,
@@ -81,7 +81,7 @@ RSpec.describe "Competing Mac controls" do
 
   def reserve
     expect(dispatch(:claim)).to be_ok
-    @record.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    @record.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     expect(dispatch(:renew)).to be_ok
   end
 

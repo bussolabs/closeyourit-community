@@ -49,10 +49,11 @@ module RememberableFilters
   def restore_remembered_filters(keys, exact_keys)
     return if remembered_filters_declared?(keys, exact_keys) || !request.get? || !request.format.html?
 
-    remembered = (session[SESSION_KEY] || {})[request.path]
+    # Only the filters the list still has: with one a release removed, this redirect would never end. CYRA-1512
+    remembered = (session[SESSION_KEY] || {})[request.path].to_h.slice(*keys.map(&:to_s))
     return if remembered.blank?
 
-    redirect_to "#{request.path}?#{request.query_parameters.merge(remembered.to_h).to_query}"
+    redirect_to "#{request.path}?#{request.query_parameters.merge(remembered).to_query}"
   end
 
   # before_action: un indirizzo che dichiara i filtri diventa la memoria di questo path. Un set

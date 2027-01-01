@@ -113,9 +113,6 @@ it:
         servers:
           label: "Server"
           description: "Monitora la salute dei tuoi server."
-        agents:
-          label: "Agenti di automazione"
-          description: "Configura agenti di automazione che lavorano sui ticket."
         members:
           label: "Membri"
           description: "Invita persone e gestisci chi fa parte dell'organizzazione."

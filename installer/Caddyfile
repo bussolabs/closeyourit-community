@@ -8,8 +8,7 @@
 
 	# Telemetry from your applications: straight to the app, or through the ingest gateway.
 	# Only the requests the gateway accepts go there (its route list, POST only): it refuses
-	# everything else, so the rest of /api/ — reading data back, the Automator — stays on the app
-	# (CYRA-936).
+	# everything else, so the rest of /api/ — reading data back — stays on the app (CYRA-936).
 	@ingest {
 		method POST
 		path_regexp ^/api/(v1/projects/[^/]+/(events|metrics|logs|pageviews|replays|releases|crons/[^/]+/check_in)|v1/servers/samples|[^/]+/(envelope|store))/?$

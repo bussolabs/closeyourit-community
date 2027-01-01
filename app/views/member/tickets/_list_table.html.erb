@@ -18,9 +18,7 @@
         <%= render Ui::TableComponent::RowComponent.new(href: member_ticket_path(ticket), link_label: ticket.code, frame: "_top", test_id: "ticket-row") do %>
           <%= render Ui::TableComponent::CellComponent.new(label: t("member.tickets.col_code"), class: "whitespace-nowrap") do %>
             <span class="inline-flex items-center gap-1.5">
-              <%# Icona del gate agenti (CYRA-184): niente colonna in più, la tabella è già larga. %>
-              <%= render "member/tickets/agent_indicator", ticket: ticket %>
-              <%# Presa in carico in corso (CYRA-295): stessa ragione, nessuna colonna nuova. %>
+              <%# CYRA-295 — who is on the ticket now. No column of its own: the table is already wide. %>
               <%= render "member/tickets/lease_indicator", ticket: ticket %>
               <%= link_to ticket.code, member_ticket_path(ticket), class: "font-mono text-[12px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300", data: { turbo_frame: "_top" } %>
               <%# CYRA-623 — lo stesso segno «bloccato» della bacheca: un prerequisito ancora

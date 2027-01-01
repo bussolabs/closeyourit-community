@@ -24,7 +24,7 @@ module Coworkers
       end
 
       def perform(operation, outcome, evidence = nil)
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         return Route.conflict unless @receipt.attempt_id == @start.attempt_id && @receipt.expires_at > now && @limit > now
         return finish(now, outcome, evidence) if operation == :deliver
 
@@ -33,7 +33,7 @@ module Coworkers
 
           renew(now) if !@record.renewed_at || now >= @record.renewed_at + 14.seconds
         end
-        remaining = ((@ticket.execution_claim_until - Agents::Leases::Clock.current) * 1000).floor
+        remaining = ((@ticket.execution_claim_until - DatabaseClock.current) * 1000).floor
         return Route.conflict unless remaining.positive?
 
         lease = { assignment_id: @record.id, version: @record.version, attempt_id: @receipt.attempt_id,

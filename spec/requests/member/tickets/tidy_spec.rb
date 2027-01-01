@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# CYRA-1149 — «Da riordinare»: the forgotten open tickets in five groups, bulk changes on the ticked
+# CYRA-1149 — «Da riordinare»: the forgotten open tickets in four groups, bulk changes on the ticked
 # ones and their undo — only the author, within 24 hours, once.
 RSpec.describe "Member::Tickets — Da riordinare", type: :request do
   let(:org) { create(:organization) }
@@ -66,7 +66,7 @@ RSpec.describe "Member::Tickets — Da riordinare", type: :request do
       tickets.each { |ticket| expect(response.body).to include("data-test=\"tidy-row-#{ticket.id}\"") }
       expect(response.body).to include("data-test=\"tidy-close-merged\"")
       expect(response.body).to include("data-test=\"tidy-counts\"")
-      %w[merged agent_done error_gone duplicates stale].each do |key|
+      %w[merged error_gone duplicates stale].each do |key|
         expect(response.body).to include("data-test=\"tidy-group-#{key}\"")
       end
     end

@@ -2,9 +2,11 @@ module Ticketing
   class Ticket < ApplicationRecord
     include Attachable
     include LengthBudget
-    # Presa in carico, lavorazione, lapidi e rinvii di coda: le relazioni verso l'automazione le
-    # dichiara il dominio agenti (CYRA-746), che è chi le possiede e chi le cambia.
-    include Agents::TicketAutomatable
+    include Coworkers::TicketReservation
+
+    # CYRA-1512 — dropped by the next release; no process may still name them by then.
+    self.ignored_columns += %w[agent_eligibility_advice agent_eligibility_advice_reason agent_eligibility_checksum
+                               agent_eligibility_evaluated_at]
 
     # Il progetto (e quindi l'organizzazione) è IMMUTABILE dopo la creazione: la numerazione è
     # per-progetto e, soprattutto, gli eventi di cronologia denormalizzano organization_id a
@@ -54,15 +56,10 @@ module Ticketing
                inverse_of: false,
                optional: true
 
-    # CYRA-1219 — the channel a ticket was born from, declared by each caller of Ticketing::CreateTicket.
-    # Only the first three are typed by a person from their own account; nil is a ticket born before.
-    TEAM_ORIGINS = %w[form cli telegram].freeze
-    # CYRA-1383 — the channels the system writes from its own signals, with no outside person typing the text:
-    # their favourable advice is applied like a team ticket's. Helpdesk, ideas, the assistant, GitHub imports and
-    # Slack conversations (CYRA-1157) carry text from outside the team and keep waiting for a person.
-    SYSTEM_ORIGINS = %w[council deploy_failure epic_split logs observability workload].freeze
-    ORIGINS = (TEAM_ORIGINS + %w[helpdesk council deploy_failure epic_split logs ideas observability workload
-                                 assistant github_import slack]).freeze
+    # CYRA-1219 — the channel a ticket was born from, declared by each caller of Ticketing::CreateTicket;
+    # nil is a ticket born before.
+    ORIGINS = %w[form cli telegram helpdesk council deploy_failure epic_split logs ideas observability workload
+                 assistant github_import slack].freeze
     validates :origin, inclusion: { in: ORIGINS }, allow_nil: true
 
     # Epic padre (CYRA-223): un ticket qualsiasi può stare sotto UN epic dello stesso progetto, e
@@ -94,13 +91,6 @@ module Ticketing
              inverse_of: :ticket,
              dependent: :destroy
 
-    # CYRA-1135 — notes on lines of the delivered code; they go away with the ticket.
-    has_many :review_notes,
-             class_name: "Ticketing::ReviewNote",
-             foreign_key: :ticket_id,
-             inverse_of: :ticket,
-             dependent: :delete_all
-
     # Resoconti di lavorazione (CYRA-220): uno per ticket, versionato. Il corrente è la versione col
     # numero più alto — non c'è una riga HEAD da mantenere allineata alla cronologia.
     has_many :reports,
@@ -123,13 +113,19 @@ module Ticketing
             foreign_key: :ticket_id,
             inverse_of: :ticket
 
-    # Snapshot immutabile della Guidance consegnata alla presa in carico (CYRA-76). Uno per ticket
-    # (indice unico): nasce al claim, non alla creazione del ticket. Cade col ticket (è audit del ticket).
+    # The Guidance a machine received with the ticket, one per ticket and never changed (CYRA-76). Nothing writes
+    # new ones: the stored ones are only read, and go with the ticket by foreign key. CYRA-1512
     has_one :work_context_snapshot,
             class_name: "Ticketing::WorkContextSnapshot",
             foreign_key: :ticket_id,
+            inverse_of: :ticket
+
+    # Who took charge of it; the row goes with the ticket by foreign key. Read it through #active_lease.
+    has_one :lease,
+            class_name: "Ticketing::Lease",
+            foreign_key: :ticket_id,
             inverse_of: :ticket,
-            dependent: :destroy
+            dependent: nil
 
     # Log collegati manualmente a questo ticket (vedi Logs::Link).
     has_many :log_links, class_name: "Logs::Link", as: :linkable, dependent: :destroy
@@ -286,18 +282,11 @@ module Ticketing
     # invece di diventare un errore di campo (422). CYRA-223
     enum :kind, { bug: 0, story: 1, task: 2, epic: 3 }, prefix: true, validate: true
 
-    # Gate di eleggibilità agenti (CYRA-184). `pending` è il default della COLONNA, non una scelta
-    # applicativa: un ticket che nessuno ha ancora esaminato non raggiunge gli agenti autonomi, e
-    # nemmeno lo raggiunge un ticket la cui valutazione è fallita (l'errore non scrive nulla).
+    # The mark a person puts on a ticket (CYRA-184): read it through #people_only?, never the raw value. `pending`
+    # is the column's default and, with source `automatic`, what the removed AI assessment (CYRA-770) left: both
+    # mean open to everyone. CYRA-1512
     enum :agent_eligibility, { pending: 0, allowed: 1, blocked: 2 }, prefix: :agent_eligibility
-    # Chi ha deciso, come CATEGORIA di decisore. È la stickiness dell'override umano: finché vale
-    # `human`, nessuna rivalutazione automatica può sovrascrivere il verdetto.
     enum :agent_eligibility_source, { automatic: 0, human: 1 }, prefix: :agent_eligibility_source
-    # CYRA-770 — il PARERE dell'AI, che è un asse diverso dalla DECISIONE qui sopra. La coda degli
-    # agenti legge `agent_eligibility` e non guarda mai questa colonna: il parere informa chi decide,
-    # non apre nulla. `unknown` vuol dire «l'AI non si è ancora espressa», e convive con qualunque
-    # decisione — un ticket consentito a mano prima della valutazione resta consentito senza parere.
-    enum :agent_eligibility_advice, { unknown: 0, allowed: 1, blocked: 2 }, prefix: :agent_eligibility_advice
 
     # Attribuzione dell'override, non logica: la FK è nullify, quindi questo campo può sparire senza
     # che la decisione cambi. L'attore storico completo, con nome snapshottato, vive in
@@ -315,12 +304,7 @@ module Ticketing
                with: ->(value) { Text::ItalianOrthography.correct(LengthBudget.normalize_newlines(value)).strip }
     normalizes :technical_analysis,
                with: ->(value) { Text::ItalianOrthography.correct(LengthBudget.normalize_newlines(value)).strip }
-    # La motivazione dell'eleggibilità agenti la scrive un modello (Ticketing::EvaluateAgentEligibility)
-    # e finisce sotto gli occhi di chi decide se un agente può lavorare il ticket.
     normalizes :agent_eligibility_reason, with: ->(value) { Text::ItalianOrthography.correct(value).strip }
-    # Stessa provenienza, stesso trattamento: il motivo del parere lo scrive lo stesso modello.
-    normalizes :agent_eligibility_advice_reason,
-               with: ->(value) { Text::ItalianOrthography.correct(value).strip }
 
     validates :title, presence: true
     # Il corpo resta leggibile e sta dentro il budget dell'embedding: vedi Ticketing::Constants. Il
@@ -388,15 +372,6 @@ module Ticketing
       "#{project.key}-#{number}"
     end
 
-    # Who decides on this ticket's automated work: the effective CTO, and the reviewer where the project or
-    # its group switches it on. Identity only: membership and visibility are the gate's checks. CYRA-1374
-    def automation_decider?(account)
-      return false if account.nil?
-      return true if project.effective_cto == account
-
-      reviewer_id.present? && reviewer_id == account.id && project.reviewer_can_decide_active?
-    end
-
     # Gemello IN MEMORIA di .awaiting_review_by (parità verificata da spec): lo interrogano le righe di
     # lista e le card di board, che hanno già lo status precaricato — una query per riga sarebbe un N+1
     # su ogni pagina di ticket.
@@ -407,34 +382,20 @@ module Ticketing
       status.present? && status.review_gate? && !status.category_done?
     end
 
-    # Lettura UNICA del gate: chi deve sapere "gli agenti possono lavorarlo?" chiede qui, mai
-    # all'enum grezzo. Così aggiungere un domani un quarto stato non richiede una caccia ai call site
-    # (oggi: Agents::TicketQueues::Next e CandidateSnapshot#eligible?).
-    def agent_workable?
-      agent_eligibility_allowed?
+    # Who holds the ticket now, or nil. A list passes its own time: asking the database is one query per row.
+    def active_lease(at: nil)
+      lease if lease&.active_at?(at || DatabaseClock.current)
     end
 
-    # La valutazione automatica è da rifare? La decisione UMANA è sticky: nessun cambio di corpo o di
-    # allegati la rende stale, solo un reset esplicito la riporta al percorso automatico.
-    def agent_eligibility_stale?
-      return false if agent_eligibility_source_human?
-
-      agent_eligibility_checksum != Ticketing::AgentEligibilityText.checksum(ticket: self)
+    # A person kept it for people: no agent may take it. Only that choice counts, never a machine's opinion.
+    def people_only?
+      agent_eligibility_blocked? && agent_eligibility_source_human?
     end
 
-    # CYRA-1219 — written by the team: born from a channel a person types into, by a person of the
-    # organization who is not a customer. The named reporter never counts.
-    def team_authored?
-      TEAM_ORIGINS.include?(origin) && created_by&.human? &&
-        Connections::Membership.internal_actor?(account: created_by, organization: project.organization)
-    end
-
-    # Dipendenze non soddisfatte: i blocker non in uno status done (category dell'enum, mai per code),
-    # con query pura per non pagare N+1. `:released` (default) chiede il prerequisito rilasciato e
-    # provato vivo, `:merged` solo il codice unito e provato — è ciò che fa uscire due ticket messi in
-    # fila. Il fatto di `:merged` è `closer_staging_verified_at`, del verificatore. CYRA-80, CYRA-622, CYRA-620
-    def unmet_dependencies(mode: :released)
-      dependencies.merge(Connections::TicketDependency.unmet(mode:))
+    # The prerequisites still open. A prerequisite is met when its ticket is closed, for everyone: code that is
+    # only merged no longer counts (CYRA-1512, it did since CYRA-620 and CYRA-622). CYRA-80
+    def unmet_dependencies
+      dependencies.merge(Connections::TicketDependency.unmet)
     end
 
     # Bloccato = ha almeno una dipendenza non soddisfatta. Nessun effetto sul workflow ancora: è il

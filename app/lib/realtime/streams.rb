@@ -122,15 +122,6 @@ module Realtime
       "#{tenant(project.organization_id)}analytics:project:#{project.id}"
     end
 
-    # Scheda di UN agente (CYRA-823): il segnale che la sua attività è cambiata. Risorsa org-scoped
-    # come server_host — l'host ha organization_id diretto, niente progetto. Ci viaggia SOLO un
-    # segnale, mai HTML: `agents.view` è org-level ma i ticket che l'agente sta lavorando si vedono
-    # per progetto, quindi due membri della stessa organizzazione devono ricevere due pagine diverse.
-    # Ognuno se la ri-chiede con la propria sessione, e il filtro lo rifà il controller.
-    def agent_host(host)
-      "#{tenant(host.organization_id)}agent_host:#{host.id}"
-    end
-
     # Scheda di UN sito osservato dal cockpit SEO (CYRA-824): il segnale che il suo controllo è
     # cambiato — cominciato, finito o fallito. org via progetto, come monitor ed error_group.
     # Ci viaggia SOLO un segnale, mai HTML: chi vede il sito lo vede perché vede il progetto, ma

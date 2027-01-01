@@ -193,4 +193,20 @@ RSpec.describe Notifications::Catalog, type: :model do
       expect(described_class.groups_for(build(:account, god: true)).map(&:key)).to eq(described_class.groups.map(&:key))
     end
   end
+
+  # Nothing sends these events any more: nobody is asked to choose how to receive them (CYRA-1512).
+  describe ".configurable_groups_for" do
+    it "leaves out only the events without a sender and keeps every group" do
+      account = build(:account)
+      groups = described_class.configurable_groups_for(account)
+
+      expect(groups.map(&:key)).to eq(described_class.groups_for(account).map(&:key))
+      expect(described_class.groups_for(account).flat_map(&:event_types) - groups.flat_map(&:event_types))
+        .to match_array(described_class::WITHOUT_SENDER)
+    end
+
+    it "knows only events that are still in the catalog" do
+      expect(described_class::WITHOUT_SENDER - described_class.event_types).to be_empty
+    end
+  end
 end

@@ -2,34 +2,24 @@
 
 module Ticketing
   module Questions
-    # Pone una domanda su un ticket (CYRA-779).
+    # Asks a question on a ticket (CYRA-779).
     #
-    # Chiedere è baseline: è una conversazione, non una decisione sul lavoro. Marcare la domanda
-    # BLOCCANTE invece ferma la coda degli agenti, quindi è una leva sul lavoro e il controllo del
-    # permesso vive nel chiamante — qui il servizio si limita a registrare ciò che gli viene chiesto.
+    # Asking is open to everyone: it is a conversation, not a decision on the work. A BLOCKING question is one:
+    # no Puck starts the ticket while it is open, so the caller checks the permission and this service only
+    # records what it is asked.
     #
-    # Non notifica nessuno, e non è una dimenticanza: la catena di avviso di un ticket tocca sei file
-    # (tipo di evento, contenuto, preferenze, consegna, mailer, dispatcher) e cinque su sei fanno un
-    # avviso che non arriva a nessuno. Si fa intera con la pagina che permette di scrivere una domanda
-    # (CYRA-782). Fino a lì nessuna strada arriva qui, quindi non c'è niente che possa restare muto.
+    # It notifies nobody: the question waits in the ticket's Questions tab. CYRA-782
     class Ask < ApplicationService
-      def initialize(ticket:, author:, body:, blocking: false, audience: :internal,
-                     origin: :human, round: nil, position: 0)
+      def initialize(ticket:, author:, body:, blocking: false, audience: :internal)
         @ticket = ticket
         @author = author
         @body = body
         @blocking = blocking
         @audience = audience
-        @origin = origin
-        @round = round
-        @position = position
       end
 
       def call
-        question = @ticket.questions.new(
-          author: @author, body: @body, blocking: @blocking, audience: @audience,
-          origin: @origin, round_id: @round&.id, position: @position
-        )
+        question = @ticket.questions.new(author: @author, body: @body, blocking: @blocking, audience: @audience)
         return invalid(question) unless question.save
 
         # Dentro nessuna transazione aperta dal chiamante: la cronologia si scrive dopo il salvataggio

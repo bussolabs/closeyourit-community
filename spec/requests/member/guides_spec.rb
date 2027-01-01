@@ -213,23 +213,22 @@ RSpec.describe "Member::Guides", type: :request do
       expect(response.body).to include('data-test="member-guide-approvals"')
     end
 
-    # CYRA-1038 — il rilascio in produzione parte da solo dopo l'attesa in prova (CYRA-871): la guida
-    # non promette un via libera che non esiste, e nomina il solo gesto vero con la parola della riga.
-    it "GET guides/approvals spiega che la produzione parte da sola e si può solo fermare" do
+    # The guide tells what the page does today: people's decisions, no machine to follow. CYRA-1512
+    it "GET guides/approvals names the two kinds of request and promises no machine" do
       get member_guides_approvals_path
 
-      sezione = Nokogiri::HTML(response.body).at_css("[data-test='member-guide-approvals-production']")
-      expect(sezione.text).to include(I18n.t("member.guides.approvals.production_title"))
-      expect(sezione.text).to include(I18n.t("member.approvals.in_flight.title"))
-      expect(sezione.text).to include("«#{I18n.t('member.approvals.in_flight.production_hold')}»")
-      expect(sezione.text).not_to include("Vai in produzione")
+      guide = Nokogiri::HTML(response.body).at_css("[data-test='member-guide-approvals']").text
+      expect(guide).to include(I18n.t("member.guides.approvals.what_b1"), I18n.t("member.guides.approvals.what_b2"))
+      expect(guide).not_to match(/agent|macchin|lavorazione ferma|in corso, non serve te/i)
     end
 
-    # CYRA-1038 — la guida chiama il pulsante della selezione multipla col nome che ha sulla barra.
-    it "la guida delle approvazioni nomina il pulsante della selezione come lo scrive la barra" do
-      { it: "«%s»", en: "\"%s\"" }.each do |lingua, virgolette|
-        pulsante = I18n.t("member.approvals.bulk.approve", locale: lingua)
-        expect(I18n.t("member.guides.approvals.bulk_intro", locale: lingua)).to include(format(virgolette, pulsante))
+    # CYRA-1038 — the guide calls each button by the name it has on the page.
+    it "GET guides/approvals names the buttons as the board writes them" do
+      { it: "«%s»", en: "\"%s\"" }.each do |language, quotes|
+        { "bulk_intro" => "bulk.approve", "bulk_b2" => "board.approve", "how_step3" => "board.decide" }.each do |text, button|
+          expect(I18n.t("member.guides.approvals.#{text}", locale: language))
+            .to include(format(quotes, I18n.t("member.approvals.#{button}", locale: language)))
+        end
       end
     end
 

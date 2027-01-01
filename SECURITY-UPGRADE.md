@@ -30,12 +30,7 @@ The cap is shared across projects. At 600 queued messages per minute without del
 first. Size overrides against broker memory. Local capacity fixtures do not establish
 production throughput or peak memory use.
 
-## Automator and clients
-
-Upgrade the automator, its guardrails and skills bundle together. The Linux host requires
-working bubblewrap and installed gate dependencies. Local gates have no external network;
-checks requiring remote services belong in CI. Release authority must come from the
-assigned lease. Missing authority or an unavailable sandbox stops execution.
+## Clients
 
 Flutter sessions without a matching issuer require a fresh login. Unbound legacy support
 drafts are discarded. Creating a new analytics share link invalidates prior active links
@@ -44,7 +39,6 @@ for the project.
 ## Resource limits
 
 - Sentry envelope: at most 100 items and 50 events.
-- Dataset images: at most 6, checked before download.
 - Uptime response: 2 MiB, within the monitor timeout. Webhook response: 64 KiB / 8 seconds.
 - Replay session: 120 chunks, 100,000 events, 20 MiB compressed and 40 MiB decompressed.
   Each chunk is limited to 3 MiB compressed and 2 MiB decompressed. Historical sessions

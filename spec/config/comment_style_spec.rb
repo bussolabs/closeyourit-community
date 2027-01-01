@@ -21,26 +21,18 @@ RSpec.describe "I commenti dicono la regola, non la storia", type: :model do
   # elenco, uno vecchio non si può togliere. Un file nuovo si aggiunge qui il giorno in cui lo si
   # pota, ed è così che il perimetro cresce.
   PRESIDIATI = {
-    "app/models/agents/workflow.rb" => %w[
-      CYAU-79 CYAU-82 CYAU-83 CYRA-212 CYRA-218 CYRA-267 CYRA-280 CYRA-317 CYRA-504 CYRA-598
-      CYRA-601 CYRA-604 CYRA-609 CYRA-613 CYRA-617 CYRA-618 CYRA-620 CYRA-624 CYRA-629 CYRA-664
-      CYRA-673 CYRA-675 CYRA-689 CYRA-796
-    ],
+    # The references of the machines' rows left with those rows. CYRA-1512
     "app/services/home/approvals/queue.rb" => %w[
-      CYRA-219 CYRA-262 CYRA-284 CYRA-290 CYRA-316 CYRA-317 CYRA-319 CYRA-374 CYRA-448 CYRA-593
-      CYRA-598 CYRA-610 CYRA-630 CYRA-665 CYRA-689 CYRA-796
+      CYRA-262 CYRA-284 CYRA-290 CYRA-316 CYRA-319 CYRA-374 CYRA-593 CYRA-630 CYRA-790 CYRA-863 CYRA-903 CYRA-1173
     ],
     "app/controllers/member/monitoring/error_groups_controller.rb" => %w[
       CYRA-45 CYRA-46 CYRA-49 CYRA-51 CYRA-60 CYRA-153 CYRA-163 CYRA-192 CYRA-340 CYRA-375
       CYRA-376 CYRA-381 CYRA-383 CYRA-400 CYRA-562 CYRA-694 CYRA-728 CYRA-737 CYRA-822
     ],
+    # CYRA-746 left with the include of the agents' relations, the only line that cited it. CYRA-1512
     "app/models/ticketing/ticket.rb" => %w[
       CYRA-76 CYRA-80 CYRA-163 CYRA-168 CYRA-184 CYRA-220 CYRA-223 CYRA-374 CYRA-389 CYRA-392
-      CYRA-620 CYRA-622 CYRA-746 CYRA-770 CYRA-779
-    ],
-    "app/services/agents/workflows/phase_resolver.rb" => %w[
-      CYRA-280 CYRA-317 CYRA-504 CYRA-592 CYRA-598 CYRA-602 CYRA-612 CYRA-615 CYRA-619 CYRA-620
-      CYRA-624 CYRA-629 CYRA-631 CYRA-796
+      CYRA-620 CYRA-622 CYRA-770 CYRA-779
     ]
   }.freeze
 

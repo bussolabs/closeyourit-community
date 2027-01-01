@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [0.305.0] - 2027-01-01
+
+### Changed
+
+- **Approvazioni immediate**: se approvi, il ticket si chiude subito; se respingi, torna al lavoro con il tuo motivo. Nessuna macchina deve più confermare. Si aggiorna subito anche la segnalazione collegata su GitHub. [Approvazioni](/member/home/approvals)
+
+- **Presa in carico dei ticket**: gli altri vedono chi se ne sta occupando e fino a quando. È un avviso, non un blocco: chi ha il permesso può comunque modificare il ticket. [Ticket](/member/tickets)
+
+- **Ticket solo per le persone**: decidi tu, dal ticket, se tenerlo lontano dagli agenti. Il controllo automatico non c’è più, e le scelte già fatte restano. [Ticket](/member/tickets)
+
+### Removed
+
+- **Automator**: le macchine che lavoravano i ticket da sole non ci sono più, e nessuna può più collegarsi. Spariscono anche la scheda Automazione dei ticket, i piani da approvare e le domande delle macchine. I ticket restano tutti.
+
+- **Notifiche sul telefono**: l’interruttore esce dalle preferenze, perché nessuno le inviava più.
+
+### Security
+
+- **Domande interne**: l’avviso di un lavoro fermo non mostra più a un cliente il testo di una domanda riservata al team.
+
 ## [0.304.0] - 2026-12-31
 
 ### Changed

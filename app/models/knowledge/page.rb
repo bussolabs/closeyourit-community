@@ -10,6 +10,9 @@ module Knowledge
   class Page < ApplicationRecord
     include LengthBudget
 
+    # CYRA-1512 — dropped by the next release; no process may still name it by then.
+    self.ignored_columns += %w[source_attempt_id]
+
     before_save do
       self.governance = {} if (changes.keys & %w[title body tech_spec status]).any?
     end
@@ -53,8 +56,6 @@ module Knowledge
     # Chi ha accettato o scartato la proposta (CYRA-298). Nil finché la pagina non passa da una
     # decisione: le pagine scritte a mano dal web nascono pubblicate e non hanno un revisore.
     belongs_to :reviewed_by, class_name: "Accounts::Account", optional: true
-    # CYAU-286 — the approved attempt an agent proposal was written from. Unique in the database.
-    belongs_to :source_attempt, class_name: "Agents::Attempt", optional: true
 
     # Scope N:N: progetti diretti + gruppi (pattern Knowledge::Book). Zero progetti E zero gruppi =
     # pagina "generale" org-wide. Cleanup dei join via dependent: :destroy (come book_projects).

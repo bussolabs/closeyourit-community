@@ -17,10 +17,6 @@ it:
             title: "Modifica già unita"
             why: "La modifica collegata è stata unita e non ce n'è un'altra aperta: il lavoro sembra fatto."
             count: "modifica unita"
-          agent_done:
-            title: "Lavoro dell'agente finito"
-            why: "L'agente ha concluso la lavorazione, ma il ticket è rimasto aperto."
-            count: "agente finito"
           error_gone:
             title: "Errore sparito"
             why: "L'errore collegato è segnato come risolto, o non si vede da almeno 30 giorni."
@@ -35,7 +31,6 @@ it:
             count: "fermi"
         reasons:
           merged: "La modifica #%{number} è già unita: il lavoro sembra fatto."
-          agent_done: "L'agente ha concluso il lavoro il %{date}, ma il ticket è ancora aperto."
           error_resolved: "L'errore collegato è segnato come risolto."
           error_quiet: "L'errore collegato non si vede dal %{date}."
           duplicates: "Simili al %{similarity}%: probabilmente descrivono la stessa cosa."

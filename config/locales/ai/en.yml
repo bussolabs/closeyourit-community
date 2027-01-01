@@ -9,7 +9,6 @@ en:
     feature:
       disabled: "AI feature unavailable: %{service} is switched off in the system settings."
       services:
-        agent_gate: "the agent eligibility gate"
         assistant_chat: "the chat assistant"
         assistant_tools: "the assistant that reads your data"
         assistant_voice: "the voice assistant"

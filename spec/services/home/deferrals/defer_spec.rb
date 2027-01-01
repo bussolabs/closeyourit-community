@@ -5,7 +5,7 @@ require "rails_helper"
 RSpec.describe Home::Deferrals::Defer do
   let(:account) { create(:account) }
   let(:organization) { create(:organization) }
-  let(:card_key) { "agent_plan:#{SecureRandom.uuid}" }
+  let(:card_key) { "review:#{SecureRandom.uuid}" }
 
   def rimanda(**overrides)
     described_class.call(account:, organization:, card_key:, **overrides)

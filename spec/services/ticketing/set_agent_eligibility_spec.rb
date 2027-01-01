@@ -2,226 +2,114 @@
 
 require "rails_helper"
 
+# CYRA-184, CYRA-1512 — a person's mark on a ticket: "blocked" keeps it for people, "allowed" opens it to the
+# agents, the reset takes the mark away.
 RSpec.describe Ticketing::SetAgentEligibility do
-  let(:ticket) { create(:ticket, description: "corpo") }
-  let(:checksum) { Ticketing::AgentEligibilityText.checksum(ticket:) }
+  let(:ticket) { create(:ticket, description: "Body") }
   let(:actor) { ticket.reporter }
 
-  describe "parere automatico" do
-    it "scrive parere, motivo del parere, checksum e istante di valutazione" do
-      result = described_class.call(ticket:, source: :automatic, eligibility: "blocked",
-                                    reason: "Chiede di svuotare il database di produzione.",
-                                    risks: %w[destructive_production], checksum: checksum)
+  def mark(eligibility, reason: nil, by: actor)
+    described_class.call(ticket:, source: :human, eligibility:, reason:, actor: by)
+  end
 
-      expect(result).to be_ok
-      expect(ticket.reload).to have_attributes(
-        agent_eligibility_advice: "blocked",
-        agent_eligibility_advice_reason: "Chiede di svuotare il database di produzione.",
-        agent_eligibility_checksum: checksum
+  def reset(by: actor) = described_class.call(ticket:, source: :reset, actor: by)
+
+  def choices = ticket.events.where(action: "agent_eligibility_overridden").order(:created_at, :id)
+
+  it "keeps a ticket for people, with who said it, when and why" do
+    expect(mark("blocked", reason: "I am doing it by hand.")).to be_ok
+
+    expect(ticket.reload).to be_people_only
+    expect(ticket).to have_attributes(
+      agent_eligibility: "blocked", agent_eligibility_source: "human", agent_eligibility_reason: "I am doing it by hand.",
+      agent_eligibility_decided_by: actor, agent_eligibility_decided_at: be_present
+    )
+  end
+
+  it "opens it again, and another person may do it" do
+    other = create(:account).tap { |account| create(:membership, account:, organization: ticket.project.organization) }
+    mark("blocked", reason: "I am doing it by hand.")
+
+    expect(mark("allowed", by: other)).to be_ok
+
+    expect(ticket.reload).not_to be_people_only
+    expect(ticket).to have_attributes(agent_eligibility: "allowed", agent_eligibility_source: "human",
+                                      agent_eligibility_reason: nil, agent_eligibility_decided_by: other)
+  end
+
+  it "writes the choice in the history, signed by the person" do
+    god = create(:account)
+
+    described_class.call(ticket:, source: :human, eligibility: "blocked", reason: "By hand.", actor:, true_actor: god)
+
+    event = choices.sole
+    expect(event).to have_attributes(actor:, true_actor: god)
+    expect(event.data).to eq("agent_eligibility" => { "from" => "pending", "to" => "blocked" }, "reason" => "By hand.")
+  end
+
+  it "writes nothing when the same person says the same thing again" do
+    mark("blocked", reason: "By hand.")
+
+    expect { mark("blocked", reason: "By hand.") }.not_to change(Ticketing::Event, :count)
+    expect { mark("blocked", reason: "It touches the contract.") }.to change(Ticketing::Event, :count).by(1)
+  end
+
+  it "updates the open page once the change is saved" do
+    allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+
+    mark("blocked", reason: "By hand.")
+
+    expect(Turbo::StreamsChannel).to have_received(:broadcast_replace_to).once.with(
+      Realtime::Streams.ticket(ticket), target: "#{ActionView::RecordIdentifier.dom_id(ticket)}_agent_eligibility",
+                                        partial: "member/tickets/agent_eligibility", locals: { ticket: }
+    )
+  end
+
+  describe "the reset" do
+    it "takes the mark away: the ticket is allowed again, with no reason and no author" do
+      mark("blocked", reason: "By hand.")
+
+      expect(reset).to be_ok
+
+      expect(ticket.reload).not_to be_people_only
+      expect(ticket).to have_attributes(
+        agent_eligibility: "allowed", agent_eligibility_source: "automatic", agent_eligibility_reason: nil,
+        agent_eligibility_decided_by: nil, agent_eligibility_decided_at: nil
       )
-      expect(ticket.agent_eligibility_evaluated_at).to be_present
     end
 
-    # È il cuore del CYRA-770: l'AI dà un parere, non apre nessuna coda. Nemmeno su un ticket che
-    # nessuno ha ancora guardato, dove prima il verdetto del modello diventava direttamente lo stato.
-    it "non muove la decisione nemmeno su un ticket ancora in attesa" do
-      described_class.call(ticket:, source: :automatic, eligibility: "allowed",
-                           reason: "Bugfix circoscritto.", checksum: checksum)
+    it "is signed by the person who asks for it" do
+      mark("blocked", reason: "By hand.")
 
-      expect(ticket.reload).to have_attributes(
-        agent_eligibility: "pending",
-        agent_eligibility_source: "automatic",
-        agent_eligibility_reason: nil
-      )
-      expect(ticket.agent_eligibility_decided_at).to be_nil
+      reset
+
+      expect(choices.last).to have_attributes(actor:)
+      expect(choices.last.data).to eq("agent_eligibility" => { "from" => "blocked", "to" => "allowed" })
     end
 
-    it "registra un evento di cronologia SENZA attore (l'ha dato il modello, non una persona)" do
-      expect do
-        described_class.call(ticket:, source: :automatic, eligibility: "allowed",
-                             reason: "Bugfix circoscritto.", risks: %w[none], checksum: checksum)
-      end.to change { ticket.events.where(action: "agent_eligibility_evaluated").count }.by(1)
+    # Nothing to take away: an old opinion of the machines is no mark.
+    it "leaves alone a ticket no person marked" do
+      %i[pending allowed blocked].each do |old|
+        ticket.update_columns(agent_eligibility: Ticketing::Ticket.agent_eligibilities[old])
 
-      event = ticket.events.find_by(action: "agent_eligibility_evaluated")
-      expect(event.actor).to be_nil
-      expect(event.data).to include("reason" => "Bugfix circoscritto.")
-      expect(event.data.dig("agent_eligibility_advice", "from")).to eq("unknown")
-      expect(event.data.dig("agent_eligibility_advice", "to")).to eq("allowed")
-    end
-
-    # L'evento non deve parlare della decisione: chi legge la cronologia vedrebbe un cambio di stato
-    # che non è avvenuto, e il ticket sembrerebbe entrato in coda.
-    it "non racconta la decisione nei dati dell'evento" do
-      described_class.call(ticket:, source: :automatic, eligibility: "allowed", reason: "ok", checksum: checksum)
-
-      event = ticket.events.find_by(action: "agent_eligibility_evaluated")
-      expect(event.data).not_to have_key("agent_eligibility")
+        expect { expect(reset).to be_ok }.not_to change(Ticketing::Event, :count)
+        expect(ticket.reload.agent_eligibility).to eq(old.to_s)
+      end
     end
   end
 
-  describe "decisione umana" do
-    it "scrive decisore e istante e marca la sorgente come umana" do
-      described_class.call(ticket:, source: :human, eligibility: "allowed",
-                           reason: "So che è sicuro.", actor: actor)
-
-      expect(ticket.reload).to have_attributes(agent_eligibility: "allowed", agent_eligibility_source: "human")
-      expect(ticket.agent_eligibility_decided_by).to eq(actor)
-      expect(ticket.agent_eligibility_decided_at).to be_present
+  describe "what it refuses" do
+    it "refuses anything that is not a yes or a no" do
+      [ "pending", "", nil ].each do |value|
+        expect(mark(value).error.code).to eq("R422-TICKET-013")
+      end
+      expect(ticket.reload.agent_eligibility_source).to eq("automatic")
     end
 
-    it "non scrive il parere: quello lo dà solo il percorso automatico" do
-      described_class.call(ticket:, source: :human, eligibility: "allowed", reason: "So che è sicuro.", actor:)
-
-      expect(ticket.reload).to have_attributes(
-        agent_eligibility_advice: "unknown",
-        agent_eligibility_advice_reason: nil
-      )
-    end
-
-    # Il checksum resta quello dell'ultima valutazione VERA: se la decisione lo riscrivesse, un reset
-    # successivo troverebbe un ticket "già valutato" su un contenuto che nessuno ha mai esaminato.
-    it "non tocca il checksum" do
-      ticket.update!(agent_eligibility_checksum: "checksum-della-valutazione")
-
-      described_class.call(ticket:, source: :human, eligibility: "blocked", reason: "Meglio di no.", actor:)
-
-      expect(ticket.reload.agent_eligibility_checksum).to eq("checksum-della-valutazione")
-    end
-
-    it "registra un evento di decisione con l'attore" do
-      described_class.call(ticket:, source: :human, eligibility: "blocked", reason: "Meglio di no.", actor:)
-
-      event = ticket.events.find_by(action: "agent_eligibility_overridden")
-      expect(event.actor).to eq(actor)
-      expect(event.data.dig("agent_eligibility", "to")).to eq("blocked")
-    end
-
-    it "lascia intatto un parere già dato" do
-      described_class.call(ticket:, source: :automatic, eligibility: "blocked", reason: "Rischioso.", checksum: checksum)
-
-      described_class.call(ticket:, source: :human, eligibility: "allowed", reason: "Lo seguo io.", actor:)
-
-      expect(ticket.reload).to have_attributes(
-        agent_eligibility: "allowed",
-        agent_eligibility_advice: "blocked",
-        agent_eligibility_advice_reason: "Rischioso."
-      )
-    end
-  end
-
-  describe "convivenza di parere e decisione" do
-    # Non c'è più nessuna stickiness da applicare: il percorso automatico non scrive nella colonna
-    # della decisione, quindi non può sovrascriverla. Lo garantisce la struttura, non una guardia.
-    it "un parere successivo non tocca la decisione già presa" do
-      described_class.call(ticket:, source: :human, eligibility: "allowed", reason: "So che è sicuro.", actor:)
-
-      result = described_class.call(ticket:, source: :automatic, eligibility: "blocked",
-                                    reason: "Il modello dice di no.", checksum: checksum)
-
-      expect(result).to be_ok
-      expect(ticket.reload).to have_attributes(agent_eligibility: "allowed", agent_eligibility_source: "human",
-                                               agent_eligibility_reason: "So che è sicuro.",
-                                               agent_eligibility_advice: "blocked")
-    end
-
-    it "consente a un'altra persona di cambiare la decisione" do
-      described_class.call(ticket:, source: :human, eligibility: "allowed", reason: "So che è sicuro.", actor:)
-
-      described_class.call(ticket:, source: :human, eligibility: "blocked", reason: "Ci ho ripensato.", actor:)
-
-      expect(ticket.reload.agent_eligibility).to eq("blocked")
-    end
-  end
-
-  describe "ritorno allo stato iniziale (reset)" do
-    it "pulisce la decisione: stato, motivazione, decisore e checksum" do
-      described_class.call(ticket:, source: :human, eligibility: "allowed", reason: "sicuro", actor:)
-
-      described_class.call(ticket:, source: :reset, actor:)
-
-      expect(ticket.reload).to have_attributes(
-        agent_eligibility: "pending", agent_eligibility_source: "automatic",
-        agent_eligibility_reason: nil, agent_eligibility_checksum: nil
-      )
-      expect(ticket.agent_eligibility_decided_by).to be_nil
-      expect(ticket.agent_eligibility_decided_at).to be_nil
-    end
-
-    it "pulisce anche il parere: si riparte da un ticket che nessuno ha ancora guardato" do
-      described_class.call(ticket:, source: :automatic, eligibility: "allowed", reason: "ok", checksum: checksum)
-
-      described_class.call(ticket:, source: :reset, actor:)
-
-      expect(ticket.reload).to have_attributes(
-        agent_eligibility_advice: "unknown", agent_eligibility_advice_reason: nil
-      )
-      expect(ticket.agent_eligibility_evaluated_at).to be_nil
-    end
-
-    it "rende di nuovo possibile la valutazione automatica" do
-      described_class.call(ticket:, source: :human, eligibility: "allowed", reason: "sicuro", actor:)
-      described_class.call(ticket:, source: :reset, actor:)
-
-      described_class.call(ticket:, source: :automatic, eligibility: "blocked",
-                           reason: "In realtà è pericoloso.", checksum: checksum)
-
-      expect(ticket.reload.agent_eligibility_advice).to eq("blocked")
-    end
-  end
-
-  describe "validazione" do
-    # Una persona non porta un ticket a pending da qui: per quello c'è :reset, che pulisce anche il
-    # checksum. Altrimenti resterebbe un pending "già valutato" che nessuna rivalutazione ripesca.
-    it "rifiuta pending come verdetto esplicito" do
-      result = described_class.call(ticket:, source: :human, eligibility: "pending", reason: "boh", actor:)
-
-      expect(result).to be_err
-      expect(result.error.code).to eq("R422-TICKET-013")
-      expect(ticket.reload.agent_eligibility).to eq("pending")
-    end
-
-    it "rifiuta una sorgente sconosciuta" do
-      result = described_class.call(ticket:, source: :magia, eligibility: "allowed", reason: "x")
-
-      expect(result).to be_err
-      expect(result.error.code).to eq("R422-TICKET-012")
-    end
-  end
-
-  describe "idempotenza" do
-    it "non registra un secondo evento se nulla cambia" do
-      described_class.call(ticket:, source: :automatic, eligibility: "allowed", reason: "ok", checksum: checksum)
-
-      expect do
-        described_class.call(ticket:, source: :automatic, eligibility: "allowed", reason: "ok", checksum: checksum)
-      end.not_to change(Ticketing::Event, :count)
-    end
-  end
-  describe "azzeramento" do
-    # Chi legge la cronologia deve vedere CHI ha premuto. L'azzeramento cancella una decisione ed è
-    # un gesto di una persona: registrarlo come «valutazione automatica» metterebbe il robot al posto
-    # dell'attore, e la riga direbbe il falso proprio su chi ha tolto un consenso.
-    it "è attribuito alla persona che lo preme, non all'AI" do
-      described_class.call(ticket:, source: :human, eligibility: "allowed", reason: "Lo seguo io.", actor:)
-
-      described_class.call(ticket:, source: :reset, actor:)
-
-      event = Ticketing::Event.where(ticket:).order(:created_at).last
-      expect(event.action).to eq("agent_eligibility_overridden")
-      expect(event.actor_id).to eq(actor.id)
-    end
-
-    it "riporta il ticket in attesa e cancella sia la decisione sia il parere" do
-      described_class.call(ticket:, source: :automatic, eligibility: "allowed", reason: "Sembra fattibile.", checksum: checksum)
-      described_class.call(ticket:, source: :human, eligibility: "blocked", reason: "Non ora.", actor:)
-
-      described_class.call(ticket:, source: :reset, actor:)
-
-      expect(ticket.reload).to have_attributes(
-        agent_eligibility: "pending", agent_eligibility_reason: nil,
-        agent_eligibility_advice: "unknown", agent_eligibility_advice_reason: nil,
-        agent_eligibility_checksum: nil
-      )
+    it "refuses an unknown source, the old automatic check included" do
+      %i[automatic go_ahead invalidate magic].each do |source|
+        expect(described_class.call(ticket:, source:, eligibility: "allowed").error.code).to eq("R422-TICKET-012")
+      end
     end
   end
 end

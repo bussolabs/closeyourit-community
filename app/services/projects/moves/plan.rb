@@ -26,7 +26,7 @@ module Projects
       private
 
       def blockers(shared, knowledge)
-        [ *premises_changed, *key_taken, *people_not_members, *provisions_crossing, *agents_running, *team_puckies, *move_in_progress,
+        [ *premises_changed, *key_taken, *people_not_members, *provisions_crossing, *tickets_taken, *team_puckies, *move_in_progress,
           *shared.conflicts.map { { code: "shared_conflict", detail: "#{_1[:kind]} #{_1[:name]} (#{_1[:environment_code]})" } },
           *knowledge.conflicts.map { { code: "knowledge_publication_conflict", detail: _1 } },
           *knowledge.orphaned_titles.map { { code: "knowledge_book_orphaned", detail: _1 } } ]
@@ -98,23 +98,11 @@ module Projects
                           .map { { code: "provision_crosses", detail: "#{_1.source_project.key} → #{_1.destination_project.key}" } }
       end
 
-      # A workflow blocks while open, not blocked and touched within STALE_AFTER, or while automation
-      # still watches it: an open release probe or a delivery candidate awaiting its next check (CYRA-882).
-      def agents_running
+      # A person who took charge of a ticket holds the move until they release it or their time is over (CYRA-1512).
+      def tickets_taken
         tickets = Ticketing::Ticket.where(project_id: @subject.project_ids)
-        leased = Agents::Lease.where(ticket_id: tickets.select(:id)).where(expires_at: Time.current..).select(:ticket_id)
-        tickets.where(id: leased).or(tickets.where(id: running_workflows(tickets).select(:ticket_id)))
-               .includes(:project).order(:number).map { { code: "agent_running", detail: _1.code } }
-      end
-
-      # Only open workflows count: a failed probe stops its workflow but never closes, so it must be
-      # within GRACE_WINDOW too (CYRA-882).
-      def running_workflows(tickets)
-        workflows = Agents::Workflow.where(ticket_id: tickets.select(:id), cancelled_at: nil, completed_at: nil, blocked_at: nil)
-        watched = Agents::WorkflowProbe.live.where(bound_at: Agents::WorkflowProbe::GRACE_WINDOW.ago..).select(:workflow_id)
-        checking = Agents::DeliveryCandidate.retryable.where.not(next_check_at: nil).select(:workflow_id)
-        workflows.where(updated_at: Projects::Move::STALE_AFTER.ago..)
-                 .or(workflows.where(id: watched)).or(workflows.where(id: checking))
+        taken = Ticketing::Lease.where(ticket_id: tickets.select(:id)).where(expires_at: Time.current..).select(:ticket_id)
+        tickets.where(id: taken).includes(:project).order(:number).map { { code: "agent_running", detail: _1.code } }
       end
 
       # A team Puck belongs to the source organization and to one project: it blocks the move (CYRA-1023).

@@ -184,7 +184,6 @@ it:
       section_organization: Organizzazione
       section_project: Progetto
       section_observability: Osservabilità
-      section_automation: Automazione
       section_work: Lavoro
       section_system: Sistema
       section_account: Organizzazione
@@ -722,181 +721,71 @@ it:
         someone: qualcun altro
         gone: "Non è più in coda: potrebbe essere stata decisa, annullata, oppure non riguardarti."
         open_ticket: "Apri %{code}"
-      agent_tip: "La macchina che ha prodotto questo lavoro. Apri la sua scheda."
-      agent_unknown: "agente sconosciuto"
       waiting_for_you: "In attesa di te"
       waiting: In attesa di risposta
       empty: Non c'è più niente da decidere
-      empty_body: Quando un agente consegna un'analisi, o qualcosa aspetta il tuo via libera, lo trovi qui.
+      empty_body: Quando un lavoro va rivisto, o qualcosa aspetta il tuo via libera, lo trovi qui.
       open_source: Apri l'originale
-      # CYRA-591 — la scheda di una singola lavorazione.
       project: Progetto
-      state: Stato
       decided: Decisione registrata.
-      phase_state:
-        done: Fatto
-        current: In attesa di te
-        failed: Respinto
-        pending: Non ancora iniziato
-        cancelled: Annullata qui
       kinds:
-        agent_plan: Lavorazione automatica
         review: Lavoro da rivedere
-        clarification: Domanda dell'agente
         secret_change: Modifica a un segreto
       show:
         back: Torna alle approvazioni
         open_full: Apri a tutta pagina
       description: Descrizione
-      questions: Domande dell'agente
-      no_plan: La lavorazione si è fermata prima di produrre un piano. Puoi rimetterla in coda o chiuderla.
-      no_plan_retrying: "La revisione ha respinto un tentativo prima che nascesse un piano. La lavorazione riprova da sola: se non basta, puoi chiuderla."
-      requeue: Rimetti in coda
-      # CYRA-1152 — il piano di un epic che propone i suoi ticket figli.
-      split:
-        title:
-          one: Divisione dell'epic in 1 ticket
-          other: "Divisione dell'epic in %{count} ticket"
-        hint: Approvando, questi ticket nascono sotto l'epic a tuo nome, con i loro prerequisiti. L'epic non passa alla scrittura del codice.
-        free: Può partire subito
-        waits: "Aspetta: %{ids}"
-        badge:
-          one: divide in 1 ticket
-          other: "divide in %{count} ticket"
-      # CYRA-317 — l'elenco separato delle lavorazioni che riprovano da sole: non aspettano una
-      # decisione, quindi non stanno nella coda né nel suo totale. Si guardano se si vuole, e chi ne
-      # trova una impiantata la chiude da qui.
-      # CYRA-317 — cosa è stato tentato e cosa ha detto la revisione: senza, chi apre una lavorazione
-      # respinta non ha nulla su cui decidere se chiuderla.
-      attempt:
-        title: Ultimo tentativo respinto
-        phase: Fase
-        machine: Macchina
-        review: Cosa ha detto la revisione
-        no_review: La revisione non ha lasciato una motivazione.
-        none: Di questa lavorazione non risulta nessun tentativo.
+      questions: Domande
       # CYRA-557 — il racconto di ciò che è stato consegnato: senza, la scheda mostrava solo quello
       # che era stato scritto prima che il lavoro cominciasse e poi chiedeva di approvarlo.
       delivered:
         title: Cosa è stato consegnato
         none: Resoconto assente.
-      # CYRA-702 — la card in coda è compatta: brief, pericoli e conteggi. Il documento per esteso
-      # resta sulla scheda a tutta pagina e nel Markdown.
+      # CYRA-702 — the card in the queue is short: the rest is on the full page.
       compact:
-        in_brief: In breve
-        open_points: Attenzione
-        risks: Rischi
-        counts:
-          scenarios:
-            one: 1 scenario
-            other: "%{count} scenari"
-          criteria:
-            one: 1 criterio di fatto
-            other: "%{count} criteri di fatto"
-        full_page: documento completo a tutta pagina
-        no_brief: "Manca il riassunto semplice: questa è la sintesi tecnica."
-        open_points_count:
-          one: 1 punto da verificare
-          other: "%{count} punti da verificare"
-        risks_count:
-          one: 1 rischio
-          other: "%{count} rischi"
         more: descrizione, analisi e criteri a tutta pagina
-      candidate:
-        title: Su cosa stai dicendo di sì
-        onto: "verso %{base}"
-        passing:
-          one: "Controllato: 1 controllo automatico, tutto verde."
-          other: "Controllato: %{count} controlli automatici, tutti verdi."
-        none_configured: "Nessun controllo automatico configurato. Se approvi, lo fai senza verifiche CI."
-        unexpected: "Il verbale del controllo è in uno stato che non ci si aspettava qui: guardalo prima di decidere."
-        verified_at: "registrato il %{at}"
-        none: "Di questa consegna non risulta nessun verbale del controllo: non c'è modo di sapere su quale codice stai decidendo."
-      note_label: Note per chi esegue (facoltative)
+      note_label: Nota per chi ci ha lavorato (facoltativa)
       more_choices: Altre scelte
       add_note: Aggiungi una nota
-      note_placeholder: Qualcosa da aggiungere prima che parta…
+      note_placeholder: Qualcosa da aggiungere…
       reject_placeholder: Spiega perché non va bene…
       confirm_reject: Conferma
       ask_placeholder: Cosa vuoi sapere prima di decidere?
       confirm_ask: Invia la domanda
       ask_hint: La domanda va nel ticket. La card aspetta la risposta.
-      reply_label: La tua risposta
-      reply_placeholder: Rispondi all'agente…
-      confirm_reply: Invia la risposta
       counts:
         total: Da approvare
-      # CYRA-592 — la plancia: una riga per lavorazione e una colonna per ciascuno dei cinque
-      # passaggi. I nomi dei passaggi stanno SOLO nelle intestazioni: ripeterli su ogni riga
-      # riempirebbe la tabella della stessa parola centodieci volte.
       board:
         no_report: senza resoconto
         select_no_report:
           one: Seleziona la riga senza resoconto
           other: "Seleziona le %{count} senza resoconto"
-        agent_label: Agente
         columns:
-          version: Versione
           ticket: Ticket
-          steps: Fasi
           state: Stato
           wait: Attesa
-          agent: Agente
           project: Progetto
           action: Azione
         wait_hint: Da quanto questa riga aspetta una decisione.
-        plan_version_hint: "Versione del piano: sale ogni volta che l'agente lo riscrive."
         group_toggle: Apri o chiudi questo gruppo
         group_count:
           one: 1 riga
           other: "%{count} righe"
         no_project: Senza progetto
         decide: Valuta
-        retry: Riprova
-        open_phase: "Apri il referto: %{phase}"
-        cell:
-          done: "%{phase}: passato"
-          current: "%{phase}: è qui che si trova"
-          failed: "%{phase}: si è fermata qui"
-          pending: "%{phase}: non ancora raggiunto"
-        no_agent: non registrato
         approve: Approva
         preview_toggle: Mostra o nascondi l'anteprima
         preview_loading: Carico l'anteprima…
-        stuck: Ferma su un passaggio
-        phase_counters:
-          filter: 'Mostra solo: %{phase}'
-          clear: Mostra tutti i passaggi
         back: Torna alla plancia
-        # CYRA-610 — approvare il piano fissa due cose: su quale archivio può nascere il lavoro e qual
-        # è la prova che dirà «fatto». Le due righe si leggono PRIMA di premere, e quando manca un
-        # pezzo l'avviso dice quale: sono due configurazioni diverse, in due posti diversi, e un
-        # avviso che non le distingue manda a cercare.
-        freeze:
-          scope: "Il lavoro potrà nascere su %{repo} (da %{base})"
-          probe_deploy_smoke: "Sarà «fatto» quando la produzione risponderà con questa versione"
-          probe_publish: "Sarà «fatto» quando il pacchetto comparirà sul registro pubblico"
-          probe_merge: "Sarà «fatto» quando il codice sarà unito"
-          missing_repository: "Questo progetto non è collegato a nessun archivio di codice: approvando, alla fine sarà una persona a dire «fatto»."
-          missing_probe: "Manca la regola di rilascio del progetto: dopo l'approvazione del piano il lavoro automatico resterà fermo. Impostala nella scheda GitHub del progetto."
-          missing_probe_short: "Senza regola di rilascio, il lavoro resterà fermo dopo l'approvazione"
-          missing_short: Manca come si prova «fatto»
       filters:
         all: Tutte
-        # CYRA-651 — le etichette dei tre menu a tendina della barra dei filtri.
+        # CYRA-651 — the labels of the menus of the filter bar.
         state: Stato
         project: Progetto
-        agent: Agente
         all_projects: Tutti i progetti
-        all_agents: Tutti gli agenti
-        awaiting_approval: Piano da approvare
-        awaiting_autopilot_approval: Da revisionare
-        review_blocked: Bloccato
         review: In revisione
-        clarification: Domande
         secret_change: Segreti
         waiting: In attesa di risposta
-        retrying: Riprova da sola
         empty: Niente in questo stato
         show_all: Vedi tutto
         # CYRA-1194 — il filtro (spesso ricordato) che svuota la plancia: lo nomina, dice quanto nasconde
@@ -915,25 +804,13 @@ it:
           reset: Azzera i filtri
       actions:
         ask: Chiedi precisazioni
-        reassess: Rivaluta
         approve:
-          awaiting_approval: Approva il piano
-          awaiting_autopilot_approval: Approva il lavoro
-          review_blocked: Sblocca e riprova
           review: Approva
-          release_interrupted: Riprendi il rilascio
           secret_change: Approva la modifica
         reject:
-          awaiting_approval: Respingi
-          awaiting_autopilot_approval: Respingi
-          review_blocked: Chiudi la lavorazione
           review: Respingi
           secret_change: Respingi
-      reassess_hint: L'agente ricontrolla il codice. Se è già fatto, chiude il ticket.
       reject_hint:
-        awaiting_approval: Torna all'agente col tuo motivo.
-        awaiting_autopilot_approval: Torna in lavorazione col tuo motivo.
-        review_blocked: Chiude la lavorazione. Il ticket torna alle persone.
         review: Torna in lavorazione col tuo motivo.
         secret_change: Non si applica. Chi l'ha chiesta legge il motivo.
       secret:
@@ -945,14 +822,6 @@ it:
       bulk:
         selected: selezionate
         approve: Approva
-        retry: Riprova
-        retried:
-          zero: Nessuna lavorazione rimessa in coda.
-          one: 1 lavorazione rimessa in coda.
-          other: "%{count} lavorazioni rimesse in coda."
-        retry_skipped:
-          one: 1 non era ferma e non è stata toccata.
-          other: "%{count} non erano ferme e non sono state toccate."
         done:
           zero: Nessuna card approvata.
           one: 1 card approvata.
@@ -980,9 +849,8 @@ it:
       # di promozione a ticket di errori e metriche). Il resto se n'è andato col feed.
       actions:
         cancel: Annulla
-        # La legge Agents::Workflows::ConcludedTicketGate quando si decide su un ticket già chiuso.
+        # La legge Ticketing::ConcludedGuard quando si approva o si respinge un ticket già chiuso.
         ticket_concluded: "Questa richiesta riguarda un ticket già chiuso: non serve più decidere."
-        not_reassessable: "Il lavoro è andato oltre la pianificazione: qui non si rivaluta più se serve, si decide se va bene."
       # Il nome dell'area, presidiato dal glossario di prodotto (spec/i18n/approvals_glossary_spec).
       approvals:
         title: Approvazioni
@@ -991,13 +859,10 @@ it:
         to_decide: "da decidere"
         nothing_queued: "niente in coda"
         deferred: "rimandate a domani"
-        autonomous: "vanno avanti da sole"
         back: "La precedente"
         see_all: "Tutte le decisioni"
       decision:
-        no_pipeline: "Questa richiesta non appartiene a nessun ticket e non ha passaggi di lavorazione: o la approvi, o la rifiuti."
         waiting_for: "Aspetta"
-        machine: "Macchina"
         waiting_since: "In attesa da"
         not_now: "Non adesso"
         skip: "Salta"
@@ -1039,33 +904,13 @@ it:
         title: Non aspetta niente da te
         body: Non hai niente in sospeso. Quando qualcosa aspetta una tua mossa, comparirà qui.
         # CYRA-657 — due vuoti diversi: la coda finita, e la coda che ho nascosto io.
-        body_autonomous:
-          zero: Hai smaltito tutta la coda, e in questo momento non c'è niente che vada avanti da solo.
-          one: "Hai smaltito tutta la coda. Una lavorazione va avanti da sola: ti ricompare qui quando avrà bisogno di una tua parola."
-          other: "Hai smaltito tutta la coda. %{count} lavorazioni vanno avanti da sole: ti ricompaiono qui quando avranno bisogno di una tua parola."
         hidden_title: Le hai messe via tutte
         hidden_body:
           one: C'è ancora una decisione in coda, ma l'hai saltata o rimandata. Le saltate tornano riaprendo, le rimandate domani mattina.
           other: Ci sono ancora %{count} decisioni in coda, ma le hai saltate o rimandate. Le saltate tornano riaprendo, le rimandate domani mattina.
-        see_autonomous: Guarda cosa va avanti da solo
         see_all: Vedile tutte lo stesso
-      clarification:
-        title: "L'agente ti chiede un chiarimento su %{code}"
       review:
         title: "Revisione da approvare · %{code}"
-      agent_plan:
-        awaiting_approval:
-          title: "Piano da approvare · %{code}"
-        awaiting_autopilot_approval:
-          title: "Lavoro dell'agente da approvare · %{code}"
-        # CYRA-504 — il rilascio in produzione aspetta il via libera di una persona. Il sottotitolo
-        # dice con quale versione è stata fatta la prova, che è ciò che serve sapere prima di premere.
-        review_blocked:
-          title: "Revisione dell'agente bloccata · %{code}"
-        # CYRA-317 — la lavorazione ha avuto un tentativo respinto ma sta già riprovando da sola:
-        # il titolo lo dice, invece di annunciare un blocco che non c'è.
-        retrying:
-          title: "Nuovo tentativo in corso · %{code}"
       secret_change:
         title: "Modifica secret da approvare · %{name}"
     members:
@@ -1176,7 +1021,7 @@ it:
       default_view_hint: Applicata ai membri che non hanno scelto la propria.
       cto_label: CTO dell'organizzazione
       cto_none: Nessun CTO configurato
-      cto_hint: Approva i piani quando il progetto non indica un suo CTO.
+      cto_hint: Quando un rilascio va male, il ticket si apre a suo nome. Vale per i progetti che non indicano un loro CTO.
     platforms:
       title: Piattaforme
       help_title: "Com'è fatto un progetto: sito, app, servizio, riga di comando."
@@ -1337,7 +1182,7 @@ it:
         icon_image_hint: "PNG, JPG o WEBP · max 1 MB"
         description: Descrizione
         paused: Progetto in pausa
-        paused_hint: Nasconde i ticket dagli elenchi generali e ferma le nuove assegnazioni alle macchine.
+        paused_hint: Nasconde i ticket dagli elenchi generali. I Puckies non ne iniziano di nuovi.
         quick_bug_report_enabled: Segnalazione rapida di un problema
         quick_bug_report_enabled_hint: Mostra l'assistente AI che trasforma testo libero in una segnalazione strutturata.
         secret_approval_enabled: Richiedi approvazione in due per i secret
@@ -1508,8 +1353,6 @@ it:
       updated: Gruppo salvato.
       deleted: Gruppo eliminato.
       form:
-        council: Consiglio attivo per tutti i progetti
-        council_hint: Ogni settimana Claude e Codex guardano i progetti del gruppo e propongono miglioramenti.
         new_title: Nuovo gruppo
         edit_title: Modifica gruppo
         back: Torna ai gruppi
@@ -1623,52 +1466,16 @@ it:
       context:
         title: Contesto
       changes:
-        title: Modifiche consegnate
-        subtitle_manage: "Il codice consegnato dalla macchina. Clicca una riga, o trascina su più righe, per lasciare una nota: parte quando rimandi la consegna all'agente."
-        subtitle_read: "Il codice consegnato dalla macchina, con le note di chi lo ha rivisto."
-        no_delivery: "Non è stato ancora consegnato niente: qui compariranno le modifiche della prima consegna dell'agente."
-        empty: "La consegna non cambia nessun file."
-        truncated: "La consegna è molto grande: qui si vedono al massimo %{files} file e %{lines} righe."
+        title: Modifiche al codice
+        empty: "Questa proposta di modifica non cambia nessun file."
+        truncated: "Questa proposta di modifica è molto grande: qui si vedono al massimo %{files} file e %{lines} righe."
         open_on_github: "Apri su GitHub"
         file_omitted: "Le righe di questo file non si vedono qui: è troppo grande o non è testo."
-        loose_notes: "Note su righe non mostrate qui"
-        pick_line: "Scrivi una nota su questa riga"
-        range_one: "Riga %{line}"
-        range_many: "Righe %{from}–%{to}"
         line_add: "Riga aggiunta"
         line_del: "Riga tolta"
         line_ctx: "Riga invariata"
         errors:
-          no_repository: "Questa consegna non è collegata all'archivio GitHub del progetto."
-          unreachable: "GitHub non risponde: le modifiche non si possono mostrare adesso. Le note restano visibili qui sotto."
-          no_delivery: "Non c'è ancora una consegna su cui scrivere una nota."
-        notes:
-          placeholder: "Cosa va cambiato in queste righe?"
-          hint: "La macchina la legge come materiale da valutare, non come un ordine."
-          save: Salva la nota
-          save_edit: Salva
-          cancel: Annulla
-          edit: Modifica
-          delete: Elimina
-          delete_confirm: "Eliminare questa nota?"
-          created: Nota salvata.
-          updated: "Nota aggiornata: ripartirà quando rimandi la consegna all'agente."
-          deleted: Nota eliminata.
-          pending: da inviare
-          sent: inviata
-          outdated: "scritta su una versione precedente (%{sha})"
-      evidence:
-        title: Verbale di consegna
-        subtitle: "Quello che il sistema ha guardato con i propri occhi. Non si modifica e non fa avanzare niente."
-        code: Codice consegnato
-        onto: "si innesta su %{base}"
-        checks_passing: "Controlli automatici su quel codice: %{count} passati."
-        checks_none: "Su quel codice non esisteva nessun controllo automatico: nessuno ha guardato."
-        checks_unexpected: "I controlli su quel codice non sono passati (%{count} visti)."
-        observed_at: "visto il %{at}"
-        release: Rilascio in produzione
-        no_candidate: "Nessuna prova collegata: questo lavoro è stato accettato sulla parola, prima che il sistema imparasse a guardare."
-        no_release: "Nessun rilascio ancora visto in piedi."
+          unreachable: "GitHub non risponde: le modifiche non si possono mostrare adesso."
       hidden_columns: "Colonne nascoste perché vuote per questi risultati: %{columns}."
       same_incident:
         title:
@@ -1802,6 +1609,12 @@ it:
         watching: Seguito
       lease:
         badge: "In lavorazione da %{name}, fino alle %{time}"
+        errors:
+          held: "Un'altra lavorazione tiene già questo ticket."
+          invalid: La richiesta di presa in carico non è valida.
+          missing: Nessuno tiene questo ticket in questo momento.
+          not_a_member: "Questo account non fa parte dell'organizzazione del ticket."
+          ticket_missing: Ticket non trovato.
         held_by: "Il ticket è già in lavorazione da %{name}, fino alle %{time}."
         release: Rilascia
         released: Hai rilasciato il ticket.
@@ -1812,15 +1625,11 @@ it:
         approve: Approva la revisione
         banner_title: "Il lavoro è finito e aspetta la tua approvazione"
         banner_body: "Guarda cosa è stato fatto, poi approva o chiedi una correzione."
-        banner_see: "Vedi cosa ha fatto"
-        plan_first: "Prima l'automazione aspetta la tua decisione sul piano: approvalo o respingilo dalla card."
-        plan_first_link: "Vai al piano"
-        # CYRA-557 — il ticket aspetta una revisione ma nessuno ha consegnato niente: dirlo, invece di
-        # offrire due pulsanti di decisione su cui si può solo tirare a indovinare.
-        nothing_title: "Non c'è ancora niente da approvare"
-        nothing_body: "Il ticket è in revisione ma nessuno ha ancora raccontato cosa è stato fatto. Quando arriva il resoconto, qui potrai decidere."
-        team_holds_title: "Il team ci sta lavorando"
-        team_holds_body: "Il team sta lavorando a questo ticket: non devi fare nulla."
+        banner_see: "Vedi cosa è stato fatto"
+        # CYRA-557 — il ticket aspetta una revisione ma nessuno ha raccontato il lavoro: lo si dice, e chi
+        # decide può comunque farlo.
+        nothing_title: "Il ticket aspetta la tua approvazione"
+        nothing_body: "Nessuno ha ancora raccontato cosa è stato fatto: chiedilo, oppure decidi ora."
         approve_confirm: Approvare la revisione? Il ticket passa allo stato di completamento.
         reject: Respingi la revisione
         reject_title: Respingi la revisione
@@ -1831,12 +1640,6 @@ it:
         reason_hint: "Scrivi quanto serve. Se è più di un messaggio breve, la motivazione viene salvata nel resoconto di lavorazione del ticket."
         cancel: Annulla
         confirm: Respingi e riporta in lavorazione
-        confirm_rework: Rimanda all'agente
-        confirm_hold: Ferma per una persona
-        reject_notes:
-          one: "Se la rimandi all'agente, con il motivo parte anche %{count} nota sulle righe."
-          other: "Se la rimandi all'agente, con il motivo partono anche %{count} note sulle righe."
-        reject_notes_link: "Vedi le modifiche"
       vote:
         added: Voto aggiunto.
         removed: Voto rimosso.
@@ -1854,18 +1657,9 @@ it:
         project_not_found: Seleziona un progetto valido.
         reporter_not_allowed: Il segnalatore deve essere una persona dell'organizzazione che vede questo progetto.
         invalid_status: Stato non valido.
-        workflow_owns_status: Lo stato di questo ticket lo decide la lavorazione automatica finché non è conclusa. Per spostarlo a mano prendi in carico il ticket dalla sua pagina; se una macchina ci sta lavorando, annulla prima la lavorazione.
-        closing_run_awaits_go_ahead: "La macchina sta ancora provando il rilascio in staging. Poi la produzione aspetta il via libera di una persona: da lì «Accetta» lo dà, e il ticket si risolve quando il rilascio è in piedi in produzione."
-        closing_run_owns_review: "La macchina sta ancora rilasciando questo ticket: si risolve da solo quando il rilascio è in piedi in produzione."
-        delivery_not_merged: "La macchina sta ancora lavorando su questo ticket e il codice non è ancora unito: aspetta che lo riconsegni, poi approva."
-        team_holds_ticket: "Il team sta lavorando a questo ticket: non devi fare nulla. Lo abbiamo avvisato che lo stai aspettando."
-        release_not_interrupted: "Questo rilascio non è fermo: non c'è niente da riprendere."
         invalid_milestone: Milestone non valida.
         not_in_review: Il ticket non è in revisione.
         approval_needs_a_person: "L'approvazione del lavoro la firma una persona. Stai usando l'identità %{account}, che è di una macchina: rifai l'approvazione col tuo accesso personale."
-        code_changed_after_check: "Il codice è cambiato dopo il controllo: avevi guardato %{approved}, adesso c'è %{current}. Non è stato approvato niente. Il sistema ricontrolla il codice nuovo e torna da te."
-        check_unreachable: "Non è stato possibile guardare il codice adesso: riprova fra poco. Niente è stato approvato e niente è andato perso."
-        pull_request_gone: "La proposta di modifica non esiste più: è stata cancellata o chiusa. Non c'è niente da approvare."
         reason_required: Indica perché la respingi.
         reason_too_long: "Il motivo supera i %{count} caratteri (adesso sono %{actual}). Accorcialo: qui ci sta un resoconto intero."
         no_target_status: Nessuno status di destinazione disponibile. Configura gli stati dell'organizzazione.
@@ -1909,7 +1703,7 @@ it:
         errors:
           same_project: Il ticket è già in questo progetto.
           other_organization: Si può spostare un ticket solo in un progetto della stessa organizzazione.
-          machine_working: Una macchina ci sta lavorando. Annulla prima la lavorazione, poi spostalo.
+          given_to_coworkers: Il ticket è già stato affidato in Coworkers, quindi resta lì.
           repository_work: Il ticket ha già un ramo o una proposta di modifica nel codice del suo progetto, quindi resta lì.
           epic_with_children: Questo epic contiene altri ticket. Sposta o stacca prima quelli.
           project_signal: Il ticket è nato da un errore o da una misura del suo progetto, quindi resta lì.
@@ -1988,7 +1782,7 @@ it:
         body_hint: Basta una descrizione per salvare — oppure aggiungi almeno uno scenario. I dettagli
           tecnici vanno nel campo Analisi tecnica qui sotto.
         acceptance_items: Criteri di accettazione
-        acceptance_items_hint: "Cosa deve essere vero alla fine. Scrivilo come frase semplice oppure come caso: dato, quando, allora, mi aspetto. L'agente proverà ogni voce."
+        acceptance_items_hint: "Cosa deve essere vero alla fine. Scrivilo come frase semplice oppure come caso: dato, quando, allora, mi aspetto."
         scenarios: Scenari
         scenarios_hint: Descrivi uno o più scenari (caso normale, caso limite, errore). Semplice e umano.
         scenario_add: Aggiungi come caso
@@ -2015,7 +1809,6 @@ it:
         priority: Priorità
         status: Stato
         status_initial_hint: "Ogni ticket nuovo parte da qui: lo stato si cambia dopo, dal ticket o dalla bacheca."
-        triage_notice: "I ticket salvati aspettano la decisione sulla lavorazione automatica. Dopo l’approvazione, un agente disponibile può prenderli in carico. Puoi assegnarli a una persona in qualsiasi momento."
         assignee: Assegnatario
         unassigned: Non assegnato
         reporter: Segnalatore
@@ -2118,80 +1911,24 @@ it:
         no_reviewer: Nessun revisore
         origin_error: Errore di origine
         origin_performance: Operazione lenta collegata
-      filter_agent_eligibility: Agenti
-      launch_draft:
-        start: "Avvia in bozza"
-        label: "Nota per lo smistamento"
-        hint: "La macchina aspetta la conferma. La nota accompagna il ticket solo al primo avvio. Non cambia istruzioni né permessi. Massimo 8.000 caratteri."
-        save: "Salva bozza"
-        confirm: "Conferma e avvia"
-        refresh: "Ricrea dal ticket"
-        replace: "Sostituire la bozza di %{code}?"
-        replace_body: "Le modifiche alla nota andranno perse. La nuova bozza userà il testo attuale del ticket e resterà in attesa di conferma."
-        saved: "Bozza salvata. La macchina aspetta la conferma."
-        confirmed: "Avvio confermato. La macchina prenderà il ticket dalla coda."
-        stale: "Il ticket o la bozza sono cambiati. Rileggi la nota. Se il ticket è cambiato, ricrea la bozza dal testo attuale."
-        unavailable: "Il ticket non è pronto per lo smistamento. Controlla lo stato e i permessi."
-        invalid: "Inserisci una nota da 1 a 8.000 caratteri."
       agent_eligibility:
         title: Agenti
-        pending: Da valutare
-        allowed: Lavorabile dagli agenti
-        blocked: Solo per una persona
-        not_evaluated_yet: Nessuno ha ancora deciso se un agente può lavorare questo ticket. Finché non lo decide una persona, nessun agente lo prende in carico.
-        advice:
-          summary: "Parere dell'AI: %{verdict}."
-          summary_pending: "Parere dell'AI: %{verdict}. Decide una persona."
-          allowed: lo lascerei fare a un agente
-          blocked: lo terrei a una persona
-          evaluated_at: "Parere dato il %{when}"
-        decided_by_ai: "Deciso dall'AI il %{when}"
+        blocked: Solo per le persone
+        anyone: Possono lavorarlo sia le persone sia gli agenti.
         decided_by: "Deciso da %{name} il %{when}"
         switch:
-          label: Chi lo lavora
-          agents: Agenti
-          person: Una persona
+          label: Chi può lavorarlo
+          anyone: Tutti
+          people: Solo persone
         unknown_actor: Qualcuno
-        manual_reason: "Decisione presa a mano da %{name}."
-        # CYRA-1391 — allowed but not offered: the queue filter that holds it.
-        queue_hold:
-          assigned_elsewhere: "Il ticket è riservato a un altro esecutore."
-          project_paused: Il progetto è in pausa.
-          test_account: "Le macchine non lo prendono: il progetto ha un ambiente di prova ma non un account di prova. Va aggiunto nelle impostazioni del progetto."
-          no_run: "Le macchine non lo prendono: il ticket non ha ancora una lavorazione."
-          machine_working: "Una macchina ci sta lavorando adesso."
-          deferred: "Una macchina l'ha rinviato per poco tempo: torna in coda da solo."
-          run_closed: "Le macchine non lo prendono: la lavorazione è chiusa."
-          stopped: "Le macchine non lo prendono: la lavorazione è ferma e aspetta una risposta tra le richieste."
-          plan_awaiting_approval: "Le macchine non lo prendono: il piano aspetta di essere approvato."
-          launch_draft: "La bozza di avvio aspetta la conferma."
-          step_running: "Un passo della lavorazione è in corso: il prossimo parte quando finisce."
-          awaiting_answer: "Le macchine non lo prendono: lo smistamento aspetta la risposta a una domanda."
-          question_link: "Vai alla domanda"
-          plan_without_fence: "Le macchine non lo prendono: il piano approvato non dice su quale archivio lavorare né come si prova il risultato."
-          blocking_question: "Le macchine non lo prendono: c'è una domanda bloccante senza risposta."
-          prerequisite: "Le macchine non lo prendono: aspetta un altro ticket che deve finire prima."
-          production_slot: "Aspetta il suo turno: un altro rilascio in produzione dello stesso progetto è in corso."
-          staging_deploy: "Aspetta il rilascio di prova in staging: l'attesa prima della produzione parte da lì."
-          staging_soak: "È in prova: va in produzione quando finisce l'attesa senza errori nuovi."
-          no_machine: "Le macchine non lo prendono: nessuna macchina lavora su questo progetto."
-        closed_run:
-          set_aside: "Il ticket è lavorabile, ma le macchine non sono riuscite a finire il lavoro due volte e la lavorazione è chiusa: nessuna macchina la prende. Deve riavviarla un amministratore dalla scheda Automazione."
-          # CYRA-1382 — messa da parte dal server ma non chiusa: aspetta tra le richieste.
-          set_aside_held: "Il ticket è lavorabile, ma le macchine non sono riuscite a finire il lavoro due volte: la lavorazione è ferma tra le richieste, con il motivo, e nessuna macchina la prende. Se il ticket cambia, può ripartire da capo."
-          cancelled: "Il ticket è lavorabile, ma la lavorazione è stata annullata a mano: nessuna macchina la prende. Va riavviata dalla scheda Automazione."
-        actions:
-          allow: Consenti agli agenti
-          allow_confirm: Vuoi permettere a un agente di lavorare questo ticket da solo?
-          block: Tieni per una persona
-          reset: Torna alla valutazione automatica
+        block_title: Tieni il ticket per le persone
+        block_effect: Nessun agente lo prende finché qualcuno non lo riapre a tutti.
+        block_reason: Motivo
+        block_cancel: Annulla
+        allow_confirm: Vuoi permettere a un agente di lavorare questo ticket da solo?
         updated:
           allowed: Ora gli agenti possono lavorare questo ticket.
-          allowed_restarted: "Ora gli agenti possono lavorare questo ticket. Il lavoro messo da parte riparte da capo, dallo smistamento: rifà anche il piano."
-          allowed_needs_admin: "Ora gli agenti possono lavorare questo ticket, ma il lavoro messo da parte resta chiuso: deve riavviarlo un amministratore dalla scheda Automazione."
-          allowed_cancelled: "Ora gli agenti possono lavorare questo ticket, ma la lavorazione è stata annullata a mano: va riavviata dalla scheda Automazione."
-          blocked: Il ticket resta a una persona.
-          auto: Il ticket verrà riesaminato automaticamente.
+          blocked: Il ticket resta alle persone.
         errors:
           invalid: Scelta non valida.
       tabs:
@@ -2199,438 +1936,8 @@ it:
         analysis: Analisi tecnica
         report: Resoconto
         changes: Modifiche
-        automation: Automazione
         questions: Domande
         discussion: Discussione
-        automation_attention: "Aspetta te"
-      automation:
-        none: Nessuna lavorazione automatica su questo ticket.
-        # CYRA-392 — fase corrente della lavorazione (Agents::Workflow#phase). Senza queste chiavi il
-        # badge cadeva sul default humanize e mostrava l'inglese ("Triage queued") in pagina italiana.
-        # CYRA-602 — le OTTO parole del percorso, le uniche che chi legge incontra. Sedici fasi
-        # interne, otto parole: il dettaglio non sparisce, vive nella riga «A che punto è» della sintesi.
-        # Prima lo stesso momento si chiamava in tre modi a un clic di distanza.
-        stage:
-          to_plan: Da pianificare
-          plan_to_approve: Piano da approvare
-          in_progress: In lavorazione
-          to_review: Da revisionare
-          closing: In chiusura
-          done: Fatto
-          blocked: Bloccato
-          cancelled: Annullato
-        phase:
-          inactive: Inattiva
-          triage_queued: In coda per la valutazione
-          triaging: In valutazione
-          planning: In pianificazione
-          awaiting_approval: Piano da approvare
-          autopilot_queued: In coda per la lavorazione
-          autopilot: In lavorazione
-          verifying_candidate: Controllo della proposta
-          verifying_staging: Controllo della prova di rilascio
-          awaiting_production_proof: Controllo del rilascio in produzione
-          awaiting_autopilot_approval: Lavoro consegnato
-          closer_staging_queued: In coda per il rilascio in staging
-          closer_staging: Rilascio in staging
-          closer_production_queued: In coda per il rilascio in produzione
-          closer_production: Rilascio in produzione
-          review_blocked: Lavorazione ferma
-          completed: Completata
-          cancelled: Annullata
-        # CYRA-384 — la sigla dice come si chiama lo stato, non cosa comporta né chi si deve muovere.
-        # Una frase per fase, accanto alla sigla: senza, «Lavorazione ferma» resta una parola che non
-        # dice se toccherà a te fare qualcosa.
-        # Fasi di ESECUZIONE (Agents::Attempt#phase, vocabolario diverso da Workflow#phase): le rendono
-        # il banner di retry e la riga «cosa ha fatto» della sintesi. Stesso lessico di CYRA-392 —
-        # «valutazione», mai «triage», in pagina italiana. Una sola resa: stavano sotto `phase`, dove
-        # tre delle cinque avrebbero avuto lo stesso nome di una fase del workflow che vuol dire un'altra cosa.
-        execution_phase:
-          triage: Valutazione
-          planner: Pianificazione
-          autopilot: Lavorazione
-          closer_staging: Rilascio sull'ambiente di prova
-          closer_production: Rilascio sul sito vero
-        # CYRA-384 — le tre righe in testa alla scheda. Nascono da campi strutturati (fase, esito dei
-        # tentativi, domande aperte): una sintesi ricavata a naso dal testo libero della macchina può
-        # dire il falso proprio dove si decide.
-        summary:
-          title: Lavorazione
-          halted_badge: Ferma
-          done:
-            label: Cosa ha fatto
-            none: Non ha ancora concluso nessun passo.
-            last: "%{phase}: %{outcome}, %{ago} fa."
-          stopped:
-            label: Perché si è fermata
-            where_label: A che punto è
-            waiting_answer:
-              one: "Aspetta la tua risposta alla domanda aperta."
-              other: "Aspetta le tue risposte alle %{count} domande aperte."
-            blocked: "Si è fermata su %{phase} %{count} volte di fila: non riprova più da sola."
-            agent_blocked: "Si è fermata da sola su %{phase} e ha scritto perché: «%{reason}» Non riprova più da sola."
-            agent_blocked_no_reason: "non ha scritto il motivo"
-            candidate_check: "Si è fermata sul controllo della proposta: «%{reason}» Non riprova più da sola."
-            release_probe: "Si è fermata sul controllo del rilascio: «%{reason}» Non riprova più da sola. Per ripartire rilancia il rilascio su GitHub e poi premi Riprova, oppure rimandala allo staging."
-            staging_deploy:
-              failed: "Il rilascio di prova è fallito o è stato annullato: la produzione non parte. Decide una persona come proseguire."
-              missing: "Il rilascio di prova non è mai arrivato: la produzione non parte. Decide una persona come proseguire."
-              late: "Il rilascio di prova è arrivato oltre il limite di 4 ore. La produzione resta ferma."
-              unreadable: "Impossibile verificare l’orario del rilascio di prova. La produzione resta ferma."
-            held_by_person: "Ferma prima della produzione: l'ha fermata %{name}. Nessun rilascio di questo repository va in produzione finché non riparte."
-            work_stopped_person: "L'ha fermata %{name} mentre una macchina ci lavorava. Non riparte da sola."
-            work_stopped_pause_limit: "È rimasta in pausa oltre un'ora e il sistema l'ha fermata (pausa chiesta da %{name}). Non riparte da sola."
-            production_approval: "Aspetta il via libera per la produzione: questo progetto lo richiede. Riprova dà il via libera. Nessun rilascio di questo repository va in produzione finché non riparte."
-            safety_stop: "Fermata per sicurezza: «%{reason}» Un agente ha provato ad aggirare i controlli o a toccare la produzione. Riparte solo se una persona la sblocca."
-            retrying: "L'ultimo passo è stato respinto ed è già in un nuovo tentativo."
-            verifying_candidate: "Il sistema sta aprendo la proposta e leggendo i controlli su quel codice."
-            verifying_staging: "Il sistema sta guardando se il codice approvato è atterrato sulla linea principale."
-            awaiting_production_proof: "Il sistema sta guardando se il rilascio in produzione è davvero in piedi."
-            retry_hint: "Il sistema non riesce a leggere una cosa su GitHub (%{code}). Riprova alle %{at}. Da te non serve niente."
-            awaiting_approval: "È ferma sul piano: aspetta che una persona lo approvi."
-            awaiting_autopilot_approval: "È ferma sul lavoro consegnato: aspetta che una persona lo rilegga."
-            cancelled: "Una persona l'ha fermata: %{reason}"
-            dependencies: "È trattenuta da %{codes}: quel lavoro deve venire prima. La coda non la prende finché non è a posto."
-            dependencies_anonymous: "È trattenuta da un prerequisito su un progetto che non puoi vedere. La coda non la prende finché non è a posto."
-            set_aside: "Una persona ha messo da parte il lavoro consegnato: il ticket non è più in revisione e la macchina non lo riprende."
-            missing_release_probe: "Non può partire: il progetto non dichiara come si capisce che un suo rilascio è riuscito, e senza quel dato la macchina non sa dove aprire la proposta né quando dirsi finita. Si imposta dalla scheda GitHub del progetto, poi riparte da sola."
-            cancelled_no_reason: Una persona l'ha fermata, senza indicare il motivo.
-            set_aside_by_machines: "Le macchine non sono riuscite a finire questo lavoro, due volte, e la lavorazione si è chiusa. Riparte da capo se il ticket viene consentito di nuovo agli agenti da un amministratore, o con «Riavvia la lavorazione»."
-            # CYRA-1382 — la lavorazione messa da parte resta ferma tra le richieste, col motivo dell'ultimo giro.
-            set_aside_held: "Le macchine non sono riuscite a finire questo lavoro, due volte: è ferma tra le richieste e aspetta una decisione. %{reason} Se il ticket cambia, può ripartire da capo."
-            completed: "È arrivata in fondo."
-            inactive: "Non è mai partita: su questo ticket non l'ha chiesta nessuno."
-            queued: "Aspetta una macchina libera."
-            not_allowed: "Ora questo ticket non ha il permesso per le macchine: la coda lo salta finché non torna."
-            production_busy: "Aspetta che finisca il rilascio di %{code}. Sullo stesso repository ne esce uno alla volta, così la produzione non torna indietro."
-            production_busy_anonymous: "Aspetta che finisca un altro rilascio su questo repository. Ne esce uno alla volta, così la produzione non torna indietro."
-            production_soak: "Il codice è in prova in staging. Se non compaiono errori nuovi, va in produzione dalle %{at}."
-            production_staging_deploy: "Aspetta che il rilascio di prova in staging vada a buon fine: l'attesa prima della produzione parte da lì."
-            production_staging_error: "Ferma prima della produzione: in staging è comparso un errore nuovo, «%{title}». Risolvilo o ignoralo e il rilascio riparte da solo."
-            production_staging_error_anonymous: "Ferma prima della produzione: in staging è comparso un errore nuovo. Il rilascio riparte quando viene risolto o ignorato."
-            production_live_error: "Ferma prima della produzione: la versione in linea ha portato un errore nuovo, «%{title}». Risolvilo o ignoralo e il rilascio riparte da solo."
-            production_live_error_anonymous: "Ferma prima della produzione: la versione in linea ha portato un errore nuovo. Il rilascio riparte quando viene risolto o ignorato."
-            working: "Ci sta lavorando adesso."
-          needs:
-            label: Cosa serve da te
-            answer_questions:
-              one: Rispondi alla domanda qui sotto.
-              other: "Rispondi alle %{count} domande qui sotto."
-            approve_plan: Approva il piano, oppure chiedi delle modifiche.
-            decided_by: "Deve decidere %{name}."
-            no_decider: "Nessuno può decidere: sul progetto non è indicato chi decide."
-            review_delivery: Rileggi il lavoro consegnato e decidi in cima al ticket.
-            set_aside: "Portalo avanti a mano. Per ridarlo alla macchina rimetti il ticket in revisione e scegli «Rimanda all'agente»."
-            set_release_probe: "Imposta sul progetto, nella scheda GitHub, come si capisce che un rilascio è riuscito: poi riparte da sola."
-            ask_release_probe_manager: "Chiedi a chi può gestire GitHub del progetto di impostare la regola di rilascio: poi il lavoro riparte da solo."
-            unblock: Fai ripartire la lavorazione, oppure fermala.
-            nothing: "Niente: la lavorazione va avanti da sola."
-            finished: "Niente: la lavorazione è finita."
-        # CYRA-1114 — il passo in corso nella riga dei passi, con la stessa regola di «Cosa serve da te».
-        # «In attesa di te» resta anche in member.approvals.phase_state: lì decide sempre chi legge.
-        current_step:
-          waiting_for_you: In attesa di te
-          waiting_for_decision: In attesa di una decisione
-          in_progress: In corso
-        effective_cto: Chi decide
-        no_cto: Non configurato
-        running_on: In lavorazione su
-        cancel: Chiudi la lavorazione
-        proof:
-          title: "Controllo del rilascio"
-          body: "Il sistema sta guardando se il rilascio in produzione è davvero in piedi. Va avanti da sé: non serve niente da te."
-          checks: "Ha guardato %{count} volte. Ultimo esito: %{code}."
-          mark: "Segna come rilasciato"
-          marked: "Segnato come rilasciato."
-        cancel_reason: Motivo dell'annullamento
-        # CYRA-410 — annullare è definitivo: nessun gesto rimette in moto una lavorazione annullata.
-        # Chi lo legge deve saperlo PRIMA di premere, non scoprirlo quando il ticket resta fermo.
-        cancel_effect: "La lavorazione si ferma qui e non riparte da sola su questo ticket: da lì in poi lo porta avanti una persona."
-        cancel_open: "Chiudi la lavorazione…"
-        cancelled: "Automazione annullata: %{reason}"
-        cancelled_notice: Automazione annullata.
-        restart: Riavvia la lavorazione
-        restart_effect: "Ne parte una nuova da capo: la macchina rilegge il ticket e propone un piano nuovo."
-        restarted_notice: Lavorazione riavviata.
-        production_hold:
-          held: Rilascio fermato prima della produzione.
-        # CYRA-1134 — pause, resume or stop the machine holding the ticket. Stop interrupts only the step
-        # in progress; «Chiudi la lavorazione» throws away the whole work.
-        steering:
-          pause: Pausa
-          resume: Riprendi
-          stop: Ferma
-          pause_effect: "Pausa: la macchina sospende il lavoro al prossimo segnale e tiene il ticket. Dopo un'ora in pausa il lavoro si ferma da solo."
-          paused_since: "Il lavoro di %{host} è in pausa dalle %{at}, l'ha chiesta %{name}. Dopo un'ora in pausa si ferma da solo."
-          stop_effect: "Ferma: interrompe solo il passo in corso. Il ticket torna libero entro pochi minuti e la lavorazione aspetta che qualcuno prema «Sblocca e riprova»."
-          stop_confirm: "Fermare il lavoro di %{host}? Al prossimo segnale la macchina si ferma e il lavoro del passo in corso va perso. Il ticket torna libero entro pochi minuti e la lavorazione non riparte da sola."
-          stop_requested: "%{name} ha fermato il lavoro: la macchina lo riceve al prossimo segnale e il ticket torna libero entro pochi minuti."
-          someone: una persona
-          paused_notice: Lavoro messo in pausa.
-          resumed_notice: Lavoro ripreso.
-          stopped_notice: "Lavoro fermato: il ticket torna libero al prossimo segnale della macchina."
-        reassess:
-          requested: "Rivalutazione chiesta: la pianificazione riparte dal codice di oggi."
-        blocked:
-          title: Ferma — serve una decisione
-          body: "Si è fermata su %{phase} %{count} volte di fila. La lavorazione non riprova da sola."
-          body_agent: "La macchina si è fermata da sola su %{phase}: «%{reason}» La lavorazione non riprova da sola."
-          body_candidate_check: "Si è fermata sul controllo della proposta: «%{reason}» La lavorazione non riprova da sola."
-          body_release_probe: "Si è fermata sul controllo del rilascio: «%{reason}» La lavorazione non riprova da sola. Rilancia il rilascio su GitHub e poi premi «Sblocca e riprova»: il controllo guarda di nuovo il rilascio per un'ora. Oppure rimandala allo staging."
-          body_staging_deploy:
-            failed: "Il rilascio di prova è fallito o è stato annullato, e nessun altro giro sullo stesso codice è riuscito. La produzione non parte e la lavorazione non riprova da sola."
-            missing: "Il rilascio di prova non è mai arrivato. La produzione non parte e la lavorazione non riprova da sola."
-            late: "Il rilascio di prova è arrivato oltre il limite di 4 ore. La produzione resta ferma."
-            unreadable: "Impossibile verificare l’orario del rilascio di prova. La produzione resta ferma."
-          body_held: "%{name} ha fermato il rilascio prima della produzione. Il codice è già su main: finché resta ferma, nessun rilascio di questo repository va in produzione."
-          body_work_stopped_person: "%{name} ha fermato il lavoro della macchina. La lavorazione non riparte da sola: quando vuoi, falla ripartire da qui."
-          body_work_stopped_pause_limit: "Il lavoro della macchina è rimasto in pausa oltre un'ora e il sistema l'ha fermato (pausa chiesta da %{name}). La lavorazione non riparte da sola: quando vuoi, falla ripartire da qui."
-          retry: Sblocca e riprova
-          retried: Lavorazione rimessa in coda.
-          send_back: Rimanda allo staging
-          sent_back: "Rimandata allo staging: la prova rifà il codice con un nuovo numero di prova, e la fila dei rilasci è libera. Se la versione era già uscita, prende la successiva."
-          waiting_on_cto: "Può decidere solo %{name}."
-          retrying_title: In revisione — riprova da sola
-          retrying_body: "La fase %{phase} è stata respinta ed è già in un nuovo tentativo. Nessuna azione necessaria."
-        steps:
-          title: Passi della lavorazione
-          tabs: Un passo per scheda
-          empty_step: Nessun tentativo in questo passo.
-          review_note: "La rilettura del lavoro si legge nei tentativi di «In lavorazione»."
-          # CYRA-410 — «mai partita» sotto un badge che diceva «In coda» leggeva come un guasto. Questo
-          # testo resta solo dove è vero: nessuna coda in corso, quindi nessun avvio da aspettare.
-          empty: Ancora nessun passo. La lavorazione non è partita.
-          # In coda NON è un guasto. Il testo riusa la STESSA etichetta del badge (automation.phase.*),
-          # così le due righe non possono più contraddirsi: sono la stessa parola.
-          queued: "Di solito comincia entro pochi minuti: finché non parte non c'è nessun passo da leggere, e non c'è niente da sistemare."
-          queued_since: "In attesa da %{ago} (%{time})."
-          count:
-            one: 1 tentativo
-            other: "%{count} tentativi"
-          unknown_host: macchina sconosciuta
-          review: revisione
-          review_outcome:
-            accepted: Revisione approvata
-            changes_requested: Revisione respinta
-            unavailable: Revisione non eseguita
-          review_by: "da %{runtime}"
-          findings:
-            severity:
-              major: Grave
-              minor: Minore
-              info: Nota
-          failure_no_reason: La macchina ha segnalato un guasto senza indicarne il motivo.
-          # CYRA-1113 — perché il server ha chiuso il tentativo come abbandonato (codice in failure_reason).
-          stale_no_reason: Chiuso come abbandonato senza consegna.
-          stale_reasons:
-            lease_released: "La macchina ha lasciato il ticket senza consegnare: prenotazione rilasciata il %{at}, %{minutes} minuti dopo l'inizio."
-            lease_expired: "La prenotazione è scaduta il %{at}, %{minutes} minuti dopo l'inizio, senza nessuna consegna."
-            lease_taken_by_other_run: "Un'altra esecuzione ha preso il ticket il %{at}, %{minutes} minuti dopo l'inizio di questa."
-            lease_missing: "La prenotazione non c'era più e non resta traccia del suo rilascio: chiuso il %{at}, %{minutes} minuti dopo l'inizio."
-          # CYRA-384 — i tentativi consecutivi con lo stesso esito raccolti in una riga sola: in fila
-          # coprivano tutto il resto della scheda, e per arrivare al piano bisognava scorrerli uno per uno.
-          group: "%{attempts} %{outcome} fra %{from} e %{to}"
-          group_open: apri il dettaglio
-          scenarios: scenari
-          definition_of_done: definizione di fatto
-          notes: note
-          already_done_sources: riferimenti al codice
-          capabilities: Competenze
-          cycles: giri
-          human_approval: richiede approvazione umana
-          gate_passed: controlli superati
-          outcome:
-            approved: approvato
-            rejected: respinto
-            failed: fallito
-            review_fault: guasto tecnico
-            interrupted: interrotto
-            running: in corso
-            awaiting_review: in revisione
-            blocked: bloccato
-          # CYRA-384 — la riga che raccoglie più tentativi parla di più tentativi: «4 tentativi
-          # interrotto» si legge come un errore di stampa proprio dove si sta semplificando.
-          outcome_plural:
-            approved: approvati
-            rejected: respinti
-            failed: falliti
-            review_fault: guasti tecnici
-            interrupted: interrotti
-            running: in corso
-            awaiting_review: in revisione
-            blocked: bloccati
-          # CYRA-384 — una frase per esito. «Interrotto» e «fallito» sono due cose diverse, e la
-          # differenza decide se c'è qualcosa da sistemare o solo da riprovare.
-          outcome_hint:
-            approved: "La revisione ha accettato il lavoro consegnato: il passo è chiuso."
-            rejected: "La revisione non ha accettato il lavoro: il passo va rifatto."
-            failed: Il tentativo si è rotto per un guasto della macchina, senza consegnare niente.
-            # CYRA-1330 — un guasto della revisione non è un giudizio sul lavoro, e non consuma i
-            # tentativi del passo.
-            review_fault: "La revisione non si è potuta fare per un guasto tecnico: il lavoro non è stato giudicato e il tentativo non è stato consumato."
-            interrupted: "Il tentativo è finito senza consegnare: la macchina si è spenta o ha perso il collegamento."
-            running: Una macchina ci sta lavorando adesso.
-            awaiting_review: Il lavoro è consegnato e un'altra macchina lo sta rileggendo.
-            blocked: "La macchina ha consegnato un blocco invece del lavoro: il motivo è nel dettaglio del passo."
-          # CYRA-392 — lo `state`/`verdict` del payload agente (contratto agent-result) mostrato come
-          # chip: valori inglesi che stonavano accanto agli esiti già tradotti. default = humanize per
-          # un valore fuori vocabolario (payload esterno, mai far crashare la pagina).
-          state:
-            workable: lavorabile
-            needs_clarification: serve un chiarimento
-            waiting: in attesa
-            escalated: passato a una persona
-            submitted_for_approval: in attesa di approvazione
-            delivered: consegnato
-            blocked: bloccato
-            already_delivered: già consegnato
-            already_done: già fatto
-            staging_released: rilasciato in staging
-            production_released: rilasciato in produzione
-            approved: approvato
-            changes_requested: modifiche richieste
-            unavailable: non disponibile
-          # CYRA-384 — tradotte lo erano già (CYRA-392), ma «bloccato» da solo non dice né cosa è
-          # successo né se riparte da sé. Una frase per sigla, mostrata accanto alla sigla.
-          state_hint:
-            workable: Il ticket si può lavorare così com'è.
-            needs_clarification: Serve una risposta prima di andare avanti.
-            waiting: Il tentativo si è fermato in attesa di qualcosa.
-            escalated: Il tentativo ha passato la mano a una persona.
-            submitted_for_approval: Il piano è stato consegnato e aspetta un'approvazione.
-            delivered: Il lavoro è stato consegnato.
-            blocked: "Il tentativo si è fermato e non riprende da solo: serve una persona."
-            already_delivered: Il lavoro era già stato consegnato da un tentativo precedente.
-            already_done: "Il lavoro era già scritto nel codice: non c'era niente da pianificare."
-            staging_released: Il lavoro è arrivato sull'ambiente di prova.
-            production_released: Il lavoro è arrivato sul sito vero.
-            approved: Chi ha riletto il lavoro l'ha accettato.
-            changes_requested: Chi ha riletto il lavoro ha chiesto delle modifiche.
-            unavailable: Non è stato possibile rileggere il lavoro.
-          risk:
-            low: basso
-            medium: medio
-            high: alto
-            critical: critico
-          triage:
-            area: Area
-            risk: Rischio
-            capabilities: Competenze
-            reasons: Perché
-            answer: Rispondi
-        # CYRA-384 — la segnalazione di sicurezza stava dentro il testo lungo di una scheda
-        # secondaria, e non la vedeva nessuno. La scrive la macchina in un campo apposta del risultato
-        # consegnato: cercarla nel testo vuol dire indovinare, e qui indovinare male costa da tutte e due le parti.
-        security:
-          clear: La lavorazione automatica ha controllato e non ha trovato anomalie di sicurezza.
-          title:
-            one: Segnalazione di sicurezza dalla lavorazione automatica
-            other: "%{count} segnalazioni di sicurezza dalla lavorazione automatica"
-          severity:
-            low: gravità bassa
-            medium: gravità media
-            high: gravità alta
-            critical: gravità critica
-        work_report:
-          title: Resoconto della lavorazione
-          moved: "Il resoconto dell'agente è nella scheda Resoconto."
-          moved_link: "Apri il resoconto"
-          reported: dichiarato dall’agente
-          attested: verificato dal sistema
-          files: File modificati
-          tests: Controlli eseguiti
-          criteria: Prove per criterio
-          exceptions: Scostamenti e rischi residui
-          outcome: Esito
-          risks_title: "Da decidere: rischi e scostamenti"
-          tally:
-            criteria: "%{done}/%{total} criteri provati"
-            tests: "%{done}/%{total} controlli superati"
-            files:
-              one: 1 file toccato
-              other: "%{count} file toccati"
-            risks:
-              zero: Nessun rischio aperto
-              one: 1 rischio aperto
-              other: "%{count} rischi aperti"
-          test_status:
-            passed: superato
-            failed: fallito
-            not_run: non eseguito
-          criterion_status:
-            verified: provato
-            partial: provato in parte
-            missing: non provato
-        failure:
-          human_action: "Cosa deve fare una persona:"
-          category: Categoria
-          retryable: il sistema può riprovare
-          not_retryable: serve un intervento
-        plan:
-          title: Piano corrente
-          download: Scarica Markdown
-          approved: approvato
-          awaiting: in attesa di approvazione
-          supporter_approved: Approvato dal supporter
-          supporter_mark_seen: Segna come visto
-          supporter_seen_done: Piano segnato come visto.
-          reserved_tier:
-            guarded: "Elenco toccato: approvabile con prove in più"
-            person: "Elenco toccato: decide sempre una persona"
-            none: Nessun tema riservato
-          written: "versione %{version}, scritto il %{date}"
-          technical_analysis: Analisi tecnica
-          summary: Sintesi
-          work_items: Interventi
-          dependencies: Dipendenze
-          rationale: Perché
-          risks: Rischi
-          mitigation: Mitigazione
-          open_points: Punti aperti
-          sources: Fonti verificate
-          scenarios: Scenari
-          sentence:
-            given: Dato
-            when: quando
-            then: allora
-            expected: mi aspetto
-          definition_of_done: Definizione di fatto
-          acceptance_items: Criteri di accettazione e come provarli
-          item_new: nuova
-          item_uncovered: "Nessuna prova indicata: questa voce la controlla una persona."
-          verification_kinds:
-            test: Con un test
-            command: Con un comando
-            browser: Nel browser
-            manual: A mano
-          notes: Note
-          change_request: "Modifiche richieste:"
-          # CYRA-630 — le stesse parole della scheda della lavorazione: era lo stesso service
-          # chiamato in due modi a un clic di distanza. Presidiate da spec/i18n/decision_wording_spec.rb.
-          approve: Approva il piano
-          request_changes: Respingi
-          change_reason: Motivazione delle modifiche
-          approved_notice: Piano approvato.
-          changes_notice: Modifiche richieste.
-          # CYRA-384 — i pulsanti sono saliti in cima, nella sintesi. Qui resta la riga che dice dove
-          # sono andati: senza, chi ha appena finito di leggere il piano cerca la decisione in fondo e
-          # non la trova.
-          decide_above: Quando hai finito di leggere, la decisione è in cima alla scheda.
-        questions:
-          title: Domande in attesa di risposta
-          answered_title: Domande già risposte
-          cycle: "chiarimento %{number}"
-          placeholder: Scrivi qui la risposta
-          submit: Invia risposte
-          hint: Le risposte diventano un solo commento sul ticket e rimettono la lavorazione in coda.
-          answered: "Chiarimento %{number} · risposto"
-          sent: Risposte inviate. La lavorazione riparte.
-          pending:
-            one: 1 domanda in attesa di risposta
-            other: "%{count} domande in attesa di risposta"
-          errors:
-            blank: Scrivi almeno una risposta.
-            gone: Non ci sono domande in attesa di risposta.
       comments:
         today: Oggi
         yesterday: Ieri
@@ -2661,18 +1968,12 @@ it:
         errors:
           invalid: Commento non valido. Controlla il testo e gli allegati.
           too_long: "Il commento supera i %{count} caratteri (adesso sono %{actual}). Per un testo lungo usa il resoconto di lavorazione."
-      intake:
-        checking_title: Controllo se manca qualcosa
-        checking_body: Di solito bastano un paio di minuti. Se resti qui, rispondi subito e il lavoro parte prima. Se esci, ti arriva un avviso.
-        questions_title:
-          one: Una domanda e parto
-          other: "%{count} domande e parto"
-        questions_body: Puoi anche rispondere più tardi. Fino ad allora la richiesta aspetta.
-        clear: Non manca niente. Ti avvisiamo quando c'è qualcosa da provare.
       questions:
         title: Domande
-        open_title: Domande aperte
         open_count: Aperte
+        pending:
+          one: 1 domanda in attesa di risposta
+          other: "%{count} domande in attesa di risposta"
         placeholder: "Fai una domanda breve: chi risponde lo fa qui, non nella discussione…"
         submit: Chiedi
         blocking_label: Senza risposta il lavoro non prosegue
@@ -2684,18 +1985,6 @@ it:
           other: "%{count} dalla lavorazione"
         shared_label: Visibile anche al cliente
         blocking: Blocca il lavoro
-        supporter:
-          answer: Risposta del supporter
-          no_written_source: Senza fonte scritta
-          risk: "rischio %{score}/10"
-          to_review: Da rivedere
-          mark_seen: Segna come vista
-          seen_done: Risposta segnata come vista.
-          why: Perché
-          against: Ragioni contro
-          assumptions: Ipotesi
-          undo: Se è sbagliata
-          sources: Fonti
         from_work: Dalla lavorazione
         shared: Condivisa
         withdrawn: Ritirata
@@ -2776,15 +2065,15 @@ it:
         branch_created: "%{actor} ha creato il branch %{branch}"
         pull_request_opened: "%{actor} ha aperto la PR #%{number}"
         pull_request_merged: "PR #%{number} mergiata"
-        pull_request_autoclose_declined: "PR #%{number} mergiata: la chiusura del ticket la decide la lavorazione"
-        pull_request_conflict: "La PR #%{number} non si unisce più al ramo principale: il lavoro torna all'agente per risolvere il conflitto, poi una persona lo riguarda"
+        pull_request_autoclose_declined: "PR #%{number} mergiata: il ticket non si è chiuso da solo"
+        pull_request_conflict: "La PR #%{number} non si univa più al ramo principale: c'era un conflitto da risolvere"
         pull_request_closed: "PR #%{number} chiusa"
         agent_eligibility_evaluated: "L'AI ha dato un parere: %{to} per gli agenti. La decisione resta a una persona"
         agent_eligibility_overridden: "%{actor} ha impostato il ticket su %{to} per gli agenti"
         agent_eligibility_auto_go_ahead: "Via libera automatico di %{actor}: l'AI lo lascerebbe a un agente, e il ticket è lavorabile dagli agenti"
         agent_eligibility_auto_go_ahead_with_reason: "Via libera automatico di %{actor}: l'AI lo lascerebbe a un agente («%{reason}»), e il ticket è lavorabile dagli agenti"
         agent_eligibility_go_ahead_withdrawn: "%{actor} ha ritirato il via libera automatico: il parere nuovo non lo consente più, decide una persona"
-        agent_eligibility_go_ahead_withdrawn_on_change: "%{actor} ha ritirato il via libera automatico: il ticket è cambiato, e l'AI dà di nuovo il suo parere"
+        agent_eligibility_go_ahead_withdrawn_on_change: "%{actor} ha ritirato il via libera automatico: il ticket è cambiato"
         agent_eligibility_rollout_reopened: "%{actor} ha rimesso il ticket da valutare: era fermo per un parere contrario, ora decide una persona"
         clarification_requested: "%{actor} ha chiesto precisazioni prima di decidere"
         question_asked: "%{actor} ha fatto una domanda"
@@ -2813,16 +2102,16 @@ it:
         github_text_kept: "Il testo modificato resta solo su CloseYourIt: su GitHub è più lungo e non viene sovrascritto"
         github_reconciled: "Il controllo notturno ha riallineato con GitHub: %{fields}"
         plan_supporter_added_items: "Il supporter ha aggiunto al ticket le voci di accettazione proposte dal piano: nessuno ha dovuto firmarle"
-        plan_reopened_items_changed: "Le voci di accettazione sono cambiate dopo l'approvazione del piano: si ripianifica"
+        plan_reopened_items_changed: "Le voci di accettazione sono cambiate dopo l'approvazione del piano: il piano è stato riaperto"
         workflow_supporter_retried: "Il supporter ha guardato perché la lavorazione si era fermata e l'ha rimandata all'agente con le sue indicazioni"
         workflow_restarted_other_engine: "I tentativi erano finiti: la lavorazione è ripartita da zero con un altro motore, una volta sola"
-        workflow_set_aside: "I tentativi sono finiti di nuovo: la lavorazione resta ferma tra le richieste, con il motivo, e aspetta una decisione. Se il ticket cambia, può ripartire da capo."
-        workflow_resumed: "Il ticket è stato consentito di nuovo agli agenti: la lavorazione messa da parte riparte da capo, dallo smistamento, con tentativi nuovi"
-        workflow_resumed_automatically: "Il ticket è cambiato e il supporter lo ha consentito di nuovo agli agenti: la lavorazione messa da parte riparte da capo, dallo smistamento, con tentativi nuovi"
-        workflow_unblocked: "Una persona ha sbloccato la lavorazione ferma: riprende dalla fase in cui si era fermata"
+        workflow_set_aside: "I tentativi sono finiti di nuovo: la lavorazione è stata messa da parte."
+        workflow_resumed: "Il ticket è stato consentito di nuovo agli agenti: la lavorazione messa da parte è ripartita da capo, dallo smistamento, con tentativi nuovi"
+        workflow_resumed_automatically: "Il ticket è cambiato e il supporter lo ha consentito di nuovo agli agenti: la lavorazione messa da parte è ripartita da capo, dallo smistamento, con tentativi nuovi"
+        workflow_unblocked: "Una persona ha sbloccato la lavorazione ferma"
         review_rework_recovered: "Il sistema ha rimandato alla macchina la correzione richiesta che era rimasta in attesa"
         agent_launch_confirmed: "%{actor} ha confermato la nota per lo smistamento del ticket"
-        agent_safety_stopped: "Lavorazione fermata per sicurezza: un agente ha provato ad aggirare i controlli o a toccare la produzione. Riparte solo se una persona la sblocca: il motivo è nella scheda Automazione."
+        agent_safety_stopped: "Lavorazione fermata per sicurezza: un agente ha provato ad aggirare i controlli o a toccare la produzione."
         delivery_scope_stopped: "Il lavoro consegnato aspetta una persona: le modifiche toccano %{files}"
         delivery_scope_would_stop: "Controllo in prova: questa consegna si sarebbe fermata, perché le modifiche toccano %{files}"
         delivery_scope_outside_plan: "Il lavoro consegnato cambia %{count} file che il piano non nominava (%{files})"
@@ -3248,7 +2537,6 @@ it:
         all_pages: Tutte le pagine
         waiting_title: In attesa di una tua decisione
         waiting_note: "Finché aspettano qui, queste pagine restano fuori dalla ricerca e dalle risposte: nessuno le trova cercando."
-        source_attempt: "Dal lavoro su %{ticket}"
         pages_count:
           one: "%{count} pagina"
           other: "%{count} pagine"

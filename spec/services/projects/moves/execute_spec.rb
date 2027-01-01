@@ -257,7 +257,7 @@ RSpec.describe Projects::Moves::Execute do
                                  .values.create!(environment: create(:environment, organization: destination, code: "production"),
                                                  value: "two")
       end,
-      "agent_running" => -> { ticket.create_agent_workflow!(triage_requested_at: Time.current) },
+      "agent_running" => -> { create(:ticket_lease, ticket:, account: owner) },
       "move_in_progress" => lambda do
         group = create(:group, organization: source)
         project.update_columns(group_id: group.id)
@@ -419,20 +419,12 @@ RSpec.describe Projects::Moves::Execute do
     expect(project.reload.group_id).to be_nil
   end
 
-  it "detaches a GitHub repository whose rows are referenced by agent deliveries" do
+  it "detaches the GitHub repository" do
     repository = create(:github_repository, project:)
-    other = create(:project, organization: source)
-    workflow = create(:agent_workflow, ticket: create(:ticket, project: other, reporter: owner, reviewer: owner))
-    candidate = create(:agent_delivery_candidate, workflow:, attempt: create(:agent_attempt, workflow:, phase: "autopilot"),
-                                                  repository:)
-    Agents::ReleaseAssignment.create!(workflow:, github_repository: repository, execution_phase: "closer_staging",
-                                      version: "1.0.0")
 
     expect(described_class.call(move:)).to be_ok
 
     expect(Github::Repository.exists?(repository.id)).to be(false)
-    expect(candidate.reload.repository_id).to be_nil
-    expect(Agents::ReleaseAssignment.where(github_repository_id: repository.id)).to be_empty
   end
 
   context "with a group" do

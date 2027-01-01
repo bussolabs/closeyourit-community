@@ -40,12 +40,10 @@ module Projects
         @move.with_lock { @move.pending? && @move.update!(status: :running) }
       end
 
-      # Same order as Projects::Destroy: limit policies, then projects. The group row goes first, so its
-      # project list is read once no project can join it any more (CYRA-879). Knowledge pages and books
-      # go last: their lists are fixed here and used by every later step (CYRA-882).
+      # The group row goes first, so its project list is read once no project can join it any more (CYRA-879).
+      # Knowledge pages and books go last: their lists are fixed here and used by every later step (CYRA-882).
       def lock!
         Projects::Group.where(id: @subject.group_ids).lock.load
-        Agents::LimitPolicy.where(project_id: @subject.project_ids).order(:id).lock.load
         Projects::Project.where(id: @subject.project_ids).order(:id).lock.load
         @subject.lock_knowledge!
       end

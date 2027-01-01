@@ -22,12 +22,9 @@
 
       <% if @can_edit_settings %>
         <%# CYRA-883 — how data reaches the project first, next to the tokens; then what is touched most.
-            CYRA-341 — the thresholds colour durations in Performance, per project.
-            CYRA-1000 — the wait before a release goes to production. %>
+            CYRA-341 — the thresholds colour durations in Performance, per project. %>
         <% { "ingest" => "ingest_section", "tickets" => "assignee_section",
              "retention" => "retention_section", "thresholds" => "thresholds_section",
-             "production" => "production_hold_section",
-             "delivery" => "delivery_check_section",
              "test" => "test_access_section" }.each do |anchor, partial| %>
           <%= form_with url: member_project_settings_path(@project), method: :patch,
                 data: { test: "project-settings-form-#{anchor}", section_panels_target: "panel", anchor: anchor } do %>
@@ -36,8 +33,6 @@
         <% end %>
 
         <div data-section-panels-target="panel" data-anchor="features"><%= render "member/project_settings/features_section" %></div>
-        <div data-section-panels-target="panel" data-anchor="supporter"><%= render "member/project_settings/supporter_section" %></div>
-        <div data-section-panels-target="panel" data-anchor="council"><%= render "member/project_settings/council_section" %></div>
         <div data-section-panels-target="panel" data-anchor="dashboard"><%= render "member/project_settings/dashboard_section" %></div>
       <% end %>
 

@@ -5,10 +5,7 @@
 # senza, le immagini incollate nei commenti sarebbero invisibili da CLI. Il binario passa SOLO dal
 # download endpoint del ticket (Cli::V1::Tickets::AttachmentsController#download).
 #
-# `kind` distingue una riga scritta dall'app da un messaggio di una persona (CYRA-221). Serve ai
-# lettori del ciclo di chiarimenti: `ANY_MARKER_PATTERN` dell'automator considera RISPOSTA DEL CLIENTE
-# qualunque commento senza marker autopilot, quindi senza questo campo una riga di servizio ("Resoconto
-# aggiornato alla versione 2") sbloccherebbe un ticket a cui nessuno ha risposto.
+# `kind` tells a line written by the app from a message of a person (CYRA-221).
 class CommentSerializer < ApplicationSerializer
   attributes :id, :ticket_id, :body, :kind, :created_at, :updated_at
 

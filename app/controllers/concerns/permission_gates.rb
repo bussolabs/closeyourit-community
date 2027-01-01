@@ -17,7 +17,7 @@ module PermissionGates
     # controller e non più dai suoi metodi privati; dalle viste è inerte (la finestra è già chiusa).
     helper_method :can?, :can_any?, :can_manage_permissions?, :actor_privileged?,
                   :can_view_members?, :can_view_platforms?, :can_view_environments?,
-                  :can_view_groups?, :can_view_servers?, :can_view_agents?,
+                  :can_view_groups?, :can_view_servers?,
                   :can_view_uptime_groups?, :can_view_product_features?,
                   :note_permission_check!
   end
@@ -88,11 +88,8 @@ module PermissionGates
 
   def can_view_product_features? = can_view_area?("product_features")
 
-  # Server monitoring e agent host sono risorse ORG-LEVEL (non per-progetto): la visibilità è a
-  # permesso, non a scope. Il catalogo dei typed agent è stato rimosso (MT-9): l'elenco degli host
-  # vive in Member::AgentsController, che scopa già su `current_organization.agent_hosts`.
+  # A server belongs to the organization, not to a project: a permission decides who sees it, not a scope.
   def can_view_servers? = can_view_area?("servers")
-  def can_view_agents? = can_view_area?("agents")
   def can_view_uptime_groups? = can_view_area?("uptime_groups")
 
   # Guard a permesso: nega (redirect 403-like) se l'account non ha `key`. Logga il denied.

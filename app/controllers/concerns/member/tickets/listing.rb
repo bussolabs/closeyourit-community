@@ -29,7 +29,7 @@ module Member
         # CYRA-694 — l'elenco ricorda i propri filtri: qui, a differenza delle board, ci sono anche
         # lo stato (non è un asse) e l'ordinamento scelto.
         remembers_filters :kind, :status_id, :priority_id, :assignee_id, :reviewer_id, :project_id,
-                          :group_id, :agent_eligibility, :awaiting, :questions, :unassigned, :overdue, :workflow, :q, :semantic, :sort, only: :list
+                          :group_id, :awaiting, :questions, :unassigned, :overdue, :q, :semantic, :sort, only: :list
       end
 
       # Tabella filtrabile/ordinabile/paginata ("list view"), raggiunta dal bottone nella board.
@@ -41,17 +41,14 @@ module Member
         scope = searched(sorted(list_display_scope(filtered), columns: SORT_COLUMNS))
         @pagination = paginate(scope)
         @tickets = @pagination.records
-        # Chip header: totale reale (non il conteggio filtrato/cercato di prima, CYRA-1→CYRA-387) +
-        # quelli in stato "in corso" + quelli ancora da valutare (gate agenti CYRA-184), tutti sul
-        # filtrato non cercato. Il "N risultati" della toolbar resta @pagination.total (i risultati).
+        # The header chips, total and in progress, count the filtered tickets and leave the search out
+        # (CYRA-387). The "N results" of the toolbar is @pagination.total.
         # CYRA-408 — scadenza e assegnatario spariscono dalla tabella quando NESSUNO dei risultati
         # mostrati le ha: erano due colonne di trattini su ogni riga, e lo spazio serviva al titolo.
         # Solo sulla pagina corrente: la tabella dichiara sotto cosa ha nascosto.
         @show_due = @tickets.any?(&:due_at)
         @show_assignee = @tickets.any?(&:assignee_id)
-        # CYRA-623 — lo stesso segno «bloccato» che la bacheca mostra già: stessa fonte, stessa query
-        # aggregata per l'intera pagina. In elenco «bloccato» è già il nome di un filtro che riguarda
-        # un'altra cosa (il permesso di lavorazione automatica), quindi il segno va sulla RIGA.
+        # CYRA-623 — the same "blocked" sign as the board: one source, one query for the whole page.
         @blocked_ticket_ids = blocked_ticket_ids(@tickets)
         # CYRA-844 — l'etichetta «N domande aperte» sulla riga (una query per pagina) e il contatore
         # in testa, fuori da filtri e ricerca come «Aspettano te».
@@ -59,7 +56,6 @@ module Member
         @open_questions_count = open_questions_count
         @tickets_total = filtered.count
         @list_in_progress = filtered.where(status_id: in_progress_status_ids).count
-        @list_pending_eligibility = filtered.agent_eligibility_pending.count
         @awaiting_count = awaiting_review_count
         @in_progress_labels = in_progress_status_labels
         @saved_views = saved_views_for("tickets")
@@ -85,7 +81,7 @@ module Member
       # sullo scope filtrato puro (CYRA-387): la ricerca non deve azzerare i chip.
       def list_display_scope(filtered)
         filtered.with_attached_files
-                .includes(:project, :status, :priority, :assignee, agent_lease: %i[account host])
+                .includes(:project, :status, :priority, :assignee, lease: :account)
                 .order(created_at: :desc)
       end
 

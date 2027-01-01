@@ -25,14 +25,7 @@ RSpec.describe "Il tetto alla complessità delle funzioni (CYRA-805)" do
   SOPRA_SOGLIA_AL_2026_09_07_CYRA805 = %w[
     app/controllers/concerns/member/tickets/detail.rb
     app/jobs/knowledge/review_page_job.rb
-    app/models/agents/workflow.rb
     app/models/servers/sample.rb
-    app/services/agents/hosts/register.rb
-    app/services/agents/leases/acquire.rb
-    app/services/agents/limits/reserve.rb
-    app/services/agents/ticket_queues/claim.rb
-    app/services/agents/workflows/in_flight.rb
-    app/services/agents/workflows/phase_resolver.rb
     app/services/authorization/visible_scope.rb
     app/services/home/approvals/queue.rb
     app/services/knowledge/create_page.rb

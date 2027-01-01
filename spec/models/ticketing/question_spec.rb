@@ -45,8 +45,7 @@ RSpec.describe Ticketing::Question, type: :model do
     end
   end
 
-  # La stessa regola che aveva Agents::Clarification: una domanda si legge, non si esegue. Ora vale
-  # anche per le domande poste a mano, che prima non passavano da nessun controllo.
+  # A question is read, not run, whoever asks it.
   describe "una domanda non contiene comandi" do
     it "rifiuta backtick, indirizzi, percorsi e comandi" do
       [ "Hai provato `bin/rails db:migrate`?",

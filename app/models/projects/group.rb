@@ -8,6 +8,9 @@ module Projects
     # nome esplicito, come Accounts::Session. Vedi rules/rails/models.md.
     self.table_name = "projects_groups"
 
+    # CYRA-1512 — dropped by the next release; no process may still name them by then.
+    self.ignored_columns += %w[council_enabled production_approval_required reviewer_can_decide]
+
     include Iconable
 
     belongs_to :organization,

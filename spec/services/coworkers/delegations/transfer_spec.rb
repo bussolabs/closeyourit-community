@@ -35,7 +35,7 @@ RSpec.describe "Authorized Mac delegation" do
     expect(delegation.attempt_id).to eq(attempt)
     expect(Coworkers::Limits.reservations(organization)).to eq(1)
     expect(dispatch(:recover, phase: "before_effect").value[:status]).to eq("resume")
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     expect(dispatch(:renew)).to be_ok
     proof = dispatch(:deliver, outcome: "passed").value
     expect(proof).to include(assignment_id: record.id, attempt_id: attempt)
@@ -79,7 +79,7 @@ RSpec.describe "Authorized Mac delegation" do
     expect(dispatch(:claim)).to be_ok
     command(:revoke, puck_id: specialist.id, project_id: project.id)
     command(:grant, puck_id: specialist.id, project_id: project.id)
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     expect(dispatch(:renew)).to be_err
     expect(dispatch(:deliver, outcome: "passed")).to be_err
     expect(dispatch(:recover, phase: "before_effect").value[:status]).to eq("review")
@@ -102,7 +102,7 @@ RSpec.describe "Authorized Mac delegation" do
     other = work
     expect(decide(prepare(other).value)).to be_ok
     expect(offers.sole[:assignment_id]).to eq(delegated.id)
-    now = Agents::Leases::Clock.current
+    now = DatabaseClock.current
     delegation.update!(started_at: now - 46.seconds, offered_at: now - 46.seconds, offered_until: now - 1.second)
     expect(Coworkers::Limits.reservations(organization)).to eq(0)
     expect(dispatch(:claim)).to be_err
@@ -141,7 +141,7 @@ RSpec.describe "Authorized Mac delegation" do
     approve_handoff
     expect(offers.size).to eq(1)
     expect(dispatch(:claim)).to be_ok
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     expect(dispatch(:renew)).to be_ok
     expect(dispatch(:deliver, outcome: "failed")).to be_ok
     expect(delegation.proof.fetch("outcome")).to eq("failed")

@@ -20,19 +20,16 @@ module Ticketing
       # mostrato nella timeline; resiste alla cancellazione dell'autore.
       author_name = @comment.author&.name
       ApplicationRecord.transaction do
-        # Protocollo condiviso col claim queue: ticket prima delle righe figlie. Evita il ciclo
-        # ticket→commento / commento→FK ticket durante una cancellazione concorrente al claim.
+        # The ticket before its rows: whoever locks a ticket first and then its comments can never cross this.
         ticket.lock!
         @comment.lock!
         @comment.destroy!
-        SetAgentEligibility.call(ticket: ticket, source: :invalidate, locked: true)
         RecordActivity.call(ticket: ticket, actor: @actor, true_actor: @true_actor,
                             action: "comment_deleted", data: { author_name: author_name })
       end
       # Realtime dopo il commit (destroy persistito): rimuove la bolla dalla timeline e aggiorna il
       # contatore. L'evento `comment_deleted` entra in timeline via RecordActivity (after-commit).
       broadcast_removal(ticket)
-      AgentEligibilityQueue.enqueue(ticket:) if ticket.agent_eligibility_stale?
       # Its twin on the linked issue goes too (CYRA-1055).
       ::Github::Issues::Outbound.comment_removed(@comment)
       Result.ok(@comment)

@@ -113,12 +113,11 @@ module Projects
 
       # Handled by dedicated code rather than generic rules (CYRA-879).
       SPECIAL = {
-        "github_repositories" => "always detached: the app keeps no list of repositories an installation can see; " \
-                                 "Github.apply! clears or deletes its agent rows first",
+        "github_repositories" => "always detached: the app keeps no list of repositories an installation can see",
         "secrets_shared_delegations" => "remapped to the copied shared value (SharedSecrets)",
         "secrets_asset_delegations" => "remapped to the copied shared file (SharedSecrets)",
         "secrets_provisions" => "blocker when a side stays behind; otherwise follows",
-        "agents_leases" => "blocker while an agent holds a ticket",
+        "agents_leases" => "every machine lease is over; the table leaves with the other agents_* ones (CYRA-1512)",
         "chat_messages" => "follow their moved conversation (Execute#follow_chat!)",
         "chat_participants" => "follow their moved conversation; non-members of the destination are deleted (Execute)",
         "coworkers_puckies" => "a team Puck bound to a moved project blocks the move (Plan#team_puckies)"
@@ -155,7 +154,7 @@ module Projects
       # source agents in *_by_agent_id: it is not listed here, which would hide its other columns from
       # the guard (CYRA-879).
       IGNORED = {
-        "agents_leases" => "a move is blocked while a lease exists",
+        "agents_leases" => "every machine lease is over; the table leaves with the other agents_* ones (CYRA-1512)",
         "alerting_rule_channels" => "deleted by cascade with their rule",
         "alerting_rule_host_exclusions" => "deleted with their rule in Execute",
         "assistant_messages" => "a message stays with its conversation in the source organization",

@@ -30,11 +30,5 @@ it:
     shared_secrets:
       empty_title: Nessuna variabile dell'organizzazione
       empty_body: Servono per i valori usati da più progetti. Scrivi un valore per ogni ambiente e lo deleghi ai progetti che devono usarlo.
-    agents:
-      performance:
-        compare:
-          empty_body: Serve a mettere le misure di più macchine una accanto all'altra. Scegli le macchine qui sopra e premi Confronta.
-      tokens:
-        empty_body: Serve a una macchina per collegarsi e lavorare i ticket. Crealo dal modulo qui sopra.
     teams:
       empty_body: Un team raccoglie le persone che lavorano insieme. Gli dai uno o più ruoli e scegli su quali progetti valgono.

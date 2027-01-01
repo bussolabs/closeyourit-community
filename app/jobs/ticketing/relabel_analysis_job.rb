@@ -36,12 +36,6 @@ module Ticketing
       # Il god ha tirato il freno a metà backfill: fermarsi. Spegnere deve voler dire "smetti".
       return if Ai::Feature.disabled?(:analysis_relabel)
 
-      # Il ticket è in mano all'automazione: il corpo è bloccato (Agents::Workflow#body_locked?) e
-      # UpdateTicket rifiuterebbe con R409-TICKET-006. Si salta SENZA marcare, così il rilancio lo
-      # riprende quando la lavorazione è finita — forzarlo vorrebbe dire scrivere sopra il testo che
-      # un agente sta usando come specifica in quel momento.
-      return if ticket.agent_workflow&.body_locked?
-
       result = Ticketing::RelabelAnalysis.call(body: ticket.technical_analysis,
                                                organization: ticket.project.organization_id)
       raise result.error if result.err?
@@ -53,14 +47,8 @@ module Ticketing
 
     private
 
-    # Scrittura DIRETTA più evento a mano, non Ticketing::UpdateTicket. La cronologia serve — è dove
-    # resta leggibile il testo di prima — ma UpdateTicket porta con sé anche la rivalutazione del gate
-    # agenti (`enqueue_agent_eligibility if agent_eligibility_stale?`), e riscrivere l'analisi rende
-    # stale ogni ticket toccato: 423 riscritture diventerebbero 423 chiamate IN PIÙ al provider, la
-    # forma esatta dell'incidente del 2026-07-29 per cui esiste il freno d'emergenza. Stessa scelta,
-    # per la stessa ragione, di Ticketing::ArchiveTechnicalAnalysis#write_summary.
-    #
-    # Il gate `body_locked?` che UpdateTicket applicherebbe è già ricontrollato in `perform`.
+    # A direct write plus its history row, not Ticketing::UpdateTicket: that one takes the whole ticket and
+    # empties what is left out. Same choice as Ticketing::ArchiveTechnicalAnalysis#replace_analysis.
     def apply(ticket, analysis)
       return ticket.update_column(:analysis_relabeled_at, Time.current) if analysis.blank?
 
@@ -69,7 +57,6 @@ module Ticketing
 
       ticket.with_lock do
         ticket.update!(technical_analysis: analysis, analysis_relabeled_at: Time.current)
-        withdraw_go_ahead(ticket)
         # Stessa forma del diff di Ticketing::UpdateTicket#log_changes — coppia [prima, dopo] sotto
         # la chiave della colonna — così la cronologia lo rende come ogni altra modifica del corpo,
         # senza un ramo dedicato nel presenter. Non l'ha deciso una persona: l'autore è dichiarato
@@ -85,14 +72,6 @@ module Ticketing
       return if Ticketing::EmbeddingText.checksum(ticket: ticket) == embedding_before
 
       Ticketing::EmbedTicketJob.perform_later(ticket_id: ticket.id)
-    end
-
-    # CYRA-1219 — a rewritten analysis takes back an automatic go-ahead at once; only those tickets are
-    # assessed again, so a relabel run still costs no call for the others.
-    def withdraw_go_ahead(ticket)
-      was_allowed = ticket.agent_eligibility_allowed?
-      Ticketing::SetAgentEligibility.call(ticket:, source: :invalidate)
-      Ticketing::AgentEligibilityQueue.enqueue(ticket:) if was_allowed && ticket.agent_eligibility_pending?
     end
   end
 end

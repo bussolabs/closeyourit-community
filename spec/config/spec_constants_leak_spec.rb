@@ -10,10 +10,9 @@ require "prism"
 # Non si vede quasi mai, e quando si vede sembra tutto tranne quello che è. Il caricamento è
 # ordinato per file, gli shard della CI dividono i file in modo diverso a ogni cambio della suite, e
 # finché i due file finiscono in shard diversi ognuno ha la sua copia e tutto è verde. Il giorno in
-# cui atterrano insieme, uno dei due riceve il valore dell'altro: `spec/models/agents/
-# workflow_ready_phase_loop_spec.rb` e `spec/services/agents/ticket_queues/prerequisites_spec.rb`
-# dichiaravano tutti e due `FASI`, e il rosso arrivava come `TypeError: no implicit conversion of
-# String into Integer` dentro `Array#fetch` — una riga che non nomina né l'altro file né la costante.
+# cui atterrano insieme, uno dei due riceve il valore dell'altro: due file dichiaravano tutti e due
+# `FASI`, e il rosso arrivava come `TypeError: no implicit conversion of String into Integer` dentro
+# `Array#fetch` — una riga che non nomina né l'altro file né la costante.
 #
 # Questa prova rende la collisione impossibile da introdurre di nuovo: non vieta le costanti negli
 # spec (sono 39 file, e leggibili), vieta che due file ne dichiarino una con lo stesso nome.

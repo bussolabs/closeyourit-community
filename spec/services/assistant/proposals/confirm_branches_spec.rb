@@ -51,40 +51,17 @@ RSpec.describe Assistant::Proposals::Confirm, "edge cases" do
     expect(project.ideas.count).to eq(0)
   end
 
-  describe "start_agent_work" do
-    it "lets the automation work the ticket without a video when no Puck prepared it" do
-      allow(Ticketing::AttachToTicket).to receive(:call)
-      record = proposal(:start_agent_work, "ticket_id" => ticket.id, "ticket_code" => ticket.code, "note" => "Please")
+  # CYRA-1512 — work starts only with a choice of who does it. A proposal without one is from the old automation, and
+  # nobody would pick it up.
+  it "refuses to start work without saying who does it, and leaves the ticket as it is" do
+    record = proposal(:start_agent_work, "ticket_id" => ticket.id, "ticket_code" => ticket.code, "note" => "Please")
 
-      expect(described_class.call(proposal: record, account: account, organization: organization)).to be_ok
-      expect(ticket.reload.agent_eligibility).to eq("allowed")
-      expect(Ticketing::AttachToTicket).not_to have_received(:call)
-    end
+    result = described_class.call(proposal: record, account: account, organization: organization)
 
-    # CYRA-1364 — work the machines set aside starts over, as from the ticket page.
-    it "starts over work the machines set aside" do
-      workflow = create(:agent_workflow, ticket:, organization:, cancelled_at: 1.hour.ago,
-                                         cancellation_reason: "#{Agents::Workflows::ExhaustedBudget::REASON_MARK} autopilot ran out of attempts twice")
-      record = proposal(:start_agent_work, "ticket_id" => ticket.id, "ticket_code" => ticket.code)
-
-      expect(described_class.call(proposal: record, account: account, organization: organization)).to be_ok
-      fresh = ticket.reload.agent_workflow
-      expect(fresh.id).not_to eq(workflow.id)
-      expect(fresh.triage_requested_at).to be_present
-    end
-
-    it "attaches nothing when the eligibility change fails" do
-      allow(Ticketing::SetAgentEligibility).to receive(:call)
-        .and_return(Result.err(AppError.new("Not allowed", code: "R422-ELIGIBILITY-001")))
-      allow(Ticketing::AttachToTicket).to receive(:call)
-      record = proposal(:start_agent_work, "ticket_id" => ticket.id, "ticket_code" => ticket.code)
-
-      result = described_class.call(proposal: record, account: account, organization: organization)
-
-      expect(result.error.code).to eq("R422-ELIGIBILITY-001")
-      expect(record.reload).to have_attributes(status: "failed", error_code: "R422-ELIGIBILITY-001")
-      expect(Ticketing::AttachToTicket).not_to have_received(:call)
-    end
+    expect(result.error.code).to eq("R409-QUEUE-008")
+    expect(record.reload).to have_attributes(status: "failed", error_code: "R409-QUEUE-008")
+    expect(ticket.reload).to have_attributes(agent_eligibility_source: "automatic", execution_destination: "legacy")
+    expect(ticket.events).to be_empty
   end
 
   describe "external_tool" do

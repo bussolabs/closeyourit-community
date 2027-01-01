@@ -46,7 +46,7 @@
   </div>
 
   <div class="divide-y divide-stone-100 dark:divide-zinc-800">
-    <% ::Notifications::Catalog.groups_for(Current.account).each do |group| %>
+    <% ::Notifications::Catalog.configurable_groups_for(Current.account).each do |group| %>
       <details class="group" data-test="pref-group-<%= group.key %>"
                data-alerting--preferences-target="group" <%= "open" if open_group_keys.include?(group.key) %>>
         <summary class="list-none cursor-pointer flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-stone-50 dark:hover:bg-zinc-800">

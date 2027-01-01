@@ -17,10 +17,8 @@ module Authorization
       { key: "tickets.delete",             area: "tickets",    scoped: true, dangerous: true },
       { key: "tickets.comment.delete_any", area: "tickets",    scoped: true, dangerous: true },
       { key: "tickets.attachments.manage", area: "tickets",    scoped: true },
-      # Audit della presa in carico (CYRA-76): leggere lo snapshot immutabile della Guidance consegnata
-      # al claim. Chiave SEPARATA e non baseline "read = visibilità di scope" (deroga come secrets.read/
-      # secrets_audit.view): è materiale d'audit su chi/quando/cosa è stato consegnato a un agente, non
-      # contenuto ordinario del ticket. Per-progetto: lo snapshot appartiene a un ticket del progetto.
+      # The before and after of every change to a ticket (CYRA-1309), and the snapshots of what past work
+      # was handed (CYRA-76). Its own key, like secrets_audit.view: it is audit material, not ordinary content.
       { key: "tickets.audit.view",         area: "tickets",    scoped: true },
       # Ideas: aprire/votare/commentare = baseline di chi vede lo scope (non gated). L'AUTORE
       # gestisce sempre la propria idea aperta (edit/archive/delete/convert); le chiavi gatano
@@ -134,10 +132,6 @@ module Authorization
       # view = pagina gruppi + dashboard CRUD; manage = create/edit/delete + publish status page.
       { key: "uptime_groups.view",         area: "monitoring", scoped: false },
       { key: "uptime_groups.manage",       area: "monitoring", scoped: false, dangerous: true },
-      # Agenti automation: definizioni org-level (assegnate a progetti/gruppi) eseguite dal daemon
-      # closeyourit-automator. view = lista + storico run; manage = CRUD + assegnazione + token.
-      { key: "agents.view",                area: "automation", scoped: false },
-      { key: "agents.manage",              area: "automation", scoped: false, dangerous: true },
       # Matrice funzionalità × piattaforme (CYRA-256): la matrice appartiene a un Projects::Group.
       # ORG-LEVEL per forza: il Resolver accetta come scope solo un Projects::Project (#scope_visible?
       # e #covers? leggono project.group_id), un gruppo darebbe sempre false. La riservatezza resta

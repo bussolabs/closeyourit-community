@@ -64,10 +64,9 @@ RSpec.describe "Goals divided into team tasks" do
     expect(decide(change, approve: false)).to be_err
   end
 
-  it "keeps the tasks away from the automation" do
+  it "gives the tickets of the tasks to the Puckies" do
     decide(plan(task("Form")))
     ticket = Coworkers::Task.sole.ticket
-    expect(Coworkers::Assignments::Route::QUEUED).not_to include(ticket.execution_destination)
     expect(ticket).to have_attributes(execution_destination: "puckies", execution_proposal_id: Coworkers::Goal.sole.id)
   end
 

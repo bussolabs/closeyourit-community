@@ -47,7 +47,7 @@
               senza sensori non potrà mai scattare. L'evento di una regola già su server_temp resta
               comunque, per non alterarla in modifica. %>
           <% hidden_events = @temperature_reported ? [] : (%w[server_temp] - [ rule.event_type ]) %>
-          <% hidden_events += %w[measurement_threshold] - [ rule.event_type ] %>
+          <% hidden_events += (%w[measurement_threshold] + ::Notifications::Catalog::WITHOUT_SENDER) - [ rule.event_type ] %>
           <% grouped = ::Notifications::Catalog.groups_for(Current.account).filter_map { |group|
                events = (group.event_types & ::Alerting::Rule.event_types.keys) - hidden_events
                [ group.label, events.map { |type| [ alerting_event_label(type), type ] } ] if events.any?

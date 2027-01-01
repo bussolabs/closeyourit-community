@@ -6,7 +6,7 @@ RSpec.describe "Local Mac approval" do
   let(:organization) { create(:organization) }
   let(:account) { create(:membership, organization:, role: :owner).account }
   let(:project) { create(:project, organization:) }
-  let!(:ticket) { create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true) }
+  let!(:ticket) { create(:ticket, organization:, project:) }
   let(:puck) { Coworkers::Puck.create!(organization:, account:, name: "Reader", instructions: "Review") }
   let!(:run) do
     puck.runs.create!(kind: "chat", status: "completed", input: "Private conversation", account:,
@@ -22,7 +22,7 @@ RSpec.describe "Local Mac approval" do
   end
 
   it "prepares one explicit receipt without scheduling work, notification or ticket changes" do
-    now = Agents::Leases::Clock.current
+    now = DatabaseClock.current
     notifications = Alerting::Notification.count
     runs = Coworkers::Run.count
     receipt = nil
@@ -190,9 +190,9 @@ RSpec.describe "Local Mac approval" do
 
   it "rejects a project outside the run ceiling and never unblocks a ticket" do
     another = create(:project, organization:)
-    target = create(:ticket, :agent_workable, organization:, project: another, with_agent_workflow: true)
+    target = create(:ticket, organization:, project: another)
     expect(prepare(ticket_id: target.id)).to be_err
-    ticket.update!(agent_eligibility: :blocked)
+    ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
     expect(prepare).to be_err
     expect(run.action_proposals).to be_empty
   end

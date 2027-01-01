@@ -2,9 +2,9 @@
 
 require "rails_helper"
 
-# CYRA-1162 — the request to recommend the app on the ticket page: after an error an agent resolved,
-# or past the closed tickets threshold. Once per moment, never for an impersonation, never on the page
-# a save led back to, never next to an approval waiting for a decision.
+# CYRA-1162 — the request to recommend the app on the ticket page, past the closed tickets threshold.
+# Once per threshold, never for an impersonation, never on the page a save led back to, never next to
+# an approval waiting for a decision.
 RSpec.describe "Member ticket referral prompt", type: :request do
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
@@ -25,11 +25,6 @@ RSpec.describe "Member ticket referral prompt", type: :request do
     follow_redirect!
   end
 
-  def agent_resolved_error!
-    create(:error_group, project:, ticket:)
-    create(:agent_workflow, :closer_staging_completed, ticket:).update_columns(completed_at: 1.hour.ago)
-  end
-
   def prompt_on_page
     get member_ticket_path(ticket)
     Nokogiri::HTML(response.body).at_css("aside[data-test='referral-prompt']")
@@ -37,9 +32,9 @@ RSpec.describe "Member ticket referral prompt", type: :request do
 
   def shown_count = Accounts::ReferralPrompt.where(account: person).pick(:shown_count) || 0
 
-  context "when an agent has just resolved an error of the organization" do
+  context "when the person has closed enough tickets" do
     before do
-      agent_resolved_error!
+      Accounts::ReferralPrompt.create!(account: person, closed_tickets_count: 10)
       sign_in
     end
 
@@ -88,7 +83,7 @@ RSpec.describe "Member ticket referral prompt", type: :request do
   end
 
   it "does not appear, nor spend a show, when a manager stands in for the person" do
-    agent_resolved_error!
+    Accounts::ReferralPrompt.create!(account: person, closed_tickets_count: 10)
     god = create(:account, god: true)
     sign_in_god(god)
     start_impersonation_as(god, account_id: person.id)

@@ -17,11 +17,6 @@ en:
       servers_retention_hint: Global default for server samples. Organizations can override it (no project level).
       uptime_retention_label: Uptime retention (days)
       uptime_retention_hint: Global default for daily uptime history. Organizations and projects can override it.
-      production_hold_hours_label: Hours of staging trial before production
-      production_hold_hours_placeholder:
-        one: "system value (%{count} hour)"
-        other: "system value (%{count} hours)"
-      production_hold_hours_hint: Global default, from 0 to 72 whole hours. Organizations and projects can override it. With 0 the release does not wait, but a new error showing up on staging still stops it. Leave blank for the system value.
       release_channel:
         label: Update channel
         hint: Changing channel checks the available versions again right away.
@@ -35,9 +30,6 @@ en:
         title: AI features
         hint: Switch a feature off to stop provider calls immediately, with no release. It applies to every organization and takes effect on click.
         services:
-          agent_gate:
-            label: Agent eligibility gate
-            hint: Decides whether a ticket can be worked by an autonomous agent. Off, tickets stay unevaluated and out of the queue.
           assistant_chat:
             label: Chat assistant
             hint: Replies from the help assistant. Off, the chat stays visible but does not answer.

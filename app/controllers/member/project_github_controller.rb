@@ -150,8 +150,7 @@ module Member
     def settings_params
       return issue_sync_params if params[:issue_sync_form].present?
 
-      params.permit(:default_branch, :production_environment_id, :staging_environment_id,
-                    :preview_environment_id, :release_probe, :registry, :package_name)
+      params.permit(:default_branch, :production_environment_id, :staging_environment_id, :preview_environment_id)
     end
 
     def issue_sync_params

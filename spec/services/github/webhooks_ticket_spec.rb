@@ -8,7 +8,7 @@ RSpec.describe "Github::Webhooks — branch/PR ↔ ticket" do
   let!(:repository) do
     create(:github_repository, project:, installation: create(:github_installation, organization:))
   end
-  let(:ticket) { create(:ticket, organization:, project:, with_agent_workflow: true) }
+  let(:ticket) { create(:ticket, organization:, project:) }
 
   def repo_payload(extra = {})
     {
@@ -165,21 +165,6 @@ RSpec.describe "Github::Webhooks — branch/PR ↔ ticket" do
       expect(ticket.reload.status).to eq(done)
     end
 
-    # CYRA-609 — unire il codice non chiude più il ticket da sé mentre una macchina ci sta lavorando:
-    # segnarlo «fatto» prima che il rilascio in produzione parta fa smettere quella parola di dire a
-    # che punto è il lavoro. Il tentativo però resta scritto sulla scheda.
-    it "merged con una lavorazione in corso: il ticket NON viene chiuso, e il tentativo resta scritto" do
-      repository.update!(autoclose_on_merge: true)
-      create(:ticket_status, :done, organization:)
-      ticket.agent_workflow.update!(triage_started_at: Time.current)
-      prima = ticket.status
-
-      described_class.call(payload: pr_payload(action: "closed", pr: pr("merged" => true)))
-
-      expect(ticket.reload.status).to eq(prima)
-      expect(ticket.events.where(action: "pull_request_autoclose_declined")).to exist
-    end
-
     # CYRA-613 — anche questo ramo era muto: il codice veniva unito, il ticket restava aperto, e da
     # fuori era identico a una chiusura riuscita.
     it "senza uno stato «Fatto» attivo lo dice, invece di tacere" do
@@ -193,17 +178,17 @@ RSpec.describe "Github::Webhooks — branch/PR ↔ ticket" do
       expect(evento.data["reason"]).to eq("no_done_status")
     end
 
-    # Il motivo del rifiuto resta scritto: «si è fermato» e «si è fermato per questo» sono due cose
-    # diverse per chi apre la scheda e si chiede perché il ticket è ancora aperto.
-    it "quando la lavorazione rifiuta, sulla scheda resta scritto perché" do
+    # CYRA-609 — a refused closure is written on the ticket with its reason: it must not look like a closed one.
+    it "leaves the ticket open and says why when an open prerequisite refuses the closure" do
       repository.update!(autoclose_on_merge: true)
       create(:ticket_status, :done, organization:)
-      ticket.agent_workflow.update!(triage_started_at: Time.current)
+      create(:ticket_dependency, ticket:, blocker: create(:ticket, organization:, project:))
+      before = ticket.status
 
       described_class.call(payload: pr_payload(action: "closed", pr: pr("merged" => true)))
 
-      evento = ticket.events.where(action: "pull_request_autoclose_declined").last
-      expect(evento.data["reason"]).to eq("R409-TICKET-020")
+      expect(ticket.reload.status).to eq(before)
+      expect(ticket.events.where(action: "pull_request_autoclose_declined").sole.data).to include("reason" => "R422-TICKET-014")
     end
 
     it "idempotente: due consegne merged → un solo evento pull_request_merged" do

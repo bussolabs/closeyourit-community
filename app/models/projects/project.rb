@@ -1,5 +1,9 @@
 module Projects
   class Project < ApplicationRecord
+    # CYRA-1512 — dropped by the next release; no process may still name them by then.
+    self.ignored_columns += %w[auto_go_ahead_enabled council_enabled production_approval_required reviewer_can_decide
+                               supporter_enabled supporter_guarded_topics supporter_reserved_topics]
+
     attr_readonly :sentry_project_id
     belongs_to :cto, class_name: "Accounts::Account", optional: true
     # The client contact: tickets opened by hand in this project name them as reporter (CYRA-1086).
@@ -7,7 +11,6 @@ module Projects
 
     def effective_cto = cto || organization.cto
     include Iconable
-    include SupporterReservedTopics
 
     belongs_to :organization,
                class_name: "Organizations::Organization",
@@ -333,33 +336,6 @@ module Projects
     # sul solo session_replay_enabled? (Api::V1::ReplaysController); questa scope gata la UI.
     scope :session_replay_collecting, -> { session_replay_capable.where(session_replay_enabled: true) }
 
-    # CYRA-1133 — the council works on a project switched on by itself or by its group.
-    scope :council_active, -> { left_joins(:group).where("projects.council_enabled OR projects_groups.council_enabled") }
-
-    def council_active? = council_enabled? || group&.council_enabled? || false
-
-    # Production waits for a person's go-ahead when the project or its group asks for it (CYRA-1278).
-    scope :production_approval_required_active, lambda {
-      left_joins(:group).where("projects.production_approval_required OR projects_groups.production_approval_required")
-    }
-
-    # CYRA-1302 — the projects that ask a person's go-ahead for the plans proven in a browser.
-    scope :browser_proof_go_ahead, -> { where("projects.preferences @> ?", { browser_proof_go_ahead: true }.to_json) }
-
-    # CYAU-329 — the projects whose Tester is on.
-    scope :tester_on, -> { where("projects.preferences @> ?", { tester: Agents::Candidates::ScopeCheck::MODE_ON }.to_json) }
-
-    def production_approval_required_active?
-      production_approval_required? || group&.production_approval_required? || false
-    end
-
-    # CYRA-1374 — the projects where a ticket's reviewer decides on its automated work, like the CTO.
-    scope :reviewer_can_decide_active, lambda {
-      left_joins(:group).where("projects.reviewer_can_decide OR projects_groups.reviewer_can_decide")
-    }
-
-    def reviewer_can_decide_active? = reviewer_can_decide? || group&.reviewer_can_decide? || false
-
     has_many :project_environments,
              class_name: "Connections::ProjectEnvironment",
              foreign_key: :project_id,
@@ -400,8 +376,8 @@ module Projects
     store_accessor :preferences, :artifacts_retention_days, :crashes_retention_days, :session_health_retention_days, :measurements_retention_days, :traces_retention_days, :logs_retention_days, :analytics_retention_days, :performance_alert_threshold, :replay_retention_days,
                    :errors_retention_days, :performance_retention_days, :uptime_retention_days,
                    :performance_fast_ms, :performance_slow_ms,
-                   :workspace_path, :vulnerability_auto_ticket, :production_hold_hours, :delivery_scope_check, :triage_risk_floor, :staging_deploy_proof, :production_watch, :strict_caps, :fast_lane, :scripted_release, :light_phase_engine, :browser_proof_go_ahead,
-                   :test_access_url, :test_access_username, :test_access_not_needed, :tester,
+                   :workspace_path, :vulnerability_auto_ticket,
+                   :test_access_url, :test_access_username, :test_access_not_needed,
                    :daily_ingest_limit_mb
 
     # Ticket automatico per le vulnerabilità gravi (CYRA-506): acceso salvo scelta contraria. Vive
@@ -440,75 +416,6 @@ module Projects
       super(value.presence&.to_i)
     end
 
-    # Wait before production in whole hours (Agents::Workflows::ProductionHold, CYRA-1000). Blank → nil,
-    # inherit; 0 stays 0. A non-integer is kept as is so validation rejects it instead of rounding it.
-    def production_hold_hours=(value)
-      super(value.presence && (Integer(value.to_s, 10, exception: false) || value))
-    end
-
-    # CYRA-1291 — whether a delivery's real files are checked before it moves on by itself: blank → nil → off.
-    def delivery_scope_check=(value)
-      super(value.presence)
-    end
-
-    def delivery_scope_check_mode = delivery_scope_check.presence || Agents::Candidates::ScopeCheck::MODE_OFF
-
-    # CYAU-329 — whether the Tester's outcome is asked of a delivery and of a production release: blank → nil → off.
-    def tester=(value)
-      super(value.presence)
-    end
-
-    def tester_mode = tester.presence || Agents::Candidates::ScopeCheck::MODE_OFF
-
-    # CYRA-1294 — staging counts as verified only after its trial release went through. Off unless switched on.
-    def staging_deploy_proof=(value)
-      super(ActiveModel::Type::Boolean.new.cast(value.presence) || false)
-    end
-
-    def staging_deploy_proof? = ActiveModel::Type::Boolean.new.cast(staging_deploy_proof) || false
-
-    # CYRA-1295 — a new open error born in the live release holds the next production release. Off unless on.
-    def production_watch=(value)
-      super(ActiveModel::Type::Boolean.new.cast(value.presence) || false)
-    end
-
-    def production_watch? = ActiveModel::Type::Boolean.new.cast(production_watch) || false
-
-    # CYRA-1300 — whether a small low-risk plan is approved the moment it is delivered: blank → nil → off.
-    def fast_lane=(value)
-      super(value.presence)
-    end
-
-    def fast_lane_mode = fast_lane.presence || Agents::Plans::FastLane::MODE_OFF
-
-    # The machine cuts the production release with the release script, without an AI session. Off unless switched on.
-    def scripted_release=(value)
-      super(ActiveModel::Type::Boolean.new.cast(value.presence) || false)
-    end
-
-    def scripted_release? = ActiveModel::Type::Boolean.new.cast(scripted_release) || false
-
-    # CYRA-1301 — the engine and model for triage and releases, as "engine:model": blank → nil → the machine's.
-    def light_phase_engine=(value)
-      super(value.presence)
-    end
-
-    # CYRA-1299 — a plan still to fix after its last revision, and a ticket found already done, wait for a
-    # person instead of moving on by themselves. Off unless switched on.
-    def strict_caps=(value)
-      super(ActiveModel::Type::Boolean.new.cast(value.presence) || false)
-    end
-
-    def strict_caps? = ActiveModel::Type::Boolean.new.cast(strict_caps) || false
-
-    # CYRA-1302 — a plan that declares a proof in a browser waits for a person before production. Off unless
-    # switched on.
-    def browser_proof_go_ahead=(value)
-      super(ActiveModel::Type::Boolean.new.cast(value.presence) || false)
-    end
-
-    def browser_proof_go_ahead? = ActiveModel::Type::Boolean.new.cast(browser_proof_go_ahead) || false
-
     # CYRA-1303 — where and as whom the work is tried on staging: blank → nil. The password is not here: it
     # lives in the project's vault (Projects::TestAccess::SavePassword).
     def test_access_url=(value)
@@ -526,13 +433,6 @@ module Projects
     end
 
     def test_access_not_needed? = ActiveModel::Type::Boolean.new.cast(test_access_not_needed) || false
-
-    # CYRA-1293 — whether the triage's risk is the floor when the supporter decides: blank → nil → off.
-    def triage_risk_floor=(value)
-      super(value.presence)
-    end
-
-    def triage_risk_floor_mode = triage_risk_floor.presence || Agents::Supporters::TriageRisk::MODE_OFF
 
     # CYRA-341 — soglie (ms) che decidono il colore di una durata: sotto `fast` è verde, fino a
     # `slow` ambra, oltre rosso. Blank → valore di sistema (Metrics::Thresholds).
@@ -626,16 +526,9 @@ module Projects
     validates :performance_alert_threshold, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
     validates :performance_fast_ms, numericality: { only_integer: true, in: 1..600_000 }, allow_nil: true
     validates :performance_slow_ms, numericality: { only_integer: true, in: 1..600_000 }, allow_nil: true
-    validates :production_hold_hours, numericality: { only_integer: true, in: Agents::Workflows::ProductionHold::HOURS_RANGE,
-                                                      message: :production_hold_hours }, allow_nil: true
-    validates :delivery_scope_check, inclusion: { in: Agents::Candidates::ScopeCheck::MODES }, allow_nil: true
-    validates :tester, inclusion: { in: Agents::Candidates::ScopeCheck::MODES }, allow_nil: true
-    validates :fast_lane, inclusion: { in: Agents::Plans::FastLane::MODES }, allow_nil: true
-    validates :light_phase_engine, inclusion: { in: Agents::PhaseEngine::OPTIONS }, allow_nil: true
     validates :test_access_url, length: { maximum: 500 },
                                 format: { with: %r{\Ahttps?://[^\s]+\z}, message: :test_access_url }, allow_nil: true
     validates :test_access_username, length: { maximum: 200 }, allow_nil: true
-    validates :triage_risk_floor, inclusion: { in: Agents::Supporters::TriageRisk::MODES }, allow_nil: true
     validate :duration_thresholds_ordered
     validate :group_must_match_organization
     validate :default_assignee_belongs_to_organization

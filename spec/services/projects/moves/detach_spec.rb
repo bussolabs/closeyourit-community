@@ -68,15 +68,14 @@ RSpec.describe Projects::Moves::Detach do
   end
 
   it "sets the nullified links to NULL and leaves other rows alone" do
-    host = create(:agent_host, organization: source)
-    host.update_columns(heartbeat_project_id: project.id)
-    other = create(:agent_host, organization: source)
-    other.update_columns(heartbeat_project_id: create(:project, organization: source).id)
+    list = create(:todo_list, organization: source)
+    item = create(:todo_item, list:, ticket: create(:ticket, project:))
+    other = create(:todo_item, list:, ticket: create(:ticket, project: create(:project, organization: source)))
 
     described_class.apply!(subject_)
 
-    expect(host.reload.heartbeat_project_id).to be_nil
-    expect(other.reload.heartbeat_project_id).not_to be_nil
+    expect(item.reload.ticket_id).to be_nil
+    expect(other.reload.ticket_id).not_to be_nil
   end
 
   it "counts only rows that still hold a nullified link" do

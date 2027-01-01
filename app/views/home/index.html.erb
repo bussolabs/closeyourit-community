@@ -14,7 +14,7 @@
     <%= render Ui::PageHeaderComponent.new(title: t("member.home.title"), subtitle: t("member.home.subtitle"),
                                            test_id: "home-header", counts_test_id: "home-queue-bar") do |header| %>
       <% header.with_counts do %>
-        <%= render "home/queue_counts", next_decision: @next, in_flight_total: @in_flight_total %>
+        <%= render "home/queue_counts", next_decision: @next %>
       <% end %>
       <% header.with_actions do %>
         <%# «Indietro» compare solo se c'è davvero qualcosa da riprendere: un pulsante che non fa niente
@@ -34,7 +34,7 @@
     <% if @next.card? %>
       <%= render "home/next_decision", card: @next.card, item: @next.item %>
     <% else %>
-      <%= render "home/queue_empty", next_decision: @next, in_flight_total: @in_flight_total %>
+      <%= render "home/queue_empty", next_decision: @next %>
     <% end %>
   <% end %>
 </div>

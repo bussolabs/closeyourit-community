@@ -240,35 +240,6 @@ RSpec.describe Alerting::Preference, type: :model do
       expect(pref.channels_for("ticket_assigned", connected_telegram: true)[:telegram])
         .to eq(deliver: true, bucket: :daily)
     end
-
-    describe "phone (CYRA-1137)" do
-      let(:account) { create(:account) }
-
-      it "is on by default for an agent question and finished work, once a phone is registered" do
-        pref = build(:alerting_preference, account: account)
-        expect(pref.channels_for("ticket_question_asked")[:push]).to eq(deliver: false, bucket: nil)
-
-        create(:push_device, account: account)
-        expect(pref.channels_for("ticket_question_asked")[:push]).to eq(deliver: true, bucket: nil)
-        expect(pref.channels_for("ticket_work_finished")[:push]).to eq(deliver: true, bucket: nil)
-      end
-
-      it "never carries the other notices" do
-        create(:push_device, account: account)
-
-        expect(build(:alerting_preference, account: account).channels_for("ticket_assigned")[:push][:deliver]).to be(false)
-      end
-
-      it "turns off entirely, or one notice at a time" do
-        create(:push_device, account: account)
-
-        expect(build(:alerting_preference, account: account, push_enabled: false)
-                 .channels_for("ticket_work_finished")[:push][:deliver]).to be(false)
-        questions_off = build(:alerting_preference, account: account, push_questions_enabled: false)
-        expect(questions_off.channels_for("ticket_question_asked")[:push][:deliver]).to be(false)
-        expect(questions_off.channels_for("ticket_work_finished")[:push][:deliver]).to be(true)
-      end
-    end
   end
 
   # `source_enabled?` decide se un avviso parte o resta fermo: i rami senza test erano proprio quelli

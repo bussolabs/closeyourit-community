@@ -13,12 +13,7 @@ RSpec.describe Ticketing::StalledEpics::Notify do
     create(:account, locale: "it").tap { |account| create(:membership, account:, organization:, role:) }
   end
 
-  def child = create(:ticket, organization:, project:, parent: epic)
-
-  def awaiting_approval(ticket)
-    create(:agent_workflow, ticket:, triage_requested_at: 3.hours.ago, triage_started_at: 3.hours.ago,
-                            triaged_at: 2.hours.ago, planned_at: 1.hour.ago)
-  end
+  def child(**attributes) = create(:ticket, organization:, project:, parent: epic, **attributes)
 
   def notify
     stall = Ticketing::StalledEpics::Detect.call(organization:).value.sole
@@ -49,16 +44,18 @@ RSpec.describe Ticketing::StalledEpics::Notify do
     expect { notify }.not_to(change { notices(cto).count })
   end
 
-  it "sends a new notice naming the approval when a wait changes" do
+  it "sends a new notice naming the prerequisite when a wait changes" do
     create(:ticket_question, :blocking, :from_agent, organization:, ticket: child)
     other = child
     create(:ticket_question, :blocking, :from_agent, organization:, ticket: other)
     notify
 
-    awaiting_approval(other)
+    blocker = create(:ticket, organization:, project:)
+    create(:ticket_dependency, organization:, ticket: other, blocker:)
 
     expect { notify }.to change { notices(cto).count }.by(1)
-    expect(notices(cto).order(:created_at).last.body).to include(I18n.t("ticketing.notifications.content.stalled_epic_waits.awaiting_approval", locale: :it))
+    expect(notices(cto).order(:created_at).last.body)
+      .to include(I18n.t("ticketing.notifications.content.stalled_epic_waits.dependency", detail: blocker.code, locale: :it))
   end
 
   it "reaches the assignee of the unfinished prerequisite and the epic's assignee" do
@@ -105,5 +102,45 @@ RSpec.describe Ticketing::StalledEpics::Notify do
     notify
 
     expect(notices(cto, via: :email).count).to eq(1)
+  end
+
+  # CYRA-1512, CYRA-848 — an internal question never reaches a customer, not even in a notice about the epic.
+  context "when a customer opened one of the children" do
+    let(:customer) { member(role: :customer).tap { |account| create(:project_membership, account:, project:) } }
+
+    def ask(ticket, body, *traits)
+      create(:ticket_question, :blocking, *traits, organization:, ticket:, author: cto, body:)
+    end
+
+    it "sends an internal question on the customer's ticket to the technical lead only" do
+      ask(child(reporter: customer), "Do we tell the customer?")
+
+      notify
+
+      expect(Alerting::Notification.where(account: customer)).to be_empty
+      expect(notices(cto).sole.body).to include("Do we tell the customer?", cto.name)
+    end
+
+    it "keeps the shared question in the customer's notice and leaves the internal one out" do
+      ask(child(reporter: customer), "Which browser?", :shared)
+      ask(child(reporter: cto), "Do we tell the customer?")
+
+      notify
+
+      expect(notices(customer).sole.body).to include("Which browser?")
+      expect(notices(customer).sole.body).not_to include("Do we tell the customer?")
+      expect(notices(cto).sole.body).to include("Which browser?", "Do we tell the customer?")
+    end
+
+    it "does not write to the customer again when only the internal question changes" do
+      ask(child(reporter: customer), "Which browser?", :shared)
+      ours = child(reporter: cto)
+      ask(ours, "Do we tell the customer?")
+      notify
+      ask(ours, "And when?")
+
+      expect { notify }.not_to(change { notices(customer).count })
+      expect(notices(cto).count).to eq(2)
+    end
   end
 end

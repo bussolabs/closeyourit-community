@@ -8,38 +8,6 @@
       assignee, watcher e contatore commenti arrivano live. Stream tenant-prefissato da Realtime::Streams. %>
   <%= turbo_stream_from Realtime::Streams.ticket(@ticket) %>
   <%= render "member/tickets/show_header", can_manage: can_manage %>
-  <%= render "member/tickets/release_response", ticket: @ticket, released_at: @response_release if @response_release %>
-
-  <%# CYRA-384 — le segnalazioni di sicurezza della lavorazione automatica: in cima a tutto, prima
-      della decisione da prendere. Stavano dentro il testo lungo di una scheda secondaria, e chi
-      decideva approvava senza averle mai lette. %>
-  <%# CYRA-603 — tre esiti, non due. Con almeno una segnalazione l'avviso rosso, come già previsto.
-      Con la dichiarazione presente ma vuota una riga sobria: «controllato, niente da segnalare» —
-      perché «ho guardato e non ho trovato niente» è una risposta, e prima era indistinguibile dal
-      silenzio. Senza dichiarazione la pagina non dice nulla, come prima: ma adesso quel nulla
-      significa una cosa sola, «nessuno ha guardato». %>
-  <% if @security_findings.any? %>
-    <%= render "member/tickets/security_findings", findings: @security_findings %>
-  <% elsif @security_findings_declared %>
-    <%# In its own panel: on the desktop frame the page drops its padding and a bare line touched the edge. %>
-    <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5" data-test="ticket-security-clear-panel">
-      <p class="text-[12.5px] text-gray-500 dark:text-zinc-400" data-test="ticket-security-clear">
-        <%= render Ui::IconComponent.new(name: "shield-check", class: "mr-1.5 text-emerald-600 dark:text-emerald-400") %>
-        <%= t("member.tickets.automation.security.clear") %>
-      </p>
-    </div>
-  <% end %>
-
-  <%# CYRA-402 — la decisione che sblocca il lavoro stava in mezzo a nove bottoni tutti uguali,
-      accanto a «Elimina». Qui sale in cima, col contesto e un solo bottone principale: il rifiuto
-      resta accanto, come azione secondaria, perché chiede una motivazione. %>
-  <%# CYRA-557 — la decisione si offre solo se c'è qualcosa da leggere. Il banner diceva «il lavoro è
-      finito» e il suo link portava sempre alla scheda Automazione, che senza tentativi dichiara di
-      non avere niente: si approvava sulla fiducia una lavorazione che poteva non essere nemmeno
-      partita. `@review_evidence_tab` è la scheda che ha DAVVERO il racconto (resoconto, discussione o
-      automazione); nil significa che non è stato consegnato niente, e allora si dice — lo stato resta
-      modificabile dal pannello Dettagli, per chi sa qualcosa che la pagina non sa. %>
-  <%= render "member/tickets/intake", ticket: @ticket, intake: @intake if @intake&.state %>
 
   <%= render "member/tickets/duplicate_notice", ticket: @ticket, links: @links, visible_ids: @visible_linked_ticket_ids %>
 
@@ -47,34 +15,17 @@
     <%= render "member/tickets/review_decision" %>
   <% end %>
 
-  <%# A tab changes the whole page: the side column belongs to the Detail tab (the ticket's panels) and
-      to Automation (what holds for the whole workflow). Every other tab takes the full width. %>
-  <% overview = %w[analysis report changes automation questions discussion].exclude?(@tab) %>
-  <% side = overview || (@tab == "automation" && @workflow) %>
+  <%# A tab changes the whole page: the side column belongs to the Detail tab (the ticket's panels), every
+      other tab takes the full width. %>
+  <% overview = @tab == "detail" %>
   <%= render Ui::GridComponent.new(cols: 1, lg: 3, gap: 6) do %>
-    <%= render Ui::StackComponent.new(gap: 6, class: side ? "lg:col-span-2" : "lg:col-span-3", test_id: "ticket-main") do %>
+    <%= render Ui::StackComponent.new(gap: 6, class: overview ? "lg:col-span-2" : "lg:col-span-3", test_id: "ticket-main") do %>
       <% if @tab == "analysis" %>
         <%= render "member/tickets/technical_analysis", ticket: @ticket, can_manage: can_manage %>
       <% elsif @tab == "report" %>
-        <%# CYRA-1003 — the agent's work report opens the tab (outcome first), then the written report. %>
-        <% if @work_report_attempt %>
-          <%= render "member/tickets/automation_work_report", attempt: @work_report_attempt %>
-        <% end %>
-        <% if @report %>
-          <%= render "member/tickets/report", report: @report, reports: @reports, ticket: @ticket, previous: @previous_report %>
-        <% end %>
-        <%# CYRA-627 — sotto il racconto del lavoro, quello che il sistema ha guardato davvero. Sta
-            sul TICKET e non solo nella coda delle decisioni: là la scheda sparisce nel momento
-            esatto in cui il lavoro risulta finito, cioè proprio quando vorresti controllare com'è
-            andato il rilascio. %>
-        <%= render "member/tickets/delivery_evidence", workflow: @workflow %>
+        <%= render "member/tickets/report", report: @report, reports: @reports, ticket: @ticket, previous: @previous_report %>
       <% elsif @tab == "changes" %>
-        <%= render "member/tickets/changes_tab", ticket: @ticket, delivery: @changes_delivery,
-              result: @changes_result, notes: @review_notes, can_manage: can_manage %>
-      <% elsif @tab == "automation" %>
-        <%= render "member/tickets/automation_tab", ticket: @ticket, workflow: @workflow, attempts: @attempts,
-              current_plan: @current_plan, blocked_failures: @blocked_failures,
-              retrying_phase: @retrying_phase, can_manage: can_manage, summary: @automation_summary %>
+        <%= render "member/tickets/changes_tab", pull_request: @changes_pull_request, result: @changes %>
       <% elsif @tab == "questions" %>
         <%= render "member/tickets/questions_tab", ticket: @ticket, questions: @questions,
               can_manage: can_manage %>
@@ -87,14 +38,9 @@
       <% end %>
     <% end %>
 
-    <% if side %>
+    <% if overview %>
       <%= render Ui::StackComponent.new(gap: 6, test_id: "ticket-side") do %>
-        <% if overview %>
-          <%= render "member/tickets/overview_side", can_manage: can_manage %>
-        <% else %>
-          <%= render "member/tickets/automation_side", ticket: @ticket, workflow: @workflow, summary: @automation_summary,
-                attempts: @attempts, questions: @automation_questions, can_manage: can_manage %>
-        <% end %>
+        <%= render "member/tickets/overview_side", can_manage: can_manage %>
       <% end %>
     <% end %>
   <% end %>
@@ -107,4 +53,4 @@
 <%# The toast stack lives here, not in the layout, so the blocking-question notice can join it. Outside the
     page stack: as its last child it kept the footer off the frame edge. %>
 <% content_for :page_flash, "1" %>
-<%= render "shared/flash", extra: (render("member/tickets/blocked_by_questions_notice", ticket: @ticket, count: @blocking_questions) if @blocking_questions.positive? && @intake&.state != :questions) %>
+<%= render "shared/flash", extra: (render("member/tickets/blocked_by_questions_notice", ticket: @ticket, count: @blocking_questions) if @blocking_questions.positive?) %>

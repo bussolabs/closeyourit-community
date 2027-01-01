@@ -52,15 +52,6 @@
       "files": []
     },
     {
-      "id": "automator",
-      "name": "Automator",
-      "level": 0,
-      "parent": null,
-      "kind": "external",
-      "summary": "Le macchine che fanno lavorare Claude sui ticket. Prendono un ticket dalla coda e consegnano il risultato.",
-      "files": []
-    },
-    {
       "id": "server_agent",
       "name": "Agent dei server",
       "level": 0,
@@ -2721,7 +2712,7 @@
       "level": 2,
       "parent": "area_crons",
       "kind": "flow",
-      "summary": "Un lavoro programmato avvisa che è partito, finito o fallito. Al primo battito il controllo nasce da solo. Alla macchina degli agenti che batte con il suo token la risposta dice quali motori usa per lavoro, rilettura e supporter.",
+      "summary": "Un lavoro programmato avvisa che è partito, finito o fallito. Al primo battito il controllo nasce da solo.",
       "files": [
         "app/controllers/api/v1/cron_check_ins_controller.rb",
         "app/services/crons/record_check_in.rb",
@@ -2734,7 +2725,7 @@
       "level": 3,
       "parent": "crn_flow_checkin",
       "kind": "step",
-      "summary": "Accetta il codice di accesso del progetto o quello di un computer Automator dello stesso gruppo di lavoro.",
+      "summary": "Accetta solo il codice di accesso del progetto, con il permesso di raccolta.",
       "files": [
         "app/controllers/api/v1/cron_check_ins_controller.rb"
       ]
@@ -3726,7 +3717,7 @@
       "level": 1,
       "parent": "rails",
       "kind": "area",
-      "summary": "Il lavoro da fare: bug, storie, compiti ed epic. Si aprono, si spostano sulla bacheca, si discutono, si revisionano e possono andare agli agenti.",
+      "summary": "Il lavoro da fare: bug, storie, compiti ed epic. Si aprono, si spostano sulla bacheca, si discutono, si revisionano e si possono affidare ai Puckies.",
       "files": [
         "app/services/ticketing/**",
         "app/models/ticketing/**",
@@ -3765,18 +3756,9 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "page",
-      "summary": "Tutto su un ticket: descrizione, criteri di accettazione (una tabella sola, ogni voce col suo codice), analisi tecnica, discussione, domande, prerequisiti, allegati, cronologia, risultati a 7 e 30 giorni dal rilascio, costi per modello, tariffe del ticket, stime di lavoro umano, macchina e controlli e stato dell'automazione. Dal menu si sposta il ticket in un altro progetto; un ticket chiuso come doppione dice in cima dove continua il lavoro.",
+      "summary": "Tutto su un ticket: descrizione, criteri di accettazione (una tabella sola, ogni voce col suo codice), analisi tecnica, discussione, domande, prerequisiti, allegati, cronologia. Le schede Resoconto, Modifiche e Analisi compaiono solo quando c'è qualcosa da leggere. Dal menu si sposta il ticket in un altro progetto; un ticket chiuso come doppione dice in cima dove continua il lavoro.",
       "files": [
         "app/controllers/concerns/member/tickets/detail.rb",
-        "app/services/agents/attempts/ticket_costs.rb",
-        "app/services/agents/workflows/release_outcomes.rb",
-        "app/views/member/tickets/_release_outcomes.html.erb",
-        "app/views/member/tickets/_release_response.html.erb",
-        "app/controllers/member/tickets/release_responses_controller.rb",
-        "app/models/ticketing/release_response.rb",
-        "app/controllers/member/tickets/usage_events_controller.rb",
-        "app/views/member/tickets/_usage_event.html.erb",
-        "app/views/member/tickets/_costs.html.erb",
         "app/views/member/tickets/show.html.erb",
         "app/views/member/tickets/history.html.erb",
         "app/views/member/tickets/_move_modal.html.erb",
@@ -3792,7 +3774,7 @@
       "level": 3,
       "parent": "tkt_page_detail",
       "kind": "step",
-      "summary": "Dopo un errore risolto da un agente, o dopo 10 ticket chiusi, la pagina propone di invitare un collega o lasciare una stella. Compare al massimo 2 volte; «Più tardi» alza la soglia, «No, grazie» la spegne.",
+      "summary": "Dopo 10 ticket chiusi, la pagina propone di invitare un collega o lasciare una stella. Compare al massimo 2 volte; «Più tardi» alza la soglia, «No, grazie» la spegne.",
       "files": [
         "app/models/accounts/referral_prompt.rb",
         "app/controllers/member/referral_prompts_controller.rb",
@@ -3919,11 +3901,10 @@
       "level": 3,
       "parent": "tkt_flow_create",
       "kind": "step",
-      "summary": "Partono i lavori in coda: avvisi al team, indice per la ricerca per significato, primo parere su chi può lavorarlo e, se la descrizione ha link, le loro anteprime.",
+      "summary": "Partono i lavori in coda: avvisi al team, indice per la ricerca per significato e, se la descrizione ha link, le loro anteprime.",
       "files": [
         "app/jobs/ticketing/notify_job.rb",
         "app/jobs/ticketing/embed_ticket_job.rb",
-        "app/services/ticketing/agent_eligibility_queue.rb",
         "app/jobs/ticketing/link_previews/refresh_job.rb"
       ]
     },
@@ -4004,7 +3985,7 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "flow",
-      "summary": "Il cambio di stato dalla bacheca, dalla scheda o dal terminale. Due controlli possono fermarlo prima di salvare.",
+      "summary": "Il cambio di stato dalla bacheca, dalla scheda o dal terminale. Solo un prerequisito aperto può fermarlo prima di salvare.",
       "files": [
         "app/services/ticketing/change_status.rb"
       ]
@@ -4019,20 +4000,6 @@
       "files": [
         "app/controllers/member/tickets_controller.rb",
         "app/controllers/cli/v1/tickets/statuses_controller.rb"
-      ]
-    },
-    {
-      "id": "tkt_status_workflow_guard",
-      "name": "Lavorazione in corso",
-      "level": 3,
-      "parent": "tkt_flow_status",
-      "kind": "step",
-      "summary": "Se una macchina sta lavorando il ticket, lo stato non si sposta dai canali automatici. Dal web lo sposta solo la persona che l'ha preso in carico. Se la cliente prova a concluderlo mentre il team ci lavora, riceve una spiegazione e il team viene avvisato una volta per fermo.",
-      "files": [
-        "app/services/ticketing/change_status.rb",
-        "app/services/ticketing/team_holds/guard.rb",
-        "app/services/ticketing/team_holds/notify.rb",
-        "app/jobs/ticketing/team_holds/notify_job.rb"
       ]
     },
     {
@@ -4067,7 +4034,7 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "flow",
-      "summary": "Un ticket in uno stato di revisione aspetta la decisione del revisore. Si approva per chiuderlo o si respinge con un motivo. Il lavoro della macchina va in revisione solo quando una persona può accettarlo: alla consegna e, dopo la prova in staging, quando il rilascio aspetta il via libera alla produzione. Mentre la macchina rilascia, il ticket resta in lavorazione.",
+      "summary": "Un ticket in uno stato di revisione aspetta la decisione del revisore. Si approva per chiuderlo o si respinge con un motivo. Un ticket già concluso non si decide più.",
       "files": [
         "app/services/ticketing/approve_review.rb",
         "app/services/ticketing/reject_review.rb",
@@ -4093,7 +4060,7 @@
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "La firma la mette solo una persona, mai una macchina. Porta il ticket al primo stato concluso, salvo prerequisiti aperti. Se il lavoro l'ha consegnato il pilota automatico, passa ai rilasci. Se il rilascio aspetta una persona prima della produzione, la firma del CTO è il suo via libera. Se una persona ha rifatto il lavoro a mano e ha bloccato le macchine, la firma chiude il ticket e annulla la vecchia lavorazione rimasta aperta. Se invece la revisione è ferma e tocca al team, la cliente vede chi sta lavorando al ticket.",
+      "summary": "La firma la mette solo una persona, mai un account di servizio. Porta subito il ticket al primo stato concluso, salvo prerequisiti aperti. Due persone insieme non decidono due volte la stessa revisione. Approvare non rilascia niente: chi pubblica il lavoro lo fa a parte.",
       "files": [
         "app/services/ticketing/approve_review.rb",
         "app/controllers/member/tickets/review/approvals_controller.rb",
@@ -4106,33 +4073,25 @@
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "Serve un motivo, anche quando ci sono note sulle righe. Il ticket torna in lavorazione: o rimandato alla macchina per rifarlo, o messo da parte per una persona. La finestra dice quante note sulle righe partono insieme al motivo: rimandando alla macchina risultano inviate nello stesso salvataggio del rifiuto, anche quando si rifà un lavoro già approvato; mettendolo da parte restano da inviare. Se il lavoro era già stato approvato, rifarlo toglie l'approvazione e tutto il rilascio avviato: il lavoro riparte dalla scrittura del codice e torna davanti a una persona prima di qualunque rilascio. Un lavoro consegnato già messo da parte per una persona, con il ticket fuori revisione, si può ancora respingere per rifarlo: torna alla macchina con il motivo, e un secondo clic insieme al primo non lo rimanda due volte. Una lavorazione ferma per sicurezza va prima sbloccata da una persona.",
+      "summary": "Serve un motivo. Il ticket torna nel primo stato in lavorazione e il motivo resta scritto anche in cronologia. Un motivo troppo lungo viene rifiutato prima di spostare il ticket, così il testo non si perde.",
       "files": [
         "app/services/ticketing/reject_review.rb",
-        "app/services/agents/releases/rewind.rb",
         "app/controllers/member/tickets/review/rejections_controller.rb",
         "app/views/member/tickets/_review_reject_modal.html.erb"
       ]
     },
     {
-      "id": "tkt_review_notes",
-      "name": "Note sulle righe consegnate",
+      "id": "tkt_review_changes",
+      "name": "Il codice cambiato",
       "level": 3,
       "parent": "tkt_flow_review",
       "kind": "step",
-      "summary": "La scheda Modifiche mostra il codice consegnato, letto da GitHub, solo alle persone dell'organizzazione e non ai clienti; prima della prima consegna dice che non è stato consegnato niente. Si vedono al massimo 100 file, e un file senza righe ha il suo avviso. Chi può respingere lascia note su una riga o su un gruppo di righe, di al massimo 1.000 caratteri. Il rifiuto per rifare le segna inviate e le porta alla macchina come un solo rilievo accanto al motivo, con file, righe e testo, entro un tetto totale che dice quante ne restano fuori. Modificarne il testo la rimette da inviare.",
+      "summary": "La scheda Modifiche mostra il codice della proposta di modifica del ticket, letto da GitHub: quella aperta, altrimenti la più recente. La vedono solo le persone dell'organizzazione, mai i clienti, e c'è solo se il ticket ha una proposta. Si vedono al massimo 100 file, e un file senza righe ha il suo avviso. Se GitHub non risponde, la scheda lo dice. I commenti lasciati su GitHub si leggono soltanto.",
       "files": [
-        "app/models/ticketing/review_note.rb",
-        "app/services/ticketing/save_review_note.rb",
         "app/services/github/pull_request_changes.rb",
-        "app/controllers/member/tickets/review/notes_controller.rb",
-        "app/presenters/member/changes_tab.rb",
         "app/views/member/tickets/_changes_tab.html.erb",
         "app/views/member/tickets/_changes_file.html.erb",
-        "app/views/member/tickets/_review_note.html.erb",
-        "app/javascript/controllers/review_lines_controller.js",
-        "app/serializers/agent_ticket_candidate_serializer.rb",
-        "app/services/ticketing/reject_review.rb"
+        "app/controllers/member/tickets/review_threads_controller.rb"
       ]
     },
     {
@@ -4193,7 +4152,7 @@
       "level": 3,
       "parent": "tkt_flow_comments",
       "kind": "step",
-      "summary": "In coda: chi è menzionato riceve «sei stato citato», gli altri iscritti «nuovo commento». Mai l'autore, e solo a chi vede il progetto in quel momento. Rispetta preferenze e ore di silenzio. Gli aggiornamenti delle macchine restano nell'app. Le menzioni e le richieste di chiarimento usano i rispettivi canali di avviso.",
+      "summary": "In coda: chi è menzionato riceve «sei stato citato», gli altri iscritti «nuovo commento». Mai l'autore, e solo a chi vede il progetto in quel momento. Rispetta preferenze e ore di silenzio. I commenti degli account di servizio restano nell'app. Le menzioni usano il loro canale di avviso.",
       "files": [
         "app/jobs/ticketing/comment_notify_job.rb",
         "app/services/ticketing/notifications/dispatch_comment.rb",
@@ -4234,24 +4193,10 @@
       "level": 3,
       "parent": "tkt_flow_questions",
       "kind": "step",
-      "summary": "Chiedere è libero. Segnarla bloccante ferma la coda degli agenti su quel ticket, quindi richiede un permesso in più.",
+      "summary": "Chiedere è libero. Segnarla bloccante richiede un permesso in più: finché resta aperta, nessun Puck comincia quel ticket.",
       "files": [
         "app/services/ticketing/questions/ask.rb",
         "app/controllers/member/tickets/questions_controller.rb"
-      ]
-    },
-    {
-      "id": "tkt_question_intake",
-      "name": "Domande appena inviata la richiesta",
-      "level": 3,
-      "parent": "tkt_flow_questions",
-      "kind": "step",
-      "summary": "Chi ha scritto la richiesta dal modulo legge sulla sua pagina, per un'ora, che la macchina sta controllando; poi le domande con le risposte proposte, o che non manca niente. Il pannello si aggiorna da solo, tranne mentre si risponde. Chi esce risponde dopo.",
-      "files": [
-        "app/presenters/ticketing/intake.rb",
-        "app/controllers/member/tickets/intakes_controller.rb",
-        "app/views/member/tickets/_intake.html.erb",
-        "app/services/ticketing/record_activity.rb"
       ]
     },
     {
@@ -4260,7 +4205,7 @@
       "level": 3,
       "parent": "tkt_flow_questions",
       "kind": "step",
-      "summary": "La risposta appartiene alla domanda. Se la domanda viene da un giro di chiarimenti di un agente, la risposta chiude quel giro.",
+      "summary": "La risposta appartiene alla domanda: un commento non risponde a niente. Anche le vecchie domande degli agenti si leggono e si rispondono così, una alla volta.",
       "files": [
         "app/services/ticketing/questions/reply.rb",
         "app/services/ticketing/questions/answer.rb",
@@ -4281,77 +4226,14 @@
     },
     {
       "id": "tkt_flow_eligibility",
-      "name": "Può lavorarlo un agente?",
+      "name": "Chi può lavorarlo",
       "level": 2,
       "parent": "area_tickets",
       "kind": "flow",
-      "summary": "Un controllo di sicurezza decide se un agente autonomo può prendere il ticket. Nel dubbio resta fuori dalla coda.",
-      "files": [
-        "app/services/ticketing/evaluate_agent_eligibility.rb",
-        "app/services/ticketing/set_agent_eligibility.rb",
-        "app/jobs/ticketing/evaluate_agent_eligibility_job.rb"
-      ]
-    },
-    {
-      "id": "tkt_launch_draft",
-      "name": "Avvio in bozza",
-      "level": 3,
-      "parent": "tkt_flow_eligibility",
-      "kind": "step",
-      "summary": "Chi può modificare il ticket può preparare una nota prima del primo smistamento. La bozza sospende la presa senza cambiare permessi. La conferma vale una volta sola per la revisione corrente e rispetta i controlli della coda.",
-      "files": [
-        "app/services/agents/workflows/launch_draft.rb",
-        "app/controllers/member/tickets/launch_drafts_controller.rb",
-        "app/views/member/tickets/_launch_draft.html.erb"
-      ]
-    },
-    {
-      "id": "tkt_elig_enqueue",
-      "name": "Valutazione in coda",
-      "level": 3,
-      "parent": "tkt_flow_eligibility",
-      "kind": "step",
-      "summary": "Parte poco dopo creazione o modifica di testo, allegati e commenti delle persone: una raffica di correzioni costa una sola valutazione. Una decisione manuale rimane invariata. Con il via libera automatico acceso, un parere favorevole aggiornato può autorizzare un ticket del team; temi riservati e tentativi di aggirare i controlli richiedono una persona.",
-      "files": [
-        "app/services/ticketing/agent_eligibility_queue.rb",
-        "app/jobs/ticketing/evaluate_agent_eligibility_job.rb",
-        "app/services/ticketing/agent_eligibility_text.rb"
-      ]
-    },
-    {
-      "id": "tkt_elig_ai",
-      "name": "Parere dell'intelligenza artificiale",
-      "level": 3,
-      "parent": "tkt_flow_eligibility",
-      "kind": "step",
-      "summary": "Il server AI legge testo e allegati e dice sì o no con i rischi (produzione, segreti, pagamenti…). Se fallisce non scrive niente e il ticket resta in attesa.",
-      "files": [
-        "app/services/ticketing/evaluate_agent_eligibility.rb"
-      ]
-    },
-    {
-      "id": "tkt_elig_write",
-      "name": "Parere e decisione",
-      "level": 3,
-      "parent": "tkt_flow_eligibility",
-      "kind": "step",
-      "summary": "Parere e decisione restano separati. Il via libera automatico, spento di partenza, richiede il suo interruttore acceso, un ticket nato dal modulo, dalla riga di comando o da Telegram, un creatore umano del team (non il referente indicato) e parere favorevole sul contenuto corrente. Ogni canale di creazione dichiara la sua origine; help desk, consiglio, guasti al rilascio, figli di un epic, promozioni e ticket senza origine aspettano una persona. Non scrive mai «bloccato». Il salvataggio ricontrolla contenuto e decisione sotto lock, rispettando temi riservati e scelte manuali. Modifiche a testo, aggiunta e cancellazione di commenti o allegati ritirano il via libera automatico nella stessa transazione della cronologia: un errore annulla tutto. I file rimossi vengono eliminati fisicamente solo dopo il commit. Risposte superate vengono scartate. Spegnere l’interruttore impedisce nuovi via libera senza ritirare quelli precedenti; una successiva modifica del contenuto li ritira comunque. La cronologia registra origine, motivazione e impronta del parere utilizzato.",
+      "summary": "Un ticket è di tutti finché una persona non lo tiene per le persone. Da quel momento nessun Puck lo prende. Conta solo la scelta di una persona: quello che aveva scritto il vecchio parere automatico non tiene fermo niente.",
       "files": [
         "app/services/ticketing/set_agent_eligibility.rb",
-        "app/services/ticketing/auto_decide_agent_eligibility.rb",
-        "app/services/ticketing/create_ticket.rb",
-        "app/services/ticketing/update_ticket.rb",
-        "app/services/ticketing/attach_to_ticket.rb",
-        "app/services/ticketing/remove_attachment.rb",
-        "app/services/ticketing/add_comment.rb",
-        "app/services/ticketing/delete_comment.rb",
-        "app/services/ticketing/archive_technical_analysis.rb",
-        "app/jobs/ticketing/compact_comment_job.rb",
-        "app/jobs/ticketing/relabel_analysis_job.rb",
-        "app/services/github/issues/comments.rb",
-        "app/models/ticketing/ticket.rb",
-        "app/presenters/ticketing/activity_presenter.rb",
-        "db/migrate/20261127090100_switch_the_automatic_go_ahead_on_for_supporter_projects.rb"
+        "app/models/ticketing/ticket.rb"
       ]
     },
     {
@@ -4360,22 +4242,10 @@
       "level": 3,
       "parent": "tkt_flow_eligibility",
       "kind": "step",
-      "summary": "Una persona può consentire o bloccare a mano. Finché vale la sua scelta, nessuna valutazione automatica la cambia.",
+      "summary": "Dalla scheda si sceglie fra «Tutti» e «Solo persone»; si può scrivere il motivo. Dal terminale si consente, si blocca o si azzera: azzerare lo riapre a tutti. La cronologia dice chi ha deciso.",
       "files": [
         "app/controllers/member/tickets/eligibilities_controller.rb",
         "app/controllers/cli/v1/tickets/eligibilities_controller.rb"
-      ]
-    },
-    {
-      "id": "tkt_elig_recover",
-      "name": "Recupero ogni ora",
-      "level": 3,
-      "parent": "tkt_flow_eligibility",
-      "kind": "step",
-      "summary": "Ogni ora, al minuto 50, si rivalutano i ticket rimasti senza parere per un guasto del server AI, e quelli già in lavorazione a cui una modifica ha tolto il via libera, con un tetto per giro. Nei progetti con il via libera automatico acceso, i ticket del team con un parere favorevole ma ancora senza decisione ricevono il via libera, con le stesse regole del parere appena arrivato.",
-      "files": [
-        "app/jobs/ticketing/recover_agent_eligibility_job.rb",
-        "config/recurring.yml"
       ]
     },
     {
@@ -4462,7 +4332,6 @@
         "app/services/ticketing/stalled_epics/detect.rb",
         "app/services/ticketing/stalled_epics/notify.rb",
         "app/services/ticketing/notifications/audience.rb",
-        "app/services/agents/workflows/in_flight.rb",
         "config/recurring.yml"
       ]
     },
@@ -4472,7 +4341,7 @@
       "level": 2,
       "parent": "area_tickets",
       "kind": "page",
-      "summary": "I ticket aperti visibili che sembrano dimenticati, in cinque gruppi col motivo: modifica unita, agente finito, errore sparito, doppioni, fermi da 60 giorni. Si chiudono, si mettono da parte o si spostano in blocco con gli stessi controlli del cambio singolo; chi l'ha fatto annulla entro 24 ore, una volta.",
+      "summary": "I ticket aperti visibili che sembrano dimenticati, in quattro gruppi col motivo: modifica unita, errore sparito, doppioni, fermi da 60 giorni. Si chiudono, si mettono da parte o si spostano in blocco con gli stessi controlli del cambio singolo; chi l'ha fatto annulla entro 24 ore, una volta.",
       "files": [
         "app/controllers/member/tickets/tidy_controller.rb",
         "app/services/ticketing/tidy/detect.rb",
@@ -4480,6 +4349,26 @@
         "app/services/ticketing/tidy/close_duplicate.rb",
         "app/services/ticketing/tidy/undo.rb",
         "app/views/member/tickets/tidy/show.html.erb"
+      ]
+    },
+    {
+      "id": "tkt_page_approvals",
+      "name": "Approvazioni",
+      "level": 2,
+      "parent": "area_tickets",
+      "kind": "page",
+      "summary": "Quello che aspetta una decisione di chi guarda: i ticket in revisione di cui è revisore e le modifiche ai segreti. La Home ne mostra una alla volta e lascia saltarla o rimandarla a domani; la pagina Approvazioni le mostra tutte. Si approva, anche in blocco, si respinge con un motivo o si chiedono precisazioni: in quel caso la riga aspetta la risposta. Elenco, contatori, Home e terminale (cyi approvals) leggono le stesse righe. Il filtro per i progetti in pausa vale anche per i contatori.",
+      "files": [
+        "app/controllers/home_controller.rb",
+        "app/controllers/member/home/approvals_controller.rb",
+        "app/controllers/member/home/approval_counts_controller.rb",
+        "app/controllers/member/home/cards_controller.rb",
+        "app/controllers/cli/v1/approvals_controller.rb",
+        "app/serializers/approval_row_serializer.rb",
+        "app/serializers/approval_card_serializer.rb",
+        "app/services/home/**",
+        "app/views/home/**",
+        "app/views/member/home/approvals/**"
       ]
     },
     {
@@ -4560,7 +4449,7 @@
       "level": 3,
       "parent": "tkt_data",
       "kind": "data",
-      "summary": "Domanda interna o condivisa, posta da una persona o da un agente, con le sue risposte. Resta aperta finché qualcuno non risponde o la chiude.",
+      "summary": "Domanda interna o condivisa, con chi l'ha posta e le sue risposte. Resta aperta finché qualcuno non risponde o la chiude.",
       "files": [
         "app/models/ticketing/question.rb",
         "app/models/ticketing/answer.rb"
@@ -4572,7 +4461,7 @@
       "level": 3,
       "parent": "tkt_data",
       "kind": "data",
-      "summary": "Cosa è stato fatto sul ticket, a versioni. Viene scritto a mano, da un agente, da un rifiuto in revisione o da vecchi commenti migrati.",
+      "summary": "Cosa è stato fatto sul ticket, a versioni. Viene scritto a mano, da un rifiuto in revisione o da vecchi commenti migrati.",
       "files": [
         "app/models/ticketing/report.rb",
         "app/models/ticketing/work_context_snapshot.rb"
@@ -5511,7 +5400,7 @@
       "level": 1,
       "parent": "rails",
       "kind": "area",
-      "summary": "La base di conoscenza con revisione, le regole di lavoro per gli agenti, le guide dentro l'app e lo storico delle novità.",
+      "summary": "La base di conoscenza con revisione, le regole di lavoro per persone e assistenti, le guide dentro l'app e lo storico delle novità.",
       "files": [
         "app/services/knowledge/**",
         "app/services/guidance/**",
@@ -5615,19 +5504,6 @@
       ]
     },
     {
-      "id": "kno_inbox_from_attempt",
-      "name": "Proposte dai tentativi",
-      "level": 3,
-      "parent": "kno_flow_inbox",
-      "kind": "step",
-      "summary": "Dopo un lavoro approvato, una lettura della conversazione dell'agente può proporre al massimo una pagina, con il link al tentativo. Niente di nuovo o un doppione: nessuna proposta.",
-      "files": [
-        "app/services/knowledge/propose_from_attempt.rb",
-        "app/jobs/knowledge/propose_from_attempt_job.rb",
-        "app/prompts/knowledge/attempt_proposal.md"
-      ]
-    },
-    {
       "id": "kno_inbox_decide",
       "name": "Accettare o scartare",
       "level": 3,
@@ -5646,7 +5522,7 @@
       "level": 3,
       "parent": "kno_flow_inbox",
       "kind": "step",
-      "summary": "Alla scadenza una persona conferma la pagina senza toccare il testo, e il conto riparte. Una macchina non può farlo.",
+      "summary": "Alla scadenza una persona conferma la pagina senza toccare il testo, e il conto riparte. Un account di servizio non può farlo.",
       "files": [
         "app/services/knowledge/pages/confirm_review.rb",
         "app/services/knowledge/review_schedule.rb"
@@ -5987,7 +5863,7 @@
       "level": 3,
       "parent": "sea_flow_global",
       "kind": "step",
-      "summary": "La finestra manda la pagina aperta. Su un ticket offre assegna a me, cambia stato e consenti agli agenti, con gli stessi indirizzi dei pulsanti; senza permesso la voce è grigia col motivo. Le sezioni delle impostazioni si trovano per nome e si aprono evidenziate.",
+      "summary": "La finestra manda la pagina aperta. Su un ticket offre assegna a me e cambia stato e, se è riservato alle persone, consenti agli agenti, con gli stessi indirizzi dei pulsanti; senza permesso la voce è grigia col motivo. Le sezioni delle impostazioni si trovano per nome e si aprono evidenziate.",
       "files": [
         "app/services/search/ticket_actions.rb",
         "app/services/search/settings_catalog.rb",
@@ -6050,729 +5926,6 @@
       "summary": "Vista salvata: nome, lista a cui si riferisce (ticket, errori…) e filtri, di una persona in un'organizzazione.",
       "files": [
         "app/models/saved_view.rb"
-      ]
-    },
-    {
-      "id": "area_agents",
-      "name": "Agenti automatici",
-      "level": 1,
-      "parent": "rails",
-      "kind": "area",
-      "summary": "Le macchine con Claude che lavorano i ticket da sole, fase per fase. Il server decide chi lavora cosa, controlla il risultato e verifica il rilascio.",
-      "files": [
-        "app/services/agents/**",
-        "app/models/agents/**",
-        "app/jobs/agents/**",
-        "app/controllers/api/v1/agents/**",
-        "app/controllers/api/v1/leases/**",
-        "app/controllers/api/v1/agent_host/**"
-      ]
-    },
-    {
-      "id": "agt_flow_host_setup",
-      "name": "Una macchina entra in squadra",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "flow",
-      "summary": "Una macchina si registra, una persona le dà il via libera, poi la macchina scarica cosa le serve e manda segni di vita.",
-      "files": [
-        "app/services/agents/hosts/register.rb",
-        "app/controllers/api/v1/hosts_controller.rb"
-      ]
-    },
-    {
-      "id": "agt_hs_token",
-      "name": "Il token dell'organizzazione",
-      "level": 3,
-      "parent": "agt_flow_host_setup",
-      "kind": "step",
-      "summary": "Un amministratore crea un token per l'automazione. Si vede una volta sola; il server ne tiene solo l'impronta.",
-      "files": [
-        "app/services/agents/tokens/issue.rb",
-        "app/models/agents/token.rb"
-      ]
-    },
-    {
-      "id": "agt_hs_register",
-      "name": "La macchina si presenta",
-      "level": 3,
-      "parent": "agt_flow_host_setup",
-      "kind": "step",
-      "summary": "La macchina si registra con il suo account di servizio. Riceve un token tutto suo; se ritenta, riusa la stessa scheda e cambia token.",
-      "files": [
-        "app/controllers/api/v1/hosts_controller.rb",
-        "app/services/agents/hosts/register.rb",
-        "app/models/agents/host.rb",
-        "app/models/agents/host_token.rb"
-      ]
-    },
-    {
-      "id": "agt_hs_manifest",
-      "name": "La macchina scarica cosa le serve",
-      "level": 3,
-      "parent": "agt_flow_host_setup",
-      "kind": "step",
-      "summary": "Il server le dice quali repository clonare e quale versione delle skill usare.",
-      "files": [
-        "app/controllers/api/v1/agent_host/**",
-        "app/services/agents/hosts/workspace_manifest.rb",
-        "app/services/agents/skill_releases/resolve.rb"
-      ]
-    },
-    {
-      "id": "agt_hs_heartbeat",
-      "name": "Segni di vita",
-      "level": 3,
-      "parent": "agt_flow_host_setup",
-      "kind": "step",
-      "summary": "A ogni giro la macchina manda una foto del suo stato insieme al controllo periodico, compresa la quota rimasta a Claude e Codex. Il server tiene solo i campi ammessi e scarta il resto. Se l'automator è bloccato, manda un segno ridotto ogni minuto e poi dice come è finita.",
-      "files": [
-        "app/controllers/api/v1/cron_check_ins_controller.rb",
-        "app/services/agents/hosts/record_heartbeat.rb"
-      ]
-    },
-    {
-      "id": "agt_flow_claim",
-      "name": "La macchina prende un ticket",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "flow",
-      "summary": "La macchina chiede lavoro. Il server sceglie il prossimo ticket pronto, rifà tutti i controlli e glielo affida per un tempo limitato.",
-      "files": [
-        "app/services/agents/ticket_queues/**",
-        "app/controllers/api/v1/agents/ticket_queue_next_claims_controller.rb"
-      ]
-    },
-    {
-      "id": "agt_cl_ready",
-      "name": "Il ticket entra in lavorazione",
-      "level": 3,
-      "parent": "agt_flow_claim",
-      "kind": "step",
-      "summary": "Quando nasce un ticket nasce anche la sua lavorazione, con lo smistamento già richiesto. Da qui il ticket è in coda per le macchine.",
-      "files": [
-        "app/services/ticketing/create_ticket.rb",
-        "app/models/agents/workflow.rb"
-      ]
-    },
-    {
-      "id": "agt_cl_queue",
-      "name": "Si sceglie il prossimo ticket",
-      "level": 3,
-      "parent": "agt_flow_claim",
-      "kind": "step",
-      "summary": "Il server guarda solo i progetti con un repository che la macchina può vedere, e prende il primo ticket con una fase pronta: prima lo smistamento di una richiesta inviata dal modulo nell'ultima ora, poi il lavoro già avviato (da sviluppare, correggere o rilasciare), qualunque sia la priorità, poi quello da smistare o pianificare; dentro ogni gruppo la priorità più alta e infine il numero più basso. Due macchine insieme ricevono ticket diversi. Una macchina in pausa non riceve ticket nuovi. Con il Tester acceso, alla macchina che prende un rilascio in produzione il server dice se deve prima eseguire le prove in browser del piano. Un ticket consentito che la coda non offre dice sulla sua pagina quale regola della coda lo tiene fuori; se lo smistamento aspetta la risposta a una domanda, lo dice e porta alla domanda. La stessa regola compare anche nel dettaglio del ticket letto dal terminale, vuota quando nulla lo tiene fuori; l'elenco non la calcola. Un progetto in pausa non assegna ticket, anche se la selezione precede la pausa. La pagina Numeri usa gli stessi filtri per contare i ticket in attesa.",
-      "files": [
-        "app/controllers/api/v1/agents/ticket_queue_next_claims_controller.rb",
-        "app/controllers/api/v1/agents/ticket_queues_controller.rb",
-        "app/controllers/cli/v1/tickets_controller.rb",
-        "app/serializers/ticket_serializer.rb",
-        "app/services/agents/ticket_queues/claim_next.rb",
-        "app/services/agents/ticket_queues/candidates.rb",
-        "app/services/agents/ticket_queues/hold_reason.rb",
-        "app/services/agents/ticket_queues/next.rb",
-        "app/services/agents/ticket_queues/selection.rb"
-      ]
-    },
-    {
-      "id": "agt_cl_gates",
-      "name": "Controlli prima di partire",
-      "level": 3,
-      "parent": "agt_flow_claim",
-      "kind": "step",
-      "summary": "La macchina deve essere viva, certificata e adatta alla fase. In produzione va un rilascio alla volta per repository: un rilascio fermato da una macchina tiene la fila per un'ora, uno fermato da una persona finché lo decide lei, uno in attesa del via non la tiene. Si parte dopo l'attesa in staging scelta su progetto, organizzazione o piattaforma e senza errori nuovi; dove il repository ha un ambiente di staging l'attesa si conta dal rilascio di prova riuscito, e senza quello la produzione non parte, nemmeno con attesa a 0 ore; un ticket rimandato resta fermo fino alla sua ora. Un ticket il cui piano tocca file che un altro ticket del progetto sta cambiando aspetta, e riparte da solo quando quel lavoro finisce. Dove il progetto ha acceso la sorveglianza, anche un errore nuovo nato nella versione in linea tiene fermo il rilascio successivo.",
-      "files": [
-        "app/services/agents/hosts/eligibility.rb",
-        "app/services/agents/hosts/project_scope.rb",
-        "app/services/agents/workflows/production_lock.rb",
-        "app/services/agents/workflows/production_hold.rb",
-        "app/services/agents/ticket_queues/defer.rb",
-        "app/models/agents/ticket_queue_deferral.rb"
-      ]
-    },
-    {
-      "id": "agt_cl_limits",
-      "name": "Il tetto di spesa",
-      "level": 3,
-      "parent": "agt_flow_claim",
-      "kind": "step",
-      "summary": "Prima di partire si prenota una quota sui limiti dell'organizzazione e del progetto. Vince sempre il limite più stretto; oltre, il lavoro non parte. Anche la macchina che chiede ha il suo tetto di lavori insieme.",
-      "files": [
-        "app/services/agents/limits/reserve.rb",
-        "app/services/agents/limits/resolve.rb",
-        "app/models/agents/limit_policy.rb",
-        "app/models/agents/limit_reservation.rb"
-      ]
-    },
-    {
-      "id": "agt_cl_lease",
-      "name": "Presa in carico a tempo",
-      "level": 3,
-      "parent": "agt_flow_claim",
-      "kind": "step",
-      "summary": "La coda e le richieste dirette rispettano la destinazione del ticket. Una nuova assegnazione invalida le selezioni precedenti. Il Mac può prenotare il lavoro solo con la conferma corrente. Alla scadenza la prenotazione aspetta la verifica degli effetti prima di lasciare il posto.",
-      "files": [
-        "app/services/agents/leases/acquire.rb",
-        "app/services/coworkers/assignments/route.rb",
-        "app/services/coworkers/assignments/claim.rb",
-        "app/services/agents/workflows/resume_set_aside.rb",
-        "app/services/agents/leases/renew.rb",
-        "app/models/agents/lease.rb",
-        "app/models/agents/phase_profile.rb"
-      ]
-    },
-    {
-      "id": "agt_cl_attempt",
-      "name": "Si apre il tentativo",
-      "level": 3,
-      "parent": "agt_flow_claim",
-      "kind": "step",
-      "summary": "Nasce la scheda del tentativo con macchina, fase e regole d'uso congelate. Un motore scelto per la fase vale solo se la macchina non lo segnala senza credito: altrimenti lavora il motore della macchina. Lo stesso vale per chi rilegge: se l'altro motore è senza credito, rilegge il revisore scelto per la macchina. Anche il giro che risolve i conflitti lascia il suo motore fisso se è senza credito. Per i rilasci il server assegna qui il numero di versione.",
-      "files": [
-        "app/services/agents/phase_engine.rb",
-        "app/services/agents/budget_restart.rb",
-        "app/services/agents/council/work_choice.rb",
-        "app/services/agents/ticket_queues/claim.rb",
-        "app/services/agents/releases/assign.rb",
-        "app/models/agents/attempt.rb",
-        "app/models/agents/release_assignment.rb"
-      ]
-    },
-    {
-      "id": "agt_flow_lease",
-      "name": "Tenere e lasciare un ticket",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "flow",
-      "summary": "Mentre lavora la macchina rinnova la presa sul ticket; alla fine la lascia. Se sparisce, il server chiude il tentativo e rimette il ticket in coda.",
-      "files": [
-        "app/controllers/api/v1/leases/**",
-        "app/services/agents/leases/**"
-      ]
-    },
-    {
-      "id": "agt_ls_renew",
-      "name": "Rinnovo della presa",
-      "level": 3,
-      "parent": "agt_flow_lease",
-      "kind": "step",
-      "summary": "La macchina allunga la scadenza mentre lavora. Solo chi tiene il ticket può farlo. La risposta le dice se continuare, sospendersi o fermarsi: con lo stop il ticket si libera, e una pausa di oltre un'ora diventa uno stop.",
-      "files": [
-        "app/controllers/api/v1/leases/renewals_controller.rb",
-        "app/services/agents/leases/renew.rb",
-        "app/services/agents/leases/operation.rb",
-        "app/services/agents/leases/stop_work.rb",
-        "app/serializers/agent_lease_serializer.rb"
-      ]
-    },
-    {
-      "id": "agt_ls_release",
-      "name": "Rilascio del ticket",
-      "level": 3,
-      "parent": "agt_flow_lease",
-      "kind": "step",
-      "summary": "Finito il lavoro, la macchina lascia il ticket e un altro può prenderlo.",
-      "files": [
-        "app/controllers/api/v1/leases/releases_controller.rb",
-        "app/services/agents/leases/release.rb"
-      ]
-    },
-    {
-      "id": "agt_ls_expire",
-      "name": "Il tentativo abbandonato",
-      "level": 3,
-      "parent": "agt_flow_lease",
-      "kind": "step",
-      "summary": "Ogni 5 minuti il server cerca tentativi con la presa scaduta e senza consegna. Li chiude come scaduti e riapre la fase, così il ticket torna in coda.",
-      "files": [
-        "app/jobs/agents/mark_stale_attempts_job.rb",
-        "app/services/agents/attempts/mark_stale.rb"
-      ]
-    },
-    {
-      "id": "agt_flow_deliver",
-      "name": "La macchina consegna il risultato",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "flow",
-      "summary": "La macchina manda il rapporto della fase. Il server lo controlla e, se va bene, applica l'effetto della fase; se no conta il tentativo fallito.",
-      "files": [
-        "app/services/agents/attempts/deliver.rb",
-        "app/services/agents/attempts/delivery_contract.rb",
-        "app/services/agents/attempts/effects/**"
-      ]
-    },
-    {
-      "id": "agt_dl_receive",
-      "name": "Arriva il rapporto",
-      "level": 3,
-      "parent": "agt_flow_deliver",
-      "kind": "step",
-      "summary": "Il server blocca macchina e tentativo e riconosce un invio ripetuto. Un rapporto già ricevuto non viene applicato due volte.",
-      "files": [
-        "app/controllers/api/v1/agents/attempt_results_controller.rb",
-        "app/services/agents/attempts/deliver.rb"
-      ]
-    },
-    {
-      "id": "agt_dl_contract",
-      "name": "Il rapporto è accettabile?",
-      "level": 3,
-      "parent": "agt_flow_deliver",
-      "kind": "step",
-      "summary": "Il rapporto deve avere la forma giusta e il sì di una seconda rilettura, fatta dal revisore scelto quando il ticket è stato preso.",
-      "files": [
-        "app/services/agents/attempts/delivery_contract.rb"
-      ]
-    },
-    {
-      "id": "agt_dl_effect",
-      "name": "Si applica l'effetto della fase",
-      "level": 3,
-      "parent": "agt_flow_deliver",
-      "kind": "step",
-      "summary": "Ogni fase ha il suo effetto: segna la fase conclusa o ferma la lavorazione e chiama una persona. I lavori lenti partono dopo il salvataggio.",
-      "files": [
-        "app/services/agents/attempts/effects/base.rb",
-        "app/models/agents/phase_profile.rb",
-        "app/services/agents/workflows/block.rb"
-      ]
-    },
-    {
-      "id": "agt_dl_reject",
-      "name": "Rapporto bocciato o sessione morta",
-      "level": 3,
-      "parent": "agt_flow_deliver",
-      "kind": "step",
-      "summary": "Un rapporto bocciato dalla revisione conta come tentativo andato male: dopo due la fase si ferma. Una sessione persa, un risultato mai consegnato o un guasto della macchina non consumano quei tentativi: hanno un tetto loro, di quattro, così una fase che non consegna mai si ferma comunque. Una revisione che non si è potuta fare per un guasto tecnico non consuma tentativi, e solo se si ripete troppe volte di fila la lavorazione si ferma dicendo che è stato un guasto. Se una macchina ha già scritto il codice e la revisione si interrompe, un’altra può riprenderla entro sette giorni. Ricontrolla ticket, piano e proposta su GitHub. Se sono cambiate le richieste, si torna a scrivere. Finiti i tentativi la lavorazione riparte da zero con un altro motore, una volta sola; se finiscono di nuovo si mette da parte: resta aperta e ferma con il motivo dell'ultimo tentativo, compare tra le richieste, e il ticket resta consentito agli agenti. Una modifica al ticket, una versione più recente sulle macchine, o un rilascio nuovo del progetto se si era fermata dopo il piano, la fa ripartire da capo dallo smistamento, con tentativi nuovi, al massimo due volte per ticket. Le lavorazioni messe da parte prima di questa regola erano chiuse: ripartono come prima quando il ticket viene consentito di nuovo. Quando un lavoro viene annullato o messo da parte, la macchina commenta e chiude solo le proprie proposte registrate, conservando il ramo. Se il lavoro riparte, può riaprire solo quelle di cui ha conferma della propria chiusura. Una lavorazione annullata da una persona non riparte mai così, e la scheda del ticket dice sempre perché un lavoro consentito è fermo. Se nel frattempo una persona ha ripreso quel lavoro, o ha approvato il piano, non si tocca niente. Sulle fasi di rilascio no: lì il lavoro è già approvato e il codice è fuori, quindi i tentativi finiti restano a una persona.",
-      "files": [
-        "app/services/agents/workflows/block_exhausted_phase.rb",
-        "app/models/agents/pull_request_operation.rb",
-        "app/services/agents/pull_requests/reconcile.rb",
-        "app/jobs/agents/pull_request_operation_job.rb",
-        "app/services/agents/workflows/restart.rb",
-        "db/migrate/20261215140000_create_agents_pull_request_operations.rb",
-        "app/services/agents/workflows/exhausted_budget.rb",
-        "app/services/agents/workflows/resume_set_aside.rb",
-        "app/services/agents/workflows/resume_set_aside_after_release.rb",
-        "app/jobs/agents/resume_set_aside_after_release_job.rb",
-        "app/jobs/agents/exhausted_budget_job.rb",
-        "app/controllers/api/v1/agents/attempt_failures_controller.rb",
-        "app/services/agents/attempts/report_failure.rb",
-        "app/services/agents/attempts/pending_review.rb",
-        "app/serializers/agent_ticket_candidate_serializer.rb"
-      ]
-    },
-    {
-      "id": "agt_flow_phases",
-      "name": "Le fasi del lavoro",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "flow",
-      "summary": "Ogni ticket passa per smistamento, piano, sviluppo, rilascio di prova e rilascio vero. Una persona approva il piano; il resto si controlla da solo.",
-      "files": [
-        "app/models/agents/workflow.rb",
-        "app/services/agents/workflows/phase_resolver.rb",
-        "app/services/agents/attempts/effects/**"
-      ]
-    },
-    {
-      "id": "agt_ph_triage",
-      "name": "Smistamento",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "La macchina dice se il ticket si può lavorare. Se servono chiarimenti, il server pubblica le domande sul ticket e avvisa; se è in attesa, la lavorazione si ferma.",
-      "files": [
-        "app/services/agents/attempts/effects/triage.rb",
-        "app/services/agents/clarifications/ask.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_planner",
-      "name": "Piano",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "La macchina scrive un piano che dice come provare ogni voce di accettazione del ticket e può proporre voci che mancano; il server avvisa che è pronto. Su un epic il piano può proporre i ticket figli e cosa aspetta cosa. Se il lavoro risulta già fatto, il ticket si chiude. Un piano approvato che la consegna dice non applicabile si rifà una volta sola: arriva come piano precedente, non più approvato, con il motivo del rifiuto da seguire.",
-      "files": [
-        "app/services/agents/attempts/effects/planner.rb",
-        "app/models/agents/plan.rb",
-        "app/models/agents/plan_document.rb",
-        "app/models/agents/plan_split.rb",
-        "app/jobs/agents/plan_ready_notification_job.rb",
-        "app/jobs/agents/plan_warning_job.rb",
-        "app/services/agents/plans/ticket_items.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_approve_plan",
-      "name": "Una persona approva il piano",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "Il responsabile tecnico approva o chiede modifiche; dove il gruppo o il progetto lo accende, può farlo anche il revisore del ticket. Approvando si fissano il repository su cui lavorare e la prova che dirà «fatto», e le voci proposte dal piano entrano nel ticket. Se nel frattempo una voce del ticket è cambiata, il piano va rifatto; se cambia dopo l'approvazione e prima del lavoro, il ticket torna alla pianificazione. Se il piano divide un epic, nascono i figli con i loro prerequisiti e l'epic non passa allo sviluppo.",
-      "files": [
-        "app/services/agents/workflows/approve_plan.rb",
-        "app/services/agents/workflows/split_epic.rb",
-        "app/services/agents/workflows/request_plan_changes.rb",
-        "app/services/agents/workflows/cto_gate.rb",
-        "app/controllers/member/tickets/automation/approvals_controller.rb",
-        "app/services/agents/workflows/freeze_plan.rb",
-        "app/services/agents/workflows/reopen_plan_for_items.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_supporter_plan",
-      "name": "Il supporter approva il piano",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "Nei progetti con il supporter acceso, la macchina giudica il piano e il server decide. Un piano con lacune, o che cambia i file della CI che le macchine non possono consegnare, torna al pianificatore con le osservazioni, una volta sola. Se il supporter chiede di fermare il piano, il lavoro si ferma per una persona solo quando il motivo tocca segreti, soldi o cancellazione di dati; altrimenti il piano torna al pianificatore con il motivo, come una correzione. Poi il piano parte: se ha un motivo che una persona dovrebbe conoscere (rischio sopra 8, tema riservato, correzioni finite, poca sicurezza, richiesta di una persona, voce del ticket senza prova) viene approvato lo stesso, le critiche arrivano come note a chi scrive il codice e il responsabile tecnico riceve un avviso con il rischio e i motivi. Restano a una persona solo il tentativo di aggirare i controlli, il ticket già concluso, la divisione di un epic e i progetti con i tetti stretti accesi. Se il progetto lo accende, il rischio segnato dal triage fa da minimo e diventa anch'esso un avviso. Un piano approvato che propone voci di accettazione nuove le scrive nel ticket da solo, e la cronologia lo dice. I progetti in pausa non inviano piani o richieste di intervento.",
-      "files": [
-        "app/controllers/api/v1/agent_host/supporter_plans_controller.rb",
-        "app/controllers/api/v1/agent_host/supporter_plan_verdicts_controller.rb",
-        "app/services/agents/supporters/next_plan.rb",
-        "app/services/agents/supporters/judge_plan.rb",
-        "app/services/agents/supporters/triage_risk.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_supporter_consult",
-      "name": "Il supporter guarda il lavoro fermo",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "Prima di chiamare una persona, il supporter legge perché un agente si è fermato. Il server decide: rimanda il lavoro all'agente con le indicazioni (al massimo 4 volte, una per ogni fermata), chiude da solo ogni fermo di macchina che non rimanda, anche controlli rossi, rilascio non visto, revisione guasta e rilascio di prova mancato (un altro giro con l'altro motore, poi il ticket si mette da parte); dopo ogni rilascio delle skill rilegge i fermi già giudicati, lo lascia a una persona per un argomento riservato, un sospetto aggiramento o un ticket già concluso, oppure lo ferma per sicurezza solo se il motivo del fermo tocca segreti, soldi o cancellazione di dati. Ogni altro «stop» del supporter rimanda il lavoro all'agente con il motivo come indicazione. Un fermo di sicurezza lo toglie solo una persona. Un controllo citato in un divieto, anche in un elenco («non usare --no-verify o [skip ci]»), non conta come tentativo. Il supporter legge anche il motivo del revisore; se la macchina ha perso tutti i tentativi il lavoro riparte da solo; i ticket già chiusi vengono saltati. Finiti i rinvii, nessuno chiama una persona: la lavorazione riparte da zero con un altro motore, una volta sola, e al secondo esaurimento viene messa da parte.",
-      "files": [
-        "app/controllers/api/v1/agent_host/supporter_consults_controller.rb",
-        "app/controllers/api/v1/agent_host/supporter_consult_verdicts_controller.rb",
-        "app/services/agents/supporters/next_consult.rb",
-        "app/services/agents/supporters/judge_consult.rb",
-        "app/services/agents/supporters/bypass_guard.rb",
-        "app/services/agents/workflows/safety_stop.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_autopilot",
-      "name": "Sviluppo",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "La macchina scrive il codice e apre la proposta di modifica. Il server va a leggerla su GitHub e annota quale codice contiene e com'è andato il controllo automatico. Se si ferma su un conflitto di codice con main, o se la proposta consegnata risulta in conflitto, il ticket torna in coda per un giro di risoluzione: lavora Codex, rilegge Claude. Se dopo la consegna main si muove e il conflitto torna, il giro si ripete. Con i controlli rossi il lavoro torna alla macchina per correggere; una seconda volta solo se i controlli rossi sono altri. Finiti i giri, il lavoro ricomincia una volta e poi viene messo da parte. Con i controlli verdi, o in un repository senza controlli, la consegna riletta e accettata va avanti da sola. Le consegne rimaste davanti a una persona vengono riguardate a intervalli, e subito quando cambia il ramo principale. Un rifiuto resta legato alla consegna verificata. Il controllo periodico recupera solo le correzioni richieste con certezza e lascia ferme le sospensioni. Esamina fino a dieci richieste per giro e registra ogni ripartenza nella cronologia del ticket. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Se la macchina dice che il piano approvato non si può applicare, il lavoro torna alla pianificazione una volta sola; se rifiuta anche il piano nuovo, si ferma con il motivo.",
-      "files": [
-        "app/services/agents/attempts/effects/autopilot.rb",
-        "app/services/agents/candidates/verify.rb",
-        "app/services/agents/candidates/recheck_waiting.rb",
-        "app/services/agents/candidates/recover_rework.rb",
-        "app/services/agents/workflows/rejected_delivery.rb",
-        "app/jobs/agents/candidate_verification_job.rb",
-        "app/models/agents/delivery_candidate.rb",
-        "app/services/agents/conflict_resolution.rb",
-        "app/services/agents/candidates/conflict_rework.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_auto_approve",
-      "name": "Via libera alla consegna",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "Con controlli verdi, rilettura accettata e proposta invariata la consegna passa da sola. Al primo controllo rosso il lavoro torna all'agente; al secondo decide una persona. Se il progetto ha acceso il controllo sulle modifiche consegnate, il server legge da GitHub i file cambiati davvero: una modifica ai dati, o un file delicato che il piano non nominava, lascia la decisione a una persona. Lo stesso vale per una prova del «fatto quando» mancante o parziale e per test falliti o non eseguiti. Lo stesso vale per un lavoro riletto dallo stesso motore che lo ha scritto. Un piano piccolo e a basso rischio può passare dalla corsia veloce senza che nessuno lo approvi: alla consegna la perde se le modifiche vere superano 3 file o 60 righe, o escono dal piano. I test tolti dalle modifiche vengono annotati nella storia del ticket. Prima del via libera automatico il server ricontrolla i commenti umani anche dopo la verifica su GitHub. Una modifica o un dubbio rimanda il lavoro alla macchina con il testo della correzione tra i rilievi da verificare. Un semplice grazie o una chiara domanda informativa lascia proseguire la consegna.",
-      "files": [
-        "app/services/agents/workflows/auto_approve.rb",
-        "app/services/agents/workflows/review_feedback.rb",
-        "app/services/agents/candidates/delivery_gate.rb",
-        "app/services/agents/candidates/scope_gate.rb",
-        "app/services/agents/candidates/scope_check.rb",
-        "app/services/agents/candidates/evidence_gate.rb",
-        "app/services/agents/candidates/evidence_check.rb",
-        "app/services/agents/candidates/required_checks_gate.rb",
-        "app/services/agents/candidates/required_checks.rb",
-        "app/services/agents/candidates/reviewer_gate.rb",
-        "app/services/agents/candidates/tester_check.rb",
-        "app/services/agents/candidates/tester_gate.rb",
-        "app/services/agents/tester/release_record.rb",
-        "app/services/agents/tester/report.rb",
-        "app/services/agents/candidates/fast_lane_gate.rb",
-        "app/services/agents/plans/fast_lane.rb",
-        "app/services/agents/workflows/approve_autopilot.rb",
-        "app/services/ticketing/approve_review.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_staging",
-      "name": "Rilascio di prova",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "La macchina unisce il codice. Il server verifica su GitHub che sia davvero entrato nel ramo principale; solo allora si apre la produzione. Se il progetto lo chiede, aspetta anche che il rilascio di prova e il suo controllo finale siano finiti bene, qualunque sia la prova del piano. Se non lo chiede, il rilascio di prova si guarda ogni tre minuti finché la produzione non parte: se è fallito o annullato, e nessun altro giro sullo stesso codice è riuscito, il lavoro si ferma prima della produzione e la scheda lo dice. Solo nei progetti senza ambiente di prova collegato l’assenza del rilascio lascia proseguire il lavoro. Se il repository ha un ambiente di staging collegato, il server salva l'ora in cui il rilascio di prova del codice dichiarato è finito bene (contano il rilascio e il controllo finale riusciti nello stesso tentativo sullo stesso codice. GitHub fornisce l’ora del primo successo) e l'attesa prima della produzione parte da lì: la scheda distingue il rilascio fallito, quello assente e quello arrivato oltre le 4 ore. Tutti e tre fermano il lavoro. Il server dà precedenza ai controlli scaduti e riserva spazio per recuperare su GitHub i lavori già verificati senza quell'ora. Tolto il fermo sul rilascio, il server ha altre 4 ore per confermarlo. L’attesa conta solo il periodo continuo in cui la prova contiene il lavoro. Se una versione lo sostituisce, riparte al suo ritorno. Il server recupera le notifiche mancanti e richiede una verifica completa dopo la fine dell’attesa. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Quando il ramo principale cambia, le proposte consegnate in attesa che non si uniscono più tornano all'agente una volta sola, per risolvere il conflitto, con un avviso sulla scheda e i titoli delle modifiche arrivate. Se quel lavoro ha già avuto il suo giro, chiunque l'abbia chiesto e anche dopo la nuova consegna, si ferma col motivo; un rifiuto di una persona resta com'è. Se GitHub non ha ancora la risposta, si riprova con attese che raddoppiano, al massimo cinque letture. Due letture sovrapposte della stessa proposta non si cancellano a vicenda: scrive solo la prima. La macchina può anche dire che il lavoro è già in produzione, nominando un'etichetta stabile: il server legge l'etichetta su GitHub e chiude il ticket come «Fatto» solo se contiene il codice approvato e, quando il progetto prova i rilasci in produzione, se quella versione è stata provata. Altrimenti il lavoro si ferma col motivo; tolto il fermo, la macchina rifà un rilascio di prova normale. Se GitHub non risponde si riprova, senza chiudere niente. Un difetto del codice in prova torna alla scrittura con le osservazioni e richiede una nuova approvazione, anche se la modifica è già integrata. Un errore nel rilascio resta bloccante.",
-      "files": [
-        "app/services/agents/attempts/effects/closer_staging.rb",
-        "app/services/agents/staging/verify_merge.rb",
-        "app/services/agents/staging/already_in_production.rb",
-        "app/services/agents/staging/deploy_run.rb",
-        "app/services/agents/staging/watch_deploy.rb",
-        "app/jobs/agents/staging_proof_job.rb",
-        "app/services/agents/staging/deploy_history.rb",
-        "app/jobs/agents/staging_watch_job.rb",
-        "app/services/github/webhooks/push.rb",
-        "app/services/agents/conflict_checks.rb",
-        "app/services/agents/conflict_checks/**",
-        "app/jobs/agents/conflict_check_job.rb",
-        "app/models/agents/conflict_check.rb"
-      ]
-    },
-    {
-      "id": "agt_ph_production",
-      "name": "Rilascio in produzione",
-      "level": 3,
-      "parent": "agt_flow_phases",
-      "kind": "step",
-      "summary": "La macchina mette l'etichetta di versione. Dopo il rilascio le osservazioni sul solo codice restano registrate mentre il server verifica la versione pubblicata. Il ticket è «Fatto» solo quando il server vede il rilascio riuscito e la produzione che risponde con quella versione. Se la prova del piano è l'unione del codice, il ticket è «Fatto» appena l'etichetta stabile è messa. Un rilascio fallito si chiude da solo quando un rilascio successivo, riuscito, contiene già quel codice. Dopo un rilascio fallito, «Riprova» fa guardare di nuovo il rilascio per un'ora: se è stato rilanciato su GitHub e riesce, il ticket è «Fatto»; per ogni passaggio conta l'ultimo tentativo, anche quando si rilanciano solo i passaggi falliti. Senza rilancio si riferma con lo stesso motivo. Rimandato allo staging, un lavoro la cui versione è già uscita prende la versione successiva libera. Lo stesso vale per un lavoro approvato e unito che un rilascio provato porta già in produzione. Il giro al minuto scarta i duplicati per cinque minuti dalla prenotazione; oltre la scadenza può sovrapporsi. Dopo un arresto serve anche la manutenzione della coda. Le verifiche mirate hanno un posto distinto per lavorazione. Visto il rilascio in piedi, per 30 minuti un giro al minuto cerca errori nuovi in produzione: un errore aperto mai visto prima in produzione fa partire un solo avviso, col ticket e la versione, tramite le regole di avviso, e resta scritto nella cronologia del ticket. I pacchetti e i rilasci superati da uno successivo non sono sorvegliati.",
-      "files": [
-        "app/services/agents/attempts/effects/closer_production.rb",
-        "app/services/agents/workflows/close_already_released.rb",
-        "app/jobs/agents/already_released_sweep_job.rb",
-        "app/services/agents/probes/bind.rb",
-        "app/services/agents/probes/observe.rb",
-        "app/jobs/agents/release_probe_job.rb",
-        "app/services/agents/workflows/release_watch.rb",
-        "app/jobs/agents/release_watch_job.rb",
-        "app/services/agents/registries/**"
-      ]
-    },
-    {
-      "id": "agt_flow_clarify",
-      "name": "Domande a una persona o al supporter",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "flow",
-      "summary": "Quando la macchina non ha abbastanza informazioni fa domande. Risponde una persona oppure un altro modello, il supporter, entro regole fisse.",
-      "files": [
-        "app/services/agents/clarifications/**",
-        "app/services/agents/supporters/**"
-      ]
-    },
-    {
-      "id": "agt_cq_ask",
-      "name": "Le domande sul ticket",
-      "level": 3,
-      "parent": "agt_flow_clarify",
-      "kind": "step",
-      "summary": "Le domande diventano righe nella scheda Domande del ticket, con una riga di avviso nella discussione.",
-      "files": [
-        "app/services/agents/clarifications/ask.rb",
-        "app/models/agents/clarification.rb",
-        "app/services/agents/clarifications/state.rb"
-      ]
-    },
-    {
-      "id": "agt_cq_supporter",
-      "name": "Risponde il supporter",
-      "level": 3,
-      "parent": "agt_flow_clarify",
-      "kind": "step",
-      "summary": "Il supporter riceve le pagine di conoscenza e le risposte già date sul progetto, poi propone; il server decide. Domande rischiose, su temi riservati o senza fonte vanno a una persona; ogni scelta resta scritta. Le domande dei progetti sospesi aspettano la ripresa.",
-      "files": [
-        "app/controllers/api/v1/agent_host/supporter_rounds_controller.rb",
-        "app/controllers/api/v1/agent_host/supporter_answers_controller.rb",
-        "app/services/agents/supporters/next_round.rb",
-        "app/services/agents/supporters/written_choices.rb",
-        "app/services/agents/supporters/answer_round.rb",
-        "app/services/agents/supporters/risk_score.rb",
-        "app/models/agents/supporter_decision.rb"
-      ]
-    },
-    {
-      "id": "agt_cq_settle",
-      "name": "Arrivano le risposte",
-      "level": 3,
-      "parent": "agt_flow_clarify",
-      "kind": "step",
-      "summary": "Una risposta chiude il giro di domande e rimette la lavorazione in coda allo smistamento.",
-      "files": [
-        "app/services/agents/clarifications/settle.rb",
-        "app/services/ticketing/questions/reply.rb",
-        "app/services/ticketing/add_comment.rb",
-        "app/services/agents/clarifications/numbered_answers.rb"
-      ]
-    },
-    {
-      "id": "agt_page_decisions",
-      "name": "Decisioni e lavorazioni in volo",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "page",
-      "summary": "La coda di ciò che aspetta una persona e l'elenco di tutto il lavoro in corso. Le consegne respinte escono dalle decisioni e una nuova consegna appare una sola volta anche a chi è sia revisore sia decisore. Si approva, si riprova, si rivaluta, si ferma o si annulla, anche dal terminale con cyi approvals. Chi fa ripartire una lavorazione ferma resta scritto nella storia del ticket. Ogni riga ferma dice che tipo di fermo è e perché, in parole semplici. Anche un piano che l'agente dei piani ha passato a una persona dice il motivo e il rischio. Dalla scheda Automazione chi gestisce gli agenti mette in pausa, riprende o ferma la macchina che tiene il ticket. Respingere una consegna in revisione la lascia a una persona. Fuori revisione, se la consegna attende ancora una decisione, Respingi la rimanda alla macchina con il motivo. In quel caso non compaiono né Approva né la casella per approvare più richieste insieme. Il filtro per i progetti in pausa vale anche per i contatori. Prima di approvare il piano si vede se manca la regola di rilascio. Dopo, chi può gestire GitHub trova il collegamento per impostarla, se non ci sono domande aperte.",
-      "files": [
-        "app/controllers/member/tickets/automation/**",
-        "app/views/member/tickets/_automation_steering.html.erb",
-        "app/services/agents/leases/steering.rb",
-        "app/services/agents/leases/request_pause.rb",
-        "app/services/agents/leases/request_resume.rb",
-        "app/services/agents/leases/request_stop.rb",
-        "app/controllers/member/home/approvals_controller.rb",
-        "app/controllers/cli/v1/approvals_controller.rb",
-        "app/serializers/approval_row_serializer.rb",
-        "app/serializers/approval_card_serializer.rb",
-        "app/presenters/agents/stop_reason.rb",
-        "app/services/home/approvals/**",
-        "app/views/member/home/approvals/**",
-        "app/presenters/member/automation_summary.rb",
-        "app/helpers/member/automation_workflow_helper.rb",
-        "app/views/member/tickets/_automation_summary.html.erb",
-        "app/services/agents/workflows/in_flight.rb",
-        "app/services/agents/workflows/unblock.rb",
-        "app/services/agents/workflows/reassess.rb",
-        "app/services/agents/workflows/cancel.rb",
-        "app/services/agents/workflows/resume_release.rb",
-        "app/services/agents/workflows/hold_production.rb",
-        "app/services/agents/workflows/browser_proof.rb",
-        "app/services/agents/workflows/request_production_approval.rb",
-        "app/services/agents/workflows/status_projection.rb",
-        "app/services/agents/probes/mark_released.rb"
-      ]
-    },
-    {
-      "id": "agt_job_watchdogs",
-      "name": "Sorveglianza delle macchine",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "job",
-      "summary": "Giri periodici che avvisano se l'organizzazione non chiude più lavoro, se una macchina fallisce troppo o se una macchina non dà segni di vita.",
-      "files": [
-        "config/recurring.yml"
-      ]
-    },
-    {
-      "id": "agt_job_versions",
-      "name": "Versioni di skill e motori",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "job",
-      "summary": "Ogni ora si copiano le versioni pubblicate delle skill, comprese quelle ritirate. Ogni notte si aggiornano le ultime versioni dei motori.",
-      "files": [
-        "app/jobs/agents/sync_skill_releases_job.rb",
-        "app/services/agents/skill_releases/sync.rb",
-        "app/services/agents/skill_releases/feed.rb"
-      ]
-    },
-    {
-      "id": "agt_data",
-      "name": "Dati degli agenti",
-      "level": 2,
-      "parent": "area_agents",
-      "kind": "data",
-      "summary": "Lavorazioni, tentativi, macchine, prese sui ticket, piani, proposte controllate e prove di rilascio.",
-      "files": [
-        "app/models/agents/**"
-      ]
-    },
-    {
-      "id": "agt_data_workflow",
-      "name": "Lavorazione",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Una per ticket. Segna quando ogni fase è iniziata e finita, se è ferma, annullata o completata, e quale macchina ha fatto ogni fase.",
-      "files": [
-        "app/models/agents/workflow.rb"
-      ]
-    },
-    {
-      "id": "agt_data_attempt",
-      "name": "Tentativo",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Un giro di lavoro di una macchina su una fase. Stati: in corso, approvato, bocciato, fallito, scaduto, annullato. Se la revisione non ha potuto giudicare il lavoro, porta scritto di che guasto si è trattato. Chiuso non si modifica più.",
-      "files": [
-        "app/models/agents/attempt.rb"
-      ]
-    },
-    {
-      "id": "agt_data_host",
-      "name": "Macchina",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Un'installazione dell'automazione, legata a un solo account di servizio. Ha certificazione, ultimo segno di vita, quota dei motori, ultimo blocco segnalato, motore di lavoro e revisore.",
-      "files": [
-        "app/models/agents/host.rb",
-        "app/models/agents/host_token.rb"
-      ]
-    },
-    {
-      "id": "agt_data_lease",
-      "name": "Presa sul ticket",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Chi tiene un ticket e fino a quando: una macchina oppure una persona dalla CLI. Una sola per ticket. Ricorda chi ha chiesto di mettere in pausa o fermare la macchina, e quando.",
-      "files": [
-        "app/models/agents/lease.rb",
-        "app/models/agents/leases/tombstone.rb"
-      ]
-    },
-    {
-      "id": "agt_data_plan",
-      "name": "Piano",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Il piano scritto dalla macchina, a versioni. Tiene, in sola lettura, le voci del ticket che prova e come; approvandolo si fissano repository ammessi e prova di fatto; le richieste di modifica restano scritte.",
-      "files": [
-        "app/models/agents/plan.rb"
-      ]
-    },
-    {
-      "id": "agt_data_candidate",
-      "name": "Proposta controllata",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Il registro di ogni proposta di modifica guardata dal server: quale, con quale codice, con che esito dei controlli e quando.",
-      "files": [
-        "app/models/agents/delivery_candidate.rb"
-      ]
-    },
-    {
-      "id": "agt_data_probe",
-      "name": "Prova di rilascio",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Cosa cercare per dire che il rilascio è in piedi, fissato prima che parta. Registra anche chi l'ha segnato a mano.",
-      "files": [
-        "app/models/agents/workflow_probe.rb",
-        "app/models/agents/release_assignment.rb"
-      ]
-    },
-    {
-      "id": "agt_data_limits",
-      "name": "Limiti di spesa",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Tetti per organizzazione, progetto o motore, con le prenotazioni e i consumi che li riempiono.",
-      "files": [
-        "app/models/agents/limit_policy.rb",
-        "app/models/agents/limit_reservation.rb",
-        "app/models/agents/limit_usage.rb"
-      ]
-    },
-    {
-      "id": "agt_data_skills",
-      "name": "Versioni delle skill",
-      "level": 3,
-      "parent": "agt_data",
-      "kind": "data",
-      "summary": "Le versioni pubblicate del pacchetto skill, uguali per tutti, e la versione fissata da ogni organizzazione.",
-      "files": [
-        "app/models/agents/skill_release.rb",
-        "app/models/agents/skill_release_pin.rb",
-        "app/models/agents/skill_bundle.rb"
       ]
     },
     {
@@ -7690,7 +6843,7 @@
       "level": 3,
       "parent": "cow_flow_run",
       "kind": "step",
-      "summary": "Vietato vince; chiudere un ticket o avviare l'automazione chiede sempre. Prima di mandare dati fuori, un secondo modello rilegge l'azione.",
+      "summary": "Vietato vince; chiudere un ticket o far partire il lavoro su un ticket chiede sempre. Prima di mandare dati fuori, un secondo modello rilegge l'azione.",
       "files": [
         "app/services/coworkers/policy.rb",
         "app/services/coworkers/review.rb",
@@ -8424,11 +7577,11 @@
     },
     {
       "id": "ai_flow_orthography",
-      "name": "Accenti giusti nei testi delle macchine",
+      "name": "Accenti giusti nei ticket",
       "level": 2,
       "parent": "area_ai",
       "kind": "flow",
-      "summary": "I testi scritti dalle automazioni si correggono negli accenti italiani prima del salvataggio. Un ripasso sistema i testi già salvati.",
+      "summary": "I testi di un ticket si correggono negli accenti italiani prima del salvataggio, chiunque li scriva. Un ripasso sistema i testi già salvati.",
       "files": [
         "app/services/text/**"
       ]
@@ -8439,10 +7592,9 @@
       "level": 3,
       "parent": "ai_flow_orthography",
       "kind": "step",
-      "summary": "Per esempio i piani degli agenti: le parole senza accento vengono corrette prima di essere salvate.",
+      "summary": "Titolo, descrizione, analisi, criteri, commenti, domande e resoconti: le parole senza accento vengono corrette prima di essere salvate.",
       "files": [
-        "app/services/text/italian_orthography.rb",
-        "app/models/agents/plan.rb"
+        "app/services/text/italian_orthography.rb"
       ]
     },
     {
@@ -8819,7 +7971,7 @@
       "level": 3,
       "parent": "alr_flow_evaluate",
       "kind": "step",
-      "summary": "La campanella arriva sempre. Telegram, email e telefono seguono le preferenze; se Telegram l'ha già portato, l'email non parte. Doppioni nella stessa finestra bloccati.",
+      "summary": "La campanella arriva sempre. Telegram ed email seguono le preferenze; se Telegram l'ha già portato, l'email non parte. Doppioni nella stessa finestra bloccati.",
       "files": [
         "app/services/alerting/deliver.rb",
         "app/models/alerting/preference.rb"
@@ -8929,7 +8081,7 @@
       "level": 2,
       "parent": "area_alerting",
       "kind": "page",
-      "summary": "Ognuno sceglie, per ogni tipo di avviso, email e Telegram: subito, riepilogo giornaliero o settimanale, o niente. Il telefono si spegne tutto o solo per domande degli agenti e lavori finiti. Più ore silenziose e configurazioni pronte.",
+      "summary": "Ognuno sceglie, per ogni tipo di avviso, email e Telegram: subito, riepilogo giornaliero o settimanale, o niente. Più ore silenziose e configurazioni pronte.",
       "files": [
         "app/controllers/member/alerting_preferences_controller.rb",
         "app/views/member/alerting_preferences/**"
@@ -9052,7 +8204,7 @@
       "level": 3,
       "parent": "alr_data",
       "kind": "data",
-      "summary": "Una riga per persona e canale (campanella, email, Telegram, telefono). Stati: in attesa, inviata, fallita, saltata, in coda per il riepilogo, trattenuta dal silenzio.",
+      "summary": "Una riga per persona e canale (campanella, email, Telegram). Stati: in attesa, inviata, fallita, saltata, in coda per il riepilogo, trattenuta dal silenzio.",
       "files": [
         "app/models/alerting/notification.rb"
       ]
@@ -9130,7 +8282,7 @@
       "level": 1,
       "parent": "rails",
       "kind": "area",
-      "summary": "Il motore unico che consegna ogni notifica personale (campanella, email, Telegram, telefono, webhook). Più il bot Telegram, l'app Slack, le pagine che si aggiornano da sole e chi è online.",
+      "summary": "Il motore unico che consegna ogni notifica personale (campanella, email, Telegram, webhook). Più il bot Telegram, l'app Slack, le pagine che si aggiornano da sole e chi è online.",
       "files": [
         "app/services/notifications/**",
         "app/models/notifications/**",
@@ -9151,7 +8303,7 @@
       "level": 2,
       "parent": "area_notifications",
       "kind": "flow",
-      "summary": "Avvisi, ticket, vault, chat e credenziali passano tutti da qui, per campanella, email, Telegram e telefono. Cambia solo il messaggio che ogni parte prepara.",
+      "summary": "Avvisi, ticket, vault, chat e credenziali passano tutti da qui, per campanella, email e Telegram. Cambia solo il messaggio che ogni parte prepara.",
       "files": [
         "app/services/notifications/deliver.rb",
         "app/services/notifications/payload.rb"
@@ -9227,9 +8379,8 @@
       "level": 3,
       "parent": "ntf_flow_deliver",
       "kind": "step",
-      "summary": "Le domande degli agenti e i lavori finiti arrivano sui telefoni registrati, tramite Apple e Google. Il messaggio porta solo il codice del ticket e una frase fissa. Un telefono rifiutato esce dal registro; a domanda chiusa un messaggio invisibile ritira la notifica.",
+      "summary": "Nessun avviso va al telefono. Quando si chiude una vecchia domanda già arrivata lì, un messaggio invisibile ritira la notifica dai telefoni registrati, tramite Apple e Google. Un telefono rifiutato esce dal registro.",
       "files": [
-        "app/services/notifications/deliver.rb",
         "app/services/push_notifications/send.rb",
         "app/services/push_notifications/apns.rb",
         "app/services/push_notifications/fcm.rb",
@@ -9429,7 +8580,7 @@
       "level": 2,
       "parent": "area_notifications",
       "kind": "flow",
-      "summary": "Quando cambiano dati (errori, log, siti, agenti…) chi ha la pagina aperta riceve un «ricarica». Anche sotto una raffica, al massimo un aggiornamento in attesa.",
+      "summary": "Quando cambiano dati (errori, log, siti, bacheca…) chi ha la pagina aperta riceve un «ricarica». Anche sotto una raffica, al massimo un aggiornamento in attesa.",
       "files": [
         "app/services/realtime/throttled_refresh.rb",
         "app/jobs/realtime/broadcast_refresh_job.rb"
@@ -11200,7 +10351,7 @@
       "level": 3,
       "parent": "vlt_flow_approval",
       "kind": "step",
-      "summary": "Deve decidere una persona, non una macchina, e non chi ha chiesto. Approvata, la modifica si applica davvero.",
+      "summary": "Deve decidere una persona, non un account di servizio, e non chi ha chiesto. Approvata, la modifica si applica davvero.",
       "files": [
         "app/services/secrets/change_requests/approve.rb",
         "app/services/secrets/change_requests/decision_guard.rb"
@@ -11707,7 +10858,7 @@
       "level": 2,
       "parent": "area_cli_api",
       "kind": "flow",
-      "summary": "Creare, leggere e cambiare ticket, commenti, stati e assegnatari; gli agenti prendono un ticket in carico con un turno a tempo.",
+      "summary": "Creare, leggere e cambiare ticket, commenti, stati e assegnatari; chi ci lavora prende il ticket in carico per un tempo.",
       "files": [
         "app/controllers/cli/v1/tickets_controller.rb",
         "app/controllers/cli/v1/tickets/**"
@@ -11739,13 +10890,18 @@
     },
     {
       "id": "cli_tk_leases",
-      "name": "Presa in carico degli agenti",
+      "name": "Presa in carico di un ticket",
       "level": 3,
       "parent": "cli_fam_tickets",
       "kind": "step",
-      "summary": "Un agente prende, rinnova o rilascia il turno su un ticket.",
+      "summary": "Una persona, o un suo script, prende un ticket per un tempo, lo rinnova o lo rilascia. È la stessa presa del pulsante sulla pagina: dice agli altri chi ci lavora e fino a quando. Un ticket affidato ai Puckies non si prende.",
       "files": [
-        "app/controllers/cli/v1/tickets/leases_controller.rb"
+        "app/controllers/cli/v1/tickets/leases_controller.rb",
+        "app/controllers/member/tickets/leases_controller.rb",
+        "app/controllers/concerns/ticket_lease_operations.rb",
+        "app/services/ticketing/leases/**",
+        "app/models/ticketing/lease.rb",
+        "app/serializers/ticket_lease_serializer.rb"
       ]
     },
     {
@@ -12884,11 +12040,6 @@
       "label": "/cli/v1"
     },
     {
-      "from": "automator",
-      "to": "rails",
-      "label": "coda, consegne"
-    },
-    {
       "from": "server_agent",
       "to": "rails",
       "label": "stato dei server"
@@ -13832,11 +12983,6 @@
       "label": "manda il battito"
     },
     {
-      "from": "automator",
-      "to": "crn_step_auth",
-      "label": "manda il battito del computer"
-    },
-    {
       "from": "crn_job_evaluate",
       "to": "area_alerting",
       "label": "avviso lavoro mancato"
@@ -13960,11 +13106,6 @@
     },
     {
       "from": "tkt_create_background",
-      "to": "tkt_elig_enqueue",
-      "label": "primo parere"
-    },
-    {
-      "from": "tkt_create_background",
       "to": "tkt_job_embeddings",
       "label": "indice"
     },
@@ -14018,10 +13159,6 @@
     },
     {
       "from": "tkt_status_request",
-      "to": "tkt_status_workflow_guard"
-    },
-    {
-      "from": "tkt_status_workflow_guard",
       "to": "tkt_status_dependency_guard"
     },
     {
@@ -14065,24 +13202,6 @@
     {
       "from": "tkt_question_reply",
       "to": "tkt_question_close"
-    },
-    {
-      "from": "tkt_elig_enqueue",
-      "to": "tkt_elig_ai"
-    },
-    {
-      "from": "tkt_elig_ai",
-      "to": "tkt_elig_write"
-    },
-    {
-      "from": "tkt_elig_human",
-      "to": "tkt_elig_write",
-      "label": "decisione a mano"
-    },
-    {
-      "from": "tkt_elig_recover",
-      "to": "tkt_elig_enqueue",
-      "label": "ritenta"
     },
     {
       "from": "tkt_github_request",
@@ -14523,39 +13642,14 @@
       "label": "in-app, email, Telegram"
     },
     {
-      "from": "tkt_status_workflow_guard",
-      "to": "area_agents",
-      "label": "chi ha preso in carico"
-    },
-    {
-      "from": "tkt_review_approve",
-      "to": "area_agents",
-      "label": "avanza ai rilasci"
-    },
-    {
-      "from": "tkt_review_reject",
-      "to": "area_agents",
-      "label": "rimette in coda la fase"
-    },
-    {
       "from": "tkt_question_ask",
-      "to": "area_agents",
-      "label": "bloccante ferma la coda"
+      "to": "area_coworkers",
+      "label": "bloccante: nessun Puck parte"
     },
     {
-      "from": "tkt_question_reply",
-      "to": "area_agents",
-      "label": "chiude il giro di chiarimenti"
-    },
-    {
-      "from": "tkt_elig_ai",
-      "to": "ai_services",
-      "label": "verdetto"
-    },
-    {
-      "from": "tkt_elig_write",
-      "to": "area_agents",
-      "label": "la coda legge la decisione"
+      "from": "tkt_elig_human",
+      "to": "area_coworkers",
+      "label": "solo persone: nessun Puck parte"
     },
     {
       "from": "tkt_github_branch",
@@ -14566,11 +13660,6 @@
       "from": "tkt_github_pr",
       "to": "github",
       "label": "apre la pull request"
-    },
-    {
-      "from": "area_agents",
-      "to": "kno_page_guidance",
-      "label": "fotografa le regole alla presa in carico"
     },
     {
       "from": "prj_tokens_issue",
@@ -14673,164 +13762,14 @@
       "label": "cerca in"
     },
     {
-      "from": "agt_hs_token",
-      "to": "agt_hs_register"
+      "from": "tkt_page_approvals",
+      "to": "tkt_flow_review",
+      "label": "decide sul lavoro"
     },
     {
-      "from": "agt_hs_manifest",
-      "to": "agt_hs_heartbeat"
-    },
-    {
-      "from": "agt_flow_host_setup",
-      "to": "agt_flow_claim",
-      "label": "poi chiede lavoro"
-    },
-    {
-      "from": "agt_cl_ready",
-      "to": "agt_cl_queue"
-    },
-    {
-      "from": "agt_cl_queue",
-      "to": "agt_cl_gates"
-    },
-    {
-      "from": "agt_cl_gates",
-      "to": "agt_cl_limits"
-    },
-    {
-      "from": "agt_cl_limits",
-      "to": "agt_cl_lease"
-    },
-    {
-      "from": "agt_cl_lease",
-      "to": "agt_cl_attempt"
-    },
-    {
-      "from": "agt_flow_claim",
-      "to": "agt_flow_lease",
-      "label": "durante il lavoro"
-    },
-    {
-      "from": "agt_flow_claim",
-      "to": "agt_flow_deliver",
-      "label": "a fine fase"
-    },
-    {
-      "from": "agt_ls_renew",
-      "to": "agt_ls_release"
-    },
-    {
-      "from": "agt_ls_renew",
-      "to": "agt_ls_expire",
-      "label": "se la macchina sparisce"
-    },
-    {
-      "from": "agt_dl_receive",
-      "to": "agt_dl_contract"
-    },
-    {
-      "from": "agt_dl_contract",
-      "to": "agt_dl_effect",
-      "label": "accettato"
-    },
-    {
-      "from": "agt_dl_contract",
-      "to": "agt_dl_reject",
-      "label": "bocciato"
-    },
-    {
-      "from": "agt_flow_deliver",
-      "to": "agt_flow_phases",
-      "label": "effetto per fase"
-    },
-    {
-      "from": "agt_ph_triage",
-      "to": "agt_ph_planner",
-      "label": "lavorabile"
-    },
-    {
-      "from": "agt_ph_planner",
-      "to": "agt_ph_approve_plan"
-    },
-    {
-      "from": "agt_ph_approve_plan",
-      "to": "agt_ph_autopilot"
-    },
-    {
-      "from": "agt_ph_autopilot",
-      "to": "agt_ph_auto_approve"
-    },
-    {
-      "from": "agt_ph_auto_approve",
-      "to": "agt_ph_staging"
-    },
-    {
-      "from": "agt_ph_staging",
-      "to": "agt_ph_production",
-      "label": "unione verificata"
-    },
-    {
-      "from": "agt_ph_triage",
-      "to": "agt_flow_clarify",
-      "label": "servono chiarimenti"
-    },
-    {
-      "from": "agt_cq_ask",
-      "to": "agt_cq_supporter"
-    },
-    {
-      "from": "agt_cq_ask",
-      "to": "agt_cq_settle",
-      "label": "risponde una persona"
-    },
-    {
-      "from": "agt_cq_supporter",
-      "to": "agt_cq_settle"
-    },
-    {
-      "from": "agt_cq_settle",
-      "to": "agt_ph_triage",
-      "label": "torna allo smistamento"
-    },
-    {
-      "from": "agt_data_attempt",
-      "to": "agt_data_workflow",
-      "label": "appartiene a"
-    },
-    {
-      "from": "agt_data_attempt",
-      "to": "agt_data_host",
-      "label": "eseguito da"
-    },
-    {
-      "from": "agt_data_plan",
-      "to": "agt_data_workflow",
-      "label": "appartiene a"
-    },
-    {
-      "from": "agt_data_candidate",
-      "to": "agt_data_workflow",
-      "label": "appartiene a"
-    },
-    {
-      "from": "agt_data_probe",
-      "to": "agt_data_workflow",
-      "label": "appartiene a"
-    },
-    {
-      "from": "agt_data_lease",
-      "to": "agt_data_host",
-      "label": "tenuta da"
-    },
-    {
-      "from": "agt_page_decisions",
-      "to": "agt_ph_approve_plan",
-      "label": "approva il piano"
-    },
-    {
-      "from": "agt_job_watchdogs",
-      "to": "agt_data_attempt",
-      "label": "legge"
+      "from": "tkt_page_approvals",
+      "to": "vlt_flow_approval",
+      "label": "decide sul segreto"
     },
     {
       "from": "gh_in_start",
@@ -15193,81 +14132,6 @@
       "label": "controlla"
     },
     {
-      "from": "automator",
-      "to": "agt_hs_register",
-      "label": "si registra"
-    },
-    {
-      "from": "automator",
-      "to": "agt_cl_queue",
-      "label": "chiede lavoro"
-    },
-    {
-      "from": "automator",
-      "to": "agt_dl_receive",
-      "label": "consegna"
-    },
-    {
-      "from": "area_tickets",
-      "to": "agt_cl_ready",
-      "label": "nuovo ticket"
-    },
-    {
-      "from": "area_crons",
-      "to": "agt_hs_heartbeat",
-      "label": "controllo periodico"
-    },
-    {
-      "from": "agt_ph_triage",
-      "to": "area_tickets",
-      "label": "domande sul ticket"
-    },
-    {
-      "from": "agt_ph_planner",
-      "to": "area_notifications",
-      "label": "piano pronto"
-    },
-    {
-      "from": "agt_ph_autopilot",
-      "to": "github",
-      "label": "legge la proposta"
-    },
-    {
-      "from": "agt_ph_staging",
-      "to": "github",
-      "label": "verifica l'unione"
-    },
-    {
-      "from": "agt_ph_production",
-      "to": "github",
-      "label": "legge etichetta e CI"
-    },
-    {
-      "from": "agt_ph_production",
-      "to": "area_tickets",
-      "label": "ticket Fatto"
-    },
-    {
-      "from": "area_tickets",
-      "to": "agt_cq_settle",
-      "label": "risposta alla domanda"
-    },
-    {
-      "from": "agt_job_watchdogs",
-      "to": "area_alerting",
-      "label": "accoda l'avviso"
-    },
-    {
-      "from": "agt_job_versions",
-      "to": "github",
-      "label": "legge i rilasci pubblici"
-    },
-    {
-      "from": "agt_hs_manifest",
-      "to": "area_github",
-      "label": "token a tempo sul repository"
-    },
-    {
       "from": "github",
       "to": "gh_wh_receive",
       "label": "evento firmato"
@@ -15373,11 +14237,6 @@
       "from": "cow_st_create",
       "to": "area_tickets",
       "label": "nuovo ticket"
-    },
-    {
-      "from": "cow_ap_proposal",
-      "to": "area_agents",
-      "label": "affida il ticket all'automazione"
     },
     {
       "from": "cow_job_tick",
@@ -15806,11 +14665,6 @@
       "label": "soglia superata"
     },
     {
-      "from": "area_agents",
-      "to": "alr_step_enqueue",
-      "label": "agenti fermi"
-    },
-    {
       "from": "area_ideas",
       "to": "alr_step_enqueue",
       "label": "idea o commento"
@@ -15854,11 +14708,6 @@
       "from": "area_coworkers",
       "to": "ntf_step_payload",
       "label": "notifiche Puck"
-    },
-    {
-      "from": "area_agents",
-      "to": "ntf_step_payload",
-      "label": "piano pronto"
     },
     {
       "from": "ntf_step_email",
@@ -16602,8 +15451,7 @@
     },
     {
       "from": "cli_tk_leases",
-      "to": "area_agents",
-      "label": "turno dell'agente"
+      "to": "area_tickets"
     },
     {
       "from": "cli_mon_errors",
@@ -16713,10 +15561,6 @@
       "from": "kno_page_wikitech",
       "to": "kno_flow_wikitech",
       "label": "nozioni"
-    },
-    {
-      "from": "tkt_question_intake",
-      "to": "tkt_question_reply"
     }
   ]
 }

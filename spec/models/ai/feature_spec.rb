@@ -17,14 +17,14 @@ RSpec.describe Ai::Feature do
     end
 
     it "segue l'interruttore del god" do
-      Settings::Global.instance.update!(ai_agent_gate_enabled: false)
+      Settings::Global.instance.update!(ai_triage_enabled: false)
 
-      expect(described_class.enabled?(:agent_gate)).to be(false)
-      expect(described_class.disabled?(:agent_gate)).to be(true)
+      expect(described_class.enabled?(:triage)).to be(false)
+      expect(described_class.disabled?(:triage)).to be(true)
     end
 
     it "spegne SOLO il servizio scelto" do
-      Settings::Global.instance.update!(ai_agent_gate_enabled: false)
+      Settings::Global.instance.update!(ai_triage_enabled: false)
 
       expect(described_class.enabled?(:assistant_chat)).to be(true)
       expect(described_class.enabled?(:embeddings)).to be(true)
@@ -38,6 +38,11 @@ RSpec.describe Ai::Feature do
       expect { described_class.enabled?(:teleport) }.to raise_error(ArgumentError, /teleport/)
     end
 
+    # CYRA-1512 — no AI judges any more whether an agent may take a ticket.
+    it "has no switch for the ticket check of the agents" do
+      expect(described_class::KEYS).not_to include(:agent_gate)
+    end
+
     # Fail-open deliberato: un errore leggendo la CONFIGURAZIONE non deve spegnere l'AI del prodotto.
     it "assume acceso se gli interruttori sono illeggibili" do
       allow(Settings::Global).to receive(:instance).and_raise(ActiveRecord::StatementInvalid, "boom")
@@ -48,18 +53,18 @@ RSpec.describe Ai::Feature do
 
   describe ".disabled_error" do
     it "porta codice, stato e un messaggio che nomina il servizio" do
-      error = described_class.disabled_error(:agent_gate)
+      error = described_class.disabled_error(:triage)
 
       expect(error).to be_a(AppError)
       expect(error.code).to eq("R503-AI-001")
       expect(error.status).to eq(:service_unavailable)
-      expect(error.message).to include("agent eligibility gate")
+      expect(error.message).to include("error and metric triage")
     end
 
     it "parla la lingua dell'utente" do
-      error = I18n.with_locale(:it) { described_class.disabled_error(:agent_gate) }
+      error = I18n.with_locale(:it) { described_class.disabled_error(:triage) }
 
-      expect(error.message).to include("gate di eleggibilità agenti")
+      expect(error.message).to include("triage di errori e metriche")
     end
 
     it "ha una traduzione per ogni servizio, in entrambe le lingue" do

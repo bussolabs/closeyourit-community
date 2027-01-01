@@ -21,7 +21,6 @@ RSpec.describe "Design system guards" do
   NATIVE_SELECT_ALLOWED = %w[app/views/auth/sessions/new.html.erb].freeze
 
   SHADOW_LEGACY = %w[
-    app/views/member/home/approvals/_board_row.html.erb
     app/views/member/knowledge/pages/_form.html.erb
     app/views/member/monitoring/error_groups/_assignee_menu.html.erb
     app/views/member/monitoring/server_tokens/index.html.erb

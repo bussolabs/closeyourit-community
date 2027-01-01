@@ -1,88 +1,28 @@
-<%# locals: ticket
-    Corpo dell'eleggibilità agenti (CYRA-184, CYRA-770): la DECISIONE — chi può lavorare il ticket —
-    e, sotto, il PARERE dell'AI, che è un consiglio e non uno stato. Le due cose stavano nello stesso
-    badge e si confondevano: un parere favorevole SEMBRAVA un via libera, e infatti lo era. Ora il
-    badge dice solo che cosa ha deciso una persona; il parere è una riga a sé, che si legge come tale.
-    È il target del broadcast realtime (Ticketing::SetAgentEligibility) — il parere arriva da un job,
-    quindi chi ha la pagina aperta lo vede comparire senza ricaricare. Viewer-agnostico di proposito:
-    i pulsanti di override sono per-viewer (gated can_manage) e stanno nel pannello che lo contiene,
-    FUORI da questo div — se ci finissero dentro, il primo broadcast li cancellerebbe dalla pagina di
-    chi gestisce il ticket. %>
+<%# locals: (ticket:) %>
+<%# CYRA-184 — who may work the ticket: people and agents, unless a person kept it for people. Only that case
+    carries a badge. It is the target of the live update (Ticketing::SetAgentEligibility), the same for every
+    viewer: the buttons belong to one viewer, so they stay out of it, in the panel. %>
 <div id="<%= dom_id(ticket) %>_agent_eligibility" data-test="member-ticket-agent-eligibility">
-  <%# The verdict sits in the title; under it the reason of the DECISION, who took it, then the advice. %>
   <div class="px-4 py-2.5 border-b border-stone-200 dark:border-zinc-800 flex items-center justify-between gap-2" data-test="agent-eligibility-title">
     <h2 class="font-display text-[14px] font-semibold text-zinc-900 dark:text-zinc-100"><%= t("member.tickets.agent_eligibility.title") %></h2>
-    <%= render Ui::BadgeComponent.new(label: t("member.tickets.agent_eligibility.#{ticket.agent_eligibility}"),
-                                      color: agent_eligibility_color(ticket.agent_eligibility), dot: true, test_id: "agent-eligibility-badge") %>
+    <% if ticket.people_only? %>
+      <%= render Ui::BadgeComponent.new(label: t("member.tickets.agent_eligibility.blocked"), color: :indigo, icon: "user", test_id: "agent-eligibility-badge") %>
+    <% end %>
   </div>
   <div class="px-4 py-3 space-y-2">
-  <% if ticket.agent_eligibility_reason.present? %>
-    <p class="text-[12.5px] text-zinc-800 dark:text-zinc-200" data-test="member-ticket-agent-eligibility-reason"><%= ticket.agent_eligibility_reason %></p>
-  <% elsif ticket.agent_eligibility_advice_unknown? %>
-    <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.agent_eligibility.not_evaluated_yet") %></p>
-  <% end %>
-
-  <%# CYRA-1364 — allowed, but the run is closed: no machine picks it up, so the box says why and who restarts it.
-      CYRA-1382 — the same box for a run the server set aside, which now stays open and stopped among the requests. %>
-  <% workflow = ticket.agent_workflow %>
-  <% closed_run = ticket.agent_eligibility_allowed? && workflow&.cancelled_at? %>
-  <% held_run = ticket.agent_eligibility_allowed? && Agents::Workflows::ExhaustedBudget.held?(workflow) %>
-  <% if closed_run || held_run %>
-    <p class="rounded-md border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/15 px-3 py-2 text-[12px] text-amber-800 dark:text-amber-200" data-test="agent-eligibility-closed-run">
-      <% key = if held_run then "set_aside_held" elsif Agents::Workflows::ExhaustedBudget.closed?(workflow) then "set_aside" else "cancelled" end %>
-      <%= t("member.tickets.agent_eligibility.closed_run.#{key}") %>
-    </p>
-  <% else %>
-    <%# CYRA-1391 — allowed and not offered: the queue filter that holds it, from the queue's own list. %>
-    <% hold = Agents::TicketQueues::HoldReason.call(ticket:) %>
-    <% if hold %>
-      <p class="rounded-md border border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-800 px-3 py-2 text-[12px] text-gray-700 dark:text-zinc-300" data-test="agent-eligibility-queue-hold">
-        <%= t("member.tickets.agent_eligibility.queue_hold.#{hold}") %>
-        <%# CYRA-1402 — the question's comment lives on the Discussion tab; same link for every viewer. %>
-        <% question_comment = hold == :awaiting_answer && Agents::TicketQueues::HoldReason.open_round(workflow)&.question_comment %>
-        <% if question_comment %>
-          <%= link_to t("member.tickets.agent_eligibility.queue_hold.question_link"),
-                      member_ticket_path(ticket, tab: "discussion", anchor: dom_id(question_comment)),
-                      class: "font-medium text-indigo-600 dark:text-indigo-400 hover:underline underline-offset-2",
-                      data: { test: "agent-eligibility-queue-hold-question" } %>
-        <% end %>
-      </p>
-    <% end %>
-  <% end %>
-
-  <%# Su un ticket su cui nessuno ha deciso non c'è niente da attribuire: niente paragrafo, così non
-      resta una riga vuota a spingere in giù i pulsanti. %>
-  <%# When the AI decided on its own, its reason is the decision's reason: said once, with no advice box below. %>
-  <% decided_by_ai = ticket.agent_eligibility_source_automatic? && !ticket.agent_eligibility_pending? %>
-  <% if ticket.agent_eligibility_decided_at && (decided_by_ai || ticket.agent_eligibility_source_human?) %>
-    <p class="text-[11.5px] text-gray-500 dark:text-zinc-400" data-test="agent-eligibility-attribution">
-      <% if decided_by_ai %>
-        <%= t("member.tickets.agent_eligibility.decided_by_ai", when: l(ticket.agent_eligibility_decided_at, format: :long)) %>
-      <% else %>
-        <%= t("member.tickets.agent_eligibility.decided_by",
-              name: ticket.agent_eligibility_decided_by&.name || t("member.tickets.agent_eligibility.unknown_actor"),
-              when: l(ticket.agent_eligibility_decided_at, format: :long)) %>
+    <% if ticket.people_only? %>
+      <% if ticket.agent_eligibility_reason.present? %>
+        <p class="text-[12.5px] text-zinc-800 dark:text-zinc-200 [overflow-wrap:anywhere]" data-test="member-ticket-agent-eligibility-reason"><%= ticket.agent_eligibility_reason %></p>
       <% end %>
-    </p>
-  <% end %>
-
-  <%# Il parere dell'AI. Nessun badge: un badge accanto a quello della decisione tornerebbe a
-      leggersi come un secondo stato, ed è esattamente l'equivoco che questo ticket chiude. %>
-  <% unless ticket.agent_eligibility_advice_unknown? || decided_by_ai %>
-    <div class="rounded-md border border-stone-200 dark:border-zinc-800 bg-stone-50 dark:bg-zinc-800 px-3 py-2 space-y-1" data-test="agent-eligibility-advice">
-      <p class="text-[12px] text-gray-700 dark:text-zinc-300">
-        <%= t("member.tickets.agent_eligibility.advice.#{ticket.agent_eligibility_pending? ? "summary_pending" : "summary"}",
-              verdict: t("member.tickets.agent_eligibility.advice.#{ticket.agent_eligibility_advice}")) %>
-      </p>
-      <% if ticket.agent_eligibility_advice_reason.present? %>
-        <p class="text-[12px] text-gray-600 dark:text-zinc-400" data-test="agent-eligibility-advice-reason"><%= ticket.agent_eligibility_advice_reason %></p>
-      <% end %>
-      <% if ticket.agent_eligibility_evaluated_at %>
-        <p class="text-[11.5px] text-gray-500 dark:text-zinc-400" data-test="agent-eligibility-advice-evaluated-at">
-          <%= t("member.tickets.agent_eligibility.advice.evaluated_at", when: l(ticket.agent_eligibility_evaluated_at, format: :long)) %>
+      <% if ticket.agent_eligibility_decided_at %>
+        <p class="text-[11.5px] text-gray-500 dark:text-zinc-400" data-test="agent-eligibility-attribution">
+          <%= t("member.tickets.agent_eligibility.decided_by",
+                name: ticket.agent_eligibility_decided_by&.name || t("member.tickets.agent_eligibility.unknown_actor"),
+                when: l(ticket.agent_eligibility_decided_at, format: :long)) %>
         </p>
       <% end %>
-    </div>
-  <% end %>
+    <% else %>
+      <p class="text-[12px] text-gray-500 dark:text-zinc-400"><%= t("member.tickets.agent_eligibility.anyone") %></p>
+    <% end %>
   </div>
 </div>

@@ -60,9 +60,6 @@ en:
         team_hold_hit: "%{code}: the customer is waiting, but the automated run holds the ticket"
         team_hold_hit_body: "%{name} tried to close the review and cannot: the automated run still holds the ticket. Unblock it or finish it yourself."
         stalled_epic_waits:
-          awaiting_approval: "approve the plan"
-          awaiting_autopilot_approval: "approve the delivered work"
-          review_blocked: "unblock the stopped work"
           question: "answer the question “%{detail}”"
           dependency: "finish %{detail}"
     ticket_notifications:

@@ -8,8 +8,7 @@ module Organizations
     # intermedio god → org → progetto); blank → eredita dal god. servers_retention_days = STESSO
     # livello ma è l'UNICO livello intermedio per i server (CYRA-159, org-scoped, niente progetto).
     store_accessor :preferences, :artifacts_retention_days, :crashes_retention_days, :session_health_retention_days, :measurements_retention_days, :traces_retention_days, :default_projects_view, :logs_retention_days, :analytics_retention_days,
-                   :errors_retention_days, :performance_retention_days, :servers_retention_days, :uptime_retention_days,
-                   :production_hold_hours
+                   :errors_retention_days, :performance_retention_days, :servers_retention_days, :uptime_retention_days
 
     # Normalizza la retention a Integer o nil (un form vuoto "" → nil = eredita).
     def logs_retention_days=(value)
@@ -34,12 +33,6 @@ module Organizations
 
     def uptime_retention_days=(value)
       super(value.presence&.to_i)
-    end
-
-    # Wait before production in whole hours, same rule as the project's (CYRA-1000): blank inherits
-    # from the platform, 0 stays 0, a non-integer reaches validation.
-    def production_hold_hours=(value)
-      super(value.presence && (Integer(value.to_s, 10, exception: false) || value))
     end
 
     belongs_to :created_by,
@@ -288,53 +281,6 @@ module Organizations
              inverse_of: :organization,
              dependent: :destroy
 
-    # Token org di bootstrap con cui closeyourit-automator registra le installazioni. Il catalogo dei typed
-    # agent è stato rimosso (MT-9): nel modello host-first l'unità operativa è l'Agent Host.
-    has_many :agent_tokens,
-             class_name: "Agents::Token",
-             foreign_key: :organization_id,
-             inverse_of: :organization,
-             dependent: :destroy
-    has_many :agent_hosts,
-             class_name: "Agents::Host",
-             foreign_key: :organization_id,
-             inverse_of: :organization,
-             dependent: :destroy
-    # Bundle skill versionato pinnato per l'org (singleton): la versione del plugin che gli host clonano (B.2).
-    has_one :skill_bundle,
-            class_name: "Agents::SkillBundle",
-            foreign_key: :organization_id,
-            inverse_of: :organization,
-            dependent: :destroy
-    has_one :skill_release_pin, class_name: "Agents::SkillReleasePin", inverse_of: :organization, dependent: :destroy
-    # Who works and who reviews for every machine without a choice of its own (CYAU-227).
-    has_one :automator_setting,
-            class_name: "Agents::AutomatorSetting",
-            foreign_key: :organization_id,
-            inverse_of: :organization,
-            dependent: :destroy
-    # Le FK cancellano lease e tombstone senza invertire l'ordine dei lock applicativi.
-    has_many :agent_leases,
-             class_name: "Agents::Lease",
-             foreign_key: :organization_id,
-             inverse_of: :organization,
-             dependent: nil
-    has_many :agent_lease_tombstones,
-             class_name: "Agents::Leases::Tombstone",
-             foreign_key: :organization_id,
-             inverse_of: :organization,
-             dependent: nil
-    has_many :agent_limit_reservations,
-             class_name: "Agents::LimitReservation",
-             foreign_key: :organization_id,
-             inverse_of: :organization,
-             dependent: :destroy
-    has_many :agent_ticket_queue_deferrals,
-             class_name: "Agents::TicketQueueDeferral",
-             foreign_key: :organization_id,
-             inverse_of: :organization,
-             dependent: nil
-
     # Liste di todo personali dei membri, scoped a quest'org (FK on_delete: :cascade ⇄ dependent: :destroy).
     has_many :todo_lists,
              class_name: "Todos::List",
@@ -430,8 +376,6 @@ module Organizations
     validates :performance_retention_days, numericality: { only_integer: true, in: 1..365 }, allow_nil: true
     validates :servers_retention_days, numericality: { only_integer: true, in: 1..365 }, allow_nil: true
     validates :uptime_retention_days, numericality: { only_integer: true, in: 1..730 }, allow_nil: true
-    validates :production_hold_hours, numericality: { only_integer: true, in: Agents::Workflows::ProductionHold::HOURS_RANGE,
-                                                      message: :production_hold_hours }, allow_nil: true
     validate :default_assignee_belongs_to_organization
     validate :cto_is_human_member
 

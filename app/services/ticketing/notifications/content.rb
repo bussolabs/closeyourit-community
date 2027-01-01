@@ -47,15 +47,6 @@ module Ticketing
         )
       end
 
-      # CYRA-1310 — a customer is waiting on a review the team's run still holds.
-      def self.team_hold_hit(ticket:, customer:)
-        new(
-          title: I18n.t("ticketing.notifications.content.team_hold_hit", code: ticket.code),
-          body: I18n.t("ticketing.notifications.content.team_hold_hit_body", name: customer.name),
-          url: Rails.application.routes.url_helpers.member_ticket_path(ticket)
-        )
-      end
-
       # CYRA-1155 — an epic whose children all wait: one line per wait, who acts and on what.
       def self.stalled_epic(stall:)
         lines = stall.waits.map do |wait|
@@ -89,15 +80,9 @@ module Ticketing
           milestone_title(code, data.dig("milestone", "to"))
         when "review_rejected"
           I18n.t("ticketing.notifications.content.review_rejected", code: code)
-        when "question_asked"
-          I18n.t("ticketing.notifications.content.question_asked", code: code, name: event.actor_name)
-        when "question_answered"
-          I18n.t("ticketing.notifications.content.question_answered", code: code, name: event.actor_name)
         when "review_approved"
           I18n.t("ticketing.notifications.content.review_approved",
                  code: code, to: data.dig("status", "to"))
-        when "work_finished", "already_done"
-          I18n.t("ticketing.notifications.content.work_finished", code: code)
         else
           code
         end

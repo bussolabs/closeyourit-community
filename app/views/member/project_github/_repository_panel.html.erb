@@ -1,4 +1,4 @@
-<%# locals: (environment_options:, release_probe_options:, registry_options:) %>
+<%# locals: (environment_options:) %>
 <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
   <div class="p-6 space-y-5">
     <div class="flex items-center gap-2">
@@ -33,34 +33,6 @@
             label: t("member.project_github.preview_environment_label"),
             selected: @repository.preview_environment_id, include_blank: true, placeholder: t("member.project_github.no_mapping"),
             hint: t("member.project_github.preview_environment_hint"), test_id: "github-preview-env") %>
-
-      <%# CYRA-605 — come si capisce che un rilascio di QUESTO progetto è arrivato davvero.
-          Oggi lo indovina uno script durante il rilascio, guardando se dentro il progetto
-          esiste un certo file: il sistema non ha mai la risposta in casa e non può controllare
-          niente da solo. La voce vuota resta e non blocca niente — dice solo che la chiusura
-          del lavoro la decide una persona, come oggi.
-
-          `include_blank` è solo un interruttore: il testo lo prende da `placeholder`. %>
-      <%= render Ui::SelectComponent.new(
-            name: "release_probe", options: release_probe_options,
-            label: t("github.release_probe.label"),
-            selected: @repository.release_probe, include_blank: true,
-            placeholder: t("github.release_probe.undeclared"),
-            hint: t("github.release_probe.hint"), test_id: "github-release-probe") %>
-
-      <%# CYRA-625 — sei progetti non mettono online un sito: pubblicano un pacchetto. Per
-          andarlo a guardare servono due coordinate che il sistema non aveva in casa — su quale
-          scaffale, e con che nome — perché il nome del pacchetto quasi mai è quello del
-          repository. Servono solo a chi ha scelto «Il pacchetto è pubblicato». %>
-      <%= render Ui::SelectComponent.new(
-            name: "registry", options: registry_options,
-            label: t("github.registry.label"),
-            selected: @repository.registry, include_blank: true,
-            placeholder: t("github.registry.undeclared"),
-            hint: t("github.registry.hint"), test_id: "github-registry") %>
-      <%= render Ui::InputComponent.new(
-            name: "package_name", label: t("github.registry.package_label"),
-            value: @repository.package_name, test_id: "github-package-name") %>
     <% end %>
   </div>
 </div>

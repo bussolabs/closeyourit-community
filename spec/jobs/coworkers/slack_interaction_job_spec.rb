@@ -61,11 +61,6 @@ RSpec.describe Coworkers::SlackInteractionJob do
     expect(responses.sole).to include(text: a_string_including(ticket.code), replace: false)
   end
 
-  it "counts a Slack ticket as text from outside the team" do
-    described_class.perform_now(shortcut(text: "SHOP checkout fails"))
-    expect(Ticketing::Ticket.sole.team_authored?).to be(false)
-  end
-
   it "recognizes the project by key or name when no repository is linked" do
     described_class.perform_now(shortcut(text: "The storefront search is slow"))
     expect(Ticketing::Ticket.sole.project_id).to eq(shop.id)

@@ -33,7 +33,7 @@ en:
         idea: "Open idea"
         workload: "Open task"
         vulnerability: "Open vulnerability"
-        # CYRA-712: the generative service is fixed from the connected services page, not from agents.
+        # CYRA-712: the generative service is fixed from the connected services page.
         ai: "Open connected services"
         # CYRA-716: an expiring token is replaced from the project tokens page.
         project_token: "Open project tokens"

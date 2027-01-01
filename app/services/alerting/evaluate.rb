@@ -13,10 +13,9 @@ module Alerting
     def initialize(event_type:, subject_type:, subject_id:, project_id:,
                    environment: nil, environment_id: nil, level: nil, duration_ms: nil,
                    organization_id: nil, value: nil, handled: nil, actor_id: nil, at: Time.current, rule_id: nil,
-                   metric: nil, breach: nil, above: nil, decision: nil, release: nil, episode_ms: nil)
+                   metric: nil, breach: nil, above: nil, decision: nil, episode_ms: nil)
       @rule_id = rule_id
       @episode_ms = episode_ms
-      @release = release                 # released version and first new error, frozen by the watch (CYRA-1196)
       @metric = metric.to_s.presence     # measurement back under threshold (server_threshold_recovered)
       @breach = breach.to_s.presence     # identity of a threshold crossing/return: stands in for the time bucket
       @above = above                     # threshold the open breach already alerted: only higher rules fire
@@ -187,8 +186,8 @@ module Alerting
       "logs:#{@project_id}:#{@level}"
     end
 
-    # Risolve (organization, rules, recipients) per il tipo di evento: gli eventi org-scoped (server_* e
-    # agents_*) non hanno progetto, tutti gli altri passano dal progetto.
+    # Resolves (organization, rules, recipients) for the event type: org-scoped events (server_*) have no
+    # project, all the others go through it.
     def resolve_scope
       if @project_id.nil? && @organization_id.present?
         organization = Organizations::Organization.find_by(id: @organization_id)
@@ -214,15 +213,13 @@ module Alerting
     end
 
     # Recipients of org-scoped events: CloseYourIt's own services to the gods only (CYRA-875), workload
-    # deadlines to the action's participants (CYRA-147), agent alarms to whoever runs automation
-    # (agents.view/manage), the rest (server_*) to whoever sees the fleet (servers.view/manage).
+    # deadlines to the action's participants (CYRA-147), the rest (server_*) to whoever sees the
+    # fleet (servers.view/manage).
     def org_recipients(organization)
       if Alerting::PlatformAlert.event_type?(@event_type)
         Alerting::PlatformAlert.recipients(organization)
       elsif @event_type.start_with?("workload_")
         workload_recipients(organization)
-      elsif @event_type.start_with?("agents_")
-        Alerting::Recipients.for_agents(organization: organization)
       else
         Alerting::Recipients.for_servers(organization: organization)
       end
@@ -265,9 +262,9 @@ module Alerting
       @handled == false
     end
 
-    # Regole degli eventi org-scoped (server_* e agents_*): org-level puro — project/environment della
-    # regola non si applicano (host e agenti non appartengono a un progetto). Filtro soglia sul valore
-    # misurato (nessuna soglia per agents_* → sempre passante).
+    # Rules of org-scoped events (server_*): organization level only, a rule's project and environment do
+    # not apply (a machine belongs to no project). The threshold filters the measured value; without one
+    # the rule always passes.
     def matching_org_rules(organization)
       return threshold_recovery_rules(organization) if threshold_recovery?
 
@@ -294,7 +291,6 @@ module Alerting
     def content_context
       return { metric: @metric, value: @value } if threshold_recovery?
       return { decision: @decision } if @decision
-      return { release: @release } if @release
 
       {}
     end

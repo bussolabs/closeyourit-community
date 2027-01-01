@@ -33,8 +33,7 @@ RSpec.describe "I file di supporto delle view non fanno tutto", type: :model do
     "i grafici e gli assi dei server" => %w[Servers::ChartsHelper Servers::AxesHelper],
     "lo stato di una macchina e delle sue unit" => %w[Servers::StatusHelper Servers::SystemdHelper],
     "i grafici condivisi da errori e metriche" => %w[Monitoring::ChartsHelper],
-    "i valori oscurati dagli scrubber" => %w[Monitoring::ScrubbingHelper],
-    "le durate e i confronti degli agenti" => %w[Agents::DurationsHelper]
+    "i valori oscurati dagli scrubber" => %w[Monitoring::ScrubbingHelper]
   }.each do |compito, moduli|
     it "la parte che ha in carico #{compito} esiste ed è caricabile" do
       assenti = moduli.reject { |nome| Object.const_defined?(nome) }
@@ -48,8 +47,7 @@ RSpec.describe "I file di supporto delle view non fanno tutto", type: :model do
   {
     "app/helpers/servers_helper.rb" => [ "def server_", "SYSTEMD_", "PCT_CRIT =" ],
     "app/helpers/monitoring_helper.rb" => [ "def error_", "def chart_", "SCRUBBED_" ],
-    "app/helpers/metrics_helper.rb" => [ "def metric_", "def occurrence_", "def perf_" ],
-    "app/helpers/agents_helper.rb" => [ "def agent_", "def compare_row" ]
+    "app/helpers/metrics_helper.rb" => [ "def metric_", "def occurrence_", "def perf_" ]
   }.each do |file, grafie|
     it "#{file} raccoglie le parti e non riscrive le regole" do
       codice = Rails.root.join(file).readlines.reject { |riga| riga.strip.start_with?("#") }

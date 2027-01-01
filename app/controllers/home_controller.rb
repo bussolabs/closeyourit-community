@@ -43,14 +43,6 @@ class HomeController < ApplicationController
       visible_tickets: visible.tickets,
       skipped: skipped_cards
     )
-    # Lo stesso numero che la pagina delle decisioni mostra accanto al suo: quante vanno avanti da
-    # sole senza chiedere niente a nessuno. Non si somma mai col primo.
-    #
-    # CYRA-665 — solo a chi risponde di almeno un progetto. `nil`, non zero: zero vuol dire «non ce
-    # n'è nessuna», e a chi non governa nessun agente questo numero non deve comparire affatto. Il
-    # predicato costa una query che si ferma alla prima riga; senza, ne costerebbe tre e
-    # cinquecento oggetti buttati via per non mostrarli.
-    @in_flight_total = in_flight_total
     # Esaurita la coda i salti non servono più: tenerli vorrebbe dire che domani, a coda ripopolata,
     # qualcosa resta nascosto senza che nessuno ricordi di averlo messo da parte.
     clear_skipped_cards if @next.card.nil? && !@next.all_hidden?
@@ -60,17 +52,5 @@ class HomeController < ApplicationController
 
   def page_header_compact?
     Current.account&.page_header_compact? || false
-  end
-
-  def in_flight_total
-    return nil unless ::Agents::Workflows::CtoProjects.any?(
-      account: Current.account, organization: current_organization,
-      visible_projects: visible.projects
-    )
-
-    ::Agents::Workflows::InFlight.autonomous_count(
-      organization: current_organization, account: Current.account,
-      visible_tickets: visible.tickets, visible_projects: visible.projects
-    )
   end
 end

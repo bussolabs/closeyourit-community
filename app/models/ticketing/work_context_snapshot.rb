@@ -1,15 +1,11 @@
 # frozen_string_literal: true
 
 module Ticketing
-  # Fotografia IMMUTABILE della Guidance (references + procedures risolte) consegnata a un ticket alla
-  # presa in carico (CYRA-76). Nasce nel flusso di claim dopo Guidance::Resolve e non cambia più: una
-  # modifica successiva della guidance live NON altera lo snapshot storico (Scenario 2). Non c'è freeze
-  # alla creazione del ticket — un claim tardivo cattura la guidance CORRENTE (Scenario 3).
+  # The Guidance (references and procedures) a machine received when it took a ticket, one row per ticket
+  # (CYRA-76). Nothing writes new ones any more: the stored ones stay readable for the audit. CYRA-1512
   #
-  # Immutabile via attr_readonly (come Ticketing::Report): correggere significa che non si corregge, è
-  # una traccia storica. Una sola riga per ticket (indice unico su ticket_id): la creazione è idempotente
-  # e claim concorrenti non duplicano. `payload_version` è la versione dello SCHEMA del payload, non un
-  # contatore di versioni per ticket.
+  # Immutable through attr_readonly, like Ticketing::Report: history is not corrected, and a later change of the
+  # live guidance does not touch it. `payload_version` is the version of the payload's shape, not a counter.
   class WorkContextSnapshot < ApplicationRecord
     belongs_to :ticket,
                class_name: "Ticketing::Ticket",

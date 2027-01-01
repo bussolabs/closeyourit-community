@@ -20,7 +20,7 @@ module Coworkers
         offer = Delegation.lock.find_by(assignment_id: assignment.id)
         return unless offer
 
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         raise Assignments::Claim::Expired unless offer.offered_until && offer.offered_until > now && !offer.delegated_at
 
         offer.update!(delegated_at: now, attempt_id:)

@@ -2,10 +2,9 @@
 
 require "rails_helper"
 
-# CYRA-651 — la barra dei filtri della coda: tre menu a tendina al posto delle tre file di chip.
-# Serve un browser vero: un filtro non ancora acceso si aggiunge dal menu «Filtri» (Stimulus
-# ui--filter-bar) e la scelta si applica da sé alla chiusura del menu (ui--select). Gating js
-# condiviso (skip senza Chrome, opt-in JS_SYSTEM_SPECS=1).
+# CYRA-651 — the filter bar of the queue. It needs a real browser: a filter is added from the «Filters» menu
+# (ui--filter-bar) and applies by itself when its own menu closes (ui--select). Shared js gating: skipped
+# without Chrome, opt-in with JS_SYSTEM_SPECS=1.
 RSpec.describe "Approvazioni — barra dei filtri (CYRA-651)", :js, type: :system do
   let(:org) { create(:organization, name: "Demo Org") }
   let(:owner) { create(:account, name: "Olivia") }

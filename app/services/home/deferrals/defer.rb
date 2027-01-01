@@ -12,7 +12,7 @@ module Home
     # Home::Approvals::Detail, che è l'unico posto che sa se questo account quella card può
     # davvero vederla. Scriverla senza quel passaggio vorrebbe dire accettare una key inventata.
     #
-    #   Home::Deferrals::Defer.call(account:, organization:, card_key: "agent_plan:…") → Result
+    #   Home::Deferrals::Defer.call(account:, organization:, card_key: "review:…") → Result
     class Defer < ApplicationService
       # Domani mattina: l'ora in cui si riapre il programma, non la mezzanotte. Rimandare a
       # mezzanotte vorrebbe dire ritrovarsi la card addosso a fine giornata di chi lavora tardi.

@@ -17,14 +17,7 @@ Metrics/CyclomaticComplexity:
   Exclude: &complessita_gia_sopra_soglia
     - app/controllers/concerns/member/tickets/detail.rb
     - app/jobs/knowledge/review_page_job.rb
-    - app/models/agents/workflow.rb
     - app/models/servers/sample.rb
-    - app/services/agents/hosts/register.rb
-    - app/services/agents/leases/acquire.rb
-    - app/services/agents/limits/reserve.rb
-    - app/services/agents/ticket_queues/claim.rb
-    - app/services/agents/workflows/in_flight.rb
-    - app/services/agents/workflows/phase_resolver.rb
     - app/services/authorization/visible_scope.rb
     - app/services/knowledge/create_page.rb
     - app/services/secrets/github/secrets_json.rb

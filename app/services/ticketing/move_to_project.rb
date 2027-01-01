@@ -21,7 +21,7 @@ module Ticketing
       ApplicationRecord.transaction do
         @project.lock!
         @ticket.lock!
-        return refuse("R409-TICKET-027", :machine_working) unless @ticket.execution_destination == "legacy" && @ticket.project_id == from_project.id
+        return refuse("R409-TICKET-027", :given_to_coworkers) unless @ticket.execution_destination == "legacy" && @ticket.project_id == from_project.id
 
         number = next_number!
         TicketMove.create!(organization: from_project.organization, ticket: @ticket, from_project:,
@@ -44,7 +44,6 @@ module Ticketing
     def refusal_code
       return [ "R422-TICKET-025", :same_project ] if @project.id == @ticket.project_id
       return [ "R422-TICKET-026", :other_organization ] if @project.organization_id != @ticket.project.organization_id
-      return [ "R409-TICKET-027", :machine_working ] if @ticket.agent_workflow && !@ticket.agent_workflow.terminal?
       return [ "R409-TICKET-028", :repository_work ] if @ticket.github_branches.exists? || @ticket.github_pull_requests.exists?
       return [ "R409-TICKET-029", :epic_with_children ] if @ticket.children.exists?
       return [ "R409-TICKET-030", :project_signal ] if @ticket.error_group || @ticket.metric_group

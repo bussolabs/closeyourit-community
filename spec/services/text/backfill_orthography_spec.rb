@@ -12,7 +12,7 @@ RSpec.describe Text::BackfillOrthography do
   def with_raw(record, **columns)
     connection = record.class.connection
     assignments = columns.map do |column, value|
-      "#{connection.quote_column_name(column)} = #{connection.quote(value.is_a?(String) ? value : value.to_json)}"
+      "#{connection.quote_column_name(column)} = #{connection.quote(value)}"
     end
     connection.update(<<~SQL.squish)
       UPDATE #{record.class.quoted_table_name} SET #{assignments.join(', ')}
@@ -42,7 +42,7 @@ RSpec.describe Text::BackfillOrthography do
     end
 
     it "corregge gli scenari e le condizioni storiche" do
-      ticket = create(:ticket, organization:, project:, with_agent_workflow: true)
+      ticket = create(:ticket, organization:, project:)
       scenario = with_raw(create(:ticketing_scenario, ticket:), step_expected: "la notifica e' rimandata")
       condition = with_raw(create(:ticketing_condition, ticket:), text: "la mail e' partita")
 
@@ -50,19 +50,6 @@ RSpec.describe Text::BackfillOrthography do
 
       expect(scenario.reload.step_expected).to eq("la notifica è rimandata")
       expect(condition.reload.text).to eq("la mail è partita")
-    end
-
-    it "corregge i piani degli agenti, jsonb compresi" do
-      ticket = create(:ticket, organization:, project:, with_agent_workflow: true)
-      attempt = create(:agent_attempt, organization:, workflow: ticket.agent_workflow)
-      plan = Agents::Plan.create!(workflow: ticket.agent_workflow, attempt:, ticket_snapshot_digest: "x",
-                                  technical_analysis: "Piano", scenarios: [], definition_of_done: [], notes: [])
-      with_raw(plan, technical_analysis: "la ereditarieta e' rotta", notes: [ "serve gia il worker" ])
-
-      described_class.call(dry_run: false)
-
-      expect(plan.reload.technical_analysis).to eq("la ereditarietà è rotta")
-      expect(plan.notes).to eq([ "serve già il worker" ])
     end
 
     it "in dry run non scrive niente ma conta lo stesso" do

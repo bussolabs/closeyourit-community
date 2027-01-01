@@ -31,19 +31,11 @@
   <% toolbar.with_filter(key: "reviewer_id", label: t("member.tickets.filter_reviewer")) do %>
     <div class="w-40"><%= render Ui::SelectComponent.new(name: "reviewer_id", multiple: true, summary: true, options: @reviewers.map { |r| [ r.name, r.id ] }, selected: params[:reviewer_id], placeholder: t("member.tickets.filter_reviewer"), test_id: "filter-reviewer") %></div>
   <% end %>
-  <% toolbar.with_filter(key: "agent_eligibility", label: t("member.tickets.filter_agent_eligibility")) do %>
-    <div class="w-44"><%= render Ui::SelectComponent.new(name: "agent_eligibility", multiple: true, summary: true, options: Ticketing::Ticket.agent_eligibilities.keys.map { |value| [ t("member.tickets.agent_eligibility.#{value}"), value ] }, selected: params[:agent_eligibility], placeholder: t("member.tickets.filter_agent_eligibility"), test_id: "filter-agent-eligibility") %></div>
-  <% end %>
   <% %w[unassigned overdue].each do |key| %>
     <% toolbar.with_filter(key: key, label: t("member.review_fixes.#{key}_filter")) do %>
       <%= render Ui::SelectComponent.new(name: key, options: [ [ t("member.review_fixes.#{key}_filter"), "1" ] ],
             selected: params[key], include_blank: true, test_id: "filter-#{key}") %>
     <% end %>
-  <% end %>
-  <% toolbar.with_filter(key: "workflow", label: t("member.review_fixes.workflow_filter")) do %>
-    <%= render Ui::SelectComponent.new(name: "workflow",
-          options: %w[active blocked].map { |state| [ t("member.review_fixes.workflow_#{state}"), state ] },
-          selected: params[:workflow], include_blank: true, test_id: "filter-workflow") %>
   <% end %>
   <% toolbar.with_views do %>
     <%= render Ui::SavedViewsComponent.new(resource_type: "tickets", views: @saved_views,

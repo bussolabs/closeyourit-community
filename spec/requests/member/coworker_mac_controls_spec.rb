@@ -7,7 +7,7 @@ RSpec.describe "Local Mac assignment controls", type: :request do
   let(:passphrase) { SecureRandom.hex(16) + "Aa1!" }
   let(:account) { create(:account, password: passphrase, password_confirmation: passphrase) }
   let(:project) { create(:project, organization:) }
-  let!(:ticket) { create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true) }
+  let!(:ticket) { create(:ticket, organization:, project:) }
   let(:puck) { Coworkers::Puck.create!(organization:, account:, name: "Reader", instructions: "Review") }
   let(:device) { Coworkers::MacPairing.new(account:, organization:, token: SecureRandom.hex(32)).pair(confirmed: true).value.device }
   let(:attempt) { SecureRandom.uuid }

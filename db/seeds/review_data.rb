@@ -54,7 +54,6 @@ if Rails.env.development?
       ticket.status = review_status
       ticket.priority = organization.ticket_priorities.order(:position).first!
       ticket.description = "Verificare che il riepilogo mostri lo stesso totale del carrello."
-      ticket.agent_eligibility = :blocked
     end
 
     group = organization.groups.find_by!(name: "Storefront Suite")

@@ -95,22 +95,6 @@ namespace :cli do
     # Enrollment token della flotta (reveal-once nel create) — gate servers.manage.
     resources :server_tokens, only: %i[index create destroy]
 
-    # Token org dell'automator (cyi_a_): reveal-once nel create, revoca soft. Gate agents.manage.
-    # Il CRUD `resources :agents` è stato rimosso coi typed agent (MT-9): non c'è più un catalogo da
-    # gestire. Restano i due canali host-first sotto questo namespace.
-    namespace :agents do
-      resources :tokens, only: %i[index create destroy]
-      # Pin del bundle skill (singleton org): lettura agents.view, upsert agents.manage. Origine update: CI closeyourit-skills.
-      resource :skill_bundle, only: %i[show update]
-      # CYRA-912 — cyi skills package: versions (view), resolution (view), organization pin (manage).
-      resources :skill_releases, only: :index
-      resource :skill_release, only: :show, controller: "skill_release"
-      resource :skill_release_pin, only: %i[show update destroy]
-      # CYRA-1140 — search the saved conversations of past attempts (?q=): `cyi agents sessions search`.
-      # CYCL-83 — show one by attempt id: `cyi agents attempts resume` reopens it in Claude on the ticket branch.
-      resources :conversations, only: %i[index show]
-    end
-
     # RBAC: ruoli (bundle di permessi) + team (persone con scope) — gated permissions.manage
     resources :roles, only: %i[index show create update destroy]
     resources :teams, only: %i[index show create update destroy]
@@ -391,16 +375,8 @@ namespace :cli do
         # sovrascrive, scrive la versione successiva. Le versioni sono la cronologia, in sola lettura.
         resource  :report,    only: %i[show create], module: :tickets          # GET corrente / POST nuova versione
         resources :report_versions, only: %i[index show], module: :tickets, path: "report/versions"
-        # Ciclo di chiarimenti (CYRA-221): stato in SOLA lettura — le domande le scrive il server
-        # alla consegna del triage, non un chiamante. Sostituisce il ri-parsing del marker nei
-        # commenti che oggi fanno skill di triage e automator.
-        resources :clarifications, only: :index, module: :tickets              # GET stato del ciclo
-        # Domande di primo livello (CYRA-783). Chiedere e rispondere sono baseline di chi vede il
-        # ticket; marcare una domanda BLOCCANTE ferma la coda degli agenti e passa da tickets.edit,
-        # come il ritiro. Il canale è per le PERSONE: un agente in fase read non può porre una
-        # domanda da riga di comando, perché i guardrail della sandbox rifiutano ogni comando che
-        # contenga `?` — e una domanda finisce per definizione con un punto interrogativo. Per gli
-        # agenti l'unico canale resta il risultato di fase.
+        # The questions of a ticket (CYRA-783). Whoever sees it asks and answers; marking one as blocking keeps
+        # the Puckies away until it is answered, so it needs tickets.edit, like withdrawing it.
         resources :questions, only: %i[index create destroy], module: :tickets do
           resources :answers, only: :create, module: :questions
           resource  :closure, only: :update, module: :questions
@@ -411,9 +387,8 @@ namespace :cli do
         resources :events,    only: :index, module: :tickets                   # GET history with full before/after (gate tickets.audit.view, CYRA-1309)
         resource  :vote,      only: %i[update destroy], module: :tickets       # PUT vota / DELETE rimuovi voto
         resource  :watch,     only: %i[update destroy], module: :tickets       # PUT segui / DELETE smetti di seguire
-        resource  :eligibility, only: :update, module: :tickets                # PUT override gate agenti (gate tickets.edit)
-        # Presa in carico a termine (CYRA-294): stesso lease server-side degli host automator, con
-        # titolare account. POST prende, PUT prolunga, DELETE rilascia (gate tickets.assign).
+        resource  :eligibility, only: :update, module: :tickets                # PUT keeps it for people, or gives it back (gate tickets.edit)
+        # Taking charge for a limited time (CYRA-294): POST takes, PUT extends, DELETE gives back (gate tickets.assign).
         resource  :lease,     only: %i[create update destroy], module: :tickets
         resources :links,     only: %i[index destroy], module: :tickets        # GET link ticket↔ticket / DELETE rimuovi (gate tickets.edit)
         resources :dependencies, only: %i[index create destroy], module: :tickets # GET prerequisiti / POST aggiungi / DELETE per UUID dependency (gate tickets.edit su create/destroy)

@@ -3,8 +3,8 @@
 module Cli
   module V1
     module Tickets
-      # Override umano del gate di eleggibilità agenti (CYRA-184) dal canale CLI: parità con
-      # Member::Tickets::EligibilitiesController, stesso service e stesso gate `tickets.edit`.
+      # A person says who may work the ticket (CYRA-184): "blocked" keeps it for people, "allowed" gives the go-ahead,
+      # "auto" takes the mark away and the ticket is allowed again. Same service and same `tickets.edit` gate as the page.
       # Singleton come status/reviewer — e come lì, il campo NON è in ticket_params: si cambia solo
       # da qui. Anti-BOLA: ticket dentro @project (visible_projects) → fuori scope = R404.
       class EligibilitiesController < Cli::V1::BaseController
@@ -31,20 +31,10 @@ module Cli
                                 status: result.error.status, details: result.error.details)
           end
 
-          # Il reset non è una decisione ma una richiesta di riesame: va accodata subito. Senza il
-          # servizio collegato non si accoda niente e il ticket resta pending (CYRA-548).
-          Ticketing::AgentEligibilityQueue.enqueue(ticket: @ticket, wait: nil) if source == :reset
-          # CYRA-1364 — same outcome as the page: the set-aside work starts over, or the reply says who has to.
-          resume = ::Agents::Workflows::ResumeSetAside.call(ticket: @ticket, actor: Current.account) if decision == "allowed"
-          outcome = ::Agents::Workflows::ResumeSetAside.outcome_key(@ticket, resume) if resume
-          render_ok(TicketSerializer.new(@ticket.reload), meta: (workflow_meta(outcome) if outcome))
+          render_ok(TicketSerializer.new(@ticket.reload))
         end
 
         private
-
-        def workflow_meta(outcome)
-          { workflow: outcome, message: I18n.t("member.tickets.agent_eligibility.updated.allowed_#{outcome}") }
-        end
 
         def invalid_decision
           render_error("R422-TICKET-014", "eligibility must be allowed, blocked or auto",

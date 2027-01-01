@@ -74,7 +74,7 @@ RSpec.describe "Concurrent reporting changes" do
   end
 
   def prepare_proposal
-    @ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    @ticket = create(:ticket, organization:, project:)
     mandate = { "listed" => true, "project_ids" => [ project.id ] }
     scope = Coworkers::Scope.capture(account:, organization:, puck: @right, project_id: project.id, mandate:)
     @run = @right.runs.create!(kind: "chat", status: "completed", input: "Review", account:, scope:)

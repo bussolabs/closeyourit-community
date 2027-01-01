@@ -178,7 +178,6 @@ en:
       section_organization: Organization
       section_project: Project
       section_observability: Observability
-      section_automation: Automation
       section_work: Work
       section_system: System
       section_account: Organization
@@ -712,98 +711,35 @@ en:
         someone: somebody else
         gone: "It is no longer in the queue: it may have been decided, cancelled, or it may not concern you."
         open_ticket: "Open %{code}"
-      agent_tip: "The machine that produced this work. Open its page."
-      agent_unknown: "unknown agent"
       waiting_for_you: "Waiting for you"
       waiting: Waiting for an answer
       empty: Nothing left to decide
-      empty_body: When an agent delivers an analysis, or something needs your go-ahead, you will find it here.
+      empty_body: When work needs your review, or something needs your go-ahead, you will find it here.
       open_source: Open the original
-      # CYRA-591 — the card of a single run.
       project: Project
-      state: State
       decided: Decision recorded.
-      phase_state:
-        done: Done
-        current: Waiting for you
-        failed: Rejected
-        pending: Not started yet
-        cancelled: Cancelled here
       kinds:
-        agent_plan: Automated run
         review: Work to review
-        clarification: Agent question
         secret_change: Secret change
       show:
         back: Back to approvals
         open_full: Open full page
       description: Description
-      questions: Agent questions
-      no_plan: The run stopped before producing a plan. You can put it back in the queue or close it.
-      no_plan_retrying: The review rejected an attempt before a plan existed. The run retries on its own — if that is not enough, you can close it.
-      requeue: Put back in the queue
-      split:
-        title:
-          one: Epic split into 1 ticket
-          other: "Epic split into %{count} tickets"
-        hint: On approval these tickets are created under the epic in your name, with their prerequisites. The epic does not move on to writing code.
-        free: Can start right away
-        waits: "Waits for: %{ids}"
-        badge:
-          one: splits into 1 ticket
-          other: "splits into %{count} tickets"
-      attempt:
-        title: Last rejected attempt
-        phase: Phase
-        machine: Machine
-        review: What the review said
-        no_review: The review left no reason.
-        none: This run has no attempt on record.
+      questions: Questions
       delivered:
         title: What was delivered
         none: No work report.
       compact:
-        in_brief: In brief
-        open_points: Watch out
-        risks: Risks
-        counts:
-          scenarios:
-            one: 1 scenario
-            other: "%{count} scenarios"
-          criteria:
-            one: 1 done criterion
-            other: "%{count} done criteria"
-        full_page: full document on the full page
-        no_brief: "No plain summary: this is the technical synopsis."
-        open_points_count:
-          one: 1 point to check
-          other: "%{count} points to check"
-        risks_count:
-          one: 1 risk
-          other: "%{count} risks"
         more: description, analysis and criteria on the full page
-      candidate:
-        title: What you are approving
-        onto: "onto %{base}"
-        passing:
-          one: "Checked: 1 automated check, all green."
-          other: "Checked: %{count} automated checks, all green."
-        none_configured: "No automated checks configured. Approval will proceed without CI verification."
-        unexpected: "The check record is in a state nobody expected here: look at it before deciding."
-        verified_at: "recorded on %{at}"
-        none: "There is no check record for this delivery: there is no way to know which code you are deciding on."
-      note_label: Notes for whoever executes (optional)
+      note_label: Note for whoever worked on it (optional)
       more_choices: More choices
       add_note: Add a note
-      note_placeholder: Anything to add before it starts…
+      note_placeholder: Anything to add…
       reject_placeholder: Explain what is wrong…
       confirm_reject: Confirm
       ask_placeholder: What do you need to know before deciding?
       confirm_ask: Send the question
       ask_hint: The question goes into the ticket. The card waits for the answer.
-      reply_label: Your answer
-      reply_placeholder: Answer the agent…
-      confirm_reply: Send the answer
       counts:
         total: To decide
       board:
@@ -811,64 +747,31 @@ en:
         select_no_report:
           one: Select the row without a report
           other: "Select the %{count} rows without a report"
-        agent_label: Agent
         columns:
-          version: Version
           ticket: Ticket
-          steps: Steps
           state: State
           wait: Waiting
-          agent: Agent
           project: Project
           action: Action
         wait_hint: How long this row has been waiting for a decision.
-        plan_version_hint: "Plan version: it goes up each time the agent rewrites the plan."
         group_toggle: Open or close this group
         group_count:
           one: 1 row
           other: "%{count} rows"
         no_project: No project
         decide: Review
-        retry: Retry
-        open_phase: "Open the report: %{phase}"
-        cell:
-          done: "%{phase}: passed"
-          current: "%{phase}: this is where it is"
-          failed: "%{phase}: it stopped here"
-          pending: "%{phase}: not reached yet"
-        no_agent: not recorded
         approve: Approve
         preview_toggle: Show or hide the preview
         preview_loading: Loading the preview…
-        stuck: Stopped on a step
-        phase_counters:
-          filter: 'Show only: %{phase}'
-          clear: Show every step
         back: Back to the board
-        freeze:
-          scope: "Work may only start on %{repo} (from %{base})"
-          probe_deploy_smoke: It will count as released when production answers with this version
-          probe_publish: It will count as released when the package shows up on the public registry
-          probe_merge: It will count as released when the code is merged
-          missing_repository: "This project is not linked to any code repository: if you approve, a person will have to call it done at the end."
-          missing_probe: "The project's release rule is missing: automatic work will remain stopped after the plan is approved. Set it in the project's GitHub tab."
-          missing_probe_short: "Without a release rule, work will remain stopped after approval"
-          missing_short: No release proof set
       filters:
         all: All
         state: State
         project: Project
-        agent: Agent
         all_projects: All projects
-        all_agents: All agents
-        awaiting_approval: Plan to approve
-        awaiting_autopilot_approval: To review
-        review_blocked: Blocked
         review: In review
-        clarification: Questions
         secret_change: Secrets
         waiting: Awaiting reply
-        retrying: Retrying
         empty: Nothing in this state
         show_all: Show all
         # CYRA-1194 — the (often remembered) filter that empties the board: name it, say how much it
@@ -887,25 +790,13 @@ en:
           reset: Clear the filters
       actions:
         ask: Ask for clarification
-        reassess: Re-assess
         approve:
-          awaiting_approval: Accept the plan
-          awaiting_autopilot_approval: Accept the work
-          review_blocked: Unblock and retry
           review: Accept
-          release_interrupted: Resume the release
           secret_change: Accept the change
         reject:
-          awaiting_approval: Reject
-          awaiting_autopilot_approval: Reject
-          review_blocked: Close the run
           review: Reject
           secret_change: Reject
-      reassess_hint: The agent re-checks the code. If it's already done, it closes the ticket.
       reject_hint:
-        awaiting_approval: Goes back to the agent with your reason.
-        awaiting_autopilot_approval: Goes back in progress with your reason.
-        review_blocked: Closes the run. The ticket returns to people.
         review: Goes back in progress with your reason.
         secret_change: Not applied. Whoever asked reads the reason.
       secret:
@@ -917,14 +808,6 @@ en:
       bulk:
         selected: selected
         approve: Accept
-        retry: Retry
-        retried:
-          zero: No work put back in the queue.
-          one: Work put back in the queue for 1 row.
-          other: "Work put back in the queue for %{count} rows."
-        retry_skipped:
-          one: 1 was not stopped and was left alone.
-          other: "%{count} were not stopped and were left alone."
         done:
           zero: No card accepted.
           one: 1 card accepted.
@@ -950,20 +833,16 @@ en:
       actions:
         cancel: Cancel
         ticket_concluded: "This request is about a ticket that's already closed: there's nothing left to decide."
-        not_reassessable: "The work has moved past planning: this is no longer about whether it is needed, but about whether it is good."
       approvals:
         title: Approvals
       bar:
         to_decide: "to decide"
         nothing_queued: "nothing queued"
         deferred: "deferred to tomorrow"
-        autonomous: "running on their own"
         back: "Previous one"
         see_all: "All decisions"
       decision:
-        no_pipeline: "This request does not belong to a ticket and has no workflow steps: either you approve it, or you reject it."
         waiting_for: "Waiting for"
-        machine: "Machine"
         waiting_since: "Waiting for"
         not_now: "Not now"
         skip: "Skip"
@@ -1002,29 +881,13 @@ en:
       empty:
         title: Nothing is waiting on you
         body: You have nothing pending. When something needs your move, it shows up here.
-        body_autonomous:
-          zero: You have cleared the queue, and nothing is running on its own right now.
-          one: "You have cleared the queue. One workflow is running on its own: it will come back here when it needs your word."
-          other: "You have cleared the queue. %{count} workflows are running on their own: they will come back here when they need your word."
         hidden_title: You have put them all aside
         hidden_body:
           one: One decision is still queued, but you skipped or deferred it. Skipped ones come back when you reopen, deferred ones tomorrow morning.
           other: "%{count} decisions are still queued, but you skipped or deferred them. Skipped ones come back when you reopen, deferred ones tomorrow morning."
-        see_autonomous: See what runs on its own
         see_all: Show them anyway
-      clarification:
-        title: "The agent needs a clarification on %{code}"
       review:
         title: "Review to approve · %{code}"
-      agent_plan:
-        awaiting_approval:
-          title: "Plan to approve · %{code}"
-        awaiting_autopilot_approval:
-          title: "Agent work to approve · %{code}"
-        review_blocked:
-          title: "Agent review blocked · %{code}"
-        retrying:
-          title: "Retrying · %{code}"
       secret_change:
         title: "Secret change to approve · %{name}"
     members:
@@ -1133,7 +996,7 @@ en:
       default_view_hint: Applied to members who haven't picked their own.
       cto_label: Organization CTO
       cto_none: No CTO set
-      cto_hint: Approves the plans when the project does not set its own CTO.
+      cto_hint: When a release fails, the ticket is opened in their name. Applies to projects that do not set their own CTO.
     platforms:
       title: Platforms
       help_title: "What a project is: website, app, service, command line."
@@ -1293,7 +1156,7 @@ en:
         icon_image_hint: "PNG, JPG or WEBP · max 1 MB"
         description: Description
         paused: Project paused
-        paused_hint: Hide tickets from shared lists and stop new machine assignments.
+        paused_hint: Hides the tickets from shared lists. The Puckies start no new ones.
         quick_bug_report_enabled: Quick problem report
         quick_bug_report_enabled_hint: Shows the AI assistant that turns free text into a structured report.
         secret_approval_enabled: Require two-person approval for secrets
@@ -1461,8 +1324,6 @@ en:
       updated: Group saved.
       deleted: Group deleted.
       form:
-        council: Council on for every project
-        council_hint: Every week Claude and Codex look at the group's projects and propose improvements.
         new_title: New group
         edit_title: Edit group
         back: Back to groups
@@ -1574,52 +1435,16 @@ en:
       context:
         title: Context
       changes:
-        title: Delivered changes
-        subtitle_manage: "The code the machine delivered. Click a line, or drag over several lines, to leave a note: it goes out when you send the delivery back to the agent."
-        subtitle_read: "The code the machine delivered, with the notes of whoever reviewed it."
-        no_delivery: "Nothing has been delivered yet: the changes of the agent's first delivery will show here."
-        empty: "The delivery changes no file."
-        truncated: "The delivery is very large: this page shows at most %{files} files and %{lines} lines."
+        title: Code changes
+        empty: "This pull request changes no file."
+        truncated: "This pull request is very large: the page shows at most %{files} files and %{lines} lines."
         open_on_github: "Open on GitHub"
         file_omitted: "The lines of this file are not shown here: it is too large or it is not text."
-        loose_notes: "Notes on lines not shown here"
-        pick_line: "Write a note on this line"
-        range_one: "Line %{line}"
-        range_many: "Lines %{from}–%{to}"
         line_add: "Added line"
         line_del: "Removed line"
         line_ctx: "Unchanged line"
         errors:
-          no_repository: "This delivery is not linked to the project's GitHub repository."
-          unreachable: "GitHub does not answer: the changes cannot be shown right now. The notes stay visible below."
-          no_delivery: "There is no delivery to write a note on yet."
-        notes:
-          placeholder: "What should change in these lines?"
-          hint: "The machine reads it as material to weigh, not as an order."
-          save: Save note
-          save_edit: Save
-          cancel: Cancel
-          edit: Edit
-          delete: Delete
-          delete_confirm: "Delete this note?"
-          created: Note saved.
-          updated: "Note updated: it goes out again when you send the delivery back to the agent."
-          deleted: Note deleted.
-          pending: to send
-          sent: sent
-          outdated: "written on an earlier version (%{sha})"
-      evidence:
-        title: Delivery record
-        subtitle: "What the system saw with its own eyes. It cannot be edited and it moves nothing forward."
-        code: Delivered code
-        onto: "onto %{base}"
-        checks_passing: "Automated checks on that code: %{count} passed."
-        checks_none: "There were no automated checks on that code: nobody looked."
-        checks_unexpected: "The checks on that code did not pass (%{count} seen)."
-        observed_at: "seen on %{at}"
-        release: Production release
-        no_candidate: "No evidence attached: this work was accepted on trust, before the system learned to look."
-        no_release: "No release seen up yet."
+          unreachable: "GitHub does not answer: the changes cannot be shown right now."
       hidden_columns: "Columns hidden because they are empty for these results: %{columns}."
       same_incident:
         title:
@@ -1752,6 +1577,12 @@ en:
         watching: Watching
       lease:
         badge: "Being worked on by %{name}, until %{time}"
+        errors:
+          held: Another run already holds this ticket.
+          invalid: The lease request is not valid.
+          missing: Nobody holds this ticket right now.
+          not_a_member: "This account is not part of the ticket's organization."
+          ticket_missing: Ticket not found.
         held_by: "This ticket is already being worked on by %{name}, until %{time}."
         release: Release
         released: You released the ticket.
@@ -1763,12 +1594,8 @@ en:
         banner_title: "The work is done and waiting for your approval"
         banner_body: "Look at what was done, then approve it or ask for a fix."
         banner_see: "See what was done"
-        plan_first: "The automation first waits for your decision on the plan: approve or reject it from the card."
-        plan_first_link: "Go to the plan"
-        nothing_title: "There is nothing to approve yet"
-        nothing_body: "The ticket is in review but nobody has told what was done yet. Once the work report arrives, you will decide here."
-        team_holds_title: "The team is working on it"
-        team_holds_body: "The team is working on this ticket: there is nothing you need to do."
+        nothing_title: "The ticket waits for your approval"
+        nothing_body: "Nobody has told what was done yet: ask, or decide now."
         approve_confirm: Approve the review? The ticket moves to the done status.
         reject: Reject review
         reject_title: Reject the review
@@ -1777,12 +1604,6 @@ en:
         reason_hint: "Write as much as you need. If it is longer than a short message, the reason is saved in the ticket work report."
         cancel: Cancel
         confirm: Reject and send back to work
-        confirm_rework: Send back to the agent
-        confirm_hold: Hold for a person
-        reject_notes:
-          one: "If you send it back to the agent, %{count} line note goes out with the reason."
-          other: "If you send it back to the agent, %{count} line notes go out with the reason."
-        reject_notes_link: "See the changes"
       vote:
         added: Vote added.
         removed: Vote removed.
@@ -1800,18 +1621,9 @@ en:
         project_not_found: Select a valid project.
         reporter_not_allowed: The reporter must be a person in the organization who can see this project.
         invalid_status: Invalid status.
-        workflow_owns_status: The automated run owns this ticket's status until it finishes. To move it by hand, take the ticket over from its page; if a machine is working on it, cancel the run first.
-        closing_run_awaits_go_ahead: "The machine is still trying the release on staging. Then production waits for a person's go-ahead: from there «Accept» gives it, and the ticket resolves once the release is up in production."
-        closing_run_owns_review: "The machine is still releasing this ticket: it resolves itself once the release is up in production."
-        delivery_not_merged: "The machine is still working on this ticket and the code is not merged yet: wait for the new delivery, then approve."
-        team_holds_ticket: "The team is working on this ticket: there is nothing you need to do. We let them know you are waiting for it."
-        release_not_interrupted: "This release is not on hold: there is nothing to resume."
         invalid_milestone: Invalid milestone.
         not_in_review: The ticket is not in review.
         approval_needs_a_person: "A person signs off the delivered work. You are using the identity %{account}, which belongs to a machine: sign off again with your own account."
-        code_changed_after_check: "The code changed after the check: you looked at %{approved}, now it is %{current}. Nothing was approved. The system will check the new code and come back to you."
-        check_unreachable: "The code could not be checked right now: try again shortly. Nothing was approved and nothing was lost."
-        pull_request_gone: "The pull request no longer exists: it was deleted or closed. There is nothing to approve."
         reason_required: Provide a reason for the rejection.
         reason_too_long: "The reason is over %{count} characters (now it is %{actual}). Shorten it: a whole work report fits in here."
         no_target_status: No destination status available. Configure the organization statuses.
@@ -1854,7 +1666,7 @@ en:
         errors:
           same_project: The ticket is already in this project.
           other_organization: A ticket can only move to a project of the same organization.
-          machine_working: A machine is working on it. Cancel that work first, then move it.
+          given_to_coworkers: The ticket has already been assigned in Coworkers, so it stays there.
           repository_work: The ticket already has a branch or a pull request in its project's code, so it stays there.
           epic_with_children: This epic holds other tickets. Move or detach those first.
           project_signal: The ticket came from an error or a measure of its project, so it stays there.
@@ -1933,7 +1745,7 @@ en:
         body_hint: A description alone is enough to save — or add at least one scenario. Technical detail
           goes in the Technical analysis field below.
         acceptance_items: Acceptance criteria
-        acceptance_items_hint: "What must be true at the end. Write it as a plain sentence or as a case: given, when, then, expected. The agent proves every item."
+        acceptance_items_hint: "What must be true at the end. Write it as a plain sentence or as a case: given, when, then, expected."
         scenarios: Scenarios
         scenarios_hint: Describe one or more scenarios (happy path, edge case, error). Keep it simple and human.
         scenario_add: Add as a case
@@ -1960,7 +1772,6 @@ en:
         priority: Priority
         status: Status
         status_initial_hint: "Every new ticket starts here: the state changes later, from the ticket or the board."
-        triage_notice: "Saved tickets wait for the automation eligibility decision. Once approved for automated work, an available agent can take them. You can assign a person at any time."
         assignee: Assignee
         unassigned: Unassigned
         reporter: Reporter
@@ -2058,80 +1869,24 @@ en:
         no_reviewer: No reviewer
         origin_error: Origin error
         origin_performance: Linked slow operation
-      filter_agent_eligibility: AI agents
-      launch_draft:
-        start: "Start in draft"
-        label: "Triage note"
-        hint: "The machine waits for confirmation. This note accompanies the ticket on its first run only. It cannot change instructions or permissions. Limit 8,000 characters."
-        save: "Save draft"
-        confirm: "Confirm and start"
-        refresh: "Rebuild from ticket"
-        replace: "Replace the draft for %{code}?"
-        replace_body: "This discards the edited note. The new draft will use the current ticket text and wait for confirmation."
-        saved: "Draft saved. The machine is waiting for confirmation."
-        confirmed: "Launch confirmed. The machine will take the ticket from the queue."
-        stale: "The ticket or draft changed. Review the note again. If the ticket changed, rebuild the draft from its current text."
-        unavailable: "The ticket is not ready for triage. Check its status and permissions."
-        invalid: "Enter a note between 1 and 8,000 characters."
       agent_eligibility:
         title: AI agents
-        pending: To assess
-        allowed: Workable by agents
-        blocked: For a person only
-        not_evaluated_yet: Nobody has decided yet whether an agent can work on this ticket. Until a person decides, no agent picks it up.
-        advice:
-          summary: "AI opinion: %{verdict}."
-          summary_pending: "AI opinion: %{verdict}. A person decides."
-          allowed: an agent could take it
-          blocked: better keep it with a person
-          evaluated_at: "Opinion given on %{when}"
-        decided_by_ai: "Decided by the AI on %{when}"
+        blocked: For people only
+        anyone: Both people and agents can work on it.
         decided_by: "Decided by %{name} on %{when}"
         switch:
-          label: Who works it
-          agents: Agents
-          person: A person
+          label: Who can work on it
+          anyone: Everyone
+          people: People only
         unknown_actor: Someone
-        manual_reason: "Decision made manually by %{name}."
-        # CYRA-1391 — allowed but not offered: the queue filter that holds it.
-        queue_hold:
-          assigned_elsewhere: "The ticket is reserved for a different executor."
-          project_paused: The project is paused.
-          test_account: "Machines do not take it: the project has a test environment but no test account. Add one in the project settings."
-          no_run: "Machines do not take it: the ticket has no run yet."
-          machine_working: "A machine is working on it now."
-          deferred: "A machine put it off for a short time: it comes back to the queue on its own."
-          run_closed: "Machines do not take it: the run is closed."
-          stopped: "Machines do not take it: the run is stopped and waits for an answer among the requests."
-          plan_awaiting_approval: "Machines do not take it: the plan waits to be approved."
-          launch_draft: "The launch draft is waiting for confirmation."
-          step_running: "A step of the run is under way: the next one starts when it ends."
-          awaiting_answer: "Machines do not take it: triage waits for the answer to a question."
-          question_link: "Go to the question"
-          plan_without_fence: "Machines do not take it: the approved plan does not say which repository to work on or how the result is proven."
-          blocking_question: "Machines do not take it: a blocking question has no answer."
-          prerequisite: "Machines do not take it: it waits for another ticket to finish first."
-          production_slot: "It waits for its turn: another production release of the same project is under way."
-          staging_deploy: "It waits for the trial release on staging: the wait before production starts from there."
-          staging_soak: "It is in staging: it goes to production when the wait ends with no new errors."
-          no_machine: "Machines do not take it: no machine works on this project."
-        closed_run:
-          set_aside: "The ticket is workable, but the machines could not finish the work twice and the run is closed: no machine picks it up. An administrator has to restart it from the Automation tab."
-          # CYRA-1382 — set aside by the server but not closed: it waits among the requests.
-          set_aside_held: "The ticket is workable, but the machines could not finish the work twice: the run is stopped among the requests, with its reason, and no machine picks it up. If the ticket changes, it can start over."
-          cancelled: "The ticket is workable, but the work was cancelled by hand: no machine picks it up. It has to be restarted from the Automation tab."
-        actions:
-          allow: Allow agents
-          allow_confirm: Do you want to let an AI agent work on this ticket on its own?
-          block: Keep for a person
-          reset: Back to automatic evaluation
+        block_title: Keep the ticket for people
+        block_effect: No agent picks it up until someone opens it to everyone again.
+        block_reason: Reason
+        block_cancel: Cancel
+        allow_confirm: Do you want to let an AI agent work on this ticket on its own?
         updated:
           allowed: Agents can now work on this ticket.
-          allowed_restarted: "Agents can now work on this ticket. The work that was set aside starts over from triage: it plans again too."
-          allowed_needs_admin: "Agents can now work on this ticket, but the work that was set aside stays closed: an administrator has to restart it from the Automation tab."
-          allowed_cancelled: "Agents can now work on this ticket, but the work was cancelled by hand: it has to be restarted from the Automation tab."
-          blocked: The ticket stays with a person.
-          auto: The ticket will be evaluated again automatically.
+          blocked: The ticket is kept for people.
         errors:
           invalid: Invalid choice.
       tabs:
@@ -2139,420 +1894,8 @@ en:
         analysis: Technical analysis
         report: Work report
         changes: Changes
-        automation: Automation
         questions: Questions
         discussion: Discussion
-        automation_attention: "Waiting for you"
-      automation:
-        none: No automated work on this ticket.
-        # CYRA-602 — the EIGHT words of the journey, the only ones a reader ever meets. Sixteen
-        # internal phases, eight words: the detail does not vanish, it lives in the
-        # summary row «Where it stands». Before, the same moment had three different names one click apart.
-        stage:
-          to_plan: To plan
-          plan_to_approve: Plan to approve
-          in_progress: In progress
-          to_review: To review
-          closing: Closing
-          done: Done
-          blocked: Blocked
-          cancelled: Cancelled
-        phase:
-          inactive: Inactive
-          triage_queued: Triage queued
-          triaging: Triaging
-          planning: Planning
-          awaiting_approval: Plan to approve
-          autopilot_queued: Autopilot queued
-          autopilot: Autopilot running
-          verifying_candidate: Checking the pull request
-          verifying_staging: Checking the release proof
-          awaiting_production_proof: Checking the production release
-          awaiting_autopilot_approval: Work delivered
-          closer_staging_queued: Staging release queued
-          closer_staging: Staging release
-          closer_production_queued: Production release queued
-          closer_production: Production release
-          review_blocked: Run blocked
-          completed: Completed
-          cancelled: Cancelled
-        # CYRA-384 — one sentence per phase, next to the label: the label says what the state is
-        # called, not what it means for you nor who has to move.
-        # Execution phases (Agents::Attempt#phase, a different vocabulary from Workflow#phase):
-        # rendered by the retry banner and by the summary's "what it did" line. They used to live
-        # under `phase`, where three of the five would have clashed with a workflow phase of the
-        # same name meaning something else.
-        execution_phase:
-          triage: Triage
-          planner: Planning
-          autopilot: Delivery
-          closer_staging: Test environment release
-          closer_production: Live site release
-        # CYRA-384 — the three lines at the top of the card. They come from structured fields (phase,
-        # attempt outcomes, open questions): a summary guessed from the machine's free text can lie
-        # exactly where the decision is made.
-        summary:
-          title: Automation
-          halted_badge: Stopped
-          done:
-            label: What it did
-            none: It has not finished any step yet.
-            last: "%{phase}: %{outcome}, %{ago} ago."
-          stopped:
-            label: Why it stopped
-            where_label: Where it stands
-            waiting_answer:
-              one: "Waiting for your answer to the open question."
-              other: "Waiting for your answers to the %{count} open questions."
-            blocked: "It stopped on %{phase} %{count} times in a row: it will not retry on its own."
-            agent_blocked: "It stopped by itself on %{phase} and wrote why: «%{reason}» It will not retry on its own."
-            agent_blocked_no_reason: "it did not write the reason"
-            candidate_check: "It stopped while checking the pull request: \"%{reason}\" It will not retry on its own."
-            release_probe: "It stopped while checking the release: «%{reason}» It will not retry by itself. To go on, rerun the release on GitHub and then press Retry, or send it back to staging."
-            staging_deploy:
-              failed: "The trial release failed or was cancelled: production does not start. A person decides how to go on."
-              missing: "The trial release never came: production does not start. A person decides how to go on."
-              late: "The trial release arrived after the 4-hour deadline. Production remains on hold."
-              unreadable: "The trial release time could not be verified. Production is on hold."
-            held_by_person: "Held before production: %{name} stopped it. No release of this repository goes to production until it resumes."
-            work_stopped_person: "%{name} stopped it while a machine was working on it. It does not restart on its own."
-            work_stopped_pause_limit: "It stayed paused for over an hour and the system stopped it (pause asked by %{name}). It does not restart on its own."
-            production_approval: "Waiting for the go-ahead to production: this project asks for it. Retry gives the go-ahead. No release of this repository goes to production until it resumes."
-            safety_stop: "Stopped for safety: «%{reason}» An agent tried to skip the checks or to touch production. It resumes only when a person releases it."
-            retrying: "The last step was rejected and is already retrying."
-            verifying_candidate: "The system is opening the pull request and reading the checks on that code."
-            verifying_staging: "The system is checking whether the approved code landed on the main line."
-            awaiting_production_proof: "The system is checking whether the production release is really up."
-            retry_hint: "The system cannot read something on GitHub (%{code}). Retrying at %{at}. Nothing is needed from you."
-            awaiting_approval: "It is stopped on the plan: waiting for a person to approve it."
-            awaiting_autopilot_approval: "It is stopped on the delivered work: waiting for a person to read it."
-            cancelled: "A person stopped it: %{reason}"
-            dependencies: "Held by %{codes}: that work has to come first. The queue leaves it alone until it is sorted."
-            dependencies_anonymous: "Held by a prerequisite on a project you cannot see. The queue leaves it alone until it is sorted."
-            set_aside: "A person set the delivered work aside: the ticket is no longer in review and the machine does not pick it up again."
-            missing_release_probe: "It cannot start: the project does not declare how one can tell that a release of its own succeeded, and without that the machine does not know where to open the proposal nor when to call itself done. Set it from the project's GitHub panel, then it starts again on its own."
-            cancelled_no_reason: A person stopped it, without giving a reason.
-            set_aside_by_machines: "The machines could not finish this work, twice, and the run closed. It starts over if an administrator allows the ticket to the agents again, or with «Restart the work»."
-            # CYRA-1382 — the run set aside stays stopped among the requests, with the reason of its last try.
-            set_aside_held: "The machines could not finish this work, twice: it is stopped among the requests and waits for a decision. %{reason} If the ticket changes, it can start over."
-            completed: "It reached the end."
-            inactive: "It never started: nobody requested it on this ticket."
-            queued: "It is waiting for a free machine."
-            not_allowed: "This ticket is not allowed to the machines right now: the queue skips it until it is."
-            production_busy: "Waiting for the release of %{code} to finish. One release at a time per repository, so production never goes backwards."
-            production_busy_anonymous: "Waiting for another release on this repository to finish. One at a time, so production never goes backwards."
-            production_soak: "The code is being tried on staging. If no new errors show up, it goes to production from %{at}."
-            production_staging_deploy: "Waiting for the trial release on staging to go through: the wait before production starts from there."
-            production_staging_error: "Held before production: a new error showed up on staging, “%{title}”. Resolve or ignore it and the release resumes on its own."
-            production_staging_error_anonymous: "Held before production: a new error showed up on staging. The release resumes once it is resolved or ignored."
-            production_live_error: "Held before production: the live release brought a new error, “%{title}”. Resolve or ignore it and the release resumes on its own."
-            production_live_error_anonymous: "Held before production: the live release brought a new error. The release resumes once it is resolved or ignored."
-            working: "It is working on it right now."
-          needs:
-            label: What it needs from you
-            answer_questions:
-              one: Answer the question below.
-              other: "Answer the %{count} questions below."
-            approve_plan: Approve the plan, or ask for changes.
-            decided_by: "%{name} has to decide."
-            no_decider: "Nobody can decide: the project does not say who decides."
-            review_delivery: Read the delivered work and decide at the top of the ticket.
-            set_aside: "Carry it on by hand. To hand it back to the machine put the ticket in review again and choose «Send back to the agent»."
-            set_release_probe: "Set on the project, in its GitHub tab, how we know a release landed: then it restarts by itself."
-            ask_release_probe_manager: "Ask someone who can manage GitHub for the project to set the release rule: then work restarts by itself."
-            unblock: Get the work going again, or stop it.
-            nothing: "Nothing: the work carries on by itself."
-            finished: "Nothing: the work is over."
-        # CYRA-1114 — the current step in the step row, with the same rule as «What it needs from you».
-        current_step:
-          waiting_for_you: Waiting for you
-          waiting_for_decision: Waiting for a decision
-          in_progress: In progress
-        effective_cto: Who decides
-        no_cto: Not configured
-        running_on: Running on
-        cancel: Close the run
-        proof:
-          title: "Release check"
-          body: "The system is checking whether the production release is really up. It carries on by itself: nothing is needed from you."
-          checks: "Checked %{count} times. Last outcome: %{code}."
-          mark: "Mark as released"
-          marked: "Marked as released."
-        cancel_reason: Reason for cancelling
-        cancel_effect: "The automated work stops here and does not resume by itself on this ticket: from then on a person carries it forward."
-        cancel_open: "Close the work…"
-        cancelled: "Automation cancelled: %{reason}"
-        cancelled_notice: Automation cancelled.
-        restart: Restart the work
-        restart_effect: "A new one starts from scratch: the machine reads the ticket again and proposes a new plan."
-        restarted_notice: Work restarted.
-        production_hold:
-          held: Release stopped before production.
-        # CYRA-1134 — pause, resume or stop the machine holding the ticket.
-        steering:
-          pause: Pause
-          resume: Resume
-          stop: Stop
-          pause_effect: "Pause: the machine suspends the work at its next signal and keeps the ticket. After an hour paused the work stops by itself."
-          paused_since: "The work of %{host} is paused since %{at}, asked by %{name}. After an hour paused it stops by itself."
-          stop_effect: "Stop: interrupts only the step in progress. The ticket is free again within a few minutes and the work waits for someone to press «Unblock and retry»."
-          stop_confirm: "Stop the work of %{host}? At its next signal the machine stops and the work of the current step is lost. The ticket is free again within a few minutes and the work does not restart on its own."
-          stop_requested: "%{name} stopped the work: the machine receives it at its next signal and the ticket is free again within a few minutes."
-          someone: a person
-          paused_notice: Work paused.
-          resumed_notice: Work resumed.
-          stopped_notice: "Work stopped: the ticket is free again at the machine's next signal."
-        reassess:
-          requested: "Re-assessment requested: planning starts again from today's code."
-        blocked:
-          title: Stopped — a decision is needed
-          body: "It stopped on %{phase} %{count} times in a row. The work will not retry on its own."
-          body_agent: "The machine stopped by itself on %{phase}: «%{reason}» The work will not retry on its own."
-          body_candidate_check: "It stopped while checking the pull request: «%{reason}» The work will not retry on its own."
-          body_release_probe: "It stopped while checking the release: «%{reason}» The work will not retry on its own. Rerun the release on GitHub and then press «Unblock and retry»: the check looks at the release again for an hour. Or send it back to staging."
-          body_staging_deploy:
-            failed: "The trial release failed or was cancelled, and no other run on the same code went through. Production does not start and the work will not retry on its own."
-            missing: "The trial release never came. Production does not start and the work will not retry on its own."
-            late: "The trial release arrived after the 4-hour deadline. Production remains on hold."
-            unreadable: "The trial release time could not be verified. Production is on hold."
-          body_held: "%{name} stopped the release before production. The code is already on main: while it stays stopped, no release of this repository goes to production."
-          body_work_stopped_person: "%{name} stopped the machine's work. The work does not restart on its own: restart it from here when you want."
-          body_work_stopped_pause_limit: "The machine's work stayed paused for over an hour and the system stopped it (pause asked by %{name}). The work does not restart on its own: restart it from here when you want."
-          retry: Unblock and retry
-          retried: Work put back in the queue.
-          send_back: Send back to staging
-          sent_back: "Sent back to staging: the staging step redoes the code with a new staging number, and the release queue is free. If the version was already out, it takes the next one."
-          waiting_on_cto: "Only %{name} can decide."
-          retrying_title: In review — retrying on its own
-          retrying_body: "%{phase} was rejected and is already retrying. No action needed."
-        steps:
-          title: Work steps
-          tabs: One step per tab
-          empty_step: No attempt in this step.
-          review_note: "The review of the work is read in the «In progress» attempts."
-          empty: No steps yet. The work has not started.
-          queued: "It usually starts within a few minutes: until it does there are no steps to read, and nothing to fix."
-          queued_since: "Waiting for %{ago} (%{time})."
-          count:
-            one: 1 attempt
-            other: "%{count} attempts"
-          unknown_host: unknown machine
-          review: review
-          review_outcome:
-            accepted: Review approved
-            changes_requested: Review rejected
-            unavailable: Review not run
-          review_by: "by %{runtime}"
-          findings:
-            severity:
-              major: Major
-              minor: Minor
-              info: Note
-          failure_no_reason: The machine reported a failure without a reason.
-          # CYRA-1113 — why the server closed the attempt as abandoned (code in failure_reason).
-          stale_no_reason: Closed as abandoned without a delivery.
-          stale_reasons:
-            lease_released: "The machine left the ticket without delivering: lease released on %{at}, %{minutes} minutes after the start."
-            lease_expired: "The lease expired on %{at}, %{minutes} minutes after the start, with no delivery."
-            lease_taken_by_other_run: "Another run took the ticket on %{at}, %{minutes} minutes after this one started."
-            lease_missing: "The lease was gone and no trace of its release remains: closed on %{at}, %{minutes} minutes after the start."
-          # CYRA-384 — consecutive attempts with the same outcome folded into a single row: in a row
-          # they buried the rest of the card, and reaching the plan meant scrolling past every one.
-          group: "%{attempts} %{outcome} between %{from} and %{to}"
-          group_open: open the detail
-          scenarios: scenarios
-          definition_of_done: definition of done
-          notes: notes
-          already_done_sources: code references
-          capabilities: Capabilities
-          cycles: cycles
-          human_approval: needs human approval
-          gate_passed: checks passed
-          outcome:
-            approved: approved
-            rejected: rejected
-            failed: failed
-            review_fault: technical fault
-            interrupted: interrupted
-            running: running
-            awaiting_review: in review
-            blocked: blocked
-          # CYRA-384 — the row that folds several attempts talks about several attempts.
-          outcome_plural:
-            approved: approved
-            rejected: rejected
-            failed: failed
-            review_fault: technical faults
-            interrupted: interrupted
-            running: running
-            awaiting_review: in review
-            blocked: blocked
-          # CYRA-384 — one sentence per outcome. "Interrupted" and "failed" are two different things,
-          # and the difference decides whether there is something to fix or only to retry.
-          outcome_hint:
-            approved: "Review accepted the delivered work: the step is closed."
-            rejected: "Review did not accept the work: the step has to be done again."
-            failed: The attempt broke on a machine failure, delivering nothing.
-            # CYRA-1330 — a fault of the review is not a judgement on the work, and it does not
-            # spend the step's attempts.
-            review_fault: "The review could not be done because of a technical fault: the work was not judged and the attempt was not spent."
-            interrupted: "The attempt ended without delivering: the machine went down or lost its connection."
-            running: A machine is working on it right now.
-            awaiting_review: The work is delivered and another machine is reading it.
-            blocked: "The machine delivered a block instead of the work: the reason is in the step details."
-          state:
-            workable: workable
-            needs_clarification: needs clarification
-            waiting: waiting
-            escalated: escalated
-            submitted_for_approval: submitted for approval
-            delivered: delivered
-            blocked: blocked
-            already_delivered: already delivered
-            already_done: already done
-            staging_released: staging released
-            production_released: production released
-            approved: approved
-            changes_requested: changes requested
-            unavailable: unavailable
-          # CYRA-384 — translated they already were (CYRA-392), but "blocked" alone says neither what
-          # happened nor whether it resumes by itself. One sentence per label, shown next to it.
-          state_hint:
-            workable: The ticket can be worked as it stands.
-            needs_clarification: An answer is needed before going further.
-            waiting: The attempt stopped waiting for something.
-            escalated: The attempt handed over to a person.
-            submitted_for_approval: The plan was delivered and is waiting for approval.
-            delivered: The work was delivered.
-            blocked: "The attempt stopped and does not resume by itself: a person is needed."
-            already_delivered: The work had already been delivered by an earlier attempt.
-            already_done: "The work was already written in the code: there was nothing to plan."
-            staging_released: The work reached the test environment.
-            production_released: The work reached the live site.
-            approved: Whoever read the work accepted it.
-            changes_requested: Whoever read the work asked for changes.
-            unavailable: The work could not be read.
-          risk:
-            low: low
-            medium: medium
-            high: high
-            critical: critical
-          triage:
-            area: Area
-            risk: Risk
-            capabilities: Skills
-            reasons: Why
-            answer: Answer
-        # CYRA-384 — the security finding used to sit inside the long text of a secondary card, and
-        # nobody saw it. The machine writes it in a dedicated field of the delivered result: looking
-        # for it in free text means guessing, and here guessing wrong costs both ways.
-        security:
-          clear: The automated work checked and found no security anomalies.
-          title:
-            one: Security finding from the automated work
-            other: "%{count} security findings from the automated work"
-          severity:
-            low: low severity
-            medium: medium severity
-            high: high severity
-            critical: critical severity
-        work_report:
-          title: Work report
-          moved: "The agent's work report is in the Report tab."
-          moved_link: "Open the report"
-          reported: reported by the agent
-          attested: verified by the system
-          files: Changed files
-          tests: Checks run
-          criteria: Evidence by criterion
-          exceptions: Deviations and residual risks
-          outcome: Outcome
-          risks_title: "To decide: risks and deviations"
-          tally:
-            criteria: "%{done}/%{total} criteria proven"
-            tests: "%{done}/%{total} checks passed"
-            files:
-              one: 1 file changed
-              other: "%{count} files changed"
-            risks:
-              zero: No open risk
-              one: 1 open risk
-              other: "%{count} open risks"
-          test_status:
-            passed: passed
-            failed: failed
-            not_run: not run
-          criterion_status:
-            verified: proven
-            partial: partly proven
-            missing: not proven
-        failure:
-          human_action: "What a person needs to do:"
-          category: Category
-          retryable: the system can retry
-          not_retryable: human action required
-        plan:
-          title: Current plan
-          download: Download Markdown
-          approved: approved
-          awaiting: awaiting approval
-          supporter_approved: Approved by the supporter
-          supporter_mark_seen: Mark as seen
-          supporter_seen_done: Plan marked as seen.
-          reserved_tier:
-            guarded: "List touched: approvable with extra proof"
-            person: "List touched: a person always decides"
-            none: No reserved topic
-          written: "version %{version}, written on %{date}"
-          technical_analysis: Technical analysis
-          summary: Summary
-          work_items: Changes
-          dependencies: Dependencies
-          rationale: Rationale
-          risks: Risks
-          mitigation: Mitigation
-          open_points: Open points
-          sources: Verified sources
-          scenarios: Scenarios
-          sentence:
-            given: Given
-            when: when
-            then: then
-            expected: I expect
-          definition_of_done: Definition of done
-          acceptance_items: Acceptance criteria and how to prove them
-          item_new: new
-          item_uncovered: "No proof given: a person checks this item."
-          verification_kinds:
-            test: With a test
-            command: With a command
-            browser: In the browser
-            manual: By hand
-          notes: Notes
-          change_request: "Changes requested:"
-          # CYRA-630 — same words as the run card: it was the same service under two names.
-          approve: Accept the plan
-          request_changes: Reject
-          change_reason: Reason for the changes
-          approved_notice: Plan approved.
-          changes_notice: Changes requested.
-          # CYRA-384 — the buttons moved up into the summary. This line says where they went.
-          decide_above: When you are done reading, the decision is at the top of the card.
-        questions:
-          title: Questions awaiting an answer
-          answered_title: Answered questions
-          cycle: "clarification %{number}"
-          placeholder: Write your answer here
-          submit: Send answers
-          hint: Answers become a single comment on the ticket and put the work back in the queue.
-          answered: "Clarification %{number} · answered"
-          sent: Answers sent. The work resumes.
-          pending:
-            one: 1 question awaiting an answer
-            other: "%{count} questions awaiting an answer"
-          errors:
-            blank: Write at least one answer.
-            gone: There are no questions awaiting an answer.
       comments:
         today: Today
         yesterday: Yesterday
@@ -2580,18 +1923,12 @@ en:
         errors:
           invalid: Invalid comment. Check the text and attachments.
           too_long: "The comment is over %{count} characters (currently %{actual}). For a long text use the work report."
-      intake:
-        checking_title: Checking whether anything is missing
-        checking_body: It usually takes a couple of minutes. Stay here to answer right away and the work starts sooner. If you leave, you get a notification.
-        questions_title:
-          one: One question before starting
-          other: "%{count} questions before starting"
-        questions_body: You can also answer later. Until then the request waits.
-        clear: Nothing is missing. We will let you know when there is something to try.
       questions:
         title: Questions
-        open_title: Open questions
         open_count: Open
+        pending:
+          one: 1 question awaiting an answer
+          other: "%{count} questions awaiting an answer"
         placeholder: "Ask a short question: answers go here, not in the discussion…"
         submit: Ask
         blocking_label: Work cannot continue without an answer
@@ -2603,18 +1940,6 @@ en:
           other: "%{count} from the automation"
         shared_label: Visible to the client too
         blocking: Blocks the work
-        supporter:
-          answer: Supporter answer
-          no_written_source: No written source
-          risk: "risk %{score}/10"
-          to_review: To review
-          mark_seen: Mark as seen
-          seen_done: Answer marked as seen.
-          why: Why
-          against: Reasons against
-          assumptions: Assumptions
-          undo: If it is wrong
-          sources: Sources
         from_work: From the automation
         shared: Shared
         withdrawn: Withdrawn
@@ -2695,15 +2020,15 @@ en:
         branch_created: "%{actor} created branch %{branch}"
         pull_request_opened: "%{actor} opened PR #%{number}"
         pull_request_merged: "PR #%{number} merged"
-        pull_request_autoclose_declined: "PR #%{number} merged: the automated run decides when to close the ticket"
-        pull_request_conflict: "PR #%{number} no longer merges with the main branch: the work goes back to the agent to resolve the conflict, then a person reviews it again"
+        pull_request_autoclose_declined: "PR #%{number} merged: the ticket did not close by itself"
+        pull_request_conflict: "PR #%{number} could no longer be merged into the main branch: there was a conflict to resolve"
         pull_request_closed: "PR #%{number} closed"
         agent_eligibility_evaluated: "The AI gave an opinion: %{to} for AI agents. A person still decides"
         agent_eligibility_overridden: "%{actor} set the ticket to %{to} for AI agents"
         agent_eligibility_auto_go_ahead: "Automatic go-ahead by %{actor}: the AI would leave it to an agent, and the ticket is workable for AI agents"
         agent_eligibility_auto_go_ahead_with_reason: "Automatic go-ahead by %{actor}: the AI would leave it to an agent (“%{reason}”), and the ticket is workable for AI agents"
         agent_eligibility_go_ahead_withdrawn: "%{actor} took back the automatic go-ahead: the new opinion no longer allows it, a person decides"
-        agent_eligibility_go_ahead_withdrawn_on_change: "%{actor} took back the automatic go-ahead: the ticket changed, and the AI gives its opinion again"
+        agent_eligibility_go_ahead_withdrawn_on_change: "%{actor} took back the automatic go-ahead: the ticket changed"
         agent_eligibility_rollout_reopened: "%{actor} put the ticket back to be assessed: it had been held by an unfavourable opinion, now a person decides"
         clarification_requested: "%{actor} asked for clarification before deciding"
         question_asked: "%{actor} asked a question"
@@ -2732,16 +2057,16 @@ en:
         github_text_kept: "The edited text stays on CloseYourIt only: on GitHub it is longer and is not overwritten"
         github_reconciled: "The nightly check realigned with GitHub: %{fields}"
         plan_supporter_added_items: "The supporter added the acceptance items the plan proposed to the ticket: no one had to sign them"
-        plan_reopened_items_changed: "The acceptance items changed after the plan was approved: planning again"
+        plan_reopened_items_changed: "The acceptance items changed after the plan was approved: the plan was reopened"
         workflow_supporter_retried: "The supporter looked at why the work stopped and sent it back to the agent with its guidance"
         workflow_restarted_other_engine: "The attempts had run out: the work started over from scratch on another engine, once"
-        workflow_set_aside: "The attempts ran out again: the run stays stopped among the requests, with its reason, and waits for a decision. If the ticket changes, it can start over."
-        workflow_resumed: "The ticket was allowed to the agents again: the work that was set aside starts over from triage, with fresh attempts"
-        workflow_resumed_automatically: "The ticket changed and the supporter allowed it to the agents again: the work that was set aside starts over from triage, with fresh attempts"
-        workflow_unblocked: "A person restarted the stopped work: it picks up from the phase where it stopped"
+        workflow_set_aside: "The attempts ran out again: the work was set aside."
+        workflow_resumed: "The ticket was allowed to the agents again: the work that was set aside started over from triage, with fresh attempts"
+        workflow_resumed_automatically: "The ticket changed and the supporter allowed it to the agents again: the work that was set aside started over from triage, with fresh attempts"
+        workflow_unblocked: "A person restarted the stopped work"
         review_rework_recovered: "The system sent the stalled correction request back to the agent"
         agent_launch_confirmed: "%{actor} confirmed the note for ticket triage"
-        agent_safety_stopped: "Work stopped for safety: an agent tried to skip the checks or to touch production. It resumes only when a person releases it: the reason is in the Automation tab."
+        agent_safety_stopped: "Work stopped for safety: an agent tried to skip the checks or to touch production."
         delivery_scope_stopped: "The delivered work waits for a person: the changes touch %{files}"
         delivery_scope_would_stop: "Check in dry run: this delivery would have stopped, because the changes touch %{files}"
         delivery_scope_outside_plan: "The delivered work changes %{count} files the plan did not name (%{files})"
@@ -3165,7 +2490,6 @@ en:
         all_pages: All pages
         waiting_title: Waiting for you
         waiting_note: "While they wait here, these pages stay out of search and answers: nobody finds them."
-        source_attempt: "From the work on %{ticket}"
         pages_count:
           one: "%{count} page"
           other: "%{count} pages"

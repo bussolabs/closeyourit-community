@@ -8,17 +8,17 @@ RSpec.describe "Cli::V1::Tickets::Leases", type: :request do
   let(:project) { create(:project, organization:, key: "CYRA") }
   let(:ticket) { create(:ticket, project:, organization:) }
   let(:database_now) { Time.zone.parse("2026-08-06 09:00:00") }
-
-  before do
-    create(:membership, account:, organization:, role: :owner)
-    allow(Agents::Leases::Clock).to receive(:current).and_return(database_now)
-  end
-
   let(:secret) { Accounts::ApiTokens::Issue.call(account:, organization:, name: "CLI").value[:secret] }
   let(:headers) { { "Authorization" => "Bearer #{secret}" } }
   let(:lease_path) { "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}/lease" }
+  let(:lease) { Ticketing::Lease.where(ticket:).sole }
 
-  # Membro che VEDE il progetto ma senza tickets.assign → testa il 403.
+  before do
+    create(:membership, account:, organization:, role: :owner)
+    allow(DatabaseClock).to receive(:current).and_return(database_now)
+  end
+
+  # Sees the project without tickets.assign.
   def member_headers
     member = create(:account)
     create(:membership, account: member, organization:, role: :member)
@@ -27,99 +27,104 @@ RSpec.describe "Cli::V1::Tickets::Leases", type: :request do
     { "Authorization" => "Bearer #{member_secret}" }
   end
 
+  def error_code = response.parsed_body.dig("error", "code")
+
   it "refuses a direct claim on a ticket reserved for Puckies" do
     ticket.update!(execution_destination: "puckies", execution_version: 1, execution_proposal_id: SecureRandom.uuid)
     post lease_path, headers:, params: { ttl_seconds: 3600 }
 
     expect(response).to have_http_status(:conflict)
-    expect(response.parsed_body.dig("error", "code")).to eq("R409-QUEUE-008")
-    expect(Agents::Lease.where(ticket:)).to be_empty
+    expect(error_code).to eq("R409-QUEUE-008")
+    expect(Ticketing::Lease.where(ticket:)).to be_empty
   end
 
   describe "POST lease" do
-    it "prende il ticket → 201 con titolare, scadenza e nome leggibile" do
-      post lease_path, headers:, params: { ttl_seconds: 3600 }
+    # The machines' keys stay, empty: installed scripts read this answer.
+    it "takes the ticket and answers 201 with the whole lease" do
+      post lease_path, headers:, params: { run_id: "script-1", ttl_seconds: 3600 }
 
       expect(response).to have_http_status(:created)
-      body = response.parsed_body["data"]
-      expect(body).to include("ticket" => ticket.code, "account_id" => account.id, "host_id" => nil)
-      expect(body["held_by"]).to include("kind" => "account", "id" => account.id, "name" => account.name)
-      expect(Time.zone.parse(body["expires_at"])).to eq(database_now + 3600.seconds)
+      expect(response.parsed_body["data"]).to eq(
+        "run_id" => "script-1", "agent" => nil, "execution_phase" => nil, "profile_digest" => nil,
+        "expires_at" => (database_now + 1.hour).iso8601(3), "review_depth" => nil, "release" => nil,
+        "command" => "continue", "ticket" => ticket.code, "host_id" => nil, "account_id" => account.id,
+        "held_by" => { "kind" => "account", "id" => account.id, "name" => account.name }
+      )
     end
 
-    it "senza ttl usa il default di 8 ore" do
+    it "lasts eight hours when no time is asked" do
       post lease_path, headers: headers
 
       expect(response).to have_http_status(:created)
-      expect(Time.zone.parse(response.parsed_body["data"]["expires_at"])).to eq(database_now + 8.hours)
+      expect(lease.expires_at).to eq(database_now + 8.hours)
     end
 
-    it "ripreso dallo stesso token → 200, senza estendere la scadenza" do
+    it "answers 200 to the same token, without moving the end" do
       post lease_path, headers:, params: { ttl_seconds: 3600 }
-      post lease_path, headers:, params: { ttl_seconds: 3600 }
+      post lease_path, headers:, params: { ttl_seconds: 7200 }
 
       expect(response).to have_http_status(:ok)
-      expect(Agents::Lease.where(ticket:).sole.expires_at).to eq(database_now + 3600.seconds)
+      expect(lease.expires_at).to eq(database_now + 3600.seconds)
     end
 
-    # Il difetto che questo esempio impedisce: con un run id stabile (per account o per token) il
-    # rilascio scrive un tombstone che rende quel ticket NON PIÙ PRENDIBILE da quel titolare, per
-    # sempre. Prendere → rilasciare → riprendere è il ciclo più normale che esista.
-    it "dopo un rilascio lo stesso token può riprendere il ticket" do
+    it "lets the same token take the ticket again after a release" do
       post lease_path, headers:, params: { ttl_seconds: 3600 }
       delete lease_path, headers: headers
 
       post lease_path, headers:, params: { ttl_seconds: 3600 }
 
       expect(response).to have_http_status(:created)
-      expect(Agents::Lease.where(ticket:).sole.account_id).to eq(account.id)
+      expect(lease.account_id).to eq(account.id)
     end
 
-    it "riprende anche dopo che il proprio lease è scaduto" do
+    it "takes the ticket again under a new run once the lease has expired" do
       post lease_path, headers:, params: { ttl_seconds: 3600 }
-      Agents::Lease.where(ticket:).update_all(expires_at: database_now - 1.second)
+      first_run = lease.run_id
+      lease.update!(expires_at: database_now - 1.second)
 
       post lease_path, headers:, params: { ttl_seconds: 3600 }
 
       expect(response).to have_http_status(:created)
-      expect(Agents::Lease.where(ticket:).sole.expires_at).to eq(database_now + 3600.seconds)
+      expect(lease.reload.expires_at).to eq(database_now + 3600.seconds)
+      expect(lease.run_id).not_to eq(first_run)
     end
 
-    it "ticket già tenuto da un host → 409 R409-LEASE-001 con chi lo tiene" do
-      host = create(:agent_host, organization:, hostname: "mac-mini-1")
-      create(:agent_lease, organization:, ticket:, host:, expires_at: database_now + 1.hour)
+    it "answers 409 R409-LEASE-001 with the person who holds the ticket" do
+      holder = create(:account, name: "Ann Lee")
+      create(:ticket_lease, ticket:, account: holder, expires_at: database_now + 1.hour)
 
       post lease_path, headers:, params: { ttl_seconds: 3600 }
 
       expect(response).to have_http_status(:conflict)
-      expect(response.parsed_body["error"]["code"]).to eq("R409-LEASE-001")
-      expect(response.parsed_body["error"]["details"]["holder"]["held_by"])
-        .to include("kind" => "host", "id" => host.id, "name" => "mac-mini-1")
+      expect(error_code).to eq("R409-LEASE-001")
+      expect(response.parsed_body.dig("error", "details", "holder"))
+        .to include("expires_at" => (database_now + 1.hour).iso8601(3),
+                    "held_by" => { "kind" => "account", "id" => holder.id, "name" => "Ann Lee" })
     end
 
-    it "ttl fuori range → 422 R422-LEASE-001, senza scrivere" do
+    it "answers 422 R422-LEASE-001 to a time out of range, without writing" do
       post lease_path, headers:, params: { ttl_seconds: 0 }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.parsed_body["error"]["code"]).to eq("R422-LEASE-001")
-      expect(Agents::Lease.count).to eq(0)
+      expect(error_code).to eq("R422-LEASE-001")
+      expect(Ticketing::Lease.count).to eq(0)
     end
 
-    it "ticket di un'altra org → 404 (anti-BOLA)" do
+    it "answers 404 for a ticket of another organization" do
       other = create(:ticket, organization: create(:organization))
       post "/cli/v1/projects/#{other.project_id}/tickets/#{other.id}/lease", headers: headers
 
       expect(response).to have_http_status(:not_found)
     end
 
-    it "membro che vede il progetto ma senza tickets.assign → 403" do
+    it "answers 403 to a member who sees the project without tickets.assign" do
       post lease_path, headers: member_headers
 
       expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body["error"]["code"]).to eq("R403-CLIAUTH-002")
+      expect(error_code).to eq("R403-CLIAUTH-002")
     end
 
-    it "senza bearer → 401" do
+    it "answers 401 without a token" do
       post lease_path
 
       expect(response).to have_http_status(:unauthorized)
@@ -127,66 +132,63 @@ RSpec.describe "Cli::V1::Tickets::Leases", type: :request do
   end
 
   describe "PUT lease" do
-    it "prolunga il proprio lease" do
+    it "extends the lease I hold" do
       post lease_path, headers:, params: { ttl_seconds: 600 }
       put lease_path, headers:, params: { ttl_seconds: 3600 }
 
       expect(response).to have_http_status(:ok)
-      expect(Agents::Lease.where(ticket:).sole.expires_at).to eq(database_now + 3600.seconds)
+      expect(lease.expires_at).to eq(database_now + 3600.seconds)
     end
 
-    it "lease di un altro titolare → 409, senza toccarlo" do
-      host = create(:agent_host, organization:)
-      lease = create(:agent_lease, organization:, ticket:, host:, expires_at: database_now + 1.hour)
+    it "answers 409 for the lease of someone else, and leaves it alone" do
+      create(:ticket_lease, ticket:, expires_at: database_now + 1.hour)
 
-      put lease_path, headers:, params: { ttl_seconds: 3600 }
+      put lease_path, headers:, params: { ttl_seconds: 7200 }
 
       expect(response).to have_http_status(:conflict)
-      expect(lease.reload.host_id).to eq(host.id)
+      expect(error_code).to eq("R409-LEASE-001")
+      expect(lease.expires_at).to eq(database_now + 1.hour)
     end
 
-    it "nessun lease da prolungare → 404 R404-LEASE-002" do
+    it "answers 404 R404-LEASE-002 with nothing to extend" do
       put lease_path, headers:, params: { ttl_seconds: 3600 }
 
       expect(response).to have_http_status(:not_found)
-      expect(response.parsed_body["error"]["code"]).to eq("R404-LEASE-002")
+      expect(error_code).to eq("R404-LEASE-002")
     end
 
-    # Il client non conserva stato locale: prolungare deve funzionare anche su un lease preso da un
-    # altro canale (la pagina web) o da un processo precedente, senza sapere quale run id porti.
-    it "prolunga un lease preso dalla pagina web, senza conoscerne il run" do
-      create(:agent_lease, organization:, ticket:, host: nil, agent: nil, account:,
-                           run_id: "web:#{SecureRandom.uuid}", expires_at: database_now + 60.seconds)
+    # The client keeps no state: a lease taken elsewhere must not need its run id.
+    it "extends a lease taken on the page, without knowing its run" do
+      create(:ticket_lease, ticket:, account:, run_id: "web:#{SecureRandom.uuid}", expires_at: database_now + 60.seconds)
 
       put lease_path, headers:, params: { ttl_seconds: 3600 }
 
       expect(response).to have_http_status(:ok)
-      expect(Agents::Lease.where(ticket:).sole.expires_at).to eq(database_now + 3600.seconds)
+      expect(lease.expires_at).to eq(database_now + 3600.seconds)
     end
   end
 
   describe "DELETE lease" do
-    it "rilascia il proprio lease e libera il ticket" do
+    it "releases the lease I hold and frees the ticket" do
       post lease_path, headers:, params: { ttl_seconds: 3600 }
 
       delete lease_path, headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(response.parsed_body["data"]).to eq("released" => true)
-      expect(Agents::Lease.where(ticket:)).not_to exist
+      expect(Ticketing::Lease.where(ticket:)).not_to exist
     end
 
-    it "lease di un altro titolare → 409, senza cancellarlo" do
-      create(:agent_lease, organization:, ticket:, host: create(:agent_host, organization:),
-                           expires_at: database_now + 1.hour)
+    it "answers 409 for the lease of someone else, and leaves it alone" do
+      create(:ticket_lease, ticket:, expires_at: database_now + 1.hour)
 
       delete lease_path, headers: headers
 
       expect(response).to have_http_status(:conflict)
-      expect(Agents::Lease.where(ticket:)).to exist
+      expect(Ticketing::Lease.where(ticket:)).to exist
     end
 
-    it "senza bearer → 401" do
+    it "answers 401 without a token" do
       delete lease_path
 
       expect(response).to have_http_status(:unauthorized)

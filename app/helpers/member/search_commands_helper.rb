@@ -31,7 +31,7 @@ module Member
       when :assign then [ assignee_member_ticket_path(ticket, assignee_id: action.value), :patch ]
       when :status then [ status_member_ticket_path(ticket, status_id: action.value, inline: 1), :patch ]
       else [ member_ticket_eligibility_path(ticket, eligibility: action.value), :patch,
-             t("member.tickets.agent_eligibility.actions.allow_confirm") ]
+             t("member.tickets.agent_eligibility.allow_confirm") ]
       end
     end
 

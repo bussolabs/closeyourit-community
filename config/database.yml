@@ -47,8 +47,8 @@ development:
 # I suffissi vanno su TUTTI e quattro, non solo sui due PostgreSQL: con `parallel_rspec` a più processi
 # veri, cache e cable puntavano allo STESSO file SQLite e la suite cadeva con `SQLite3::IOException:
 # disk I/O error`. In CI non si vedeva perché ogni job esegue un solo gruppo (`--only-group`), quindi un
-# processo solo per macchina — il difetto esiste solo dove il parallelismo è reale, cioè in locale e sugli
-# host worker dell'automator, che è poi dove serve per non far durare la suite quaranta minuti.
+# processo solo per macchina — il difetto esiste solo dove il parallelismo è reale, cioè in locale, che è
+# poi dove serve per non far durare la suite quaranta minuti.
 #
 # Gli spazi dati abbandonati si buttano con `bin/rails db:test:prune` (ne erano rimasti 42).
 test:

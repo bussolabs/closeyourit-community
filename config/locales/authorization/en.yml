@@ -14,7 +14,6 @@ en:
       chat: Conversations
       settings: Settings
       people: People
-      automation: Automation
       product: Product
     permissions:
       "tickets.edit": Edit tickets
@@ -22,7 +21,7 @@ en:
       "tickets.delete": Delete tickets
       "tickets.comment.delete_any": Delete others' comments
       "tickets.attachments.manage": Manage attachments
-      "tickets.audit.view": View the claim audit
+      "tickets.audit.view": View the changes in the ticket history
       "ideas.edit": Edit others' ideas
       "ideas.delete": Delete others' ideas
       "ideas.convert": Convert others' ideas to tickets
@@ -68,8 +67,6 @@ en:
       "permissions.manage": Manage roles & permissions
       "organization.manage": Manage organization settings
       "ai.manage": Manage the organization AI
-      "agents.view": View automation agents
-      "agents.manage": Manage automation agents
       "product_features.view": View the feature matrix
       "product_features.manage": Manage the feature matrix
       "errors.destroy": Merge and delete errors

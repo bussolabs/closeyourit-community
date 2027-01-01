@@ -1,7 +1,6 @@
 <%# locals: (ticket:, can_manage:, open_count:) %>
-<%# Chiedere è di chiunque veda il ticket. Marcare la domanda BLOCCANTE ferma la coda degli agenti su
-    questo ticket, quindi la casella compare solo a chi può modificarlo: è una leva sul lavoro, non
-    una conversazione. %>
+<%# Whoever sees the ticket asks. A blocking question keeps the ticket from the Puckies, so its box shows
+    only to who can edit the ticket. %>
 <%# CYRA-883 — one row: the field, with Ask inside it, and the open count. The two options appear once the field is in
     use (focus or text), with CSS only, so they are there without JavaScript too. %>
 <%= form_with url: member_ticket_questions_path(ticket), method: :post, class: "group px-4 py-3 border-b border-stone-200 dark:border-zinc-800 space-y-2" do %>

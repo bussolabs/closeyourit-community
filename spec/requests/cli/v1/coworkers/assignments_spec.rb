@@ -8,7 +8,7 @@ RSpec.describe "CLI coworker assignments", type: :request do
   let(:organization) { create(:organization) }
   let(:account) { create(:account).tap { |a| create(:membership, organization:, account: a, role: :owner) } }
   let(:project) { create(:project, organization:) }
-  let!(:ticket) { create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true) }
+  let!(:ticket) { create(:ticket, organization:, project:) }
   let(:puck) { Coworkers::Puck.create!(organization:, account:, name: "Review", instructions: "Inspect") }
   let(:run) do
     puck.runs.create!(kind: "chat", status: "completed", input: "Conversation outside the assignment", account:,
@@ -129,12 +129,12 @@ RSpec.describe "CLI coworker assignments", type: :request do
   end
 
   it "shows a blocked explanation and still permits withdrawal after the mandate expires" do
-    deadline = Agents::Leases::Clock.current + 1.second
+    deadline = DatabaseClock.current + 1.second
     proposal.update!(payload: proposal.payload.merge("expires_at" => deadline.iso8601(6)))
     confirm
     # This poll is test setup. Both requests below keep query detection enabled.
     allow_n_plus_one do
-      wait_until("PostgreSQL deadline", timeout: 5) { Agents::Leases::Clock.current >= deadline }
+      wait_until("PostgreSQL deadline", timeout: 5) { DatabaseClock.current >= deadline }
     end
     get member_path, headers:, as: :json
     expect(response.parsed_body.dig("data", "reason")).to eq("mandate_expired")

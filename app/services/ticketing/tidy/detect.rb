@@ -2,12 +2,12 @@
 
 module Ticketing
   module Tidy
-    # The open tickets that look forgotten, in five groups, each row with the sentence that says why. A
+    # The open tickets that look forgotten, in four groups, each row with the sentence that says why. A
     # ticket sits in the first group that claims it, in GROUPS order. Every read is in bulk for all the
     # open tickets; nothing here closes anything — the page proposes, a person decides. CYRA-1149
     class Detect < ApplicationService
       DONE_CATEGORY = ::Types::TicketStatus.categories.fetch("done")
-      GROUPS = %i[merged agent_done error_gone duplicates stale].freeze
+      GROUPS = %i[merged error_gone duplicates stale].freeze
 
       Entry = Data.define(:ticket, :reason)
       Pair = Data.define(:ticket, :twin, :similarity, :reason)
@@ -42,7 +42,6 @@ module Ticketing
         taken = Set.new
         reasons = {}
         reasons[:merged] = take(merged_reasons(open), taken)
-        reasons[:agent_done] = take(agent_done_reasons(open), taken)
         reasons[:error_gone] = take(error_reasons(open), taken)
         pairs = duplicate_pairs(open, taken)
         reasons[:stale] = take(stale_reasons, taken)
@@ -93,13 +92,6 @@ module Ticketing
 
           number = requests.map(&:last).max
           [ ticket_id, I18n.t("member.tickets.tidy.reasons.merged", number:) ]
-        end
-      end
-
-      def agent_done_reasons(open)
-        ::Agents::Workflow.where(ticket_id: open.select(:id), cancelled_at: nil).where.not(completed_at: nil)
-                          .pluck(:ticket_id, :completed_at).map do |ticket_id, completed_at|
-          [ ticket_id, I18n.t("member.tickets.tidy.reasons.agent_done", date: I18n.l(completed_at.to_date, format: :long)) ]
         end
       end
 

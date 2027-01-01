@@ -6,9 +6,8 @@ module Ticketing
   # Ticketing::RecordReport e il ciclo di chiarimento scrivono righe di servizio, e tre copie di
   # questo blocco sarebbero tre occasioni di far divergere i target dei broadcast.
   #
-  # Va chiamato SEMPRE dopo il commit. Alcuni chiamanti (Agents::Clarifications::Ask) girano dentro
-  # una transazione esterna: un broadcast lì dentro spedirebbe un frammento che referenzia righe non
-  # ancora visibili agli altri processi.
+  # Always called after the commit: inside a transaction it would send a fragment about rows the other
+  # processes cannot see yet.
   class BroadcastComment < ApplicationService
     def initialize(comment:)
       @comment = comment

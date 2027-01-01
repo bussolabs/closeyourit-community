@@ -157,10 +157,9 @@ module Notifications
       # "runtime_eol" ne hanno due diversi, quindi due voci per lo stesso dominio.
       "vulnerability" => :vulnerability,
       "runtime" => :vulnerability,
-      # servizi interni (CYEM-2): il footer punta agli host di automazione come agents_stalled
-      "embedding" => :agents,
-      # servizio generativo (CYRA-712): il footer porta ai servizi collegati, che è dove si rimette
-      # a posto la chiave — non agli agenti, dove non c'è niente da fare
+      # servizi interni (CYEM-2) e servizio generativo (CYRA-712): il footer porta ai servizi
+      # collegati, che è dove si rimettono a posto
+      "embedding" => :ai,
       "ai" => :ai,
       # memoria temporanea giù (CYRA-846): il footer porta alla flotta, dove si vede quale macchina
       # è caduta

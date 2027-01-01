@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Coworkers
-  # One piece of a goal with a single owner. Once approved it is a ticket the machines never take.
+  # One piece of a goal with a single owner. Once approved it is a ticket.
   class Task < ApplicationRecord
     self.filter_attributes += %i[title outcome]
     belongs_to :goal, class_name: "Coworkers::Goal", inverse_of: :tasks

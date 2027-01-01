@@ -1,18 +1,18 @@
 import { Controller } from "@hotwired/stimulus"
 
-// CYRA-1059 — Approve and Retry on a board row run without reloading. Turbo cancels the pending
+// CYRA-1059 — Approve on a board row runs without reloading. Turbo cancels the pending
 // request at every new submission, so each click is a fetch of its own: the row dims at once, the
 // server's stream removes it (or a message says why not), then only the header counters reload
 // and its group's count goes down by one (the group header goes with its last row).
-// Without JavaScript the forms still post and redirect as before.
+// Without JavaScript the form still posts and redirects as before.
 export default class extends Controller {
-  static values = { forms: Array, countsFrame: String, countLabels: Object }
+  static values = { form: String, countsFrame: String, countLabels: Object }
 
   submit(event) {
     const form = event.target
     const button = event.submitter
     const row = button?.closest("tr")
-    if (!this.formsValue.includes(form.id) || !row) return
+    if (form.id !== this.formValue || !row) return
 
     event.preventDefault()
     this.#run(form, button, row)
@@ -23,7 +23,7 @@ export default class extends Controller {
     let removed = false
     this.#busy(row, button, true)
     try {
-      const response = await fetch(button.getAttribute("formaction") || form.action, {
+      const response = await fetch(form.action, {
         method: "POST",
         body,
         credentials: "same-origin",

@@ -58,7 +58,7 @@ RSpec.describe "Refused team handoffs" do
     expect(access(delegation.id)).to be_ok
     expect(access(delegation.id, person: nil)).to be_err
     expect(access(delegation.id, person: create(:membership, organization:).account)).to be_err
-    allow(Agents::Leases::Clock).to receive(:current).and_return(1.day.from_now)
+    allow(DatabaseClock).to receive(:current).and_return(1.day.from_now)
     expect(access(delegation.id)).to be_err
   end
 

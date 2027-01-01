@@ -16,7 +16,6 @@ en:
     categories:
       one: Category
       other: Categories
-    pending_agent_eligibility: To assess
     # CYRA-374 — decisions waiting on the signed-in person, on top of the ticket board and list.
     awaiting_me: Waiting on you
     # CYRA-844 — tickets with unanswered questions, on top of the ticket board and list.
@@ -72,9 +71,6 @@ en:
     workload_actions:
       one: Action
       other: Actions
-    agents: Agents
-    agents_enabled: Enabled
-    agents_failing: Failing
     conversations:
       one: Conversation
       other: Conversations

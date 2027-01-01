@@ -22,7 +22,7 @@ it:
         blocker_person: Una persona che lavora sul progetto non è membro dell'organizzazione di arrivo. Invitala prima, poi riprova.
         blocker_provision: Un secret passa da questo progetto a uno che resta. Spostali insieme, per esempio spostando il loro gruppo.
         blocker_shared: Nell'arrivo esiste già un secret o un file dell'organizzazione con lo stesso nome ma un valore diverso.
-        blocker_agent: Un agent sta lavorando adesso su un ticket del progetto. Aspetta che finisca. Un lavoro fermo da più di 15 minuti, o sospeso, non conta.
+        blocker_agent: Qualcuno ha preso in carico un ticket del progetto. Aspetta che lo rilasci, o che passi l'ora scritta sul ticket.
         blocker_book: Un libro della Conoscenza che resta perderebbe tutti i suoi progetti e le sue pagine che restano non ne hanno. Collegalo prima a un progetto che resta.
         blocker_knowledge: Una pagina della Conoscenza che si sposta ha una chiave di pubblicazione già usata nell'organizzazione di arrivo.
         notes_title: Cosa sapere

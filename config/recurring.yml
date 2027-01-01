@@ -11,9 +11,8 @@
 
 # Su quale corsia mettere un giro nuovo (CYRA-714), le due che compaiono qui sotto:
 #   queue: maintenance -> CONTROLLI. Durano secondi, scattano spesso (ogni minuto o pochi minuti) e la
-#                         loro unica utilità è partire in orario: sorveglianza delle lavorazioni degli
-#                         agenti, cron utente, salute dei servizi esterni, dispatcher che si limitano
-#                         a chiedere «chi è maturo?» e accodare.
+#                         loro unica utilità è partire in orario: cron utente, salute dei servizi
+#                         esterni, dispatcher che si limitano a chiedere «chi è maturo?» e accodare.
 #   queue: batch       -> LAVORI LUNGHI. Attraversano tabelle intere e durano minuti: potature,
 #                         recuperi (backfill), aggregazioni, scansioni, previsioni.
 # Stanno su corsie di worker diverse (config/queue.yml) e non si aspettano più a vicenda. Prima erano
@@ -34,10 +33,6 @@ production: &schedule
     class: Assistant::ReapExternalProposalsJob
     queue: maintenance
     schedule: every minute
-  agents_pull_request_operations:
-    class: Agents::PullRequestOperationJob
-    queue: maintenance
-    schedule: every 5 minutes
   expire_transcription_reservations:
     class: AiGateway::ExpireReservationsJob
     queue: maintenance
@@ -55,11 +50,6 @@ production: &schedule
     class: Coworkers::TickJob
     queue: maintenance
     schedule: every minute
-  # CYRA-1395 — a set-aside delivery of a project that released since starts over (per-ticket cap of two).
-  resume_set_aside_after_release:
-    class: Agents::ResumeSetAsideAfterReleaseJob
-    queue: maintenance
-    schedule: every hour
   # CYRA-1398 — a server deletion whose cleanup failed or was lost is queued again; it only queues, so `maintenance`.
   resume_server_deletions:
     class: Servers::ResumeDeletionsJob
@@ -265,19 +255,6 @@ production: &schedule
     queue: batch
     schedule: every day at 4:30am
 
-  # Pareri di eleggibilità agenti mai prodotti (CYRA-847). Stessa ragione dei backfill qui sopra e
-  # stesso rimedio: una valutazione fallita durante un guasto del server AI non viene MAI ritentata
-  # (R502-LLM-002 è un codice definitivo), il gate è fail-closed e il ticket resta fuori dalla coda
-  # degli agenti finché una persona non se ne accorge — 2.372 volte in cinque settimane. ORARIO e non
-  # giornaliero: il tetto per giro (AGENT_ELIGIBILITY_RECOVERY_PER_RUN) tiene bassa la punta di
-  # chiamate al modello, e con un giro al giorno lo stesso tetto non smaltirebbe mai l'arretrato —
-  # i pareri persi in un giorno di guasto sono più di quelli che un giro solo può recuperare.
-  # Al minuto 50 per non cadere addosso agli altri giri orari (5, 8, 12, 15, 20, 35).
-  recover_agent_eligibility:
-    class: Ticketing::RecoverAgentEligibilityJob
-    queue: batch
-    schedule: every hour at minute 50
-
   # Codice della richiesta riconosciuto nel testo dei log (CYRA-559). Stessa logica dei backfill qui
   # sopra: quando il riconoscimento sbaglia, i log entrati nel frattempo restano scollegati PER SEMPRE
   # dagli errori e dagli altri log della stessa richiesta, perché l'unico rimedio era un comando
@@ -459,9 +436,8 @@ production: &schedule
   # nessuna, e la pagina non poteva annullarle. La strada ordinaria è l'agent al ritorno (Claim
   # riconcilia da sé prima di consegnare); questo giro è la rete per la macchina che non torna MAI —
   # spenta, dismessa, credenziale revocata — dove nessun claim arriverà a fare quel lavoro. Ogni 5
-  # minuti come i gemelli delle lavorazioni degli agenti e degli addestramenti: la soglia vera è la
-  # grazia sul silenzio (ACTION_ORPHAN_AFTER_SECONDS), non la cadenza. Corsia `maintenance` — è una
-  # query su indice che nel funzionamento normale non trova niente.
+  # minuti: la soglia vera è la grazia sul silenzio (ACTION_ORPHAN_AFTER_SECONDS), non la cadenza.
+  # Corsia `maintenance` — è una query su indice che nel funzionamento normale non trova niente.
   reconcile_server_actions:
     class: Servers::ReconcileActionsJob
     queue: maintenance
@@ -471,58 +447,6 @@ production: &schedule
   # other passes close the one still at work.
   nightly_server_updates:
     class: Servers::NightlyUpdatesJob
-    queue: maintenance
-    schedule: every 5 minutes
-
-  # CYRA-624 — i rilasci in produzione non ancora visti in piedi. La consegna del closer accoda il job
-  # da sé; qui si raccoglie ciò che aspetta perché GitHub non rispondeva o perché il rilascio non era
-  # ancora partito. Ogni minuto, ma ogni riga torna a guardare ogni due: il ritardo qui è un ticket
-  # che resta «In chiusura» più del dovuto, non un rilascio perso.
-  observe_agent_release_proof:
-    class: Agents::ReleaseProbeJob
-    queue: maintenance
-    schedule: every minute
-
-  # CYRA-1196 — the 30 minutes after a release proved in production: a new production error sends one
-  # alert naming the ticket and the version, and stays in the ticket history.
-  watch_agent_releases_for_new_errors:
-    class: Agents::ReleaseWatchJob
-    queue: maintenance
-    schedule: every minute
-
-  # CYRA-620 — le prove di staging non ancora viste. La consegna del closer accoda il job da sé; qui
-  # si raccoglie ciò che aspetta perché il servizio non rispondeva o perché la spedizione non era
-  # ancora visibile.
-  verify_agent_staging_proof:
-    class: Agents::StagingProofJob
-    queue: maintenance
-    schedule: every minute
-
-  # CYRA-614 — le proposte consegnate e non ancora verificate. La consegna accoda il job da sé subito
-  # dopo il commit; questo giro è la rete: raccoglie ciò che è arrivato mentre il lavoro era giù, e
-  # ripassa le righe che aspettavano i controlli remoti. Ogni minuto perché il ritardo qui è ritardo
-  # che chi approva vede, ma il lotto è limitato: ogni riga costa una chiamata a GitHub.
-  verify_agent_delivery_candidates:
-    class: Agents::CandidateVerificationJob
-    queue: maintenance
-    schedule: every minute
-
-  # CYRA-1154 — after main moves, the delivered proposals still waiting are asked whether they merge.
-  # The push enqueues the job itself; this round reads again the rows GitHub had not computed yet.
-  check_agent_merge_conflicts:
-    class: Agents::ConflictCheckJob
-    queue: maintenance
-    schedule: every minute
-
-  close_already_released_agent_work:
-    class: Agents::AlreadyReleasedSweepJob
-    queue: maintenance
-    schedule: every 10 minutes
-
-  # Lavorazioni degli agenti la cui prenotazione è scaduta senza consegna: senza questo giro restavano
-  # "in corso" per sempre e potevano bloccare i tentativi successivi sullo stesso ticket (CYRA-201).
-  mark_stale_agent_attempts:
-    class: Agents::MarkStaleAttemptsJob
     queue: maintenance
     schedule: every 5 minutes
 
@@ -749,12 +673,6 @@ production: &schedule
     class: Instance::CheckReleaseJob
     queue: maintenance
     schedule: every 6 hours
-
-  # CYRA-912 — every install reads the public cyi skill releases.
-  sync_skill_releases:
-    class: Agents::SyncSkillReleasesJob
-    queue: maintenance
-    schedule: every hour
 
   # CYRA-1055 — GitHub does not deliver again a notice it lost: every night issues, board cards and
   # tickets of the synced projects are compared, and each difference is repaired and written down.

@@ -35,7 +35,7 @@ module Cli
 
             context = { account: Current.account, organization: Current.organization, device_id: contact.value.device.id }
             outcome = yield(context, body)
-            raise ActiveRecord::Rollback if session.expired?(at: ::Agents::Leases::Clock.current)
+            raise ActiveRecord::Rollback if session.expired?(at: DatabaseClock.current)
 
             outcome
           end

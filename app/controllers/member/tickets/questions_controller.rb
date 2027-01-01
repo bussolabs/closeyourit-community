@@ -10,9 +10,8 @@ module Member
       before_action :set_ticket
 
       def create
-        # Marcare una domanda BLOCCANTE ferma la coda degli agenti su questo ticket: è una leva sul
-        # lavoro, non una conversazione, e chi non può modificare il ticket non può tirarla. La domanda
-        # si pone lo stesso — semplicemente non blocca.
+        # A blocking question keeps the ticket from the Puckies: who cannot edit the ticket cannot mark it
+        # so. The question is asked anyway, it just does not block.
         blocking = params[:blocking].present? && can?("tickets.edit", scope: @ticket.project)
         result = Ticketing::Questions::Ask.call(
           ticket: @ticket, author: Current.account, body: params[:body],

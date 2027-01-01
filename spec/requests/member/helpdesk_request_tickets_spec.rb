@@ -51,7 +51,6 @@ RSpec.describe "Member::HelpdeskRequests tickets", type: :request do
       expect(ticket.events.find_by!(action: "created").data).to include("origin" => "helpdesk")
       # AC-12 — a team member converts it, but the visitor wrote it: it never counts as the team's.
       expect(ticket).to have_attributes(origin: "helpdesk", created_by: owner)
-      expect(ticket).not_to be_team_authored
     end
 
     it "shows the form again when the ticket is not valid" do

@@ -113,9 +113,6 @@ en:
         servers:
           label: "Servers"
           description: "Monitor the health of your servers."
-        agents:
-          label: "Automation agents"
-          description: "Set up automation agents that work on tickets."
         members:
           label: "Members"
           description: "Invite people and manage who is in the organization."

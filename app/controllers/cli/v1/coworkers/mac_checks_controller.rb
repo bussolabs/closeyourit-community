@@ -45,7 +45,7 @@ module Cli
             raise ActiveRecord::Rollback unless session && !session.revoked? && !session.expired?
 
             response = dispatcher.call(device: contact.value.device, operation:, input: request.request_parameters.except("device_token"))
-            raise ActiveRecord::Rollback if session.expired?(at: ::Agents::Leases::Clock.current)
+            raise ActiveRecord::Rollback if session.expired?(at: DatabaseClock.current)
 
             response
           end

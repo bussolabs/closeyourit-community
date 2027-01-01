@@ -43,19 +43,6 @@ RSpec.describe Alerting::Evaluate do
         .to change(Alerting::Notification.where(via: :in_app), :count).by(1)
     end
 
-    # CYRA-450 — regressione: l'avviso host fermo (org-scoped, subject = Agents::Host) deve arrivare in-app
-    # al gestore dell'automazione. Copre l'intera catena regola → destinatari (for_agents) → contenuto →
-    # notifica: senza agents_host_stale nell'enum di Alerting::Notification la consegna esploderebbe qui.
-    it "consegna in-app l'avviso host fermo (agents_host_stale, org-scoped)" do
-      host = create(:agent_host, organization: organization)
-      create(:alerting_rule, organization: organization, event_type: :agents_host_stale)
-
-      expect do
-        described_class.call(event_type: "agents_host_stale", subject_type: "Agents::Host",
-                             subject_id: host.id, project_id: nil, organization_id: organization.id)
-      end.to change(Alerting::Notification.where(account: owner, via: :in_app), :count).by(1)
-    end
-
     # CYRA-712/CYRA-875 — the whole chain rule → recipients → content → notification for the AI
     # alerts, which concern CloseYourIt itself and therefore reach only the gods.
     it "delivers the AI outage alert only to the god, never to the customer owner (CYRA-875)" do

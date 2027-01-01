@@ -24,8 +24,7 @@ module PushNotifications
     end
 
     def self.ticket_data(ticket, question)
-      { "ticket_id" => ticket.id, "ticket_code" => ticket.code,
-        "question_id" => question&.id, "round_id" => question&.round_id }.compact
+      { "ticket_id" => ticket.id, "ticket_code" => ticket.code, "question_id" => question&.id }.compact
     end
 
     def self.collapse_id_for(ticket, question, kind) = question ? "question-#{question.id}" : "ticket-#{ticket.id}-#{kind}"

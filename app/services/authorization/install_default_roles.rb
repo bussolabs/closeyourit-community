@@ -12,7 +12,7 @@ module Authorization
         tickets.edit tickets.assign tickets.delete tickets.comment.delete_any
         tickets.attachments.manage tokens.manage secrets.read secrets.manage secret_files.manage uptime.manage uptime_groups.manage
         documents.manage ideas.edit ideas.delete ideas.convert ideas.comment.delete_any
-        knowledge.edit knowledge.delete agents.manage
+        knowledge.edit knowledge.delete
         errors.destroy errors.grouping.manage artifacts.manage product_features.manage seo.manage analytics.share.manage
         helpdesk.manage
       ],

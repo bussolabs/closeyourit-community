@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# CYRA-1149 — the open tickets that look forgotten, in five groups, each row with its reason.
+# CYRA-1149 — the open tickets that look forgotten, in four groups, each row with its reason.
 RSpec.describe Ticketing::Tidy::Detect do
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
@@ -30,12 +30,12 @@ RSpec.describe Ticketing::Tidy::Detect do
 
   def tickets_in(key, from: report) = from.group(key).entries.map(&:ticket)
 
-  it "lists the five groups in order, empty when no open ticket looks forgotten" do
+  it "lists the four groups in order, empty when no open ticket looks forgotten" do
     ticket
 
     result = report
 
-    expect(result.groups.map(&:key)).to eq(%i[merged agent_done error_gone duplicates stale])
+    expect(result.groups.map(&:key)).to eq(%i[merged error_gone duplicates stale])
     expect(result).to be_empty
   end
 
@@ -98,15 +98,6 @@ RSpec.describe Ticketing::Tidy::Detect do
     expect(group.entries.map(&:ticket)).to contain_exactly(resolved, quiet)
     expect(group.entries.find { |entry| entry.ticket == resolved }.reason).to eq(I18n.t("member.tickets.tidy.reasons.error_resolved"))
     expect(group.entries.find { |entry| entry.ticket == quiet }.reason).to include(I18n.l(31.days.ago.to_date, format: :long))
-  end
-
-  it "puts a ticket whose automated run is finished in the agent group, not one cancelled" do
-    finished = ticket
-    create(:agent_workflow, ticket: finished, completed_at: 1.day.ago)
-    cancelled = ticket
-    create(:agent_workflow, ticket: cancelled, completed_at: 1.day.ago, cancelled_at: 1.day.ago)
-
-    expect(tickets_in(:agent_done)).to eq([ finished ])
   end
 
   it "pairs two open tickets of the same project that describe the same thing" do

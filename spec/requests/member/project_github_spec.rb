@@ -358,50 +358,45 @@ RSpec.describe "Member::ProjectGithub", type: :request do
     end
   end
 
-  # CYRA-605 — la scelta si fa dalla scheda GitHub del progetto. Il canale Member ha lo stesso punto
-  # in cui il campo può sparire in silenzio: `settings_params` fa `permit`, e ciò che non è elencato
-  # non arriva errore — non arriva e basta.
-  describe "release_probe dalla scheda del progetto" do
-    let!(:repository) { create(:github_repository, project:) }
+  # CYRA-1512 — only the Automator engine read the release proof: the page no longer asks for it, and a
+  # value left in the row must not stop the production environment from being changed.
+  describe "a repository that still stores a release proof" do
+    let(:production) { create(:environment, organization: org, code: "production") }
+    let!(:repository) do
+      project.environments << production
+      create(:github_repository, project:, production_environment_id: production.id)
+        .tap { |row| store_old_values(row, release_probe: 0) }
+    end
 
-    before { sign_in(owner) }
-
-    # La vista costruisce le voci dall'elenco del modello: se il modello e la vista divergessero, la
-    # pagina esploderebbe qui e non nel salvataggio — e nessuna prova sul salvataggio se ne accorge.
-    it "la scheda mostra le tre voci e quella vuota" do
+    it "shows the environments and no release proof field" do
       get member_project_github_path(project)
 
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include(I18n.t("github.release_probe.options.deploy_smoke"))
-      expect(response.body).to include(I18n.t("github.release_probe.options.publish"))
-      expect(response.body).to include(I18n.t("github.release_probe.options.merge"))
-      expect(response.body).to include(I18n.t("github.release_probe.undeclared"))
-      expect(Nokogiri::HTML(response.body).text.squish).to include(I18n.t("github.release_probe.hint").squish)
-      expect(I18n.t("github.release_probe.hint", locale: :it)).to include("si ferma dopo l'approvazione del piano")
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("[name='production_environment_id']")).to be_present
+      expect(page.css("[name='release_probe'], [name='registry'], [name='package_name']")).to be_empty
     end
 
-    it "salva la scelta" do
-      # CYRA-625 — «il pacchetto è pubblicato» si salva insieme alle sue coordinate: senza, il
-      # sistema non saprebbe su quale scaffale guardare né con che nome chiedere.
+    it "clears the production environment" do
+      patch member_project_github_path(project), params: { production_environment_id: "" }
+
+      expect(response).to redirect_to(member_project_github_path(project))
+      expect(repository.reload.production_environment_id).to be_nil
+    end
+
+    it "moves production to another environment" do
+      live = create(:environment, organization: org, code: "live").tap { |env| project.environments << env }
+
+      patch member_project_github_path(project), params: { production_environment_id: live.id }
+
+      expect(repository.reload.production_environment).to eq(live)
+    end
+
+    it "ignores a release proof sent by an old page" do
       patch member_project_github_path(project),
-            params: { release_probe: "publish", registry: "npm", package_name: "@closeyourit/cli" }
+            params: { default_branch: "develop", release_probe: "merge", registry: "npm", package_name: "@closeyourit/cli" }
 
-      expect(repository.reload).to have_attributes(release_probe: "publish", registry: "npm",
-                                                   package_name: "@closeyourit/cli")
-    end
-
-    it "«non dichiarato» si può rimettere: non scegliere resta una scelta possibile" do
-      repository.update!(release_probe: :merge)
-
-      patch member_project_github_path(project), params: { release_probe: "" }
-
-      expect(repository.reload.release_probe).to be_nil
-    end
-
-    it "«il rilascio è in piedi» senza ambiente di produzione non passa" do
-      patch member_project_github_path(project), params: { release_probe: "deploy_smoke" }
-
-      expect(repository.reload.release_probe).to be_nil
+      expect(repository.reload.default_branch).to eq("develop")
+      expect(old_values(repository, "release_probe", "registry", "package_name")).to eq([ 0, nil, nil ])
     end
   end
 end

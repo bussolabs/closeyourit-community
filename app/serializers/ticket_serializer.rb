@@ -10,12 +10,13 @@ class TicketSerializer < ApplicationSerializer
 
   attribute(:code) { |ticket| ticket.code }
   attribute(:kind) { |ticket| ticket.kind }
-  # Gate di eleggibilità agenti (CYRA-184): la CLI è il canale di analisi e deve vedere quello che
-  # vede la pagina — soprattutto il PERCHÉ di un blocco, che è ciò su cui si decide se ribaltarlo.
-  attribute(:agent_eligibility) { |ticket| ticket.agent_eligibility }
-  attribute(:agent_eligibility_reason) { |ticket| ticket.agent_eligibility_reason }
+  # Who may work it (CYRA-184): "blocked" when a person kept it for people, with the reason, else "allowed".
+  # What the old automatic check wrote counts for nothing, and "pending" is never said: local scripts file
+  # such a ticket as still to decide. CYRA-1512
+  attribute(:agent_eligibility) { |ticket| ticket.people_only? ? "blocked" : "allowed" }
+  attribute(:agent_eligibility_reason) { |ticket| ticket.agent_eligibility_reason if ticket.agent_eligibility_source_human? }
   attribute(:agent_eligibility_source) { |ticket| ticket.agent_eligibility_source }
-  attribute(:agent_eligibility_decided_at) { |ticket| ticket.agent_eligibility_decided_at }
+  attribute(:agent_eligibility_decided_at) { |ticket| ticket.agent_eligibility_decided_at if ticket.agent_eligibility_source_human? }
   attribute(:status) { |ticket| ticket.status&.label }
   attribute(:priority) { |ticket| ticket.priority&.label }
   # Colore del badge (nome famiglia Tailwind, es. amber/emerald/orange) — la CLI lo traduce in pallino
@@ -35,10 +36,8 @@ class TicketSerializer < ApplicationSerializer
   attribute(:parent) { |ticket| ticket.parent&.code }
   attribute(:platforms) { |ticket| ticket.platforms.map(&:label) }
 
-  # Dipendenze (CYRA-83): `blocked` = ha un prerequisito ancora aperto, `workable` il complemento.
-  # SNAPSHOT — l'automator ticket-worker ri-verifica il gating autoritativo prima di lavorare, non si
-  # fida di questo flag. Anti-N+1: l'index passa params[:blocked_ids] (una query aggregata per l'intera
-  # collection, mai un blocked? per riga); dettaglio in StatusReference#blocked?.
+  # Prerequisites (CYRA-83): `blocked` = one is still open, `workable` = none is. A snapshot, not a promise.
+  # The list passes params[:blocked_ids], one grouped query for the whole page: see StatusReference#blocked?.
   attribute(:blocked) { |ticket| StatusReference.blocked?(ticket, params) }
   attribute(:workable) { |ticket| !StatusReference.blocked?(ticket, params) }
 
@@ -73,12 +72,6 @@ class TicketSerializer < ApplicationSerializer
   # questions the reader may see (Ticketing::Question.readable_by), never all of them.
   attribute :answered_questions, if: proc { params[:answered_questions] } do |ticket|
     ticket.answered_question_decisions(params[:answered_questions])
-  end
-
-  # CYRA-1420 — why the queue does not offer this ticket (Agents::TicketQueues::HoldReason, the rule the page
-  # reads), or null when nothing holds it. Detail only: the key is present when show passes it, even as nil.
-  attribute :agent_hold_reason, if: proc { params.key?(:agent_hold_reason) } do |_ticket|
-    params[:agent_hold_reason]&.to_s
   end
 
   # CYRA-1163 — the cards of the description's links. Detail only, like guidance: the list pays nothing.

@@ -2,9 +2,8 @@
 
 require "rails_helper"
 
-# Le REGOLE del repository agganciato. La lista di campi ammessi è la parte delicata: sotto si fa uno
-# `slice`, quindi un campo dimenticato non dà errore — sparisce, e il canale risponde «salvato» senza
-# aver cambiato niente. È esattamente il guasto silenzioso di CYRA-605 e CYRA-625.
+# The rules of the linked repository. The list of accepted fields is the delicate part: the service slices
+# its input, so a forgotten field gives no error, it vanishes while the channel answers "saved".
 RSpec.describe Github::Repositories::Save do
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
@@ -31,48 +30,22 @@ RSpec.describe Github::Repositories::Save do
     expect(repository.staging_environment).to eq(staging)
   end
 
-  # CYRA-1072 — a plan approved before the project had a release proof stayed out of the queue for good,
-  # while the page promised it would restart by itself once the proof was set.
-  describe "plans approved without a release proof" do
-    let(:ticket) { create(:ticket, organization:, project:, with_agent_workflow: true) }
-    let(:workflow) { ticket.agent_workflow }
-    let!(:plan) do
-      Agents::Plan.create!(workflow:, attempt: create(:agent_attempt, organization:, workflow:), technical_analysis: "Plan",
-                           scenarios: [], definition_of_done: [ "RSpec" ], notes: [], ticket_snapshot_digest: "snapshot",
-                           approved_at: 1.hour.ago).tap { |p| workflow.update!(approved_at: 1.hour.ago, frozen_plan_id: p.id) }
+  # CYRA-1512 — the release proof left the page, but its stored values stay for one release: they must
+  # not stop anyone from changing the production environment.
+  { "deploy_smoke" => 0, "publish" => 1, "merge" => 2 }.each do |proof, stored|
+    it "changes and clears the production environment of a repository that still stores #{proof}" do
+      replacement = create(:environment, organization:, code: "live").tap { |env| project.environments << env }
+      repository.update!(production_environment_id: production.id)
+      store_old_values(repository, release_probe: stored)
+
+      changed = described_class.call(repository:, attributes: { production_environment_id: replacement.id })
+      expect(changed).to be_ok
+      expect(repository.reload.production_environment).to eq(replacement)
+
+      cleared = described_class.call(repository:, attributes: { production_environment_id: "" })
+      expect(cleared).to be_ok
+      expect(repository.reload.production_environment).to be_nil
     end
-
-    it "freezes the decision they were missing once the proof is set" do
-      described_class.call(repository:, attributes: { release_probe: "merge" })
-
-      expect(plan.reload.candidate_items).to eq([ { "repo" => repository.full_name, "base" => repository.default_branch } ])
-      expect(plan.completion_probe).to include("kind" => "merge")
-    end
-
-    it "leaves a plan of a cancelled run alone" do
-      workflow.update!(cancelled_at: Time.current)
-
-      described_class.call(repository:, attributes: { release_probe: "merge" })
-
-      expect(plan.reload.candidate_items).to be_nil
-    end
-  end
-
-  it "salva la prova di rilascio: senza, la scelta si perderebbe rispondendo «fatto»" do
-    result = described_class.call(repository:, attributes: { release_probe: "deploy_smoke",
-                                                             production_environment_id: production.id })
-
-    expect(result).to be_ok
-    expect(repository.reload.release_probe).to eq("deploy_smoke")
-  end
-
-  it "salva le coordinate dello scaffale insieme alla prova che le pretende" do
-    result = described_class.call(repository:, attributes: { release_probe: "publish", registry: "npm",
-                                                             package_name: "@bussolabs/app" })
-
-    expect(result).to be_ok
-    expect(repository.reload).to have_attributes(release_probe: "publish", registry: "npm",
-                                                 package_name: "@bussolabs/app")
   end
 
   it "accetta le chiavi come stringhe: i parametri di una richiesta non arrivano mai come simboli" do
@@ -90,30 +63,6 @@ RSpec.describe Github::Repositories::Save do
     expect(repository.reload.default_branch).to eq("develop")
     expect(repository.full_name).not_to eq("altro/repo")
     expect(repository.sync_secrets).to be(false)
-  end
-
-  it "«il rilascio in produzione è in piedi» senza ambiente di produzione è un errore leggibile" do
-    result = described_class.call(repository:, attributes: { release_probe: "deploy_smoke" })
-
-    expect(result).to be_err
-    expect(result.error.code).to eq("R422-GITHUB-001")
-    expect(result.error.details).to have_key(:release_probe)
-    expect(repository.reload.release_probe).to be_nil
-  end
-
-  it "«il pacchetto è pubblicato» senza scaffale né nome è un errore, non un salvataggio a metà" do
-    result = described_class.call(repository:, attributes: { release_probe: "publish" })
-
-    expect(result).to be_err
-    expect(result.error.details).to have_key(:registry)
-    expect(repository.reload.release_probe).to be_nil
-  end
-
-  it "un valore che non esiste risponde «non esiste», non con un guasto del server" do
-    result = described_class.call(repository:, attributes: { release_probe: "telepatia" })
-
-    expect(result).to be_err
-    expect(result.error.code).to eq("R422-GITHUB-001")
   end
 
   it "un ambiente che il progetto non dichiara non entra nella mappa" do

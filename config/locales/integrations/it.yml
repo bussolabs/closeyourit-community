@@ -9,7 +9,6 @@ it:
       assistant: Assistente in chat
       ask: Domande su ticket e conoscenza
       summaries: Riassunti e rietichettature
-      agent_gate: Vaglio dei ticket per gli agenti
       site_speed: Velocità dei siti
       quick_bug_report: Segnalazione rapida di un problema
       triage: Triage assistito

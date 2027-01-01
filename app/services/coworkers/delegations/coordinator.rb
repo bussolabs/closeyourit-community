@@ -6,7 +6,7 @@ module Coworkers
     class Coordinator < Assignments::Claim
       def self.offer(device, pending)
         eligible = Delegation.where(assignment_id: pending.select(:id))
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         current = eligible.where("offered_until > ?", now).first
         # An unanswered offer must leave time for ordinary work before trying the same route again.
         candidate = current || eligible.where("offered_until IS NULL OR offered_until <= ?", now - TTL).order(:updated_at, :id).first
@@ -26,7 +26,7 @@ module Coworkers
 
       def reserve(ticket, assignment, deadline)
         offer = Delegation.lock.find_by!(id: @attempt_id, assignment_id: assignment.id)
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         return Assignments::Route.conflict if ticket.execution_claim_id? || !assignment.waiting? || deadline <= now + MINIMUM_CHECK
         return Result.ok(offer) if offer.offered_until && offer.offered_until > now
         return Assignments::Route.conflict unless Limits.available?(@organization, "task") && Budget.allows?(@organization, assignment.token_limit)

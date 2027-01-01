@@ -14,8 +14,8 @@ module Coworkers
       Decision.new(decision: rule&.decision || "ask", rule: rule)
     end
 
-    # Closing a ticket cannot be undone by the Puck itself, and handing a ticket to the automation
-    # starts work that writes code: both always wait for a person.
+    # Closing a ticket cannot be undone by the Puck itself, and starting work on a ticket writes code:
+    # both always wait for a person.
     def self.sensitive?(proposal)
       return true if proposal.kind_start_agent_work?
       return false unless proposal.kind_change_ticket_status?

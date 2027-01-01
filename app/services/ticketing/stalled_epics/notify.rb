@@ -29,31 +29,41 @@ module Ticketing
         Ticketing::Notifications::Audience.call(ticket: @epic, accounts: accounts.select { |account| members.include?(account.id) })
       end
 
+      # An internal question is not news for a customer (CYRA-848): not even in the line of another ticket.
+      def stall_for(account)
+        return @stall if Connections::Membership.internal_actor?(account:, organization: @organization)
+
+        @stall.with(waits: @stall.waits.reject(&:internal))
+      end
+
       def deliver_to(account)
+        stall = stall_for(account)
+        return 0 if stall.waits.empty?
+
         preference = Alerting::Preference.for(account:, organization: @organization)
-        content = I18n.with_locale(account.effective_locale) { Ticketing::Notifications::Content.stalled_epic(stall: @stall) }
+        content = I18n.with_locale(account.effective_locale) { Ticketing::Notifications::Content.stalled_epic(stall:) }
         args = { account:, ticket: @epic, organization: @organization, event_type: EVENT_TYPE, content: }
 
-        count = Ticketing::Notifications::Deliver.in_app(**args, dedup_key: dedup_key(account, "in_app")).ok? ? 1 : 0
+        count = Ticketing::Notifications::Deliver.in_app(**args, dedup_key: dedup_key(stall, account, "in_app")).ok? ? 1 : 0
         return count unless preference.source_enabled?(EVENT_TYPE)
 
         channels = preference.channels_for(EVENT_TYPE, connected_telegram: account.connected_telegram?)
-        telegram = deliver_telegram(args, account, channels[:telegram])
+        telegram = deliver_telegram(args, dedup_key(stall, account, "telegram"), channels[:telegram])
         count += 1 if telegram&.ok?
         return count if ::Notifications::Deliver.reached_by_telegram?(telegram) || !channels[:email][:deliver]
 
-        email = Ticketing::Notifications::Deliver.email(**args, dedup_key: dedup_key(account, "email"),
+        email = Ticketing::Notifications::Deliver.email(**args, dedup_key: dedup_key(stall, account, "email"),
                                                                 quiet: preference.quiet_now?, bucket: channels[:email][:bucket])
         count + (email.ok? ? 1 : 0)
       end
 
-      def deliver_telegram(args, account, decision)
+      def deliver_telegram(args, dedup_key, decision)
         return unless decision[:deliver]
 
-        Ticketing::Notifications::Deliver.telegram(**args, dedup_key: dedup_key(account, "telegram"), bucket: decision[:bucket])
+        Ticketing::Notifications::Deliver.telegram(**args, dedup_key:, bucket: decision[:bucket])
       end
 
-      def dedup_key(account, via) = "epic_stalled:#{@epic.id}:#{@stall.fingerprint}:#{account.id}:#{via}"
+      def dedup_key(stall, account, via) = "epic_stalled:#{@epic.id}:#{stall.fingerprint}:#{account.id}:#{via}"
     end
   end
 end

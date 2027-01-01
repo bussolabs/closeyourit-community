@@ -25,22 +25,6 @@ module Alerting
       Accounts::Account.human.where(id: owner_ids + visible_ids)
     end
 
-    # Destinatari degli allarmi org-scoped sugli agenti di automazione (lavorazioni bloccate, CYRA-212):
-    # owner + membri col permesso org-level agents.view/manage (stesso gate della sezione /member/agents).
-    # Gemello di for_servers ma sul permesso dell'automazione, non della flotta di server.
-    def self.for_agents(organization:)
-      owner_ids = Connections::Membership.where(organization_id: organization.id, role: :owner)
-                                         .pluck(:account_id)
-      member_ids = Connections::Membership.where(organization_id: organization.id)
-                                          .where.not(account_id: owner_ids).pluck(:account_id)
-      visible_ids = Accounts::Account.human.where(id: member_ids).select do |account|
-        resolver = Authorization::Resolver.new(account: account, organization: organization)
-        resolver.can?("agents.view") || resolver.can?("agents.manage")
-      end.map(&:id)
-
-      Accounts::Account.human.where(id: owner_ids + visible_ids)
-    end
-
     # Recipients of the "shared value" proposal (CYRA-777): owners + members with the org-level
     # shared_secrets.manage, the same gate as the page where the proposal is accepted. Org-scoped
     # because the value spans several projects: someone who sees one project could not act on it.

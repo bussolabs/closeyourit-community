@@ -11,7 +11,7 @@ it:
         title: Come è fatto CloseYourIt
         subtitle: Il primo giorno serve una mappa, non una funzione per volta.
         what_title: In due righe
-        what_intro: "CloseYourIt tiene in un posto solo il lavoro da fare e la salute di quello che hai già pubblicato: le segnalazioni e i ticket da una parte, errori, tempi di risposta, registri, macchine e visite dall'altra. Le automazioni lavorano i ticket al posto tuo e ti chiedono il via libera nei punti che contano."
+        what_intro: "CloseYourIt tiene in un posto solo il lavoro da fare e la salute di quello che hai già pubblicato: le segnalazioni e i ticket da una parte, errori, tempi di risposta, registri, macchine e visite dall'altra."
         spaces_title: Come è ordinato il menu
         spaces_intro: "Il menu è uno solo e c'è sempre tutto. In cima le cinque cose che apri ogni giorno; sotto, i gruppi divisi in tre parti — quello che costruisci, il sistema che lo regge, il tuo account."
         spaces_switch: "I gruppi si aprono e si chiudono premendo il loro nome, e restano come li lasci anche alla prossima apertura. Quando apri una pagina, il gruppo che la contiene si apre da solo."
@@ -22,7 +22,6 @@ it:
           observability: Errori, tempi di risposta, registri e registrazioni di ciò che hai pubblicato.
           infrastructure: Le macchine, i database, i controlli di raggiungibilità e i lavori programmati.
           alerts: Le regole che fanno scattare un avviso, le notifiche che ti arrivano e i canali che le portano fuori.
-          automation: Le macchine che lavorano i ticket al posto tuo e le decisioni che aspettano una tua parola.
           seo: "I siti che tieni d'occhio: se le loro pagine si fanno trovare dai motori di ricerca, cosa le tiene fuori, e quante visite arrivano davvero."
           vault: Le informazioni riservate — chiavi, password, token — conservate e delegate ai progetti giusti.
           settings: Persone, ruoli, permessi, ambienti e piattaforme dell'organizzazione.

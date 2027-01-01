@@ -22,7 +22,7 @@ RSpec.describe "Authorizing a device in the browser", :js, type: :system do
 
   it "says that the device is refused" do
     find("[data-test='cli-authorize-deny']").click
-    expect(page).to have_no_css("[data-test='cli-authorize']")
+    expect(page).to have_css("[data-test='cli-authorize-denied']")
     expect(grant.reload).to be_denied
   end
 end

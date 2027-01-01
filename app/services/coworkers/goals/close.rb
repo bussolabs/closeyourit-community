@@ -15,7 +15,7 @@ module Coworkers
         status = organization.ticket_statuses.active.category_done.ordered.first
         return Result.ok(@task) unless status
 
-        # The prerequisite gate asks for a release, which these tasks do not have.
+        # A cancelled task can end before the ones it waits for, and the prerequisite gate would refuse it.
         release(ticket) if @task.status == "cancelled"
         Ticketing::ChangeStatus.call(organization:, ticket:, status_id: status.id, channel: :workflow, actor: @account)
       end

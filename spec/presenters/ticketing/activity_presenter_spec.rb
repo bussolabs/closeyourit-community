@@ -442,7 +442,7 @@ RSpec.describe Ticketing::ActivityPresenter do
     end
 
     it "è vero per un account di servizio" do
-      service = create(:account, kind: :service, name: "closeyourit-automator")
+      service = create(:account, kind: :service, name: "release-bot")
       expect(described_class.new(event(actor: service)).machine?).to be(true)
     end
 

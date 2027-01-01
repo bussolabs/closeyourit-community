@@ -79,7 +79,7 @@ module Coworkers
         checks = Assistant::Proposal.status_confirmed.where("payload ->> 'check' = ?", check)
         pending = records.where(status: "waiting", proposal_id: checks.select(:id), project_id: visible.projects.select(:id), run_id: runs.select(:id),
                                 puck_id: visible.coworker_puckies.select(:id))
-                         .where("expires_at > ?", Agents::Leases::Clock.current + Claim::MINIMUM_CHECK)
+                         .where("expires_at > ?", DatabaseClock.current + Claim::MINIMUM_CHECK)
         if cursor.nil? && check == Preview::BUNDLE && (offer = Delegations::Coordinator.offer(@device, pending))
           return Result.ok({ events: [ offer ], cursor: nil })
         end

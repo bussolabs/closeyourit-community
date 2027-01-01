@@ -102,18 +102,17 @@ RSpec.describe Ai::CheckLlmHealthJob do
     expect { described_class.perform_now }.not_to have_enqueued_job(Alerting::EvaluateJob)
   end
 
-  it "resumes advice and note recovery immediately when the server returns" do
+  it "resumes note recovery immediately when the server returns" do
     Rails.cache.write(described_class::DOWN_KEY, true)
     allow(client).to receive(:generate_content).and_return("pong")
 
-    expect { described_class.perform_now }
-      .to have_enqueued_job(Ticketing::RecoverAgentEligibilityJob)
-      .and have_enqueued_job(Wikitech::ProcessPendingNotesJob)
+    expect { described_class.perform_now }.to have_enqueued_job(Wikitech::ProcessPendingNotesJob)
+    expect(described_class::RECOVERY_JOBS).to eq(%w[Wikitech::ProcessPendingNotesJob])
   end
 
   it "does not start recoveries without a change in health" do
     allow(client).to receive(:generate_content).and_return("pong")
-    expect { described_class.perform_now }.not_to have_enqueued_job(Ticketing::RecoverAgentEligibilityJob)
+    expect { described_class.perform_now }.not_to have_enqueued_job(Wikitech::ProcessPendingNotesJob)
 
     allow(client).to receive(:generate_content)
       .and_raise(Ai::Llm::Client::Error.new("down", code: "R503-LLM-001", status: :service_unavailable))

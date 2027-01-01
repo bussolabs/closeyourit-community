@@ -1,9 +1,10 @@
 # frozen_string_literal: true
 
 module Alerting
-  # Preferenze di notifica PERSONALI, per organizzazione: canali (in-app/email/telegram/telefono), sorgenti
+  # Preferenze di notifica PERSONALI, per organizzazione: canali (in-app/email/telegram), sorgenti
   # (errors/uptime), livello minimo errori, quiet hours (le email vengono trattenute, l'in-app no).
   # Chi non ha un record usa il default "tutto abilitato" via .for (non persistito).
+  # The phone choices (`push_*`) are only kept for the installed apps: no notice goes to the phone. CYRA-1512
   class Preference < ApplicationRecord
     self.table_name = "alerting_preferences"
 
@@ -24,10 +25,6 @@ module Alerting
     # dei grafici (Analytics::Pageview::BUCKETS, Uptime::Monitor::RANGES): il numero nell'email e
     # quello nella pagina rispondono alla stessa domanda e devono coincidere.
     REPORT_RANGES = { "daily" => "24h", "weekly" => "7d", "monthly" => "30d" }.freeze
-
-    # The phone channel (CYRA-1137) carries two notices only, each with its own switch.
-    PUSH_EVENT_SWITCHES = { "ticket_question_asked" => :push_questions_enabled,
-                            "ticket_work_finished" => :push_work_finished_enabled }.freeze
 
     validates :account_id, uniqueness: { scope: :organization_id }
 
@@ -117,17 +114,8 @@ module Alerting
     def channels_for(event_type, connected_telegram: false)
       {
         email: decision_for(email_cadence_for(event_type)),
-        telegram: telegram_decision_for(event_type, connected_telegram: connected_telegram),
-        push: push_decision_for(event_type)
+        telegram: telegram_decision_for(event_type, connected_telegram: connected_telegram)
       }
-    end
-
-    # Phone: channel on, that notice on, and a phone registered. Never deferred (CYRA-1137).
-    def push_decision_for(event_type)
-      switch = PUSH_EVENT_SWITCHES[event_type.to_s]
-      deliver = switch.present? && push_enabled? && public_send(switch) &&
-                PushNotifications::Device.exists?(account_id: account_id)
-      { deliver: deliver, bucket: nil }
     end
 
     # Cadenza SALVATA per la UI (valore memorizzato o default): mostra la scelta dell'utente a

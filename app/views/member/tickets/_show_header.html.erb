@@ -5,9 +5,8 @@
                     { label: @ticket.code } ],
       counts_test_id: "ticket-header-counts", tabs_test_id: "ticket-tabs") do |h| %>
   <%= render "member/tickets/ticket_tabs", h: h, ticket: @ticket, tab: @tab, comments_count: @comments_count,
-        pending_questions: @pending_questions, has_report: @report.present? || @work_report_attempt.present?,
-        report_version: @report&.version, automation_attention: automation_needs_person?(@workflow),
-        has_changes: @has_changes %>
+        pending_questions: @pending_questions, has_report: @report.present?, report_version: @report&.version,
+        has_changes: @changes_pull_request.present? %>
   <%# CYRA-65 — sotto il titolo solo il TTL "aperto da": codice/tipologia/status/gravità + persone
       e contesto vivono ora nel pannello Dettagli della colonna destra (rivede la direzione di
       CYRA-23/CYRA-25, che li teneva come pill sotto il titolo). %>
@@ -43,6 +42,10 @@
     <% end %>
   <% end %>
   <% h.with_actions do %>
+    <%# Whoever closed the review notice for good still finds the decision here. CYRA-1512 %>
+    <% if can_manage && @ticket.status.review_gate? && notice_dismissed?("ticket_review:#{@ticket.id}") %>
+      <%= render "member/tickets/review_actions", ticket: @ticket %>
+    <% end %>
     <%# Upvote visibile a chiunque vede il ticket (anche customer/member, non solo i manager). %>
     <%= render "member/tickets/vote_button", ticket: @ticket, voted: @voted, test_id: "ticket-vote" %>
     <%# Watch (sottoscrizione) visibile a chiunque vede il ticket: PUT iscrive / DELETE disiscrive.

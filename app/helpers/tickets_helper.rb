@@ -6,13 +6,6 @@ module TicketsHelper
 
   def ticket_kind_color(kind) = KIND_COLORS.fetch(kind.to_s, :gray)
 
-  # Colore del badge di eleggibilità agenti (CYRA-184): da valutare→amber (in attesa), consentito→
-  # emerald, bloccato→red. Il default gray non è raggiungibile dall'enum: è la rete per un valore
-  # sconosciuto, che non deve mai leggersi come "consentito".
-  AGENT_ELIGIBILITY_COLORS = { "pending" => :amber, "allowed" => :emerald, "blocked" => :red }.freeze
-
-  def agent_eligibility_color(eligibility) = AGENT_ELIGIBILITY_COLORS.fetch(eligibility.to_s, :gray)
-
   # CYRA-924 — Board or List as a View menu section (C62). The links carry the common filters; the
   # tickets-view-switch controller rebuilds them from the address at click time (CYRA-901).
   def ticket_view_sections(current)
@@ -47,28 +40,6 @@ module TicketsHelper
                 tickets_view_switch_keys_value: keys.to_json } } ]
   end
 
-  # Classi LITERAL (Tailwind non vede le stringhe interpolate a runtime) per l'icona robot che marca
-  # ogni card/riga ticket: acceso solo dove un agente può davvero lavorare. Il default grigio è la
-  # rete fail-closed — un valore sconosciuto si legge "non lavorabile", mai il contrario.
-  AGENT_ELIGIBILITY_ICON_CLASSES = {
-    "pending" => "text-amber-500 dark:text-amber-400", "allowed" => "text-emerald-600 dark:text-emerald-400", "blocked" => "text-gray-300 dark:text-zinc-600"
-  }.freeze
-
-  def agent_eligibility_icon_class(eligibility)
-    AGENT_ELIGIBILITY_ICON_CLASSES.fetch(eligibility.to_s, "text-gray-300 dark:text-zinc-600")
-  end
-
-  # CYRA-403 — la GLIFA, non solo il colore: grigio contro arancione su quattordici pixel non si
-  # distingue con un deficit di visione dei colori, e quell'icona dice come si divide il lavoro fra
-  # le automazioni e le persone. Robot = la macchina può prenderlo, persona = resta a un umano,
-  # clessidra = non è ancora stato deciso. Il default segue il caso «solo per una persona»
-  # (fail-closed, come il colore).
-  AGENT_ELIGIBILITY_ICONS = {
-    "pending" => "hourglass", "allowed" => "bot", "blocked" => "user"
-  }.freeze
-
-  def agent_eligibility_icon(eligibility) = AGENT_ELIGIBILITY_ICONS.fetch(eligibility.to_s, "user")
-
   # Riga informativa sotto il titolo della ticket-show (CYRA-392, rivede CYRA-65): SEMPRE "creato il
   # <data>". Sui ticket non ancora conclusi aggiunge da quanto sono fermi nello stato corrente. Il
   # vecchio "aperto da X" contava i giorni dalla creazione anche su un ticket chiuso, mostrando un
@@ -99,11 +70,8 @@ module TicketsHelper
   # macchina invece che con le iniziali dentro un cerchio.
   def audit_actor_machine?(event) = event.present? && Ticketing::ActivityPresenter.new(event).machine?
 
-  # Chi tiene il ticket, in chiaro: il nome della persona o il nome della macchina che esegue
-  # l'agente. Il fallback copre il titolare cancellato mentre il lease è ancora vivo.
   def ticket_lease_holder_name(lease)
-    name = lease.human? ? lease.account&.name : lease.host&.hostname
-    name.presence || t("member.tickets.lease.unknown_holder")
+    lease.account.name.presence || t("member.tickets.lease.unknown_holder")
   end
 
   # CYRA-405 — chi ha scritto l'analisi e quando. Non c'è una colonna: la verità sta nella cronologia

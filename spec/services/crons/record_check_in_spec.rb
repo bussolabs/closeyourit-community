@@ -180,14 +180,6 @@ RSpec.describe Crons::RecordCheckIn, type: :service do
       expect(cron_failed_jobs).to eq(0)
     end
 
-    it "il battito ridotto di un automator bloccato segna il fallimento senza avvisare" do
-      described_class.call(project:, slug: "automator-minion-1")
-      described_class.call(project:, slug: "automator-minion-1", status: "fail", alert_on_fail: false)
-
-      expect(project.cron_monitors.sole).to be_status_failing
-      expect(cron_failed_jobs).to eq(0)
-    end
-
     # AC-1, AC-3: il segnale di fallimento del backup diventa una notifica, con il motivo nel testo.
     it "con la regola di default il fallimento arriva come notifica a chi vede il progetto" do
       organization = project.organization

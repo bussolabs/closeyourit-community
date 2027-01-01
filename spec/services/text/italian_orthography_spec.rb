@@ -164,25 +164,6 @@ RSpec.describe Text::ItalianOrthography do
     end
   end
 
-  describe ".correct_deep" do
-    it "corregge le stringhe di un array" do
-      expect(described_class.correct_deep([ "e' rotto", "gia visto" ])).to eq([ "è rotto", "già visto" ])
-    end
-
-    it "corregge i valori di un hash annidato" do
-      expect(described_class.correct_deep({ "given" => "e' aperto", "when" => [ "piu' click" ] }))
-        .to eq({ "given" => "è aperto", "when" => [ "più click" ] })
-    end
-
-    it "lascia intatto ciò che non è testo" do
-      expect(described_class.correct_deep([ 1, nil, true ])).to eq([ 1, nil, true ])
-    end
-
-    it "non tocca le chiavi" do
-      expect(described_class.correct_deep({ "gia" => "gia" })).to eq({ "gia" => "già" })
-    end
-  end
-
   describe "PROMPT_RULE" do
     it "nomina gli accenti" do
       expect(described_class::PROMPT_RULE).to include("accent")

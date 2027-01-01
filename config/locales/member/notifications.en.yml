@@ -12,7 +12,7 @@ en:
         servers: Servers
         secrets: Secrets
         tokens: Ingest tokens
-        agents: Automation
+        agents: Coworkers
         analytics: Site analytics
         ideas: Ideas
         workload: Tasks
@@ -22,7 +22,7 @@ en:
       natures:
         tickets: Tickets
         systems: Systems
-        agents: Agents
+        agents: Coworkers
       cadences:
         immediate: Every time
         daily: Daily digest
@@ -53,11 +53,6 @@ en:
         email_hint: "Sent to %{email}."
         telegram: Telegram
         telegram_hint: Direct messages from the CloseYourIt bot.
-        push: Phone
-        push_hint: On the phones where you signed in to the app. Only the ticket code and a short sentence show up.
-        push_questions: Agent questions
-        push_work_finished: Work finished
-        push_no_device: Sign in to the CloseYourIt app on your phone to receive these notifications.
       telegram:
         connected: "Connected as @%{username}"
         connected_generic: Telegram connected

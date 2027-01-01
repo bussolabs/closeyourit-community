@@ -66,9 +66,6 @@ it:
         team_hold_hit: "%{code}: il cliente aspetta, ma la lavorazione tiene fermo il ticket"
         team_hold_hit_body: "%{name} ha provato a chiudere la revisione e non può: la lavorazione automatica ha ancora in mano il ticket. Sbloccala o concludila tu."
         stalled_epic_waits:
-          awaiting_approval: "approvare il piano"
-          awaiting_autopilot_approval: "approvare il lavoro consegnato"
-          review_blocked: "sbloccare la lavorazione fermata"
           question: "rispondere alla domanda «%{detail}»"
           dependency: "finire %{detail}"
     ticket_notifications:

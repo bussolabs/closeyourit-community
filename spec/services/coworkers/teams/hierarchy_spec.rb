@@ -30,7 +30,7 @@ RSpec.describe "Coworker reporting lines" do
   end
 
   def proposal_for(puck)
-    ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+    ticket = create(:ticket, organization:, project:)
     mandate = { "listed" => true, "project_ids" => [ project.id ] }
     scope = Coworkers::Scope.capture(account:, organization:, puck:, project_id: project.id, mandate:)
     run = puck.runs.create!(kind: "chat", status: "completed", input: "Review", account:, scope:)

@@ -5,10 +5,9 @@ module Home
   # È un gesto PERSONALE e non tocca il record deciso — chi ha chiesto quella cosa continua a
   # vederla in attesa, perché per lui non è cambiato niente.
   #
-  # `card_key` è la chiave "famiglia:uuid" con cui Home::Feed::Item nomina una card, non una FK: le
-  # quattro famiglie della coda vivono in quattro tabelle diverse. Il prezzo è che una card
-  # cancellata lascia qui una riga orfana: la pota il job di retention, e intanto non fa danno
-  # perché una key che non risolve semplicemente non compare in coda.
+  # `card_key` is the "kind:uuid" key Home::Feed::Item gives a card, not a foreign key: each kind lives in its own
+  # table. A deleted card leaves its row here: the retention job prunes it, and meanwhile a key that resolves to
+  # nothing hides nothing.
   #
   # Da NON confondere con `waiting` (Home::Approvals::Queue#with_waiting): quello è «ho chiesto una
   # precisazione, la palla è di qualcun altro» e resta in coda in fondo; questo è «la palla è mia,

@@ -2,14 +2,13 @@
 
 require "rails_helper"
 
-# Il job che riscrive a etichette l'analisi di UN ticket (CYRA-266). Qui vivono le garanzie che il
-# service da solo non può dare: che l'originale resti leggibile, che un ticket in mano
-# all'automazione non venga toccato, e che un fallimento lasci le cose come stavano.
+# The job that rewrites the analysis of ONE ticket with labels (CYRA-266). Here are the promises the service
+# alone cannot make: the original stays readable, and a failure leaves things as they were.
 RSpec.describe Ticketing::RelabelAnalysisJob do
   let(:organization) { create(:organization) }
   let(:project) { create(:project, organization:) }
   let(:plain) { "Il contatore avvisava troppo tardi. Ho aggiunto una costante col bersaglio." }
-  let(:ticket) { create(:ticket, organization:, project:, technical_analysis: plain, with_agent_workflow: true) }
+  let(:ticket) { create(:ticket, organization:, project:, technical_analysis: plain) }
   let(:relabelled) { "**Approccio:** costante col bersaglio.\n\n**Rischi:** nessuno." }
 
   # CYRA-547 — la riscrittura gira sulla chiave dell'organizzazione del ticket.
@@ -45,32 +44,25 @@ RSpec.describe Ticketing::RelabelAnalysisJob do
       expect(ticket.events.where(action: "updated").last.actor).to be_nil
     end
 
-    # UpdateTicket riaccoderebbe anche la rivalutazione del gate agenti: su 423 ticket sarebbero 423
-    # chiamate in più al provider. È il motivo per cui questo job scrive diretto.
-    it "non riaccoda la rivalutazione del gate agenti" do
-      expect { run }.not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
-    end
-
     it "riaccoda l'embedding, che fuori da UpdateTicket non arriva da solo" do
       expect { run }.to have_enqueued_job(Ticketing::EmbedTicketJob)
     end
 
-    # CYRA-1219 — plan R-2: a rewritten analysis takes an automatic go-ahead back until the new advice.
-    it "ritira il via libera automatico e chiede il parere solo per quel ticket" do
-      ticket.update!(agent_eligibility: :allowed, agent_eligibility_source: :automatic, agent_eligibility_advice: :allowed,
-                     agent_eligibility_checksum: Ticketing::AgentEligibilityText.checksum(ticket:))
+    it "leaves the mark a person put on the ticket" do
+      ticket.update!(agent_eligibility: :blocked, agent_eligibility_source: :human)
 
-      expect { run }.to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob).with(ticket_id: ticket.id)
+      run
 
-      expect(ticket.reload).to be_agent_eligibility_pending
+      expect(ticket.reload).to be_people_only
     end
 
-    it "non tocca il via libera dato da una persona" do
-      ticket.update!(agent_eligibility: :allowed, agent_eligibility_source: :human)
+    # CYRA-1512 — the machines are off for good: a run they left open locks no text any more.
+    it "rewrites a ticket with an old run still open" do
+      leave_old_run(ticket, triage_started_at: 1.minute.ago)
 
-      expect { run }.not_to have_enqueued_job(Ticketing::EvaluateAgentEligibilityJob)
+      run
 
-      expect(ticket.reload).to be_agent_eligibility_allowed
+      expect(ticket.reload.technical_analysis).to eq(relabelled)
     end
   end
 
@@ -98,19 +90,6 @@ RSpec.describe Ticketing::RelabelAnalysisJob do
   end
 
   describe "i confini da non superare" do
-    # Il corpo è bloccato mentre un agente lavora il ticket: quel testo è la SPECIFICA che sta
-    # seguendo in quel momento. Si salta senza marcare, così il rilancio lo riprende dopo.
-    it "salta un ticket con l'automazione in corso, e non lo marca" do
-      # La factory :ticket porta già il suo workflow: qui si fa partire il triage, che è ciò che
-      # rende il corpo bloccato (Agents::Workflow#body_locked?).
-      ticket.agent_workflow.update!(triage_started_at: 1.minute.ago)
-      expect(Ticketing::RelabelAnalysis).not_to receive(:call)
-
-      run
-
-      expect(ticket.reload.analysis_relabeled_at).to be_nil
-    end
-
     it "si ferma se il god ha tirato il freno" do
       allow(Ai::Feature).to receive(:disabled?).with(:analysis_relabel).and_return(true)
       expect(Ticketing::RelabelAnalysis).not_to receive(:call)

@@ -139,6 +139,13 @@ RSpec.describe "config/queue.yml" do
       end
     end
 
+    # CYRA-1512 — of the Automator engine only the 30-day retention of its stored conversations still runs.
+    it "schedules no engine job but the one that prunes the stored conversations" do
+      engine_tasks = recurring_tasks.select { |_, task| task["class"].to_s.start_with?("Agents::") }
+
+      expect(engine_tasks.keys).to eq(%w[agents_prune_conversations])
+    end
+
     it "nessun giro finisce sulla coda di default di Solid Queue" do
       orfani = recurring_tasks.select { |_, task| task["queue"] == "solid_queue_recurring" }.keys
 
@@ -254,15 +261,14 @@ RSpec.describe "config/queue.yml" do
       end
     end
 
-    it "admits distinct targeted checks while each general sweep is running" do
-      [ Agents::ReleaseProbeJob, Agents::StagingProofJob, Agents::CandidateVerificationJob ].each do |klass|
-        claim_check(enqueue_check(klass))
-        enqueue_check(klass, 123)
-        enqueue_check(klass, 456)
-        enqueue_check(klass, 123)
-        enqueue_check(klass)
-        expect(SolidQueue::Job.where(class_name: klass.name).count).to eq(3)
-      end
+    it "admits distinct targeted checks while the general sweep is running" do
+      klass = Alerting::ErrorEmailSummaryJob
+      claim_check(enqueue_check(klass))
+      enqueue_check(klass, 123)
+      enqueue_check(klass, 456)
+      enqueue_check(klass, 123)
+      enqueue_check(klass)
+      expect(SolidQueue::Job.where(class_name: klass.name).count).to eq(3)
       expect(SolidQueue::BlockedExecution.count).to eq(0)
     end
 

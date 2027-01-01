@@ -1,97 +1,6 @@
 # frozen_string_literal: true
 
 module HomeHelper
-  include Home::DeliveryHelper
-
-  # Suffisso i18n dei pulsanti di decisione (CYRA-262). Per un'analisi dell'automa il verbo giusto
-  # dipende dalla FASE — approvare un piano, approvare il lavoro consegnato e sbloccare una review
-  # ferma sono tre decisioni diverse, e chiamarle tutte "Approva" mentirebbe su cosa succede dopo.
-  # Per le altre famiglie basta il tipo.
-  def approval_variant(card)
-    # CYRA-1285 — on code that reached staging only, the yes resumes the release: the button says so.
-    return "release_interrupted" if card.kind == "review" && card.workflow&.release_interrupted?
-
-    card.kind == "agent_plan" ? card.phase : card.kind
-  end
-
-  # CYRA-591 — la striscia dei passaggi in cima alla scheda: dice sempre a che punto della catena si
-  # sta decidendo. Aprendo una scheda da un link, senza, non si capisce.
-  #
-  # La sequenza e gli stati NON si ricalcolano qui: li dà `Agents::RunTimeline`, che è già l'autorità
-  # per la pagina host e legge `PhaseProfile::PHASES`. Riscrivere l'elenco significherebbe che una
-  # fase nuova comparirebbe là e non qui — con la variante peggiore che i due elenchi divergano in
-  # silenzio. Questa striscia aggiunge una cosa sola: lo stato `failed`, che alla pagina host non
-  # serve perché non decide niente.
-  #
-  # → [{ phase:, state: }] con state fra done, current, failed, pending. `nil` quando dietro non c'è
-  # una lavorazione automatica: una richiesta sui segreti non ha una catena da mostrare.
-  # CYRA-619 — la striscia della scheda mostra gli STESSI sei passaggi della griglia: due schermate
-  # della stessa riga non possono dire due cose diverse. Prima raccontava la catena con le cinque fasi
-  # interne della macchina, cioè con parole ancora diverse da quelle della plancia e da quelle del
-  # ticket — tre vocabolari per la stessa lavorazione.
-  def approval_pipeline(card)
-    workflow = card.workflow
-    return nil if workflow.blank?
-
-    return cancelled_pipeline(workflow) if approval_phase_of(card, workflow) == "cancelled"
-
-    stopped_step = Agents::Workflows::PhaseResolver.step_of_execution_phase(approval_failed_phase(card, workflow))
-    current_step = approval_current_step(approval_phase_of(card, workflow))
-    index = Agents::Workflows::PhaseResolver::STEPS.index(current_step)
-
-    Agents::Workflows::PhaseResolver::STEPS.each_with_index.map do |step, position|
-      { phase: step, state: approval_step_state(step, position, index, stopped_step) }
-    end
-  end
-
-  # CYRA-1286 — a cancelled run keeps the steps it went through; the one it stopped in says so.
-  def cancelled_pipeline(workflow)
-    steps = Agents::Workflows::PhaseResolver::STEPS
-    reached = steps.index(Agents::Workflows::PhaseResolver.reached_step(workflow))
-    steps.each_with_index.map do |step, position|
-      { phase: step, state: position < reached ? "done" : (position == reached ? "cancelled" : "pending") }
-    end
-  end
-
-  # Il passaggio in cui la lavorazione si trova. Su una ferma o annullata il passaggio è un'USCITA
-  # (`blocked`, `cancelled`), che nelle sei tappe non c'è: nessun «sei qui» cade da sé, senza una
-  # guardia apposta — dipingere «sei qui» su una lavorazione che non gira è dichiararla viva mentre
-  # il corpo appena sotto dice il contrario.
-  def approval_current_step(phase)
-    return nil if phase.blank?
-
-    Agents::Workflows::PhaseResolver.stage(phase)
-  end
-
-  def approval_step_state(step, position, index, stopped_step)
-    return "failed" if step == stopped_step
-    return "pending" if index.nil?
-    return "done" if position < index
-    return "current" if position == index
-
-    "pending"
-  end
-
-  # La fase su cui una revisione ha fermato la lavorazione.
-  #
-  # `blocked_phase` è la COLONNA che il dominio scrive quando i tentativi si esauriscono: è
-  # l'autorità. L'ultimo tentativo respinto da solo non basta, e mente in due modi opposti — se
-  # l'host muore gli attempt restano `stale` e nessuno risulta respinto (nessun segno rosso su una
-  # lavorazione morta), e una bocciatura vecchia di una fase poi superata segnerebbe respinto un
-  # passaggio che invece è stato approvato.
-  def approval_failed_phase(card, workflow)
-    return nil unless approval_phase_of(card, workflow) == "review_blocked"
-
-    workflow.blocked_phase.presence || card.attempt&.phase
-  end
-
-  # Le card `review` e `clarification` nascono senza fase: lì l'autorità è il workflow.
-  def approval_phase_of(card, workflow) = card.phase.presence || workflow.phase
-
-  # L'indirizzo della scheda a tutta pagina. Il formato della chiave lo conosce `Card#id`, non la view.
-  def approval_item_path(card)
-    member_home_approvals_item_path(kind: card.kind, id: card.id)
-  end
   # CYRA-324 — nelle card la data relativa serve finché è recente: «3 ore fa» si legge al volo,
   # «11 giorni fa» costringe comunque a fare il conto. Oltre la soglia si passa alla forma assoluta
   # breve («lun 5 ago»), che a quella distanza è più utile e non invecchia mentre la pagina è aperta.
@@ -106,26 +15,20 @@ module HomeHelper
     l(time.to_date, format: :card)
   end
 
-  # CYRA-884 — the queue total split by state, with the same labels as the approvals filters so the
-  # number on the home and the one on the filter always match. At most three states; the others are
-  # summed into the remainder.
-  QUEUE_BREAKDOWN_LIMIT = 3
-
-  # CYRA-887 — proposed answers per question, by position. CYRA-1033: read from the question rows,
-  # which keep them since then (up to four, with the reason of the recommended one). An empty list
-  # means a plain question.
-  def clarification_options(clarification)
-    return [] if clarification.nil?
-
-    clarification.questions.sort_by(&:position).map(&:choice_options)
+  # CYRA-884 — the queue total split by state, in the order and with the labels of the approvals filter, so
+  # the number on the home and the one on the filter always match.
+  def queue_breakdown(totals)
+    Home::Approvals::Queue::STATES.filter_map do |state|
+      count = totals[state].to_i
+      [ t("member.approvals.filters.#{state}"), count ] if count.positive?
+    end
   end
 
-  def queue_breakdown(totals)
-    ordered = Home::Approvals::Queue::STATES.filter_map do |state|
-      count = totals[state].to_i
-      [ state, count ] if count.positive?
-    end
-    shown = ordered.first(QUEUE_BREAKDOWN_LIMIT).map { |state, count| [ t("member.approvals.filters.#{state}"), count ] }
-    [ shown, ordered.drop(QUEUE_BREAKDOWN_LIMIT).sum(&:last) ]
+  # CYRA-1288 — the questions a delivery left on its ticket, oldest first, withdrawn ones out.
+  def delivery_questions(card)
+    return [] unless card.ticket
+
+    card.ticket.questions.readable_by(Current.account, organization: Current.organization)
+        .where(closed_at: nil).chronological.includes(:resolved_answer).to_a
   end
 end

@@ -93,7 +93,7 @@ RSpec.describe "Competing handoff events" do
   it "persists one reply even when the proof is concurrently retried" do
     expect(poll.sole[:assignment_id]).to eq(@work.id)
     expect(dispatch(:claim)).to be_ok
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     expect(dispatch(:renew)).to be_ok
     request = -> { dispatch(:deliver, outcome: "passed") }
     answers = compete(request, request)

@@ -22,7 +22,6 @@
         <%= render Ui::IconComponent.new(name: Ticketing::Constants::PRIORITY_ICONS.fetch(priority.code, "flag"), class: "text-[9px]") %>
         <span class="sr-only"><%= priority.display_label %></span>
       </span>
-      <%= render "member/tickets/agent_indicator", ticket: ticket %>
       <%= render "member/tickets/lease_indicator", ticket: ticket %>
       <%= ticket.code %>
       <%= render "member/tickets/attachments_indicator", ticket: ticket %>

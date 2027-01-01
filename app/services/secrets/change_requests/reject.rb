@@ -10,10 +10,9 @@ module Secrets
     # richiedente senza contesto per correggere e ripresentare. Stessi vincoli di Approve su chi decide —
     # 4-eyes (chi decide non può essere chi ha chiesto) e vincolo umano (CYRA-640: rifiutare CONGELA la
     # richiesta come `rejected`, non più ridecidibile, quindi una macchina che rifiuta chiude una
-    # pratica che nessuna persona ha mai visto) — e stesso guard stale (DecisionGuard, pattern gemello
-    # di Agents::Workflows::RequestPlanChanges: input guard PRIMA della transazione, guard sullo stato
-    # PRESO IN LOCK dentro la transazione). Il vincolo umano precede anche il controllo del motivo: è
-    # una decisione su CHI sta chiamando, non su cosa ha mandato.
+    # pratica che nessuna persona ha mai visto) — e stesso guard stale (DecisionGuard).
+    # The input is checked BEFORE the transaction, the state under the lock INSIDE it. Being human comes before the
+    # reason too: it is about WHO is calling, not about what was sent.
     class Reject < ApplicationService
       include DecisionGuard
 

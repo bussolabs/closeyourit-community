@@ -52,10 +52,8 @@ module Notifications
       # chi ha tokens.manage sul progetto, non chi tiene il vault: sono due mestieri diversi.
       # CYRA-1249 adds the project that went over its daily data limit: same channel, same people to tell.
       { key: :tokens, events: %w[project_token_expiring ingest_limit_reached] },
-      # Agenti di automazione (CYRA-212, CYRA-282, CYRA-450): allarmi operativi sul sistema che esegue le
-      # lavorazioni — l'org che gira a vuoto, la macchina che butta via il lavoro e quella ferma.
-      # CYRA-1020 adds the Puck waiting for a person: Puckies are agents too.
-      # CYRA-1196 adds the new production error after a release made by the automation.
+      # Coworkers: a Puck waiting for a person and a Puck with a report (CYRA-1020). The four events of the
+      # machines that used to work tickets stay for their stored rows and leave with them (CYRA-1512).
       { key: :agents, events: %w[
         agents_stalled agents_host_failing agents_host_stale puck_decision_needed puck_report_ready release_error_new
       ] },
@@ -79,6 +77,13 @@ module Notifications
     ].freeze
 
     EVENT_TYPES = GROUPS.flat_map { |group| group[:events] }.freeze
+
+    # Nothing sends these any more. Stored notifications keep their name and their filter; nobody is
+    # asked to choose how to receive them, nor offered a rule for them (CYRA-1512).
+    WITHOUT_SENDER = %w[
+      ticket_question_asked ticket_question_answered ticket_team_hold_hit ticket_work_finished
+      agents_stalled agents_host_failing agents_host_stale release_error_new
+    ].freeze
 
     # CYRA-488 — la NATURA è la classificazione macro (poche categorie) che aggrega i gruppi di dominio:
     # separa a colpo d'occhio gli avvisi tecnici ripetuti (systems) dai messaggi su cui un umano deve
@@ -121,6 +126,10 @@ module Notifications
     def self.groups = GROUPS.map { |group| Group.new(group[:key], group[:events]) }
     # The internal services group concerns CloseYourIt itself: only the gods see it (CYRA-875).
     def self.groups_for(account) = account&.god? ? groups : groups.reject { |group| group.key == :services }
+    # The groups of the preferences page: only what can still arrive.
+    def self.configurable_groups_for(account)
+      groups_for(account).map { |group| Group.new(group.key, group.event_types - WITHOUT_SENDER) }
+    end
     def self.event_types = EVENT_TYPES
     def self.include?(event_type) = EVENT_TYPES.include?(event_type.to_s)
     def self.entry(event_type) = include?(event_type) ? Entry.new(event_type.to_s) : nil

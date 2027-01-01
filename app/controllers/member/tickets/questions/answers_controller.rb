@@ -26,16 +26,14 @@ module Member
         private
 
         # CYRA-1288 — answered from an approval card, back to that card: only a card key is a way back.
-        APPROVAL_KEY = /\A(review|agent_plan):(\h{8}-\h{4}-\h{4}-\h{4}-\h{12})\z/
+        APPROVAL_KEY = /\Areview:(\h{8}-\h{4}-\h{4}-\h{4}-\h{12})\z/
 
         def after_answer_path(ticket)
           if (card = params[:approval].to_s.match(APPROVAL_KEY))
-            return member_home_approvals_item_path(kind: card[1], id: card[2])
+            return member_home_approvals_item_path(kind: "review", id: card[1])
           end
 
-          return member_ticket_path(ticket) if params[:return_tab] == "detail"
-
-          member_ticket_path(ticket, tab: params[:return_tab] == "automation" ? "automation" : "questions")
+          member_ticket_path(ticket, tab: "questions")
         end
       end
     end

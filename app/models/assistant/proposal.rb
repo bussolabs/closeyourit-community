@@ -13,7 +13,7 @@ module Assistant
 
     enum :kind, { create_ticket: 0, comment_ticket: 1, change_ticket_status: 2, change_ticket_priority: 3,
                   assign_ticket: 4, create_todo: 5, create_idea: 6,
-                  # A Puck hands a ticket to the existing automation, which opens the pull request (CYRA-1028).
+                  # A Puck starts work on a ticket (CYRA-1028).
                   start_agent_work: 7,
                   # A Puck wants to act in a connected app; the person's click runs the MCP call (CYRA-1014).
                   external_tool: 8 }, prefix: :kind

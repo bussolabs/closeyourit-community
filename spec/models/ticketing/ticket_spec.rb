@@ -367,32 +367,6 @@ RSpec.describe Ticketing::Ticket, type: :model do
   end
 
   describe "associazioni" do
-    it "lascia al vincolo DB la cascade delle lease senza eseguire callback lease→ticket" do
-      ticket = create(:ticket)
-      organization = ticket.project.organization
-      lease = create(:agent_lease, organization:, ticket:, host: create(:agent_host, organization:))
-      allow(lease).to receive(:destroy).and_raise("callback lease non attesa")
-      allow(ticket).to receive(:agent_lease).and_return(lease)
-
-      expect { ticket.destroy! }.to change(Agents::Lease, :count).by(-1)
-    end
-
-
-    it "espone tombstone a 0/1/N e le elimina tramite cascade DB col ticket" do
-      ticket = create(:ticket)
-      organization = ticket.project.organization
-      host = create(:agent_host, organization:)
-      expect(ticket.agent_lease_tombstones).to be_empty
-
-      lease = create(:agent_lease, organization:, ticket:, host:, run_id: "run-one")
-      Agents::Leases::Tombstone.record!(lease:, released_at: Time.current)
-      lease.update!(run_id: "run-two")
-      Agents::Leases::Tombstone.record!(lease:, released_at: Time.current)
-
-      expect(ticket.agent_lease_tombstones.reload.size).to eq(2)
-      expect { ticket.destroy! }.to change(Agents::Leases::Tombstone, :count).by(-2)
-    end
-
     it "project.tickets a 0/1/N con cascade destroy" do
       project = create(:project)
       expect(project.tickets).to be_empty
@@ -670,101 +644,33 @@ RSpec.describe Ticketing::Ticket, type: :model do
     end
   end
 
-  describe "eleggibilità agenti (CYRA-184)" do
-    describe "default fail-closed" do
-      it "nasce da valutare, quindi non lavorabile dagli agenti" do
-        ticket = create(:ticket)
+  describe "the mark that keeps a ticket for people" do
+    it "leaves a new ticket open to everyone, by nobody's choice" do
+      ticket = create(:ticket)
 
-        expect(ticket).to be_agent_eligibility_pending
-        expect(ticket).not_to be_agent_workable
-      end
-
-      it "nasce con la sorgente automatica e nessun decisore" do
-        ticket = create(:ticket)
-
-        expect(ticket).to be_agent_eligibility_source_automatic
-        expect(ticket.agent_eligibility_decided_by).to be_nil
-        expect(ticket.agent_eligibility_checksum).to be_nil
-      end
-
-      # Il fail-closed è il DEFAULT DELLA COLONNA, non una scelta applicativa: anche una riga creata
-      # bypassando i service (import, seed, insert_all) parte non lavorabile.
-      it "vale anche per una riga inserita senza passare dai service" do
-        template = create(:ticket)
-        id = described_class.insert!(
-          { project_id: template.project_id, status_id: template.status_id,
-            priority_id: template.priority_id, reporter_id: template.reporter_id,
-            title: "importato", description: "corpo", number: 9_999,
-            created_at: Time.current, updated_at: Time.current }
-        ).first["id"]
-
-        expect(described_class.find(id)).to be_agent_eligibility_pending
-      end
+      expect(ticket).not_to be_people_only
+      expect(ticket).to be_agent_eligibility_source_automatic
+      expect(ticket.agent_eligibility_decided_by).to be_nil
     end
 
-    describe "#agent_workable?" do
-      it "è vero solo per l'eleggibilità consentita" do
-        expect(build(:ticket, agent_eligibility: :allowed)).to be_agent_workable
-        expect(build(:ticket, agent_eligibility: :pending)).not_to be_agent_workable
-        expect(build(:ticket, agent_eligibility: :blocked)).not_to be_agent_workable
-      end
+    it "keeps the agents away when a person blocked it" do
+      ticket = build(:ticket, agent_eligibility: :blocked, agent_eligibility_source: :human)
+
+      expect(ticket).to be_people_only
     end
 
-    describe "#agent_eligibility_stale?" do
-      it "è falso quando il checksum corrisponde al contenuto corrente" do
-        ticket = create(:ticket, description: "corpo")
-        ticket.update!(agent_eligibility_checksum: Ticketing::AgentEligibilityText.checksum(ticket: ticket))
+    it "lets them in when a person allowed it" do
+      ticket = build(:ticket, agent_eligibility: :allowed, agent_eligibility_source: :human)
 
-        expect(ticket).not_to be_agent_eligibility_stale
-      end
+      expect(ticket).not_to be_people_only
+    end
 
-      it "è vero quando cambia il corpo del ticket" do
-        ticket = create(:ticket, description: "corpo")
-        ticket.update!(agent_eligibility_checksum: Ticketing::AgentEligibilityText.checksum(ticket: ticket))
+    # CYRA-1512 — what the AI assessment left on the tickets of before holds nobody back.
+    it "gives no weight to what a machine had decided" do
+      %i[pending allowed blocked].each do |left_over|
+        ticket = build(:ticket, agent_eligibility: left_over, agent_eligibility_source: :automatic)
 
-        ticket.update!(description: "corpo cambiato")
-
-        expect(ticket).to be_agent_eligibility_stale
-      end
-
-      it "è vero quando cambiano gli allegati, a corpo invariato" do
-        ticket = create(:ticket, description: "corpo")
-        ticket.update!(agent_eligibility_checksum: Ticketing::AgentEligibilityText.checksum(ticket: ticket))
-
-        ticket.files.attach(io: File.open(Rails.root.join("spec/fixtures/files/screenshot.png")),
-                            filename: "screenshot.png", content_type: "image/png")
-
-        expect(ticket.reload).to be_agent_eligibility_stale
-      end
-
-      it "è vero per un ticket mai valutato (checksum nullo)" do
-        expect(create(:ticket, description: "corpo")).to be_agent_eligibility_stale
-      end
-
-      # CYRA-191: il cuore del bump. Un ticket GIÀ valutato in automatico (allowed/blocked) col
-      # prompt vecchio deve tornare candidato alla rivalutazione appena la versione del prompt
-      # cambia, altrimenti i verdetti sbagliati della v1 — i falsi blocchi — resterebbero attivi per
-      # sempre. È esattamente ciò che il backfill di eleggibilità ripesca (non solo i checksum nulli).
-      it "è vero per un ticket già valutato in automatico quando PROMPT_VERSION viene bumpata" do
-        ticket = create(:ticket, description: "corpo", agent_eligibility: :blocked,
-                                 agent_eligibility_source: :automatic)
-        ticket.update!(agent_eligibility_checksum: Ticketing::AgentEligibilityText.checksum(ticket: ticket))
-        expect(ticket).not_to be_agent_eligibility_stale
-
-        stub_const("Ticketing::AgentEligibilityText::PROMPT_VERSION", "prompt-version-bumped")
-
-        expect(ticket).to be_agent_eligibility_stale
-      end
-
-      # La stickiness: una decisione umana non torna mai in coda di rivalutazione da sola, perché
-      # sarebbe il modo silenzioso di sovrascriverla.
-      it "è FALSO su un ticket con decisione umana, anche se il corpo cambia" do
-        ticket = create(:ticket, description: "corpo", agent_eligibility: :allowed,
-                                 agent_eligibility_source: :human)
-
-        ticket.update!(description: "corpo completamente diverso")
-
-        expect(ticket).not_to be_agent_eligibility_stale
+        expect(ticket).not_to be_people_only, "a #{left_over} left by the machine must not hold the ticket"
       end
     end
   end

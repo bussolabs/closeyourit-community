@@ -52,7 +52,7 @@ module Coworkers
       end
 
       def pending(run, ticket)
-        now = Agents::Leases::Clock.current
+        now = DatabaseClock.current
         payload = Preview.payload(run:, ticket:, version: ticket.execution_version, expires_at: (now + VALID_FOR).iso8601(6), check: @check)
         return unless payload
 

@@ -7,9 +7,11 @@ module Ticketing
   # ai service dedicati (ChangeStatus/AssignTicket/ChangeMilestone) perché anche dal modulo di modifica
   # partano evento tipizzato, notifica ai watcher, auto-iscrizione dell'assegnatario e broadcast
   # realtime — gli stessi effetti dei pulsanti rapidi, che il salvataggio dal form non produceva (CYRA-244).
+  #
+  # `params` is the whole ticket, as the form and `cyi tickets update --replace` send it: a field left out is
+  # emptied. Kind, scenarios and conditions left out stay as they are.
   class UpdateTicket < ApplicationService
-    # CYRA-609 — `channel:` obbligatorio come in ChangeStatus, e per la stessa ragione: questa e' la
-    # seconda porta da cui uno stato si sposta, e da dove arriva la richiesta decide se puo' farlo.
+    # `channel:` says where the request comes from and goes on to ChangeStatus. CYRA-609
     def initialize(organization:, ticket:, params:, channel:, actor: nil, true_actor: nil)
       @organization = organization
       @ticket = ticket
@@ -26,8 +28,6 @@ module Ticketing
     private
 
     def update_locked
-      return body_locked if body_change_requested? && @ticket.agent_workflow&.body_locked?
-
       # Snapshot PRIMA dell'assign: per priority/parent servono label/codice di partenza; le platforms
       # (M:N) non compaiono in saved_changes → diff di array. Scenari e DoD sono record a parte →
       # snapshot testuale (via BodyText), che serve sia al diff di cronologia sia al trigger di re-embed.
@@ -48,9 +48,8 @@ module Ticketing
       # un messaggio d'errore che non corrispondeva a quello che si vedeva. Se un campo viene rifiutato
       # si fa rollback di tutto — nessun campo, nessun evento, nessuna notifica.
       #
-      # I job dei service tipizzati sono al sicuro perché registrati con `after_all_transactions_commit`:
-      # partono solo se QUESTA transazione committa, e mai su rollback. Quelli di questo service
-      # (re-embed, gate agenti) restano fuori dalla transazione, dopo il commit riuscito.
+      # The jobs of the typed services wait for the real commit (`after_all_transactions_commit`), so a rollback
+      # sends none. The one of this service (re-embed) is enqueued outside, after the commit.
       semantic_changed = false
       typed_change = nil
       ApplicationRecord.transaction(requires_new: true) do
@@ -69,8 +68,6 @@ module Ticketing
         # risale al chiamante.
         typed_change = apply_typed_changes
         raise ActiveRecord::Rollback if typed_change
-
-        SetAgentEligibility.call(ticket: @ticket, source: :invalidate, locked: true)
       end
       return typed_change if typed_change
 
@@ -80,12 +77,6 @@ module Ticketing
       end
       # New links and expired cards are refreshed after the locked save commits (CYRA-1163, CYRA-1219).
       ActiveRecord.after_all_transactions_commit { Ticketing::LinkPreviews::RefreshJob.enqueue_for(@ticket) }
-      Agents::Workflows::ReopenPlanForItems.call(ticket: @ticket) if items_changed?(before)
-      # Rivalutazione del gate agenti (CYRA-184). La condizione è `stale?` e NON una seconda lista di
-      # colonne osservate: quella di EmbeddingText esclude le condizioni DoD e ignora gli allegati,
-      # e mantenerne due divergenti a mano sarebbe una fonte di buchi. Il checksum è già la sorgente
-      # unica di verità, e su un ticket con decisione umana `stale?` è falso per definizione.
-      enqueue_agent_eligibility if @ticket.agent_eligibility_stale?
       # A linked issue follows text, type and priority (CYRA-1055).
       ::Github::Issues::Outbound.ticket_changed(@ticket)
 
@@ -99,61 +90,16 @@ module Ticketing
                               code: "R422-TICKET-002", details: @ticket.errors.to_hash))
     end
 
-    private
-
-    # CYRA-1319 — the acceptance items as text, before and after: a change reopens a v3 plan not yet at work.
-    def items_changed?(before)
-      Ticketing::BodyText.scenarios(@ticket.scenarios.reload) != before[:scenarios] ||
-        Ticketing::BodyText.conditions(@ticket.conditions.reload) != before[:conditions]
-    end
-
-    def enqueue_agent_eligibility
-      Ticketing::AgentEligibilityQueue.enqueue(ticket: @ticket)
-    end
-
-    BODY_FIELDS = %i[title description technical_analysis scenarios_attributes conditions_attributes].freeze
-
-    def body_change_requested?
-      scalar_changes = {
-        title: @ticket.title,
-        description: @ticket.description,
-        technical_analysis: @ticket.technical_analysis
-      }.any? do |field, current|
-        param_given?(field) && normalized(field, @params[field]) != normalized(field, current)
-      end
-      nested_changes = %i[scenarios_attributes conditions_attributes].any? { |field| param_given?(field) }
-      scalar_changes || nested_changes
-    end
-
-    # ENTRAMBI i lati normalizzati come farebbe il model, senza duplicarne la logica. I param
-    # arrivano grezzi dal browser (le textarea inviano CRLF); il valore corrente arriva dal DB, e
-    # anche quello può essere grezzo — Rails normalizza in scrittura, non in lettura, quindi un
-    # ticket scritto prima della normalizzazione conserva i suoi \r. Confrontare lunghezze o
-    # stringhe disomogenee farebbe sembrare MODIFICATO un corpo rinviato identico → a body bloccato
-    # un salvataggio innocuo verrebbe rifiutato con R409.
-    def normalized(field, value)
-      Ticketing::Ticket.normalize_value_for(field, value).to_s
-    end
-
-    def body_locked
-      Result.err(
-        AppError.new(
-          "Il contenuto del ticket è bloccato mentre l'automazione è in corso",
-          code: "R409-TICKET-006", status: :conflict
-        )
-      )
-    end
-
     def update_attributes
       attrs = {
-        title: value_or_current(:title, @ticket.title),
+        title: @params[:title],
         # kind assente → mantieni il corrente (mai nil su colonna null:false).
         kind: (@params[:kind].presence || @ticket.kind),
-        description: value_or_current(:description, @ticket.description),
-        technical_analysis: value_or_current(:technical_analysis, @ticket.technical_analysis),
-        weight: value_or_current(:weight, @ticket.weight)&.presence,
-        due_at: value_or_current(:due_at, @ticket.due_at)&.presence,
-        priority: relation_value_or_current(:priority_id, @organization.ticket_priorities, @ticket.priority),
+        description: @params[:description],
+        technical_analysis: @params[:technical_analysis],
+        weight: @params[:weight].presence,
+        due_at: @params[:due_at].presence,
+        priority: @organization.ticket_priorities.find_by(id: @params[:priority_id]),
         parent: parent,
         platforms: platforms
       }
@@ -231,42 +177,25 @@ module Ticketing
     end
 
     def change_status
-      return if skip_meta?(:status_id)
-
-      # CYRA-609 — questa e' la SECONDA porta: uno status_id dentro una modifica del ticket sposta lo
-      # stato esattamente come il comando dedicato. Il canale arriva dal controller e viene inoltrato:
-      # dedurlo qui vorrebbe dire indovinare da dove e' arrivata la richiesta.
       Ticketing::ChangeStatus.call(organization: @organization, ticket: @ticket, channel: @channel,
                                    status_id: @params[:status_id], actor: @actor, true_actor: @true_actor)
     end
 
     # blank → disassegna; id fuori org → resta non assegnato (anti-BOLA gestito dal service).
     def assign_member
-      return if skip_meta?(:assignee_id)
-
       Ticketing::AssignTicket.call(organization: @organization, ticket: @ticket,
                                    assignee_id: @params[:assignee_id], actor: @actor, true_actor: @true_actor)
     end
 
     # blank → rimuove; milestone fuori dal progetto del ticket → R422 dal service (anti-BOLA).
     def change_milestone
-      return if skip_meta?(:milestone_id)
-
       Ticketing::ChangeMilestone.call(organization: @organization, ticket: @ticket,
                                       milestone_id: @params[:milestone_id], actor: @actor, true_actor: @true_actor)
-    end
-
-    # Stessa guardia del vecchio value_or_current: a corpo bloccato un metadato NON inviato resta com'è
-    # (patch parziale CLI/API); prima del claim il contratto è il form completo, quindi l'assenza vale
-    # rimozione e il campo va processato (blank → il service disassegna/rimuove).
-    def skip_meta?(key)
-      partial_metadata_update? && !param_given?(key)
     end
 
     # Epic padre risolto tra i ticket del PROGETTO del ticket (anti-BOLA); opzionale. blank → nil
     # (stacca il ticket dall'epic). Che sia un epic lo valida il model.
     def parent
-      return @ticket.parent if partial_metadata_update? && !param_given?(:parent_id)
       return nil if @params[:parent_id].blank?
 
       @ticket.project.tickets.find_by(id: @params[:parent_id])
@@ -274,37 +203,10 @@ module Ticketing
 
     # Piattaforme risolte SCOPED all'org (anti-BOLA); subset del progetto validato sul model.
     def platforms
-      return @ticket.platforms if partial_metadata_update? && !param_given?(:platform_ids)
-
       ids = Array(@params[:platform_ids]).reject(&:blank?)
       return [] if ids.empty?
 
       @organization.platforms.where(id: ids)
-    end
-
-    def param_given?(key)
-      @params.key?(key) || @params.key?(key.to_s)
-    end
-
-    # Dopo il claim il corpo è immutabile, ma web/CLI/API devono poter inviare patch di soli metadati
-    # senza azzerare i campi non presenti. Prima del claim conserviamo il contratto storico del form
-    # completo, dove l'assenza dei campi opzionali equivale alla loro rimozione.
-    def partial_metadata_update?
-      @ticket.agent_workflow&.body_locked?
-    end
-
-    def value_or_current(key, current)
-      return @params[key] if param_given?(key)
-      return current if partial_metadata_update?
-
-      nil
-    end
-
-    def relation_value_or_current(key, relation, current)
-      return relation.find_by(id: @params[key]) if param_given?(key)
-      return current if partial_metadata_update?
-
-      nil
     end
   end
 end

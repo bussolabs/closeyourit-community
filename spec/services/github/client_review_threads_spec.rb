@@ -2,7 +2,7 @@
 
 require "rails_helper"
 
-# CYRA-1136 — reading the review threads of a pull request, and resolving one.
+# CYRA-1136 — reading the review threads of a pull request.
 RSpec.describe Github::Client, "review threads" do
   let(:rsa) { OpenSSL::PKey::RSA.new(2048) }
   let(:installation_id) { 999 }
@@ -66,22 +66,6 @@ RSpec.describe Github::Client, "review threads" do
 
     expect { client.review_threads(installation_id, "acme/api", 7) }
       .to raise_error(Github::Client::Error) { |e| expect(e.status).to eq(:not_found) }
-  end
-
-  it "resolves a thread" do
-    request = stub_request(:post, graphql)
-              .with { |req| JSON.parse(req.body).dig("variables", "threadId") == "T1" }
-              .to_return(status: 200, body: { data: { resolveReviewThread: { thread: { id: "T1", isResolved: true } } } }.to_json)
-
-    expect(client.resolve_review_thread(installation_id, "T1")).to be(true)
-    expect(request).to have_been_requested
-  end
-
-  it "does not report success for a different thread" do
-    stub_request(:post, graphql)
-      .to_return(status: 200, body: { data: { resolveReviewThread: { thread: { id: "T2", isResolved: true } } } }.to_json)
-
-    expect(client.resolve_review_thread(installation_id, "T1")).to be(false)
   end
 
   it "reports an incomplete listing rather than hiding later discussions" do

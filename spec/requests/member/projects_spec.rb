@@ -923,8 +923,8 @@ RSpec.describe "Member::Projects", type: :request do
 
     it "la pill 'In corso' somma in lavorazione e in revisione, 'Conclusi' somma risolti e chiusi" do
       s = install_statuses
-      # fixture bulk nel setup (non è un N+1 di produzione): creare più ticket ripete i lookup del
-      # factory (agent_workflow) e le validazioni tenant.
+      # fixture bulk nel setup (non è un N+1 di produzione): creare più ticket ripete le
+      # validazioni tenant.
       allow_n_plus_one do
         2.times { create(:ticket, project:, organization: org, status: s[:todo]) }
         create(:ticket, project:, organization: org, status: s[:in_progress])
@@ -1042,17 +1042,6 @@ RSpec.describe "Member::Projects", type: :request do
 
       expect(response.body).to include("ticket-attachments-indicator-#{attached.id}")
       expect(response.body).not_to include("ticket-attachments-indicator-#{plain.id}")
-    end
-
-    it "mostra l'icona robot del gate agenti su ogni riga ticket" do
-      workable = create(:ticket, organization: org, project: project, agent_eligibility: :allowed)
-      blocked = create(:ticket, organization: org, project: project, agent_eligibility: :blocked)
-
-      get member_project_path(project)
-
-      expect(response.body).to include("ticket-agent-indicator-#{workable.id}")
-      expect(response.body).to include("ticket-agent-indicator-#{blocked.id}")
-      expect(response.body).to include("text-emerald-600", "text-gray-300")
     end
 
     it "filtra per status" do

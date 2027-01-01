@@ -5,12 +5,8 @@ module Ticketing
   # `project.key + "-" + number` (Ticketing::Ticket#code), quindi non esiste ILIKE che lo trovi —
   # serve spezzarlo e cercare la coppia (project_id, number).
   #
-  # Nel repo la stessa regex viveva in sei posti indipendenti, e il commento in
-  # Member::AgentsController lo ammetteva. Questo è il posto per chi deve risolvere un ELENCO di
-  # codici dentro uno scope già ristretto, in una query sola. Restano fuori i casi con vincoli
-  # propri: CLI e webhook GitHub conoscono già il progetto dal path/repo (regex ancorata a quella
-  # key), Telegram e Chat cercano cross-org con anti-BOLA proprio, Agents::Leases::Operation
-  # normalizza per il wire. Unificare anche quelli è un lavoro a sé, non un effetto collaterale.
+  # For whoever resolves a LIST of codes inside a scope already narrowed, in one query. Two cases keep their own
+  # rule: CLI and GitHub webhooks already know the project, Telegram and Chat search across organizations.
   class CodeReference
     # Nessun cap sulla key, di proposito. `Projects::Project` la valida `maximum: 4`, ma è una regola
     # del MODEL: il database non la impone, e non è detto sia sempre esistita — una key legacy più

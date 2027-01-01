@@ -59,9 +59,7 @@ namespace :comment_compaction do
       next
     end
 
-    question_ids = Agents::Clarification.where(question_comment_id: comments.map(&:id))
-                                        .pluck(:question_comment_id)
-    shapes = comments.to_h { |c| [ c.id, Ticketing::CommentShape.call(comment: c, question_comment_ids: question_ids) ] }
+    shapes = comments.to_h { |c| [ c.id, Ticketing::CommentShape.call(comment: c) ] }
     reports = comments.count { |c| shapes[c.id] == :report }
     questions = comments.count { |c| shapes[c.id] == :question }
 

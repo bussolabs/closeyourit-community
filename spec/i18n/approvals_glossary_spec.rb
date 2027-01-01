@@ -81,13 +81,14 @@ RSpec.describe "Glossario coda approvazioni (CYRA-318)", type: :model do
   end
 
   describe "un solo nome per chi svolge il lavoro: «agente»" do
-    it "le domande in coda sono «Domande dell'agente» (non più «dell'automa»)" do
-      expect(I18n.t("member.approvals.questions", locale: :it)).to eq("Domande dell'agente")
+    # People ask them too: the block has the name of the ticket tab that shows the same questions. CYRA-1512
+    it "the questions on a card are «Domande», like the tab of the ticket" do
+      expect(I18n.t("member.approvals.questions", locale: :it)).to eq("Domande")
+      expect(I18n.t("member.tickets.tabs.questions", locale: :it)).to eq("Domande")
     end
 
     it "il pannello di eleggibilità del ticket si chiama «Agenti» (non più «Agenti AI»)" do
       expect(I18n.t("member.tickets.agent_eligibility.title", locale: :it)).to eq("Agenti")
-      expect(I18n.t("member.tickets.filter_agent_eligibility", locale: :it)).to eq("Agenti")
     end
 
     it "in tutta l'area ticket l'esecutore è «agenti», mai «agenti AI»" do

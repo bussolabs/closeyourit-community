@@ -71,6 +71,20 @@ RSpec.describe "Member::AlertingNotifications", type: :request do
       expect(response.body).to include("Gia letta")
     end
 
+    # CYRA-1512 — nothing sends these alerts any more, but their rows stay and each one must still open a page.
+    it "lists the old alerts about the machines that used to work tickets" do
+      ticket = create(:ticket, project: create(:project, organization:))
+      own_notification(event_type: :agents_host_stale, subject: organization, title: "Old silent machine")
+      own_notification(event_type: :release_error_new, subject: ticket, title: "Old error after a release")
+      sign_in(account)
+
+      get member_alerting_notifications_path
+
+      html = Capybara.string(response.body)
+      expect(html).to have_link("Old silent machine", href: member_coworkers_path)
+      expect(html).to have_link("Old error after a release", href: member_ticket_path(ticket))
+    end
+
     it "con ore silenziose configurate, l'header le segnala con l'orario (CYRA-479)" do
       sign_in(account)
       create(:alerting_preference, account: account, organization: organization,

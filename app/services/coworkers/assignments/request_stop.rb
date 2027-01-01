@@ -49,7 +49,7 @@ module Coworkers
         when "reserved"
           return Route.conflict unless @attempt.present? && ticket.execution_claim_id == @attempt
 
-          record.update!(stop_requested_at: Agents::Leases::Clock.current) unless record.stop_requested_at
+          record.update!(stop_requested_at: DatabaseClock.current) unless record.stop_requested_at
         when "cancelled", "stopped"
           # The reply can be lost. Retries acknowledge the original state without another event.
         else

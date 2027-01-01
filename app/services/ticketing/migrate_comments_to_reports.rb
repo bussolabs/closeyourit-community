@@ -35,12 +35,7 @@ module Ticketing
     # Solo i resoconti: le domande hanno già casa nelle righe di primo livello e duplicarle in
     # una versione di resoconto sarebbe rumore; i commenti corti non hanno niente da spostare.
     def migratable
-      comments = @ticket.comments.order(:created_at).to_a
-      question_ids = Agents::Clarification.where(question_comment_id: comments.map(&:id))
-                                          .pluck(:question_comment_id)
-      comments.select do |comment|
-        Ticketing::CommentShape.call(comment: comment, question_comment_ids: question_ids) == :report
-      end
+      @ticket.comments.order(:created_at).select { |comment| Ticketing::CommentShape.call(comment:) == :report }
     end
 
     # Idempotenza in DB, non in memoria: l'indice unico parziale su source_comment_id impedisce il

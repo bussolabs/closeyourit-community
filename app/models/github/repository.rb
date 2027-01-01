@@ -7,6 +7,9 @@ module Github
   # il binding, `autoclose_on_merge` chiude il ticket alla merge della PR. Le chiamate API GitHub usano
   # l'`installation` dell'org (installation-token effimero).
   class Repository < ApplicationRecord
+    # CYRA-1512 — dropped by the next release; no process may still name them by then.
+    self.ignored_columns += %w[package_name registry release_probe]
+
     # CYRA-106 — esito dell'ULTIMO invio dei secret verso GitHub. Il job che lo esegue è
     # fire-and-forget: un fallimento tornava come Result.err senza sollevare, quindi la scheda del
     # progetto restava identica a quella di un invio riuscito e la configurazione rotta si scopriva
@@ -19,47 +22,10 @@ module Github
     # nostra da leggere al suo posto.
     SYNC_ERROR_MESSAGE_LIMIT = 200
 
-    # CYRA-601 — che fatto osservato vale come «rilasciato davvero» su questo repository:
-    # `deploy_smoke` la produzione risponde con quella versione, `publish` il pacchetto compare sul
-    # registro pubblico, `merge` il codice è unito e basta. NULL è il terzo stato e va tenuto distinto
-    # dai tre: «non ancora deciso» non è «deploy», ed è il valore di tutti i repository esistenti.
-    #
-    # CYRA-605 — `validate:` non è cosmetico: senza, un valore che non sta nell'elenco solleva un 500
-    # invece di rispondere «questo valore non esiste». Chi usa la riga di comando riceverebbe un
-    # guasto del server al posto di un errore che si legge.
-    #
-    # `allow_nil` è obbligatorio, non un dettaglio: NULL è il terzo stato e il valore di OGNI
-    # repository che esiste oggi. Con la validazione secca ogni progetto già agganciato diventerebbe
-    # non salvabile — e non per qualcosa che qualcuno ha fatto, ma per non aver ancora scelto.
-    enum :release_probe, { deploy_smoke: 0, publish: 1, merge: 2 }, prefix: true,
-         validate: { allow_nil: true }
-
-    # CYRA-625 — dove va a guardare chi installa il pacchetto, e con che nome lo chiede. Sono le due
-    # coordinate che il sistema non aveva in casa: senza, l'unica strada sarebbe indovinare il nome
-    # dal repository, e il nome del pacchetto non è quasi mai quello del repository.
-    #
-    # `docker` sta in elenco perché il descrittore lo deve poter dichiarare: la lettura di quello
-    # scaffale ha bisogno di una credenziale di sola lettura che oggi non esiste, e la lavorazione lo
-    # dice al momento della consegna invece di aspettare un'ora in silenzio.
-    enum :registry, { npm: 0, pub: 1, rubygems: 2, pypi: 3, docker: 4 }, prefix: true,
-         validate: { allow_nil: true }
-
     # Which issues become tickets: none, every issue, or only those on the chosen organization board.
     # `validate:` turns an unknown value into a field error instead of a 500. CYRA-1055
     enum :issue_sync, { off: 0, all_issues: 1, board_issues: 2 }, prefix: true, validate: true
 
-    # Gemella del vincolo di database (`github_repositories_deploy_smoke_needs_production`). Il
-    # vincolo copre chi scrive saltando il modello; questa copre chi passa dal modello, e risponde
-    # con un errore leggibile invece che con una violazione di database.
-    #
-    # Vale nei DUE sensi: non si può scegliere «il rilascio è in piedi» senza l'ambiente di
-    # produzione, e non si può togliere l'ambiente di produzione a un progetto che ha già fatto
-    # quella scelta — la seconda è la strada per cui l'incoerenza entrerebbe di soppiatto.
-    validate :deploy_smoke_needs_a_production_environment
-    # Gemella del vincolo di database (`github_repositories_publish_needs_registry`), nei due sensi
-    # come l'altra: chi dichiara «il pacchetto compare sullo scaffale» deve dire su quale e con che
-    # nome, e non si tolgono le coordinate a un progetto che quella scelta l'ha già fatta.
-    validate :publish_needs_registry_coordinates
     validate :issue_mappings_within_organization
 
     belongs_to :project,
@@ -112,11 +78,6 @@ module Github
     validates :default_branch, presence: true
     validate :installation_matches_project_organization
     validate :environments_declared_by_project
-
-    # CYRA-1424 — the repository has a staging channel: a staging environment is linked to it.
-    scope :with_staging_channel, -> { where.not(staging_environment_id: nil) }
-
-    def staging_channel? = staging_environment_id.present?
 
     # URL pubblico del repo su GitHub, derivato da full_name (owner/repo). A differenza di
     # Github::Branch/PullRequest, il repository non persiste html_url: è sempre su github.com.
@@ -228,23 +189,6 @@ module Github
 
       mapped_ids = [ production_environment_id, staging_environment_id, preview_environment_id ].compact
       errors.add(:base, :environment_not_declared) unless (mapped_ids - project.environment_ids).empty?
-    end
-
-    def deploy_smoke_needs_a_production_environment
-      return unless release_probe_deploy_smoke?
-      return if production_environment_id.present?
-
-      errors.add(:release_probe,
-                 "«il rilascio in produzione è in piedi» ha bisogno dell'ambiente di produzione: " \
-                 "senza, nessun rilascio vivo verrebbe mai registrato e il lavoro resterebbe fermo")
-    end
-
-    def publish_needs_registry_coordinates
-      return unless release_probe_publish?
-      return if registry.present? && package_name.present?
-
-      errors.add(:registry,
-                 "serve lo scaffale e il nome del pacchetto per dire che un rilascio è arrivato davvero")
     end
   end
 end

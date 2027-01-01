@@ -13,7 +13,6 @@ RSpec.describe "Regola ortografica nei prompt di sistema" do
     "Ticketing::SummarizeComment" => -> { Ticketing::SummarizeComment::SYSTEM_PROMPT },
     "Ticketing::RelabelAnalysis" => -> { Ticketing::RelabelAnalysis::SYSTEM_PROMPT },
     "Ticketing::AskTickets" => -> { Ticketing::AskTickets::SYSTEM_PROMPT },
-    "Ticketing::EvaluateAgentEligibility" => -> { Ticketing::EvaluateAgentEligibility::SYSTEM_PROMPT },
     "Ideas::SynthesizeTicket" => -> { Ideas::SynthesizeTicket::SYSTEM_PROMPT },
     "Knowledge::AskPages" => -> { Knowledge::AskPages::SYSTEM_PROMPT },
     "Errors::TriageWithAi" => -> { Errors::TriageWithAi::SYSTEM_PROMPT },

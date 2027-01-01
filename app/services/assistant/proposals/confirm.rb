@@ -149,38 +149,13 @@ module Assistant
                                                         problem: signed(payload["problem"]) }), "R404-IDEA-001")
       end
 
-      # The person lets the automation work the ticket; the agents open the pull request (CYRA-1028).
+      # Whoever does the work is in the proposal: without a destination the route refuses it. CYRA-1028, CYRA-1512
       def start_agent_work(ticket)
         project = @organization.projects.lock("FOR SHARE").find_by(id: ticket.project_id)
         return err("R404-PROPOSAL-001", :not_visible) unless project && ticket.lock!.project_id == project.id
 
-        if payload.key?("destination")
-          route = Coworkers::Assignments::Route.new(proposal: @proposal, account: @account, organization: @organization)
-          return route.assign(ticket, receipt: @assignment_receipt)
-        end
-        return Coworkers::Assignments::Route.conflict unless ticket.execution_destination == "legacy"
-
-        result = Ticketing::SetAgentEligibility.call(ticket: ticket, source: :human, eligibility: "allowed",
-                                                     reason: payload["note"].to_s.first(500).presence, actor: @account, true_actor: @true_actor)
-        return result if result.err?
-
-        attach_proof_video(ticket)
-        # CYRA-1364 — work the machines set aside starts over, as from the ticket page.
-        Agents::Workflows::ResumeSetAside.call(ticket: ticket, actor: @account)
-        result
-      end
-
-      # The reproduction the Puck recorded goes on the ticket the automation will work (CYRA-1028).
-      def attach_proof_video(ticket)
-        video = @proposal.coworkers_run&.video
-        return unless video&.attached?
-
-        # The upload runs after this transaction commits: the copy must outlive the block.
-        copy = Tempfile.new([ "proof", ".webm" ], binmode: true)
-        copy.write(video.download)
-        copy.rewind
-        upload = ActionDispatch::Http::UploadedFile.new(tempfile: copy, filename: video.filename.to_s, type: "video/webm")
-        Ticketing::AttachToTicket.call(ticket: ticket, files: [ upload ], actor: @account, true_actor: @true_actor)
+        route = Coworkers::Assignments::Route.new(proposal: @proposal, account: @account, organization: @organization)
+        route.assign(ticket, receipt: @assignment_receipt)
       end
 
       def finish(result)

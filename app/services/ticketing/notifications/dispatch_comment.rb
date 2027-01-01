@@ -9,9 +9,8 @@ module Ticketing
     class DispatchComment < ApplicationService
       def self.call(...) = new(...).call
 
-      def initialize(comment:, mentioned_ids: [], at: Time.current, clarification: false)
+      def initialize(comment:, mentioned_ids: [], at: Time.current)
         @comment = comment
-        @clarification = clarification
         @mentioned_ids = Array(mentioned_ids).map(&:to_s).to_set
         @at = at
       end
@@ -34,8 +33,6 @@ module Ticketing
       private
 
       def event_for(account)
-        return :ticket_question_asked if @clarification
-
         @mentioned_ids.include?(account.id.to_s) ? :ticket_mentioned : :ticket_commented
       end
 

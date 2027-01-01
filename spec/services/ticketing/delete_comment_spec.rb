@@ -28,7 +28,7 @@ RSpec.describe Ticketing::DeleteComment do
     expect(result.error.code).to eq("R409-COMMENT-001")
   end
 
-  it "blocca ticket prima del commento secondo il protocollo del claim queue" do
+  it "locks the ticket before the comment" do
     comment
     locks = []
     allow(ticket).to receive(:lock!).and_wrap_original { |original, *args| locks << :ticket && original.call(*args) }
@@ -36,10 +36,7 @@ RSpec.describe Ticketing::DeleteComment do
 
     described_class.call(comment:, actor: author)
 
-    # Il ritiro del via libera (CYRA-1219) rientra nel lock del ticket già tenuto: conta l'ordine
-    # delle prime acquisizioni, ticket prima del commento.
-    expect(locks.first(2)).to eq(%i[ticket comment])
-    expect(locks.drop(2)).to all(eq(:ticket))
+    expect(locks).to eq(%i[ticket comment])
   end
 
   it "registra un evento `comment_deleted` con attore e nome autore snapshottato (audit)" do

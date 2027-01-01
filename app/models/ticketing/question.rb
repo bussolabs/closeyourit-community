@@ -15,10 +15,10 @@ module Ticketing
     include Attachable
     include LengthBudget
 
-    # Una domanda si legge, non si esegue. La regola arriva da Agents::Clarification, dove copriva le
-    # sole domande di triage; ora vale anche per quelle poste a mano, che non passavano da nessun
-    # controllo. Il motivo non è cambiato: chi legge la domanda è una persona, e una riga che sembra
-    # un comando invita a eseguirlo.
+    # CYRA-1512 — dropped by the next release; no process may still name it by then.
+    self.ignored_columns += %w[round_id]
+
+    # A question is read, not run, whoever asks it: a line that looks like a command invites a person to run it.
     COMMAND_SHAPED = %r{`|https?://|(?:^|\s)(?:/|\.\.?/)|\b(?:bin/rails|bundle|npm|pnpm|yarn|git)\b}i
 
     belongs_to :ticket,

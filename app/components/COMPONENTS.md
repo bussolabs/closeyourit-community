@@ -296,8 +296,8 @@ contenuto, in un pannello suo con un titolo che dice cos'è. **Mai testo sciolto
 
 ### `Ui::MarkdownComponent`
 Testo libero scritto in **markdown** → HTML reso (CYRA-261). Unico punto di rendering per tutto ciò che
-riempiono persone, riga di comando e agenti: descrizione/scenari/condizioni e commenti del ticket, piano
-e passi della lavorazione, idee, chat, Knowledge, avvisi e aggiornamenti dei disservizi.
+riempiono persone, riga di comando e agenti: descrizione/scenari/condizioni e commenti del ticket, idee,
+chat, Knowledge, avvisi e aggiornamenti dei disservizi.
 `render Ui::MarkdownComponent.new(text:, inline: false, remote_images: false, page:, links:, test_id:, class:)`
 - **blocco** (default): contenitore `prose` coi margini stretti alla densità dell'app, backtick del plugin
   typography spenti (`prose-code:before/after:content-none`), checklist senza doppio marcatore.

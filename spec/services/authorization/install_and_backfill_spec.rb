@@ -33,6 +33,11 @@ RSpec.describe "Default roles + backfill" do
       expect(org.roles.find_by(name: "Maintainer").permission_keys).to include("secrets.read")
     end
 
+    # A key that left the catalog is dropped in silence when the role is written: the list must not name it.
+    it "names only permissions that exist" do
+      expect(described_class::DEFAULTS.values.grep(Array).flatten - Authorization::Catalog.keys).to be_empty
+    end
+
     it "idempotente (ri-eseguibile senza duplicare)" do
       described_class.call(organization: org)
       expect { described_class.call(organization: org) }.not_to change { org.roles.count }

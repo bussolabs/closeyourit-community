@@ -1,0 +1,7 @@
+<%# locals: (ticket:) %>
+<%# The decision on a ticket in review: approve it, or reject it with a reason. CYRA-1512 %>
+<%= render Ui::ButtonComponent.new(label: t("member.tickets.review.approve"),
+      href: member_ticket_review_approval_path(ticket), method: :post, variant: :primary, size: :sm,
+      icon: "circle-check", test_id: "ticket-review-approve",
+      confirm: t("member.tickets.review.approve_confirm")) %>
+<%= render "member/tickets/review_reject_modal", ticket: ticket %>

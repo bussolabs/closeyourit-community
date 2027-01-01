@@ -30,11 +30,5 @@ en:
     shared_secrets:
       empty_title: No organization variables
       empty_body: They hold values used by several projects. Write one value per environment and delegate it to the projects that need it.
-    agents:
-      performance:
-        compare:
-          empty_body: It puts the measures of several machines side by side. Pick the machines above and press Compare.
-      tokens:
-        empty_body: It lets a machine connect and work on tickets. Create it from the form above.
     teams:
       empty_body: A team brings together the people who work together. Give it one or more roles and choose which projects they apply to.

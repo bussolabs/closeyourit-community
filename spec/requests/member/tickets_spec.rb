@@ -102,21 +102,6 @@ RSpec.describe "Member::Tickets", type: :request do
       expect(response.body).not_to include("ticket-attachments-indicator-#{plain.id}")
     end
 
-    it "mostra l'icona robot su ogni riga, col colore del gate agenti" do
-      sign_in(member)
-      workable = create(:ticket, organization: org, project: project, agent_eligibility: :allowed)
-      blocked = create(:ticket, organization: org, project: project, agent_eligibility: :blocked)
-      pending_gate = create(:ticket, organization: org, project: project, agent_eligibility: :pending)
-
-      get list_member_tickets_path
-
-      expect(response.body).to include("ticket-agent-indicator-#{workable.id}")
-      expect(response.body).to include("ticket-agent-indicator-#{blocked.id}")
-      expect(response.body).to include("ticket-agent-indicator-#{pending_gate.id}")
-      expect(response.body).to include("text-emerald-600", "text-gray-300", "text-amber-500")
-      expect(Nokogiri::HTML(response.body).at_css("svg[data-icon='bot']")).to be_present
-    end
-
     it "filtra per status (param array)" do
       sign_in(member)
       other = create(:ticket_status, organization: org)
@@ -173,50 +158,6 @@ RSpec.describe "Member::Tickets", type: :request do
       get list_member_tickets_path, params: { q: "checkout" }
       expect(response.body).to include(match.code)
       expect(response.body).not_to include(other.code)
-    end
-
-    describe "filtro gate agenti" do
-      it "passa solo i ticket dell'eleggibilità scelta" do
-        sign_in(member)
-        allowed = create(:ticket, organization: org, project: project, agent_eligibility: :allowed)
-        blocked = create(:ticket, organization: org, project: project, agent_eligibility: :blocked)
-        pending_ticket = create(:ticket, organization: org, project: project)
-
-        get list_member_tickets_path, params: { agent_eligibility: [ "allowed" ] }
-
-        aggregate_failures do
-          expect(response.body).to include(allowed.code)
-          expect(response.body).not_to include(blocked.code)
-          expect(response.body).not_to include(pending_ticket.code)
-        end
-      end
-
-      it "accetta più valori insieme" do
-        sign_in(member)
-        allowed = create(:ticket, organization: org, project: project, agent_eligibility: :allowed)
-        blocked = create(:ticket, organization: org, project: project, agent_eligibility: :blocked)
-        pending_ticket = create(:ticket, organization: org, project: project)
-
-        get list_member_tickets_path, params: { agent_eligibility: %w[allowed blocked] }
-
-        aggregate_failures do
-          expect(response.body).to include(allowed.code, blocked.code)
-          expect(response.body).not_to include(pending_ticket.code)
-        end
-      end
-
-      it "il chip in cima conta i ticket ancora da valutare" do
-        sign_in(member)
-        # La factory legge `ticket.agent_workflow` a ogni create: due create consecutivi identici
-        # sembrano un N+1 a Prosopite, ma è il SETUP, non la lista.
-        allow_n_plus_one { create_list(:ticket, 2, organization: org, project: project) }
-        create(:ticket, organization: org, project: project, agent_eligibility: :allowed)
-
-        get list_member_tickets_path
-
-        expect(response.body).to include("tickets-count-pending-eligibility")
-        expect(response.body).to include(">2<")
-      end
     end
 
     describe "ricerca per codice" do
@@ -406,7 +347,7 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "i link di riga escono dal turbo-frame (data-turbo-frame=_top): la show è full-page, non dentro tickets-results" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       get list_member_tickets_path
       links = Nokogiri::HTML(response.body).css(%(a[href="#{member_ticket_path(ticket)}"]))
       expect(links).not_to be_empty
@@ -415,21 +356,6 @@ RSpec.describe "Member::Tickets", type: :request do
   end
 
   describe "GET index (board di default)" do
-    it "filtra per gate agenti anche sulla board" do
-      sign_in(member)
-      allowed = create(:ticket, organization: org, project: project, status: status, agent_eligibility: :allowed)
-      blocked = create(:ticket, organization: org, project: project, status: status, agent_eligibility: :blocked)
-
-      get member_tickets_path, params: { agent_eligibility: [ "allowed" ] }
-
-      aggregate_failures do
-        expect(response.body).to include(allowed.code)
-        expect(response.body).not_to include(blocked.code)
-        # Il filtro dev'essere anche OFFERTO, non solo funzionante via URL.
-        expect(response.body).to include("filter-agent-eligibility")
-      end
-    end
-
     it "cerca per codice anche dalla board" do
       sign_in(member)
       target = create(:ticket, organization: org, project: project, status: status)
@@ -447,7 +373,7 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "mostra la graffetta sulle card dei ticket con allegati" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, status: status, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status)
       ticket.files.attach(fixture_file_upload("notes.txt", "text/plain"))
 
       get member_tickets_path
@@ -455,23 +381,9 @@ RSpec.describe "Member::Tickets", type: :request do
       expect(response.body).to include("ticket-attachments-indicator-#{ticket.id}")
     end
 
-    it "mostra l'icona robot sulla card, accesa solo dove l'agente può lavorare" do
-      sign_in(member)
-      workable = create(:ticket, organization: org, project: project, status: status,
-                                 agent_eligibility: :allowed)
-      blocked = create(:ticket, organization: org, project: project, status: status,
-                                agent_eligibility: :blocked)
-
-      get member_tickets_path
-
-      expect(response.body).to include("ticket-agent-indicator-#{workable.id}")
-      expect(response.body).to include("ticket-agent-indicator-#{blocked.id}")
-      expect(response.body).to include("text-emerald-600", "text-gray-300")
-    end
-
     it "membro → 200, le card compaiono nella board" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, status: status, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status)
       get member_tickets_path
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(ticket.code)
@@ -627,8 +539,7 @@ RSpec.describe "Member::Tickets", type: :request do
     context "paginazione per colonna (CYRA-390)" do
       it "carica un primo blocco e offre «mostra altre» oltre la soglia" do
         sign_in(member)
-        # Fixture bulk: il factory valida il tenant e crea un agent_workflow per ticket — query
-        # per-record del setup, non un N+1 di produzione (i ticket nascono uno alla volta).
+        # Bulk setup: the factory checks the tenant of every ticket. Not an N+1 of the page.
         allow_n_plus_one do
           bulk_tickets(Ticketing::Constants::BOARD_COLUMN_PAGE + 2, status: status)
         end
@@ -743,7 +654,7 @@ RSpec.describe "Member::Tickets", type: :request do
   describe "GET show" do
     it "membro → 200" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       get member_ticket_path(ticket)
       expect(response).to have_http_status(:ok)
     end
@@ -759,7 +670,7 @@ RSpec.describe "Member::Tickets", type: :request do
     # "sta guardando" (member/viewers/badge) è ridondante e va tolto dalla show del ticket.
     it "non mostra il badge presence viewers 'sta guardando' (ridondante col pulsante watch)" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       get member_ticket_path(ticket)
       expect(response.body).not_to include('data-test="viewers-badge"')
       expect(response.body).not_to include('data-controller="viewers"')
@@ -767,7 +678,7 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "conserva il conteggio dei watcher nel pulsante watch" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       get member_ticket_path(ticket)
       expect(response.body).to include('data-test="member-ticket-watchers-count"')
     end
@@ -775,7 +686,7 @@ RSpec.describe "Member::Tickets", type: :request do
     it "shows the status in Details without the sentence that explained it" do
       sign_in(admin)
       open_status = create(:ticket_status, organization: org, code: "open")
-      ticket = create(:ticket, organization: org, project: project, status: open_status, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: open_status)
       get member_ticket_path(ticket)
       expect(response.body).to include('data-test="ticket-status"')
       expect(response.body).not_to include('data-test="ticket-status-hint"')
@@ -784,55 +695,6 @@ RSpec.describe "Member::Tickets", type: :request do
 
   # CYRA-399 — tre ticket con lo stesso identico titolo su tre progetti erano un solo incidente di
   # database, e nessuno lo segnalava.
-  # CYRA-403 — l'icona che dice se un ticket è lavorabile in automatico affidava l'informazione a
-  # una sfumatura di colore su quattordici pixel: senza nome, senza legenda, invisibile a un lettore
-  # di schermo.
-  describe "GET list (indicatore del gate agenti)" do
-    it "l'icona porta il valore per esteso ed è annunciabile" do
-      ticket = create(:ticket, organization: org, project:, status:, priority:,
-                               agent_eligibility: :allowed, with_agent_workflow: true)
-      sign_in(admin)
-
-      get list_member_tickets_path
-
-      icon = Nokogiri::HTML(response.body).at_css(%([data-test="ticket-agent-indicator-#{ticket.id}"]))
-      expect(icon["role"]).to eq("img")
-      expect(icon["aria-label"]).to eq(I18n.t("member.tickets.agent_eligibility.allowed"))
-      expect(icon["title"]).to eq(icon["aria-label"])
-      expect(icon.at_css("svg")["aria-hidden"]).to eq("true")
-    end
-
-    it "i tre casi si distinguono per forma, non solo per colore" do
-      # Tre ticket nel SETUP: le query per-record del seed non sono N+1 della pagina.
-      allow_n_plus_one do
-        %i[allowed pending blocked].each do |value|
-          create(:ticket, organization: org, project:, status:, priority:,
-                          agent_eligibility: value)
-        end
-      end
-      sign_in(admin)
-
-      get list_member_tickets_path
-
-      icons = Nokogiri::HTML(response.body).css('[data-test^="ticket-agent-indicator-"] svg')
-      glyphs = icons.map { |icon| icon["data-icon"] }.uniq
-      expect(glyphs.size).to be >= 3
-    end
-
-    it "l'elenco porta la legenda dei tre casi" do
-      create(:ticket, organization: org, project:, status:, priority:)
-      sign_in(admin)
-
-      get list_member_tickets_path
-
-      expect(response.body).to include('data-test="tickets-agent-legend"')
-      %w[allowed pending blocked].each do |value|
-        expect(response.body).to include(%(data-test="tickets-agent-legend-#{value}"))
-        expect(response.body).to include(I18n.t("member.tickets.agent_eligibility.#{value}"))
-      end
-    end
-  end
-
   describe "GET show (stesso incidente su più progetti)" do
     it "segnala i ticket aperti con lo stesso titolo su altri progetti" do
       altro = create(:project, organization: org, name: "Secondo progetto")
@@ -909,9 +771,8 @@ RSpec.describe "Member::Tickets", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    # CYRA-398 — il modulo chiedeva uno stato che ha una sola risposta sensata, partiva dalla
-    # priorità più bassa, elencava gli obiettivi di tutti i progetti e non diceva che dopo il
-    # salvataggio parte una valutazione automatica.
+    # CYRA-398 — the form asked for a status with one sensible answer only, started from the lowest priority
+    # and listed the milestones of every project.
     it "non chiede lo stato: lo mostra e lo manda nascosto" do
       Types::InstallDefaults.call(organization: org)
       sign_in(admin)
@@ -949,15 +810,6 @@ RSpec.describe "Member::Tickets", type: :request do
       expect(options.map { |option| option["title"] }).to include(project.name, altro.name)
     end
 
-    it "avvisa che dopo il salvataggio parte la valutazione automatica" do
-      sign_in(admin)
-
-      get new_member_ticket_path
-
-      expect(response.body).to include('data-test="ticket-triage-notice"')
-      expect(response.body).to include(ERB::Util.html_escape(I18n.t("member.tickets.form.triage_notice")))
-    end
-
     # Il nome vecchio compare ancora una volta in pagina — nella voce di changelog che racconta il
     # cambio — quindi l'asserzione è sul PULSANTE, che è ciò che il ticket chiede.
     it "il pulsante di scrittura assistita dice cosa fa" do
@@ -972,7 +824,7 @@ RSpec.describe "Member::Tickets", type: :request do
     end
 
     it "modificando un ticket lo stato torna una scelta" do
-      ticket = create(:ticket, organization: org, project:, status:, priority:, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project:, status:, priority:)
       sign_in(admin)
 
       get edit_member_ticket_path(ticket)
@@ -1297,21 +1149,21 @@ RSpec.describe "Member::Tickets", type: :request do
   describe "GET edit" do
     it "admin → 200" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       get edit_member_ticket_path(ticket)
       expect(response).to have_http_status(:ok)
     end
 
     it "membro → redirect (gestione = admin/owner)" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       get edit_member_ticket_path(ticket)
       expect(response).to redirect_to(root_path)
     end
 
     it "customer → redirect" do
       sign_in(customer)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       get edit_member_ticket_path(ticket)
       expect(response).to redirect_to(root_path)
     end
@@ -1320,7 +1172,7 @@ RSpec.describe "Member::Tickets", type: :request do
   describe "PATCH update" do
     it "admin aggiorna titolo e clausole" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority)
       patch member_ticket_path(ticket), params: valid_params(title: "New title")
       expect(response).to redirect_to(member_ticket_path(ticket))
       expect(ticket.reload.title).to eq("New title")
@@ -1328,14 +1180,14 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "admin imposta la due_at (scadenza)" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority)
       patch member_ticket_path(ticket), params: valid_params(due_at: "2026-09-15T09:30")
       expect(ticket.reload.due_at.strftime("%Y-%m-%d %H:%M")).to eq("2026-09-15 09:30")
     end
 
     it "titolo vuoto → 422" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority, title: "Old", with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority, title: "Old")
       patch member_ticket_path(ticket), params: valid_params(title: "")
       expect(response).to have_http_status(:unprocessable_content)
       expect(ticket.reload.title).to eq("Old")
@@ -1343,7 +1195,7 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "assegna un membro in update" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority)
       patch member_ticket_path(ticket), params: valid_params(assignee_id: member.id)
       expect(ticket.reload.assignee).to eq(member)
     end
@@ -1352,7 +1204,7 @@ RSpec.describe "Member::Tickets", type: :request do
     # modulo NON va salvato, e in cronologia non resta nulla.
     it "stato rifiutato per un prerequisito aperto → 422 e il titolo resta com'era" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority, title: "Old", with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status, priority: priority, title: "Old")
       blocker = create(:ticket, organization: org, project: project, status: status)
       create(:ticket_dependency, ticket: ticket, blocker: blocker)
       in_progress = create(:ticket_status, :in_progress, organization: org)
@@ -1380,29 +1232,14 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "admin elimina" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       expect { delete member_ticket_path(ticket), params: { confirm: "1" } }.to change(Ticketing::Ticket, :count).by(-1)
       expect(response).to redirect_to(member_tickets_path)
-    end
-
-    # CYRA-1331 — AC-1: una lavorazione annullata dopo la prova in staging tiene il suo numero di versione,
-    # che rispondeva 500 (PG::ForeignKeyViolation). Ora il ticket si cancella e il numero resta al progetto.
-    it "admin elimina un ticket la cui lavorazione annullata ha un numero di versione" do
-      sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
-      create(:github_repository, project:)
-      numero = assigned_version(ticket.agent_workflow, "closer_staging", version: "v1.4.3-beta.1")
-      ticket.agent_workflow.update_columns(closer_staging_verified_at: 1.hour.ago, cancelled_at: 10.minutes.ago)
-
-      expect { delete member_ticket_path(ticket), params: { confirm: "1" } }.to change(Ticketing::Ticket, :count).by(-1)
-
-      expect(response).to redirect_to(member_tickets_path)
-      expect(numero.reload).to have_attributes(workflow_id: nil, ticket_id: nil, version: "v1.4.3-beta.1")
     end
 
     it "membro → redirect, ticket resta" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       expect { delete member_ticket_path(ticket) }.not_to change(Ticketing::Ticket, :count)
     end
   end
@@ -1410,7 +1247,7 @@ RSpec.describe "Member::Tickets", type: :request do
   describe "PATCH status" do
     it "admin cambia lo status" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status)
       other = create(:ticket_status, organization: org)
       patch status_member_ticket_path(ticket), params: { status_id: other.id }
       expect(ticket.reload.status).to eq(other)
@@ -1418,21 +1255,21 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "membro → redirect (gate)" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       patch status_member_ticket_path(ticket), params: { status_id: status.id }
       expect(response).to redirect_to(root_path)
     end
 
     it "customer → redirect (non gestisce)" do
       sign_in(customer)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       patch status_member_ticket_path(ticket), params: { status_id: status.id }
       expect(response).to redirect_to(root_path)
     end
 
     it "status inesistente → risponde con lo status dell'errore (il board ripristina la card), status invariato" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status)
       patch status_member_ticket_path(ticket), params: { status_id: SecureRandom.uuid }
       # Endpoint colpito solo dal drag della board (fetch): su errore lo status dell'errore fa
       # ricaricare e ripristinare la card, invece del redirect che il fetch seguirebbe come 200.
@@ -1448,7 +1285,7 @@ RSpec.describe "Member::Tickets", type: :request do
       sign_in(admin)
       in_progress = create(:ticket_status, :in_progress, organization: org)
       blocker = create(:ticket, organization: org, project: project, status: status)
-      ticket = create(:ticket, organization: org, project: project, status: status, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status)
       create(:ticket_dependency, ticket: ticket, blocker: blocker)
 
       patch status_member_ticket_path(ticket), params: { status_id: in_progress.id, inline: 1 }
@@ -1460,7 +1297,7 @@ RSpec.describe "Member::Tickets", type: :request do
 
     it "inline=1 e status valido → redirect con notice, come le altre azioni inline" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, status: status, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, status: status)
       other = create(:ticket_status, organization: org)
 
       patch status_member_ticket_path(ticket), params: { status_id: other.id, inline: 1 }
@@ -1474,21 +1311,21 @@ RSpec.describe "Member::Tickets", type: :request do
   describe "PATCH assignee" do
     it "admin assegna a un membro" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       patch assignee_member_ticket_path(ticket), params: { assignee_id: member.id }
       expect(ticket.reload.assignee).to eq(member)
     end
 
     it "id vuoto → disassegna" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, assignee: member, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project, assignee: member)
       patch assignee_member_ticket_path(ticket), params: { assignee_id: "" }
       expect(ticket.reload.assignee).to be_nil
     end
 
     it "membro → redirect (gate), assegnatario invariato" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       patch assignee_member_ticket_path(ticket), params: { assignee_id: member.id }
       expect(response).to redirect_to(root_path)
       expect(ticket.reload.assignee).to be_nil
@@ -1498,21 +1335,21 @@ RSpec.describe "Member::Tickets", type: :request do
   describe "PATCH reviewer" do
     it "admin imposta il revisore su un membro" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       patch reviewer_member_ticket_path(ticket), params: { reviewer_id: member.id }
       expect(ticket.reload.reviewer).to eq(member)
     end
 
     it "id vuoto → rimuove il revisore" do
       sign_in(admin)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       patch reviewer_member_ticket_path(ticket), params: { reviewer_id: "" }
       expect(ticket.reload.reviewer).to be_nil
     end
 
     it "membro → redirect (gate), revisore invariato" do
       sign_in(member)
-      ticket = create(:ticket, organization: org, project: project, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project: project)
       original = ticket.reviewer
       patch reviewer_member_ticket_path(ticket), params: { reviewer_id: member.id }
       expect(response).to redirect_to(root_path)
@@ -1524,7 +1361,7 @@ RSpec.describe "Member::Tickets", type: :request do
   # progetto appartiene: 28 prefissi in uso, diversi non derivabili, e due che differiscono per una
   # lettera sola.
   describe "la sigla dice a quale progetto appartiene" do
-    let(:ticket) { create(:ticket, organization: org, project:, status:, priority:, with_agent_workflow: true) }
+    let(:ticket) { create(:ticket, organization: org, project:, status:, priority:) }
 
     it "opens the title with the code and keeps the project name under it" do
       sign_in(admin)
@@ -1574,9 +1411,9 @@ RSpec.describe "Member::Tickets", type: :request do
   # CYRA-402 — la riga dei comandi allineava fino a nove bottoni tutti uguali: l'approvazione che
   # sblocca il lavoro stava accanto alla cancellazione, che è irreversibile.
   describe "i comandi hanno un peso diverso" do
-    let(:ticket) { create(:ticket, organization: org, project:, status:, priority:, with_agent_workflow: true) }
+    let(:ticket) { create(:ticket, organization: org, project:, status:, priority:) }
     let(:review_status) { create(:ticket_status, organization: org, review_gate: true) }
-    let(:in_review) { create(:ticket, organization: org, project:, status: review_status, priority:, with_agent_workflow: true) }
+    let(:in_review) { create(:ticket, organization: org, project:, status: review_status, priority:) }
 
     it "la decisione in sospeso sale in cima, col contesto e un solo bottone principale" do
       create(:ticket_report, ticket: in_review, organization: org, body: "Fatto e verificato.")
@@ -1610,12 +1447,10 @@ RSpec.describe "Member::Tickets", type: :request do
     end
   end
 
-  # CYRA-557 — «Vedi cosa ha fatto» portava SEMPRE alla scheda Automazione, che su una lavorazione
-  # senza tentativi dichiara di non avere niente da mostrare: il banner prometteva il racconto del
-  # lavoro e apriva il vuoto. Il racconto sta nel resoconto e, quando manca, nella discussione.
-  describe "il collegamento «Vedi cosa ha fatto»" do
+  # CYRA-557 — «See what was done» opens the place that tells it: the report first, then the discussion.
+  describe "the «See what was done» link" do
     let(:review_status) { create(:ticket_status, organization: org, review_gate: true) }
-    let(:in_review) { create(:ticket, organization: org, project:, status: review_status, priority:, with_agent_workflow: true) }
+    let(:in_review) { create(:ticket, organization: org, project:, status: review_status, priority:) }
 
     def banner_link
       Nokogiri::HTML(response.body).at_css("[data-test='ticket-decision-see']")
@@ -1639,10 +1474,8 @@ RSpec.describe "Member::Tickets", type: :request do
       expect(banner_link["href"]).to include("tab=discussion")
     end
 
-    # CYRA-389 — respinto per esteso, il motivo diventa l'ultima stesura del resoconto. Il banner
-    # promette «Vedi cosa ha fatto»: mandarlo lì vorrebbe dire aprire la motivazione di chi ha
-    # respinto al posto del racconto del lavoro.
-    it "una motivazione di respingimento non conta come racconto del lavoro" do
+    # CYRA-389 — a long rejection becomes the latest version of the report: it is not the story of the work.
+    it "does not count the reason of a rejection as the story of the work" do
       create(:ticket_report, ticket: in_review, organization: org, source: :review_rejection,
                              body: "Manca il caso limite, e la verifica va rifatta.")
       create(:ticket_comment, ticket: in_review, organization: org, body: "Rilasciato in staging.")
@@ -1650,30 +1483,6 @@ RSpec.describe "Member::Tickets", type: :request do
       get member_ticket_path(in_review)
 
       expect(banner_link["href"]).to include("tab=discussion")
-    end
-
-    it "senza resoconto né commenti porta all'automazione, se ha davvero dei tentativi" do
-      workflow = in_review.agent_workflow || create(:agent_workflow, ticket: in_review)
-      create(:agent_attempt, workflow:, organization: org, phase: "autopilot")
-      sign_in(admin)
-      get member_ticket_path(in_review)
-
-      expect(banner_link["href"]).to include("tab=automation")
-    end
-
-    # Scenario 3 — la lavorazione non è ancora partita: due pulsanti di decisione su niente sono
-    # un invito ad approvare alla cieca. Lo stato del ticket resta modificabile dal pannello Dettagli.
-    it "quando non c'è niente da leggere, dice che non c'è niente da approvare e non offre decisioni" do
-      sign_in(admin)
-      get member_ticket_path(in_review)
-
-      pagina = Nokogiri::HTML(response.body)
-      expect(pagina.at_css("[data-test='ticket-decision-banner']")).to be_nil
-      expect(pagina.at_css("[data-test='ticket-review-approve']")).to be_nil
-      expect(pagina.at_css("[data-test='ticket-review-reject']")).to be_nil
-      vuoto = pagina.at_css("[data-test='ticket-decision-nothing']")
-      expect(vuoto).to be_present
-      expect(vuoto.text).to include(I18n.t("member.tickets.review.nothing_title"))
     end
   end
 
@@ -1778,10 +1587,10 @@ RSpec.describe "Member::Tickets", type: :request do
   # resoconto — il posto in cui la motivazione lunga viene salvata.
   describe "quanto si può scrivere, e dove" do
     let(:review_status) { create(:ticket_status, organization: org, review_gate: true) }
-    let(:in_review) { create(:ticket, organization: org, project:, status: review_status, priority:, with_agent_workflow: true) }
+    let(:in_review) { create(:ticket, organization: org, project:, status: review_status, priority:) }
 
     it "la casella del commento dichiara la sua misura e dice dove va il testo lungo" do
-      ticket = create(:ticket, organization: org, project:, status:, priority:, with_agent_workflow: true)
+      ticket = create(:ticket, organization: org, project:, status:, priority:)
       sign_in(admin)
 
       get member_ticket_path(ticket, tab: "discussion")
@@ -1817,7 +1626,7 @@ RSpec.describe "Member::Tickets", type: :request do
 
       dialog = Nokogiri::HTML(response.body).at_css("dialog[data-test='ticket-review-reject-modal']")
       expect(dialog["class"]).to include("dark:bg-zinc-950")
-      submit = dialog.at_css("header [data-test='ticket-review-reject-submit'], header [data-test='ticket-review-reject-hold']")
+      submit = dialog.at_css("header [data-test='ticket-review-reject-submit']")
       expect(submit).to be_present
       expect(submit.ancestors("form").first["action"]).to eq(member_ticket_review_rejection_path(in_review))
     end

@@ -10,10 +10,8 @@ RSpec.describe TakeMachineReleasesOutOfReview do
   let!(:in_review) { create(:ticket_status, :in_review, organization:, position: 2) }
 
   def releasing(**attributes)
-    ticket = create(:ticket, organization:, project:, with_agent_workflow: true)
-    ticket.update_columns(status_id: in_review.id)
-    ticket.agent_workflow.update_columns(autopilot_approved_at: 1.hour.ago, closer_staging_verified_at: 30.minutes.ago,
-                                         **attributes)
+    ticket = create(:ticket, organization:, project:, status: in_review)
+    leave_old_run(ticket, autopilot_approved_at: 1.hour.ago, closer_staging_verified_at: 30.minutes.ago, **attributes)
     ticket
   end
 

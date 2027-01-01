@@ -31,7 +31,7 @@ en:
         person_not_member: "%{detail} is not a member of the destination organization."
         provision_crosses: "A secret flows through %{detail}: move them together."
         shared_conflict: "The organization secret %{detail} already exists in the destination with a different value."
-        agent_running: "An agent is working on %{detail}."
+        agent_running: "Someone has taken over %{detail}: wait until they release it."
         team_puck_bound: "The team Puck «%{detail}» is bound to this project: delete it before moving the project."
         move_in_progress: "A move is already in progress for %{detail}."
         subject_left_source: "%{detail} is no longer in the source organization."
@@ -64,12 +64,6 @@ en:
         github_repositories:
           one: "A GitHub repository is unlinked: link it again from the destination organization."
           other: "%{count} GitHub repositories are unlinked: link them again from the destination organization."
-        agents_delivery_candidates:
-          one: "An agent delivery loses its repository."
-          other: "%{count} agent deliveries lose their repository."
-        agents_release_assignments:
-          one: "An agent release assignment is removed."
-          other: "%{count} agent release assignments are removed."
         github_issues:
           one: "A ticket stops being aligned with its GitHub issue. The ticket stays."
           other: "%{count} tickets stop being aligned with their GitHub issues. The tickets stay."

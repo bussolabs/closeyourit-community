@@ -69,24 +69,16 @@ namespace :member do
     # CYRA-1159 — closes the first-steps list for the whole organization (owner and admin).
     post "steps/dismissal", to: "first_steps_dismissals#create", as: :first_steps_dismissal
 
-    # Plancia delle approvazioni (CYRA-262, CYRA-592): una riga per lavorazione e una colonna per
-    # ciascuna delle cinque fasi, raggruppata per progetto. `?item=famiglia:uuid` apre la singola
-    # richiesta col suo pannello di decisione (link condivisibile).
+    # The approvals queue (CYRA-262, CYRA-592). `?item=kind:uuid` opens one request with its decision
+    # panel: a link to share.
     get  "approvals",          to: "approvals#index"
     post "approvals/decision", to: "approvals#decide", as: :approvals_decision
-    # CYRA-284: accettazione in blocco delle card selezionate nella coda (`keys[]`).
+    # The ticked cards, approved together (`keys[]`). CYRA-284
     post "approvals/bulk",     to: "approvals#bulk", as: :approvals_bulk
-    # CYRA-1060 — restarts the ticked blocked rows (`keys[]`).
-    post "approvals/retry", to: "approvals#bulk_retry", as: :approvals_bulk_retry
-    # CYRA-867 — annulla tutte le lavorazioni aperte dell'organizzazione (owner e admin).
-    post "approvals/cancel", to: "workflow_cancellations#create", as: :approvals_cancel_all
     # CYRA-903 — the sidebar badge, loaded lazily so the queue never slows down a page.
     get  "approvals/count", to: "approval_counts#show", as: :approvals_count
-    # CYRA-591 — la scheda di UNA lavorazione, su una pagina sua. La chiave della card è
-    # "famiglia:uuid": qui viaggia SPACCHETTATA in due segmenti, così l'indirizzo resta leggibile e
-    # condivisibile (`/approvals/agent_plan/<uuid>`) invece di portarsi dietro i due punti.
-    # Sta DOPO `approvals/bulk` e `approvals/decision`: sono path fissi e devono vincere sul
-    # segmento variabile, o `:kind` se li mangerebbe.
+    # One request on a page of its own: its key "kind:uuid", split in two segments. It stays AFTER the
+    # fixed paths above, or `:kind` would take them. CYRA-591
     get  "approvals/:kind/:id", to: "approvals#show", as: :approvals_item
     # CYRA-899 — the row preview on the board, loaded lazily into its own frame.
     get  "approvals/:kind/:id/preview", to: "approvals#preview", as: :approvals_item_preview
@@ -798,31 +790,6 @@ namespace :member do
     end
   end
   resources :tickets do
-    resource :automation, only: :show, module: :tickets do
-      resource :plan, only: :show, module: :automation
-      resource :approval, only: :create, module: :automation
-      resource :change_request, path: "changes", only: :create, module: :automation
-      resource :cancellation, only: :create, module: :automation
-      # CYRA-1070 — a cancelled run starts again from triage, as a new one.
-      resource :restart, only: :create, module: :automation
-      # Riprova una lavorazione ferma per tetto di revisione (CYRA-218): è l'unica uscita quando la
-      # fase bocciata non ha prodotto un piano, e approvazione/modifiche non hanno su cosa lavorare.
-      resource :unblock, only: :create, module: :automation
-      # CYRA-675 — «serve ancora, o e' gia' fatto?». Rimanda alla pianificazione, che rilegge il
-      # codice di oggi: gemello del pulsante della home, stessa decisione presa da un'altra pagina.
-      resource :reassessment, only: :create, module: :automation
-      # CYRA-624 — «segna come rilasciato»: per quando sai tu che il rilascio è a posto e la
-      # macchina non riesce a vederlo. Resta scritto chi l'ha premuto e quando.
-      resource :release_mark, path: "released", only: :create, module: :automation
-      # CYRA-871 — «Ferma» un rilascio prima della produzione: tiene occupata la fila del repository.
-      resource :production_hold, path: "hold", only: :create, module: :automation
-      # CYRA-1030 — «Rimanda allo staging» un rilascio fermo in produzione: la prova rifà il codice.
-      resource :staging_send_back, path: "staging", only: :create, module: :automation
-      # CYRA-1134 — pause (POST) / resume (DELETE) and stop the work a machine holds on the ticket.
-      resource :work_pause, path: "pause", only: %i[create destroy], module: :automation
-      resource :review_comments, path: "comments", only: :create, module: :automation
-      resource :work_stop, path: "stop", only: :create, module: :automation
-    end
     resources :review_threads, path: "threads", only: :index, module: :tickets
     # Resoconto di lavorazione (CYRA-265), sola LETTURA: il corrente vive nella scheda `?tab=report`
     # della show, qui c'è solo la cronologia delle stesure. Specchio delle rotte CLI, meno il POST —
@@ -881,17 +848,11 @@ namespace :member do
     resources :link_previews, path: "previews", only: [], module: :tickets do
       get :image, on: :member
     end
-    # Domande e risposte di primo livello (CYRA-782). Chiedere e rispondere sono baseline di chi vede
-    # il ticket: è una conversazione. Marcare una domanda bloccante ferma la coda degli agenti, quindi
-    # è una leva sul lavoro e passa da tickets.edit — come il ritiro di una domanda altrui.
-    resource :intake, only: :show, module: :tickets
+    # Whoever sees the ticket asks and answers. A blocking question keeps the ticket from the Puckies, so
+    # marking it goes through tickets.edit, like withdrawing it. CYRA-782
     resources :questions, only: %i[create destroy], module: :tickets do
       resources :answers, only: :create, module: :questions
       resource :closure, only: :update, module: :questions
-    end
-    # CYAU-235 — a person marks a decision the supporter took alone as seen; it leaves "To review".
-    resources :supporter_decisions, path: "decisions", only: [], module: :tickets do
-      patch :seen, on: :member
     end
     # Collegamenti ticket↔ticket del gate duplicati: nascono SOLO dal flusso di confronto
     # (Ticketing::ResolveDuplicate); qui la sola rimozione (gate tickets.edit).
@@ -900,18 +861,13 @@ namespace :member do
     resources :dependencies, only: %i[create destroy], module: :tickets
     # Voto (upvote) singleton: identità = ticket parent, PUT/DELETE idempotenti.
     resource :vote, only: %i[update destroy], module: :tickets
-    resource :cost_input, path: "cost-input", only: :update, module: :tickets
-    resource :usage_event, path: "usage-event", only: :update, module: :tickets
-    resource :release_response, path: "release-response", only: :create, module: :tickets
     # Watch (sottoscrizione) singleton: PUT iscrive / DELETE disiscrive (idempotenti), come il voto.
     resource :watch, only: %i[update destroy], module: :tickets
-    # Presa in carico a termine (CYRA-295): stesso lease server-side di agenti e CLI, titolare
-    # account. POST prende / DELETE rilascia. Gate tickets.assign.
+    # A person takes the ticket for a while, the same hold the CLI uses: POST takes, DELETE releases.
+    # Gate tickets.assign. CYRA-295
     resource :lease, only: %i[create destroy], module: :tickets
-    resource :launch_draft, path: "launch-draft", only: %i[create update], module: :tickets
-    # Eleggibilità agenti (CYRA-184): override umano del verdetto automatico. Singleton come
-    # status/reviewer, e NON un campo del form: così un POST della modifica ticket non può alzare
-    # il gate di sicurezza. Gate tickets.edit.
+    # The "only people" switch. Not a field of the edit form: saving a ticket never changes it.
+    # Gate tickets.edit. CYRA-184
     resource :eligibility, only: :update, module: :tickets
     # Integrazione GitHub del ticket (Fase 2): crea branch / apre PR dal ticket (identità bot App).
     # Controller Member::Tickets::GithubController, gate github.manage.
@@ -926,8 +882,6 @@ namespace :member do
       namespace :review do
         resource :rejection, only: :create
         resource :approval, only: :create
-        # CYRA-1135 — notes on delivered lines, sent to the machine with the next round.
-        resources :notes, only: %i[create update destroy]
       end
     end
   end
@@ -1059,19 +1013,15 @@ namespace :member do
       resource :promotion, only: %i[new create], module: :actions
     end
   end
-  # CYRA-1512 — the Automation area and Automator are gone: agents live in Coworkers. Bookmarks and
-  # published changelog entries still point here.
+  # Bookmarks and published changelog entries still point to these old areas. CYRA-1512
   %w[automation agents datasets skills].each do |area|
     get area, to: redirect("/member/coworkers"), as: nil
     get "#{area}/*rest", to: redirect("/member/coworkers"), as: nil
   end
   %w[agents datasets skill-bundles].each { |guide| get "guides/#{guide}", to: redirect("/member/guides"), as: nil }
-  # CYRA-593 — l'elenco di TUTTE le lavorazioni in volo, comprese quelle che l'agente sta ancora
-  # facendo e che non chiedono niente a nessuno. CYRA-630 le ha riportate dentro le decisioni, come
-  # secondo elenco: la pagina non esiste più. Il rimando resta, e non è cortesia — l'indirizzo è nei
-  # preferiti di chi lo usava ogni giorno, ed è citato da una voce di CHANGELOG già pubblicata, che
-  # non si riscrive. Un 404 è il modo peggiore di dire che una cosa si è spostata.
-  get "workflows", to: redirect(path: "/member/home/approvals", params: { view: "in_flight" })
+  # The list of the machines' work is gone, but bookmarks and a published changelog entry still point
+  # to it. CYRA-593, CYRA-1512
+  get "workflows", to: redirect("/member/home/approvals")
 
   # Viste salvate delle index filtrabili (filtri nominati, personali, per risorsa). Applicare = GET
   # all'index coi param. resource_type nel payload discrimina la risorsa (tickets, error_groups, …).

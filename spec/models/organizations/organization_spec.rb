@@ -254,4 +254,13 @@ RSpec.describe Organizations::Organization, type: :model do
       expect(org.errors[:default_assignee]).to be_present
     end
   end
+
+  # CYRA-1512 — what the removed automation stored stays for one release: no rule reads it.
+  it "is saved whatever wait before production its preferences still hold" do
+    organization = create(:organization)
+    organization.update_columns(preferences: { "production_hold_hours" => 900 })
+
+    expect(organization.reload.update(name: "Renamed")).to be(true)
+    expect(organization.reload.preferences).to eq("production_hold_hours" => 900)
+  end
 end

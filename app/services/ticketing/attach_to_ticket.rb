@@ -19,24 +19,15 @@ module Ticketing
       filenames = @files.map(&:original_filename)
       @ticket.with_lock do
         @ticket.files.attach(@files)
-        # Under this lock already: a second lock would reload the ticket and lose the upload. CYRA-1219.
-        SetAgentEligibility.call(ticket: @ticket, source: :invalidate, locked: true)
         RecordActivity.call(ticket: @ticket, actor: @actor, true_actor: @true_actor,
                             action: "attached", data: { filenames: filenames })
       end
-      # Il rischio può stare SOLO nell'allegato (lo screenshot di una console di produzione su un
-      # ticket dal testo innocuo): allegare rivaluta il gate agenti (CYRA-184). Fuori transazione.
-      enqueue_agent_eligibility if @ticket.agent_eligibility_stale?
       # The files become links in the text of a linked issue (CYRA-1055).
       ::Github::Issues::Outbound.ticket_changed(@ticket)
       Result.ok(@ticket)
     end
 
     private
-
-    def enqueue_agent_eligibility
-      Ticketing::AgentEligibilityQueue.enqueue(ticket: @ticket)
-    end
 
     # Tipo SNIFFATO da Marcel sui byte reali (come fa ActiveStorage al build del blob),
     # NON il content-type dichiarato dal client (spoofabile). Coerente col path commenti,

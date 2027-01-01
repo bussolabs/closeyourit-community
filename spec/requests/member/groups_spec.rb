@@ -172,6 +172,17 @@ RSpec.describe "Member::Groups", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(group.reload.name).to eq("Old")
     end
+
+    # CYRA-1512 — the switches of the removed automation left the form; a page left open may still send them.
+    it "keeps its own fields and ignores the switches of the removed automation" do
+      sign_in(owner)
+      group = create(:group, organization: org)
+      patch member_group_path(group), params: { name: "Renamed", council_enabled: "1", production_approval_required: "1",
+                                                reviewer_can_decide: "1" }
+
+      expect(group.reload.name).to eq("Renamed")
+      expect(old_values(group, "council_enabled", "production_approval_required", "reviewer_can_decide")).to all(be(false))
+    end
   end
 
   describe "DELETE destroy" do

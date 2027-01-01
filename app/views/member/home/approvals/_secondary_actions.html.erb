@@ -1,16 +1,13 @@
-<%# locals: (card:, filters:, frame:, from_card:, variant:)
-    Respingi, chiedi precisazioni e rivaluta: in home stanno dentro «Altre scelte». CYRA-861 %>
+<%# locals: (card:, filters:, frame:, from_card:) %>
+<%# Reject and ask for details. On the home they wait inside "Other choices". CYRA-861 %>
   <% if card.can?(:reject) %>
     <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
       <details data-test="approvals-reject">
         <summary class="inline-flex w-max items-center gap-1.5 h-7 px-3 rounded-md text-[12px] font-medium border border-red-200 dark:border-red-500/40 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/15 cursor-pointer list-none">
-          <%= render Ui::IconComponent.new(name: "x", class: "text-[10px]") %> <%= t("member.approvals.actions.reject.#{variant}") %>
+          <%= render Ui::IconComponent.new(name: "x", class: "text-[10px]") %> <%= t("member.approvals.actions.reject.#{card.kind}") %>
         </summary>
-        <%# CYRA-389 — su un LAVORO CONSEGNATO la motivazione è tutto il valore del gesto, e il campo
-            dichiara la misura del posto in cui viene salvata: il resoconto del ticket, non un messaggio
-            breve (Ticketing::RejectReview#publish_reason). Sulle altre famiglie il motivo finisce in un
-            campo loro (il piano, la lavorazione annullata, la richiesta sul segreto) con un tetto che
-            non è questo: là un contatore direbbe un numero che non vale. %>
+        <%# On a review the field says how much fits where the reason is kept, the report of the ticket
+            (Ticketing::RejectReview#publish_reason). A secret change has another limit, so no counter. CYRA-389 %>
         <%= form_with url: member_home_approvals_decision_path(**filters), method: :post, class: "mt-2.5 space-y-2.5",
               data: ({ turbo_frame: frame }).merge(
                      if card.kind == "review"
@@ -25,11 +22,6 @@
           <%= hidden_field_tag :item, card.key %>
         <%= hidden_field_tag :from_card, "1" if from_card %>
           <%= hidden_field_tag :decision, "reject" %>
-          <%# CYRA-1404 — the rejection the person is looking at: a second submit of a hold must not turn into a rework. %>
-          <% if card.set_aside_delivery? %>
-            <%= hidden_field_tag :reject_mode, "rework" %>
-            <%= hidden_field_tag :delivery_key, card.record.delivery_key %>
-          <% end %>
           <%= text_area_tag :text, nil, required: true, rows: 3,
                 placeholder: t("member.approvals.reject_placeholder"),
                 class: "w-full px-3 py-2 rounded-md border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[12.5px] text-zinc-900 dark:text-zinc-100 leading-relaxed placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-red-500 focus-visible:ring-2 focus-visible:ring-red-300 dark:focus-visible:ring-red-500/50",
@@ -46,7 +38,7 @@
           </div>
         <% end %>
       </details>
-      <p class="mt-2 text-[11.5px] text-gray-500 dark:text-zinc-400"><%= t("member.approvals.reject_hint.#{variant}") %></p>
+      <p class="mt-2 text-[11.5px] text-gray-500 dark:text-zinc-400"><%= t("member.approvals.reject_hint.#{card.kind}") %></p>
     </div>
   <% end %>
 
@@ -70,22 +62,5 @@
         <% end %>
       </details>
       <p class="mt-2 text-[11.5px] text-gray-500 dark:text-zinc-400"><%= t("member.approvals.ask_hint") %></p>
-    </div>
-  <% end %>
-
-  <%# CYRA-675 — «Rivaluta». Un clic, nessun testo da scrivere: non e' un giudizio sul lavoro di
-      nessuno, e' la richiesta di guardare di nuovo. Sta sotto le decisioni vere perche' non decide
-      niente — rimanda alla pianificazione, e la risposta arriva da la'. %>
-  <% if card.can?(:reassess) %>
-    <div class="rounded-lg border border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4">
-      <%= form_with url: member_home_approvals_decision_path(**filters), method: :post,
-            data: { turbo_frame: frame } do %>
-        <%= hidden_field_tag :item, card.key %>
-        <%= hidden_field_tag :from_card, "1" if from_card %>
-        <%= hidden_field_tag :decision, "reassess" %>
-        <%= render Ui::ButtonComponent.new(label: t("member.approvals.actions.reassess"), type: "submit",
-              variant: :secondary, size: :sm, icon: "rotate-cw", test_id: "approvals-reassess") %>
-      <% end %>
-      <p class="mt-2 text-[11.5px] text-gray-500 dark:text-zinc-400"><%= t("member.approvals.reassess_hint") %></p>
     </div>
   <% end %>

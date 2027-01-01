@@ -2,7 +2,7 @@
 
 module Member
   module Tickets
-    # «Da riordinare» (CYRA-1149): the open tickets that look forgotten, in five groups with the reason
+    # «Da riordinare» (CYRA-1149): the open tickets that look forgotten, in four groups with the reason
     # written, and the bulk changes made from here — close, set aside, move, close a duplicate. Only the
     # visible tickets appear; every change asks tickets.edit on each ticket's project, as the single
     # change does. A bulk change is undone by its author, once, within a day.

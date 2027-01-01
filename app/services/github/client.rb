@@ -33,43 +33,6 @@ module Github
       def transient? = status != :not_found
     end
 
-    # Un giro solo per tutto ciò che serve a decidere se una proposta è pronta per una persona.
-    # `mergeable` è un enum a tre valori; `parents(first: 2)` basta perché un merge ne ha due, e il
-    # secondo è il ramo unito — il dato che serve per legare il merge al codice approvato.
-    PULL_REQUEST_STATE_QUERY = <<~GRAPHQL
-      query($owner: String!, $name: String!, $number: Int!) {
-        repository(owner: $owner, name: $name) {
-          pullRequest(number: $number) {
-            headRefOid
-            baseRefName
-            state
-            isDraft
-            mergeable
-            mergeCommit { oid parents(first: 2) { nodes { oid } } }
-            baseRef { repository { nameWithOwner defaultBranchRef { name } } }
-            commits(last: 1) {
-              nodes {
-                commit {
-                  committedDate
-                  checkSuites(first: 50) { nodes { status app { slug } } }
-                  statusCheckRollup {
-                    state
-                    contexts(first: 100) {
-                      nodes {
-                        __typename
-                        ... on CheckRun { name conclusion status detailsUrl }
-                        ... on StatusContext { context state targetUrl }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    GRAPHQL
-
     API_BASE = "https://api.github.com"
     ACCEPT = "application/vnd.github+json"
     API_VERSION = "2022-11-28"
@@ -101,14 +64,6 @@ module Github
       sealed = encrypt_token(token)
       Rails.cache.write(key, sealed, expires_in: TOKEN_TTL) if sealed
       token
-    end
-
-    # Token valid ~1h for ONE repository with only the given permissions, handed to a machine (CYRA-1058).
-    # Never cached: the cached installation token opens every repository and may be almost expired.
-    def repository_token(installation_id, repository:, permissions:)
-      body = { repositories: [ repository ], permissions: }
-      data = app_request(Net::HTTP::Post, "/app/installations/#{installation_id}/access_tokens", body)
-      { token: data.fetch("token"), expires_at: data.fetch("expires_at") }
     end
 
     # Metadati dell'installazione (JWT App) → account.login dell'org proprietaria. Per il callback di
@@ -160,45 +115,8 @@ module Github
       token_request(Net::HTTP::Get, installation_id, "/repos/#{repo_full_name}/pulls?state=#{URI.encode_www_form_component(state)}&per_page=20")
     end
 
-    def app_bot_login
-      app = app_request(Net::HTTP::Get, "/app")
-      "#{app.fetch('slug')}[bot]"
-    end
-
     def pull_request(installation_id, repo_full_name, number)
       token_request(Net::HTTP::Get, installation_id, "/repos/#{repo_full_name}/pulls/#{number.to_i}")
-    end
-
-    # State changes never delete the head ref. CYRA-1335
-    def update_pull_request_state(installation_id, repo_full_name, number, state:)
-      raise ArgumentError, "Invalid pull request state" unless %w[open closed].include?(state)
-
-      token_request(Net::HTTP::Patch, installation_id, "/repos/#{repo_full_name}/pulls/#{number.to_i}", { state: })
-    end
-
-    def comment_pull_request_once(installation_id, repo_full_name, number, marker:, body:)
-      page = 1
-      loop do
-        comments = issue_comments(installation_id, repo_full_name, number, page:)
-        return if comments.any? { |comment| comment["body"].to_s.include?(marker) }
-        break if comments.size < 100
-
-        page += 1
-      end
-      create_issue_comment(installation_id, repo_full_name, number, body: "#{body}\n\n#{marker}")
-    end
-
-    def pull_request_last_transition(installation_id, repo_full_name, number)
-      page = 1
-      transition = nil
-      loop do
-        events = token_request(Net::HTTP::Get, installation_id,
-                               "/repos/#{repo_full_name}/issues/#{number.to_i}/events?per_page=100&page=#{page}")
-        transition = events.reverse.find { |event| %w[closed reopened merged].include?(event["event"]) } || transition
-        return transition if events.size < 100
-
-        page += 1
-      end
     end
 
     def issues(installation_id, repo_full_name, state: "open")
@@ -209,7 +127,7 @@ module Github
     # `truncated` says the list stopped at the cap: GitHub itself never returns more than 3000.
     PULL_REQUEST_FILES_PAGE_SIZE = 100
 
-    def pull_request_file_patches(installation_id, repo_full_name, number, max_files:)
+    def pull_request_files(installation_id, repo_full_name, number, max_files:)
       collected = []
       page = 1
       loop do
@@ -382,163 +300,6 @@ module Github
                                                          field: field_id, option: option_id)
     end
 
-    # CYRA-599 — l'occhio: lo stato di una proposta di modifica letto dal server, non raccontato
-    # dall'agente che ci ha lavorato. Un solo giro, perché ogni campo qui serve a una regola diversa
-    # più avanti e chiederli separatamente costerebbe cinque richieste.
-    #
-    # Restituisce un Hash con: head_sha (il codice esatto dentro la proposta), base_ref, state,
-    # draft, mergeable a TRE valori, merge_commit (oid + i genitori), checks (l'elenco dei controlli
-    # su QUEL commit) e checks_known.
-    #
-    # `checks_known` è il campo che rende questo ticket diverso da una comodità. Un elenco vuoto ha
-    # due significati opposti — «questo repository non ha controlli automatici» e «non lo so» — e
-    # arrivano allo stesso posto: nessun controllo fallito. Qui la seconda diventa un errore, mai una
-    # lista vuota: far passare per sano un lavoro che nessuno ha verificato è il guasto peggiore che
-    # questo pezzo possa produrre.
-    #
-    # `mergeable` ha tre risposte, non due: `MERGEABLE`, `CONFLICTING` e `UNKNOWN` — GitHub la calcola
-    # in differita, e trattare il terzo caso come un no fa respingere un lavoro sano solo perché è
-    # stato guardato troppo presto.
-    def pull_request_state(installation_id, repo_full_name, number)
-      owner, name = repo_full_name.to_s.split("/", 2)
-      raise Error.new("Nome repository non valido", code: "R502-GITHUB-001") if owner.blank? || name.blank?
-
-      payload = graphql(installation_id, PULL_REQUEST_STATE_QUERY,
-                        owner:, name:, number: number.to_i)
-      pull_request = payload.dig("repository", "pullRequest")
-      # Il repository c'è ma la proposta no: è una negazione autorevole, non un canale rotto.
-      if pull_request.nil?
-        raise Error.new("Proposta di modifica assente su #{repo_full_name}##{number}",
-                        code: "R404-GITHUB-010", status: :not_found)
-      end
-
-      commit = pull_request.dig("commits", "nodes", 0, "commit")
-      rollup = commit&.dig("statusCheckRollup")
-      merge_commit = pull_request["mergeCommit"]
-      base_repository = pull_request.dig("baseRef", "repository")
-
-      {
-        head_sha: pull_request["headRefOid"],
-        base_ref: pull_request["baseRefName"],
-        state: pull_request["state"],
-        draft: pull_request["isDraft"],
-        mergeable: pull_request["mergeable"],
-        merge_commit: merge_commit && {
-          sha: merge_commit["oid"],
-          parents: merge_commit.dig("parents", "nodes").to_a.map { |parent| parent["oid"] }
-        },
-        # Nessun rollup = nessun controllo configurato su quel commit: è un fatto osservato, e si
-        # distingue dal «non lo so» perché lì siamo già usciti con un errore.
-        checks: rollup ? rollup.dig("contexts", "nodes").to_a : [],
-        checks_known: true,
-        workflow_running: workflow_running?(commit),
-        # CYRA-614 — il ramo di destinazione va confrontato col ramo principale del repository DI
-        # DESTINAZIONE, e letto dalla STESSA risposta: prenderlo dal database vorrebbe dire
-        # confrontare quello che GitHub dice adesso con quello che noi credevamo ieri, e su una PR da
-        # un fork il repository non è nemmeno lo stesso.
-        base_repository: base_repository&.dig("nameWithOwner"),
-        base_default_branch: base_repository&.dig("defaultBranchRef", "name"),
-        # La data del commit osservato: da lì si conta la finestra di grazia entro cui un elenco di
-        # controlli vuoto significa «non sono ancora partiti» e non «non ce ne sono».
-        head_committed_at: commit&.dig("committedDate")
-      }
-    end
-
-    # A queued run has a suite but no check yet. Other apps can leave theirs queued forever: only GitHub Actions
-    # counts. CYRA-1465
-    RUNNING_SUITE_STATUSES = %w[REQUESTED QUEUED PENDING IN_PROGRESS].freeze
-
-    def workflow_running?(commit)
-      commit&.dig("checkSuites", "nodes").to_a.any? do |suite|
-        suite.dig("app", "slug") == "github-actions" && RUNNING_SUITE_STATUSES.include?(suite["status"])
-      end
-    end
-    private :workflow_running?
-
-    # CYRA-1291 — the files a pull request changed, read from GitHub and not from the agent's report. A renamed
-    # file counts under both names. Past the page cap the list is `truncated`: the caller must not read it as whole.
-    # `files` keeps status and line counts, to see deleted or shrunk tests (CYRA-1292).
-    FILES_PAGE_SIZE = 100
-    FILES_MAX_PAGES = 10
-
-    def pull_request_files(installation_id, repo_full_name, number, max_files: nil)
-      return pull_request_file_patches(installation_id, repo_full_name, number, max_files:) if max_files
-
-      paths = []
-      files = []
-      truncated = false
-      (1..FILES_MAX_PAGES).each do |page_number|
-        batch = Array(token_request(
-          Net::HTTP::Get, installation_id,
-          "/repos/#{repo_full_name}/pulls/#{number.to_i}/files?per_page=#{FILES_PAGE_SIZE}&page=#{page_number}"
-        ))
-        batch.each do |file|
-          paths.push(file["filename"], file["previous_filename"])
-          files << { path: file["filename"], status: file["status"], additions: file["additions"].to_i,
-                     deletions: file["deletions"].to_i }
-        end
-        break if batch.size < FILES_PAGE_SIZE
-
-        truncated = page_number == FILES_MAX_PAGES
-      end
-      { paths: paths.compact.uniq, truncated:, files: }
-    end
-
-    # CYRA-621 — i tag del repository, dal più recente. Serve a sapere qual è l'ultimo numero di
-    # versione DAVVERO uscito, chiesto sul momento a chi lo sa: non a quello che la macchina si
-    # ricorda, e nemmeno all'archivio interno delle versioni, che su sette progetti su otto è vuoto.
-    #
-    # Paginato ma con un tetto: chi chiama vuole il più alto, e leggere diecimila tag per trovarlo
-    # sarebbe una richiesta che non finisce mai su un repository vecchio.
-    TAGS_PAGE_SIZE = 100
-    TAGS_MAX_PAGES = 10
-
-    def tags(installation_id, repo_full_name)
-      collected = []
-      (1..TAGS_MAX_PAGES).each do |page_number|
-        batch = token_request(
-          Net::HTTP::Get, installation_id,
-          "/repos/#{repo_full_name}/tags?per_page=#{TAGS_PAGE_SIZE}&page=#{page_number}"
-        )
-        collected.concat(Array(batch))
-        break if Array(batch).size < TAGS_PAGE_SIZE
-      end
-      collected.filter_map { |tag| tag["name"] }
-    end
-
-    # CYRA-1438 — the commits reachable from `ref` (a tag, a branch), newest first, back to `since`:
-    # [{ "sha", "message" }]. Capped like the tags: callers look for one recent commit, not the history.
-    COMMITS_PAGE_SIZE = 100
-    COMMITS_MAX_PAGES = 10
-
-    def commits(installation_id, repo_full_name, ref:, since:)
-      collected = []
-      query = "sha=#{URI.encode_www_form_component(ref)}&since=#{URI.encode_www_form_component(since.utc.iso8601)}"
-      (1..COMMITS_MAX_PAGES).each do |page_number|
-        batch = Array(token_request(Net::HTTP::Get, installation_id,
-                                    "/repos/#{repo_full_name}/commits?#{query}&per_page=#{COMMITS_PAGE_SIZE}&page=#{page_number}"))
-        collected.concat(batch)
-        break if batch.size < COMMITS_PAGE_SIZE
-      end
-      collected.map { |commit| { "sha" => commit["sha"], "message" => commit.dig("commit", "message").to_s } }
-    end
-
-    # CYRA-620 — «questo commit è dentro quel ramo?».
-    #
-    # `GET /compare/base...head` risponde con `status` e `behind_by`: quando `head` è contenuto in
-    # `base`, `behind_by` è 0. È la domanda che serve per sapere se il codice approvato è DAVVERO
-    # atterrato sulla linea principale, e non si può fare leggendo il ramo: la punta si muove, e
-    # confrontarla con la sigla approvata direbbe di no ogni volta che qualcun altro spinge dopo.
-    #
-    # 404 significa che uno dei due riferimenti non esiste: è una risposta autorevole, non un canale
-    # rotto, e va distinta — chi chiama chiama una persona invece di riprovare all'infinito.
-    def commit_contained?(installation_id, repo_full_name, base, head)
-      encoded = "#{URI.encode_www_form_component(base)}...#{URI.encode_www_form_component(head)}"
-      data = token_request(Net::HTTP::Get, installation_id, "/repos/#{repo_full_name}/compare/#{encoded}")
-      # `ahead_by` counts the commits of `head` that `base` lacks: zero means `head` is inside `base`.
-      data["ahead_by"].to_i.zero?
-    end
-
     # Albero completo del repository a un ref, ricorsivo: [{ "path", "type", "sha", "size" }, …].
     # Serve a SCOPRIRE i file invece di indovinarne il path (CYRA-506): in un monorepo i lockfile
     # stanno dove capita. Un repository vuoto o un ref inesistente danno 404 → nil, non un errore:
@@ -578,67 +339,6 @@ module Github
     # Un ref git (es. "heads/main" o "tags/v1.2.3") → oggetto con object.sha.
     def ref(installation_id, repo_full_name, ref)
       token_request(Net::HTTP::Get, installation_id, "/repos/#{repo_full_name}/git/ref/#{ref}")
-    end
-
-    # CYRA-624 — il commit a cui l'etichetta della versione punta DAVVERO.
-    #
-    # Un'etichetta annotata non punta a un commit: punta a un oggetto suo, che a sua volta punta al
-    # commit. Confrontare senza sciogliere quel passaggio vorrebbe dire confrontare due cose diverse e
-    # dire sempre di no. Nil quando l'etichetta non esiste: è una risposta autorevole, non un guasto.
-    def tag_commit(installation_id, repo_full_name, tag)
-      data = token_request(Net::HTTP::Get, installation_id,
-                           "/repos/#{repo_full_name}/git/ref/tags/#{URI.encode_www_form_component(tag)}",
-                           nil, allow_not_found: true)
-      object = data && data["object"]
-      return nil if object.nil?
-      return object["sha"] unless object["type"] == "tag"
-
-      annotated = token_request(Net::HTTP::Get, installation_id,
-                               "/repos/#{repo_full_name}/git/tags/#{object['sha']}", nil, allow_not_found: true)
-      annotated&.dig("object", "sha")
-    end
-
-    # I giri di lavorazione partiti su quel commit. Serve a trovare il rilascio: il giro che parte da
-    # un'etichetta porta il commit dell'etichetta come `head_sha`.
-    def workflow_runs(installation_id, repo_full_name, head_sha)
-      data = token_request(Net::HTTP::Get, installation_id,
-                           "/repos/#{repo_full_name}/actions/runs?head_sha=#{head_sha}&per_page=50")
-      Array(data && data["workflow_runs"])
-    end
-
-    # CYRA-1427 — the finished runs of a repository created since a time, newest first, at most `pages` pages
-    # of 100. `complete` is false when GitHub has more than that: the caller must not take the list as whole.
-    def repository_workflow_runs(installation_id, repo_full_name, created_since:, pages: 5)
-      created = URI.encode_www_form_component(">=#{created_since.utc.iso8601}")
-      runs = []
-      (1..pages).each do |page|
-        data = token_request(Net::HTTP::Get, installation_id,
-                             "/repos/#{repo_full_name}/actions/runs?status=completed&created=#{created}" \
-                             "&per_page=100&page=#{page}")
-        batch = Array(data && data["workflow_runs"])
-        runs.concat(batch)
-        return { runs:, complete: true } if batch.size < 100 || runs.size >= data["total_count"].to_i
-      end
-      { runs:, complete: false }
-    end
-
-    # I passaggi di un giro, con l'esito di ciascuno. Non basta l'esito del GIRO: un giro con i
-    # passaggi saltati resta verde, e verde lì dentro vuol dire «non ho fatto niente».
-    # CYRA-1367 — `filter: "all"` also returns the jobs of earlier attempts, each with its `run_attempt`.
-    def workflow_run_jobs(installation_id, repo_full_name, run_id, filter: "latest")
-      path = "/repos/#{repo_full_name}/actions/runs/#{run_id}/jobs?filter=#{filter}&per_page=100"
-      jobs = []
-      1.upto(10) do |page|
-        data = token_request(Net::HTTP::Get, installation_id, page == 1 ? path : "#{path}&page=#{page}")
-        break unless data.is_a?(Hash) && data["jobs"].is_a?(Array)
-
-        jobs.concat(data["jobs"])
-        total = data["total_count"]
-        return jobs if total.is_a?(Integer) && jobs.size == total
-        return jobs if total.nil? && data["jobs"].size < 100
-        break if data["jobs"].empty?
-      end
-      raise Error.new("Incomplete GitHub job history", code: "R502-GITHUB-001")
     end
 
     # Crea un ref (branch): ref = "refs/heads/<name>".
@@ -701,12 +401,6 @@ module Github
       }
     GRAPHQL
 
-    RESOLVE_REVIEW_THREAD_MUTATION = <<~GRAPHQL
-      mutation($threadId: ID!) {
-        resolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved } }
-      }
-    GRAPHQL
-
     REVIEW_THREADS_MAX_PAGES = 3
 
     # CYRA-1136 — every review thread of a pull request, resolved ones included: the caller filters.
@@ -734,13 +428,6 @@ module Github
         cursor = next_cursor
       end
       raise Error.new("Incomplete pull request discussions", code: "R502-GITHUB-001")
-    end
-
-    # CYRA-1136 — marks one review thread as resolved. Needs the App's pull request write permission.
-    def resolve_review_thread(installation_id, thread_id)
-      payload = graphql(installation_id, RESOLVE_REVIEW_THREAD_MUTATION, threadId: thread_id.to_s)
-      thread = payload.dig("resolveReviewThread", "thread")
-      thread.is_a?(Hash) && thread["id"] == thread_id.to_s && thread["isResolved"] == true
     end
 
     private
@@ -804,9 +491,8 @@ module Github
       }
     end
 
-    # GraphQL risponde 200 anche quando fallisce: l'esito sta nel corpo. Perciò `errors` presente o
-    # `data` nullo sono un canale rotto — mai un elenco vuoto, che chi legge scambierebbe per «zero
-    # controlli falliti».
+    # GraphQL answers 200 even when it fails: the outcome is in the body. So `errors` present or `data` null is a
+    # broken channel, never an empty list, which a reader would take for "nothing there".
     def graphql(installation_id, query, **variables)
       token = installation_token(installation_id)
       body = { query:, variables: }

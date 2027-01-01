@@ -9,22 +9,11 @@ RSpec.describe Coworkers::Assignments::Claim, "PostgreSQL contention" do
   let(:organization) { create(:organization) }
   let(:account) { create(:account).tap { |a| create(:membership, organization:, account: a, role: :owner) } }
   let(:project) { create(:project, organization:, key: "PCK") }
-  let!(:repository) { create(:github_repository, project:) }
-  let!(:ticket) { create(:ticket, :agent_workable, organization:, project:, reporter: account, reviewer: account, with_agent_workflow: true) }
+  let!(:ticket) { create(:ticket, organization:, project:, reporter: account, reviewer: account) }
   let(:puck) { Coworkers::Puck.create!(organization:, account:, name: "Review", instructions: "Inspect") }
   let(:run) do
     puck.runs.create!(kind: "chat", status: "completed", input: "Check", account:,
                       scope: Coworkers::Scope.capture(account:, organization:, puck:))
-  end
-  let(:service_account) do
-    create(:account, :service).tap do |actor|
-      create(:membership, organization:, account: actor)
-      create(:project_membership, account: actor, project:)
-    end
-  end
-  let!(:host) do
-    create(:agent_host, organization:, service_account:, last_heartbeat_at: Time.current,
-                        repositories: [ project.key ], runtimes: [ { "name" => "claude", "present" => true } ])
   end
 
   def confirm(destination, version)
@@ -59,12 +48,6 @@ RSpec.describe Coworkers::Assignments::Claim, "PostgreSQL contention" do
     end
   end
 
-  def acquire(holder)
-    params = { ticket: ticket.code, run_id: SecureRandom.uuid, ttl_seconds: 45 }
-    params.merge!(agent: "triage", host_id: holder.id) if holder.host?
-    Agents::Leases::Acquire.call(organization:, ticket_reference: ticket.code, holder:, params:)
-  end
-
   after do
     # This isolated spec never dispatches anything. Clear only its own test reservation before cleanup.
     ticket.reload.update!(execution_claim_id: nil, execution_claim_until: nil)
@@ -72,28 +55,25 @@ RSpec.describe Coworkers::Assignments::Claim, "PostgreSQL contention" do
     puck.reload.destroy!
     ticket.destroy!
     organization.reload.destroy!
-    service_account.reload.destroy!
     account.reload.destroy!
   end
 
-  it "lets only one of two Mac requests win against direct host and account claims" do
+  it "lets only one of two Mac requests win, and nobody take charge of the ticket meanwhile" do
     id = confirm("puckies", 0)
     mac = lambda do
       described_class.call(organization:, account:, ticket_id: ticket.id, proposal_id: id,
                            version: 1, attempt_id: SecureRandom.uuid)
     end
-    results = compete(mac, mac, -> { acquire(Agents::Leases::Holder.host(host)) },
-                      -> { acquire(Agents::Leases::Holder.account(account)) })
-    expect(results.last(2)).to all(be_err)
+    person = Ticketing::Ticket.find(ticket.id)
+    results = compete(mac, mac, -> { Ticketing::Leases::Acquire.call(ticket: person, account:, run_id: "web", ttl_seconds: 45) })
+    expect(results.last).to be_err
     winner = results.select(&:ok?).sole
     expect(ticket.reload.execution_claim_id).to eq(winner.value.attempt_id)
-    expect(Agents::Lease.where(ticket:)).to be_empty
-    expect(Agents::LimitReservation.where(organization:)).to be_empty
-    expect(ticket.agent_workflow.attempts).to be_empty
+    expect(ticket.lease).to be_nil
   end
 
   it "serializes competing proposals from different rows with one version" do
-    choices = %w[puckies automator].map do |destination|
+    choices = %w[puckies manual].map do |destination|
       payload = { ticket_id: ticket.id, project_id: project.id, destination:, execution_version: 0,
                   expires_at: 1.hour.from_now.iso8601 }
       run.action_proposals.create!(organization:, account:, kind: :start_agent_work, payload:)
@@ -106,7 +86,6 @@ RSpec.describe Coworkers::Assignments::Claim, "PostgreSQL contention" do
     expect(ticket.reload.execution_version).to eq(1)
     expect(ticket.execution_proposal_id).to eq(accepted.value.id)
     expect(ticket.execution_destination).to eq(accepted.value.payload.fetch("destination"))
-    expect(Agents::Lease.where(ticket:)).to be_empty
   end
 
   it "returns one durable result to concurrent confirmations of the same decision" do
@@ -148,17 +127,5 @@ RSpec.describe Coworkers::Assignments::Claim, "PostgreSQL contention" do
     expect(compete(approve, approve)).to all(be_ok)
     expect(Coworkers::Assignment.where(ticket_id: ticket.id).sole.events.pluck(:kind)).to eq([ "approved" ])
     expect(ticket.reload.execution_claim_id).to be_nil
-  end
-
-  it "invalidates a signed selection after routing away and back" do
-    token = Agents::TicketQueues::Selection.issue(ticket:, host:, estimated_cost: "1.0000")
-    confirm("puckies", 0)
-    confirm("automator", 1)
-    result = Agents::TicketQueues::Claim.call(organization:, host:, selection_token: token,
-      params: { host_id: host.id, run_id: "stale", ttl_seconds: Agents::PhaseProfile.fetch("triage").ttl })
-    expect(result.error.code).to eq("R409-QUEUE-001")
-    expect(Agents::LimitReservation.where(organization:)).to be_empty
-    expect(ticket.agent_workflow.attempts).to be_empty
-    expect(Agents::Lease.where(ticket:)).to be_empty
   end
 end

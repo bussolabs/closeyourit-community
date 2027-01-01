@@ -7,11 +7,11 @@ RSpec.describe "Home", type: :request do
   let(:owner) { create(:account) }
   let(:member) { create(:account) }
   let(:project) { create(:project, organization: org) }
+  let(:in_review) { create(:ticket_status, :in_review, organization: org) }
 
   before do
     create(:membership, account: owner, organization: org, role: :owner)
     create(:membership, account: member, organization: org, role: :member)
-    org.update_column(:cto_id, owner.id)
   end
 
   def sign_in(account)
@@ -20,49 +20,10 @@ RSpec.describe "Home", type: :request do
 
   def html = Nokogiri::HTML(response.body)
 
-  # Un piano da approvare, la famiglia più semplice della coda.
-  def piano(planned_at: 2.days.ago, project: self.project)
-    ticket = create(:ticket, organization: org, project: project)
-    create(:agent_workflow, ticket:, planned_at:)
-  end
-
-  # CYRA-665 — la riga in cima parlava di lavoro che non riguarda chi la legge: «dodici vanno avanti
-  # da sole» compariva anche a chi non governa nessun agente, accanto al link a un elenco su cui non
-  # poteva fare niente.
-  describe "il conteggio di ciò che va avanti da solo" do
-    it "compare a chi risponde di almeno un progetto" do
-      piano
-      sign_in(owner)
-
-      get root_path
-
-      expect(html.at_css("[data-test='home-count-in-flight']")).to be_present
-    end
-
-    it "non compare a chi non è responsabile di nessun progetto" do
-      create(:project_membership, account: member, project:)
-      ticket = create(:ticket, organization: org, project:, reviewer: member,
-                               status: create(:ticket_status, :in_review, organization: org))
-      create(:agent_workflow, ticket:, triage_started_at: 1.hour.ago)
-      sign_in(member)
-
-      get root_path
-
-      expect(response).to have_http_status(:ok)
-      expect(html.at_css("[data-test='home-count-in-flight']")).to be_nil
-      # La decisione che lo riguarda resta: è il resto ad essere sparito.
-      expect(html.at_css("[data-test='home-queue-bar']")).to be_present
-    end
-
-    # Zero e «non ti riguarda» non sono la stessa cosa, e la pagina non deve confonderle.
-    it "compare a zero a chi risponde di un progetto senza lavorazioni in volo" do
-      project
-      sign_in(owner)
-
-      get root_path
-
-      expect(html.at_css("[data-test='home-count-in-flight']")).to be_present
-    end
+  # A review the owner was asked for, waiting since the given time.
+  def review(since: 2.days.ago, reviewer: owner)
+    create(:ticket, organization: org, project:, status: in_review, reviewer:)
+      .tap { |ticket| ticket.update_column(:updated_at, since) }
   end
 
   # CYRA-321 aveva messo in fondo alla home un blocco «e adesso?» con tre uscite, perché finita la
@@ -77,10 +38,9 @@ RSpec.describe "Home", type: :request do
       expect(html.at_css("[data-test='home-next-steps']")).to be_nil
     end
 
-    # L'assenza da sola non basta: una pagina rotta la passerebbe. Con una decisione davanti, la
-    # pagina deve finire con la decisione.
-    it "con una decisione davanti, la pagina finisce lì" do
-      piano
+    # Absence alone is not enough, a broken page would pass it: with a decision in front, the page ends with it.
+    it "ends with the decision when there is one" do
+      review
       sign_in(owner)
 
       get root_path
@@ -94,26 +54,25 @@ RSpec.describe "Home", type: :request do
   describe "la decisione in home" do
     # CYRA-884 — the project sits on one line above the decision instead of a left column.
     it "shows the oldest decision with the project on one line and the actions on the right" do
-      oldest = piano(planned_at: 5.days.ago)
-      piano(planned_at: 1.hour.ago)
+      oldest = review(since: 5.days.ago)
+      review(since: 1.hour.ago)
       sign_in(owner)
 
       get root_path
 
-      pagina = html
-      expect(pagina.at_css("[data-test='decision-code']").text).to eq(oldest.ticket.code)
-      expect(pagina.at_css("[data-test='decision-columns']")).to be_present
-      expect(pagina.at_css("[data-test='decision-strip'] [data-test='decision-project']").text).to eq(project.name)
-      expect(pagina.at_css("[data-test='decision-strip'] [data-test='decision-waited']")).to be_present
-      expect(pagina.at_css("[data-test='project-aside']")).to be_nil
-      expect(pagina.at_css("[data-test='approvals-decision']")).to be_present
-      expect(pagina.at_css("[data-test='decision-not-now']")).to be_present
+      page = html
+      expect(page.at_css("[data-test='decision-code']").text).to eq(oldest.code)
+      expect(page.at_css("[data-test='decision-columns']")).to be_present
+      expect(page.at_css("[data-test='decision-strip'] [data-test='decision-project']").text).to eq(project.name)
+      expect(page.at_css("[data-test='decision-strip'] [data-test='decision-waited']")).to be_present
+      expect(page.at_css("[data-test='project-aside']")).to be_nil
+      expect(page.at_css("[data-test='approvals-decision']")).to be_present
+      expect(page.at_css("[data-test='decision-not-now']")).to be_present
     end
 
-    it "dice quante ne restano, e il numero è quello pieno della coda" do
-      # Fixture bulk: creare tre ticket in fila fa scattare le validazioni tenant una per ticket.
-      # È il setup, non il rendering della home — che gira dopo, sotto scan.
-      allow_n_plus_one { 3.times { |n| piano(planned_at: (n + 1).days.ago) } }
+    it "says how many are left, and the number is the whole queue" do
+      # Bulk setup: the tenant checks run once per ticket. The page is rendered later, under the scan.
+      allow_n_plus_one { 3.times { |n| review(since: (n + 1).days.ago) } }
       sign_in(owner)
 
       get root_path
@@ -125,10 +84,10 @@ RSpec.describe "Home", type: :request do
     # B25 — the Home has the page header like every member page; it replaced the thin queue bar
     # (CYRA-657), whose numbers became its counts and whose links became its actions.
     it "opens with the page header, carrying the queue numbers and the back and see-all actions" do
-      prima = piano(planned_at: 5.days.ago)
-      piano(planned_at: 2.days.ago)
+      first = review(since: 5.days.ago)
+      review(since: 2.days.ago)
       sign_in(owner)
-      post member_home_card_skip_path, params: { item: "agent_plan:#{prima.id}" }
+      post member_home_card_skip_path, params: { item: "review:#{first.id}" }
 
       get root_path
 
@@ -142,45 +101,19 @@ RSpec.describe "Home", type: :request do
       expect(html.css("h1").size).to eq(1)
     end
 
-    it "porta i passaggi della lavorazione in cima, fuori dalle colonne" do
-      piano
+    it "comes back here after deciding from here, not to the board" do
+      review
       sign_in(owner)
 
       get root_path
 
-      soggetto = html.at_css("[data-test='decision-subject']")
-      expect(soggetto.at_css("[data-test='approval-phase-strip']")).to be_present
-    end
-
-    # CYRA-837 — anche in Home i sei passaggi portano le parole della guida, nella lingua scelta.
-    it "chiama i passaggi con le parole della guida, in italiano" do
-      piano
-      owner.update!(locale: "it")
-      sign_in(owner)
-
-      get root_path
-
-      striscia = html.at_css("[data-test='approval-phase-strip']")
-      nomi = striscia.css("[data-phase]").map { |voce| voce.text.split(" — ").first.strip }
-      expect(nomi).to eq([ "Da pianificare", "Piano da approvare", "In lavorazione", "Da revisionare",
-                           "In chiusura", "Fatto" ])
-      expect(response.body).not_to include("translation_missing")
-    end
-
-    it "dopo aver deciso da qui si torna qui, non sulla plancia" do
-      workflow = piano
-      sign_in(owner)
-
-      get root_path
-
-      azione = html.at_css("[data-test='approvals-approve']").ancestors("form").first
-      expect(azione["action"]).to include("return_to=home")
-      expect(workflow.reload.planned_at).to be_present
+      action = html.at_css("[data-test='approvals-approve']").ancestors("form").first
+      expect(action["action"]).to include("return_to=home")
     end
   end
 
   describe "quando non c'è niente da decidere" do
-    it "lo dice, e conta quello che va avanti da solo" do
+    it "says so, and has nothing to decide" do
       sign_in(owner)
 
       get root_path
@@ -191,8 +124,8 @@ RSpec.describe "Home", type: :request do
   end
 
   describe "scoping per-membro (nessun leak cross-progetto)" do
-    it "il member non vede la decisione di un progetto che non gli è assegnato" do
-      piano
+    it "hides from a member the decision of a project he is not in" do
+      review(reviewer: member)
       sign_in(member)
 
       get root_path
@@ -218,8 +151,8 @@ RSpec.describe "Home", type: :request do
 
   # CYRA-861 — in home a vista restano approva, altre scelte, salta e rimanda.
   describe "i gesti a vista sulla scheda" do
-    it "in home respingi e chiedi stanno dentro «Altre scelte», chiuso" do
-      piano
+    it "on the home, reject and ask wait inside the closed «Other choices»" do
+      review
       sign_in(owner)
 
       get root_path
@@ -235,11 +168,11 @@ RSpec.describe "Home", type: :request do
       expect(html.at_css("[data-test='decision-skip']")["title"]).to eq(I18n.t("member.home.decision.skip_hint"))
     end
 
-    it "sulla pagina intera il pannello resta aperto com'era" do
-      workflow = piano
+    it "keeps the panel open on the full page" do
+      ticket = review
       sign_in(owner)
 
-      get member_home_approvals_item_path(kind: "agent_plan", id: workflow.id)
+      get member_home_approvals_item_path(kind: "review", id: ticket.id)
 
       expect(html.at_css("[data-test='approvals-more-choices']")).to be_nil
       expect(html.at_css("[data-test='approvals-reject']")).to be_present
@@ -251,16 +184,18 @@ RSpec.describe "Home", type: :request do
   describe "queue sentence" do
     it "breaks the total down by state with the filter labels and names the oldest wait" do
       allow_n_plus_one do
-        piano(planned_at: 3.days.ago)
-        piano(planned_at: 1.hour.ago)
+        review(since: 3.days.ago)
+        review(since: 1.hour.ago)
+        create(:secret_change_request, organization: org, project:, requested_by: create(:account))
       end
       sign_in(owner)
 
       get root_path
 
-      breakdown = html.at_css("[data-test='home-count-breakdown']")
-      expect(breakdown.text).to include(I18n.t("member.approvals.filters.awaiting_approval"))
-      expect(breakdown.text).to include("2")
+      breakdown = html.at_css("[data-test='home-count-breakdown']").text.squish
+      expect(breakdown).to include("#{I18n.t('member.approvals.filters.review')} 2")
+      expect(breakdown).to include("#{I18n.t('member.approvals.filters.secret_change')} 1")
+      expect(html.at_css("[data-test='home-count-total']").text).to include("3")
       expect(html.at_css("[data-test='home-count-oldest']")).to be_present
     end
 
@@ -276,14 +211,14 @@ RSpec.describe "Home", type: :request do
   # CYRA-884 — one line under the approve button says what happens next, on the home only.
   describe "after approving" do
     it "tells what happens after approving, only on the home" do
-      workflow = piano
+      ticket = review
       sign_in(owner)
 
       get root_path
       expect(html.at_css("[data-test='approvals-approve-hint']").text)
-        .to include(I18n.t("member.approvals.approve_hint.awaiting_approval"))
+        .to include(I18n.t("member.approvals.approve_hint.review"))
 
-      get member_home_approvals_item_path(kind: "agent_plan", id: workflow.id)
+      get member_home_approvals_item_path(kind: "review", id: ticket.id)
       expect(html.at_css("[data-test='approvals-approve-hint']")).to be_nil
     end
   end

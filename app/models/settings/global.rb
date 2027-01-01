@@ -8,6 +8,9 @@ module Settings
   class Global < ApplicationRecord
     self.table_name = "settings_global"
 
+    # CYRA-1512 — dropped by the next release; no process may still name them by then.
+    self.ignored_columns += %w[ai_agent_gate_enabled production_hold_hours]
+
     # Le colonne degli interruttori AI, una per servizio di Ai::Feature::KEYS. Elencate qui perché
     # sono il contratto fra il model, i parametri permessi del controller e la view.
     AI_SWITCH_COLUMNS = Ai::Feature::KEYS.map { |key| :"ai_#{key}_enabled" }.freeze
@@ -71,13 +74,6 @@ module Settings
     validates :ai_embedding_dimensions,
               numericality: { only_integer: true, in: 1..Ai::Configuration::MAX_EMBEDDING_DIMENSIONS },
               presence: { if: -> { ai_provider == "custom" && ai_embedding_model.present? } },
-              allow_nil: true
-
-    # Wait before production in whole hours (Agents::Workflows::ProductionHold, CYRA-1000). Unlike
-    # retention it is OPTIONAL: empty means the system value of 2 hours.
-    validates :production_hold_hours,
-              numericality: { only_integer: true, in: Agents::Workflows::ProductionHold::HOURS_RANGE,
-                              message: :production_hold_hours },
               allow_nil: true
 
     # Monthly AI chat tokens per organization (CYRA-914); empty = no cap.

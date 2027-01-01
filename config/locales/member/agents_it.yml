@@ -1,4 +1,4 @@
-# The names published changelog entries still use, and the durations of a ticket's automatic work.
+# The names published changelog entries still use, and the units of the "waiting since" column of Approvals.
 it:
   member:
     nav:
@@ -10,6 +10,3 @@ it:
         minutes: m
         hours: h
         days: g
-      performance:
-        host_time: Tempo dell'agente
-        host_time_legend: quanto ha lavorato questa macchina sul ticket, sommando i suoi passaggi.

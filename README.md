@@ -74,7 +74,6 @@ bundle exec rspec
   updated at every stable release:
   [server monitoring agent](https://github.com/bussolabs/closeyourit-agent-community),
   [ingest gateway](https://github.com/bussolabs/closeyourit-ingest-community),
-  [automator](https://github.com/bussolabs/closeyourit-automator-community),
   [CLI](https://github.com/bussolabs/closeyourit-cli-community) and the SDKs (MIT):
   [JavaScript](https://github.com/bussolabs/closeyourit-js-community),
   [Ruby](https://github.com/bussolabs/closeyourit-ruby-community),

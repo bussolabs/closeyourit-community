@@ -4,8 +4,7 @@ module Coworkers
   module Assignments
     # The proposal is locked by Confirm. Nothing supplied by a lease client selects the destination.
     class Route
-      DESTINATIONS = %w[manual automator puckies].freeze
-      QUEUED = %w[legacy automator].freeze
+      DESTINATIONS = %w[manual puckies].freeze
 
       def self.conflict
         Result.err(AppError.new(I18n.t("member.assistant.proposals.errors.assignment_unavailable"),
@@ -40,7 +39,7 @@ module Coworkers
         @proposal.kind_start_agent_work? && @proposal.origin == "user" && @proposal.account_id == @account.id &&
           @proposal.organization_id == @organization.id && @payload["project_id"] == ticket.project_id &&
           @payload["ticket_id"] == ticket.id && @payload["execution_version"].eql?(version) &&
-          expires_at && expires_at > Agents::Leases::Clock.current &&
+          expires_at && expires_at > DatabaseClock.current &&
           authorized?(ticket) && available?(ticket)
       end
 
@@ -56,7 +55,7 @@ module Coworkers
         return false unless Rails.env.local?
         pending = PlanBranch.where(ticket_id: ticket.id, status: "pending", account_id: @account.id,
                                    device_id: Device.macs.live.select(:id), proposal_id: Assistant::Proposal.status_pending.select(:id))
-        return true if pending.where("expires_at > ?", Agents::Leases::Clock.current).exists?
+        return true if pending.where("expires_at > ?", DatabaseClock.current).exists?
 
         existing = Assignment.open_work.where(ticket_id: ticket.id)
         return existing.exists? if @payload.key?("plan_id")
@@ -69,7 +68,7 @@ module Coworkers
         return self.class.conflict unless valid?(ticket, ticket.execution_version - 1)
 
         record = Assignment.open_work.lock.find_by(ticket_id: ticket.id)
-        return self.class.conflict unless record&.matches?(ticket, @proposal) && record.expires_at > Agents::Leases::Clock.current
+        return self.class.conflict unless record&.matches?(ticket, @proposal) && record.expires_at > DatabaseClock.current
 
         Result.ok(ticket)
       end
@@ -98,16 +97,12 @@ module Coworkers
         Policy.decide(@proposal, run.puck).decision != "deny"
       end
 
-      # A missing lease is insufficient evidence of an idle worker. Stay on the existing path after triage starts.
+      # Only what the ticket and its project say now: who worked on it before does not count (CYRA-1512).
       def available?(ticket)
-        return false if ticket.project.paused? || ticket.status.category_done? || ticket.agent_lease
-        return false if Projects::TestAccess::Requirement.missing?(ticket.project)
-        mode = Ticketing::DependencyGuard.mode_for("triage")
-        return false unless ticket.agent_workable? && ticket.unmet_dependencies(mode:).empty? && ticket.questions.blocking_open.empty?
+        return false if ticket.project.paused? || ticket.status.category_done?
+        return false if ticket.people_only? || ticket.active_lease || Projects::TestAccess::Requirement.missing?(ticket.project)
 
-        workflow = ticket.agent_workflow
-        workflow && workflow.ready_execution_phase == "triage" && !workflow.launch_draft_pending? &&
-          !workflow.attempts.exists? && !workflow.set_aside_at?
+        ticket.unmet_dependencies.empty? && ticket.questions.blocking_open.empty?
       end
     end
   end

@@ -2,10 +2,7 @@
 <%= render Ui::TableComponent::RowComponent.new(href: member_ticket_path(ticket), link_label: ticket.code,
       group: ("closed" if hidden), hidden: hidden, test_id: "milestone-ticket-#{ticket.id}") do %>
   <%= render Ui::TableComponent::CellComponent.new(label: t("member.milestones.show.col_code")) do %>
-    <span class="inline-flex items-center gap-1.5">
-      <%= render "member/tickets/agent_indicator", ticket: ticket %>
-      <%= link_to ticket.code, member_ticket_path(ticket), class: "font-mono text-[12px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300" %>
-    </span>
+    <%= link_to ticket.code, member_ticket_path(ticket), class: "font-mono text-[12px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300" %>
   <% end %>
   <%= render(Ui::TableComponent::CellComponent.new(header: true)) { link_to ticket.title, member_ticket_path(ticket), class: "text-[13px] font-medium text-zinc-900 dark:text-zinc-100 hover:text-indigo-600 dark:hover:text-indigo-400 max-w-[300px] truncate block" } %>
   <%= render(Ui::TableComponent::CellComponent.new(label: t("member.milestones.show.col_kind"))) { render Ui::BadgeComponent.new(label: t("member.tickets.kind.#{ticket.kind}"), color: ticket_kind_color(ticket.kind), dot: true) } %>

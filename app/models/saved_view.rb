@@ -10,7 +10,7 @@ class SavedView < ApplicationRecord
   # il valore non è validato qui — la whitelist SORT_COLUMNS del controller è l'unica fonte
   # di verità (un valore stantio all'apply degrada all'ordine di default, mai SQL).
   FILTER_KEYS = {
-    "tickets"       => %w[kind status_id priority_id assignee_id project_id group_id agent_eligibility unassigned overdue workflow q sort],
+    "tickets"       => %w[kind status_id priority_id assignee_id project_id group_id unassigned overdue q sort],
     "ideas"         => %w[status project_id sort q],
     "measurement_series" => %w[q sort project_id service_name environment attribute_scope attribute_key attribute_type attribute_value],
     "measurement_rules" => %w[q sort],

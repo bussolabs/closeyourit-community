@@ -30,20 +30,12 @@ module Ticketing
         )
       end
 
-      # The phone shows only `push_message` (code and fixed sentence, CYRA-1137); the row keeps the content.
-      def self.push(account:, ticket:, organization:, event_type:, content:, dedup_key:, push_message:)
-        ::Notifications::Deliver.push(
-          payload: payload(account: account, ticket: ticket, organization: organization, event_type: event_type,
-                           content: content, dedup_key: dedup_key, push_message: push_message)
-        )
-      end
-
-      def self.payload(account:, ticket:, organization:, event_type:, content:, dedup_key:, mailer: nil, push_message: nil)
+      def self.payload(account:, ticket:, organization:, event_type:, content:, dedup_key:, mailer: nil)
         ::Notifications::Payload.new(
           organization: organization, project: ticket.project, account: account,
           subject: ticket, event_type: event_type,
           title: content.title, body: content.body, url: content.url,
-          dedup_key: dedup_key, mailer: mailer, push_message: push_message
+          dedup_key: dedup_key, mailer: mailer
         )
       end
       private_class_method :payload

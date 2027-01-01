@@ -26,7 +26,7 @@ RSpec.shared_context "local plan operator" do
     ENV["COWORKERS_ENABLED"] = previous
   end
 
-  def work = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+  def work = create(:ticket, organization:, project:)
 
   def prepare(item = ticket, **options)
     Coworkers::Plans::Prepare.call(**operator, run_id: run.id, ticket_id: item.id, check: "bundle_v1", **options)

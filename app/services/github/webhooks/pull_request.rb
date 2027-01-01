@@ -178,9 +178,7 @@ module Github
           return
         end
 
-        # CYRA-609 — unire il codice non chiude piu' il ticket da se'. Il tentativo pero' non sparisce:
-        # sulla scheda resta scritto che c'e' stato e che a decidere e' la lavorazione. Prima l'esito
-        # veniva ignorato, quindi una chiusura rifiutata era indistinguibile da una riuscita.
+        # CYRA-609 — a refused closure (open prerequisites) stays written on the ticket, or it would look like a closed one.
         result = Ticketing::ChangeStatus.call(organization: repo.project.organization, ticket:,
                                               status_id: status.id, channel: :webhook)
         return if result.ok?

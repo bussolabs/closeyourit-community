@@ -3,11 +3,10 @@
 require "rails_helper"
 
 RSpec.describe Ticketing::ChangeStatus do
-  include ActiveJob::TestHelper
   let(:org) { create(:organization) }
   let(:project) { create(:project, organization: org) }
   let(:status) { create(:ticket_status, organization: org) }
-  let(:ticket) { create(:ticket, organization: org, project: project, status: status, with_agent_workflow: true) }
+  let(:ticket) { create(:ticket, organization: org, project: project, status: status) }
 
   it "cambia lo status (Result.ok)" do
     other = create(:ticket_status, organization: org)
@@ -265,227 +264,39 @@ RSpec.describe Ticketing::ChangeStatus do
       end.not_to have_broadcasted_to(board_stream)
     end
   end
-  # ── CYRA-609 ──────────────────────────────────────────────────────────────────────────────────
-  #
-  # Tre mani sulla stessa leva, e nessuna sapeva cosa facevano le altre: tu dalla pagina, la macchina
-  # dal terminale, GitHub unendo il codice. Bastava che una segnasse «da revisionare» a lavoro ancora
-  # in corso, o «fatto» prima che il rilascio partisse, perché quella parola smettesse di dire a che
-  # punto è il lavoro — e nessuno veniva avvisato.
-  describe "la leva ha un padrone solo mentre la lavorazione è in corso" do
-    let(:altro) { create(:ticket_status, organization: org) }
-    let(:persona) { create(:account).tap { |a| create(:membership, account: a, organization: org) } }
 
-    def in_corso!
-      ticket.agent_workflow.update!(triage_started_at: Time.current)
+  # CYRA-1512 — the machines are off for good: what an old run left behind holds no status any more.
+  describe "with an old run still open on the ticket" do
+    let(:done) { create(:ticket_status, :done, organization: org) }
+    let(:person) { create(:account).tap { |account| create(:membership, account:, organization: org) } }
+    let!(:run) { leave_old_run(ticket, triage_started_at: 1.hour.ago) }
+
+    def move(channel: :web, actor: person)
+      described_class.call(channel:, organization: org, ticket:, status_id: done.id, actor:)
     end
 
-    def presa_in_carico_da(account)
-      create(:agent_lease, :held_by_account, organization: org, ticket:, account:,
-                           expires_at: 1.hour.from_now)
-    end
+    %i[web cli webhook workflow].each do |channel|
+      it "moves the ticket from the #{channel} channel and leaves the run as it is" do
+        expect { expect(move(channel:)).to be_ok }.not_to change { old_run(run) }
 
-    it "dal terminale non si sposta" do
-      in_corso!
-
-      result = described_class.call(channel: :cli, organization: org, ticket:, status_id: altro.id,
-                                    actor: persona)
-
-      expect(result.error.code).to eq("R409-TICKET-020")
-      expect(ticket.reload.status).to eq(status)
-    end
-
-    it "unendo il codice non si sposta" do
-      in_corso!
-
-      result = described_class.call(channel: :webhook, organization: org, ticket:, status_id: altro.id)
-
-      expect(result.error.code).to eq("R409-TICKET-020")
-      expect(ticket.reload.status).to eq(status)
-    end
-
-    # Rifiuto = rollback: non deve restare NIENTE. Un evento in cronologia direbbe che lo spostamento
-    # c'è stato, e chi legge la scheda vedrebbe una mossa che non è mai avvenuta.
-    it "il rifiuto non lascia né evento né notifica" do
-      in_corso!
-
-      expect do
-        described_class.call(channel: :cli, organization: org, ticket:, status_id: altro.id)
-      end.to not_change { Ticketing::Event.where(ticket:, action: "status_changed").count }
-
-      # Il blocco, non la coda globale: `have_been_enqueued` guarda tutto ciò che è stato accodato
-      # nella run, compresi gli altri esempi, e direbbe rosso per lavoro di qualcun altro.
-      expect do
-        described_class.call(channel: :cli, organization: org, ticket:, status_id: altro.id)
-      end.not_to have_enqueued_job(Ticketing::NotifyJob)
-    end
-
-    # Dalla pagina lo sposti tu, a mano, a una condizione: aver preso in carico il ticket. È un clic, e
-    # serve a rendere la mossa TUA — visibile a tutti — invece di un ripensamento anonimo.
-    it "dalla pagina lo sposta chi ha preso in carico il ticket" do
-      in_corso!
-      presa_in_carico_da(persona)
-
-      result = described_class.call(channel: :web, organization: org, ticket:, status_id: altro.id,
-                                    actor: persona)
-
-      expect(result).to be_ok
-      expect(ticket.reload.status).to eq(altro)
-    end
-
-    it "dalla pagina NON lo sposta chi non l'ha preso in carico" do
-      in_corso!
-
-      result = described_class.call(channel: :web, organization: org, ticket:, status_id: altro.id,
-                                    actor: persona)
-
-      expect(result.error.code).to eq("R409-TICKET-020")
-    end
-
-    # CYRA-1438 — once a stable tag carries the work, the run holding the status has nothing left to do.
-    describe "a ticket whose work is already in a stable tag" do
-      let(:done_status) { create(:ticket_status, :done, organization: org) }
-      let(:released) { { "tag" => "v1.4.0", "sha" => "b" * 40 } }
-
-      before { in_corso! }
-
-      it "moves to done from the terminal and closes the run" do
-        allow(Ticketing::StableRelease).to receive(:call).with(ticket:).and_return(released)
-
-        result = described_class.call(channel: :cli, organization: org, ticket:, status_id: done_status.id,
-                                      actor: persona)
-
-        expect(result).to be_ok
-        expect(ticket.reload.status).to eq(done_status)
-        expect(ticket.agent_workflow.reload.completed_at).to be_present
-      end
-
-      it "still refuses when no stable tag carries the work" do
-        allow(Ticketing::StableRelease).to receive(:call).and_return(nil)
-
-        result = described_class.call(channel: :cli, organization: org, ticket:, status_id: done_status.id,
-                                      actor: persona)
-
-        expect(result.error.code).to eq("R409-TICKET-020")
-        expect(ticket.agent_workflow.reload.completed_at).to be_nil
-      end
-
-      it "does not ask GitHub for a move that is not to done" do
-        allow(Ticketing::StableRelease).to receive(:call)
-
-        described_class.call(channel: :cli, organization: org, ticket:, status_id: altro.id, actor: persona)
-
-        expect(Ticketing::StableRelease).not_to have_received(:call)
+        expect(ticket.reload.status).to eq(done)
       end
     end
 
-    describe "a customer moving a ticket to Done" do
-      let(:done_status) { create(:ticket_status, :done, organization: org) }
-      let(:customer) { create(:account).tap { |a| create(:membership, account: a, organization: org, role: :customer) } }
-      let(:assignee) { create(:account).tap { |a| create(:membership, account: a, organization: org) } }
+    it "lets a customer close it" do
+      customer = create(:account).tap { |account| create(:membership, account:, organization: org, role: :customer) }
 
-      def notices(account)
-        Alerting::Notification.where(account:, event_type: :ticket_team_hold_hit, via: :in_app)
-      end
-
-      def move_to_done(actor)
-        result = described_class.call(channel: :web, organization: org, ticket:, status_id: done_status.id, actor:)
-        perform_enqueued_jobs(only: Ticketing::TeamHolds::NotifyJob)
-        result
-      end
-
-      before do
-        in_corso!
-        ticket.update!(assignee: assignee)
-        create(:project_membership, account: assignee, project:)
-      end
-
-      it "explains the team hold while retaining the conflict code and status" do
-        result = move_to_done(customer)
-
-        expect(result.error.code).to eq("R409-TICKET-020")
-        expect(result.error.message).to eq(I18n.t("member.tickets.errors.team_holds_ticket"))
-        expect(ticket.reload.status).to eq(status)
-      end
-
-      it "notifies the team once across retries" do
-        move_to_done(customer)
-        move_to_done(customer)
-
-        expect(notices(assignee).count).to eq(1)
-      end
-
-      it "does not report a review attempt for unrelated status changes" do
-        expect do
-          described_class.call(channel: :web, organization: org, ticket:, status_id: altro.id, actor: customer)
-        end.not_to have_enqueued_job(Ticketing::TeamHolds::NotifyJob)
-      end
-
-      it "keeps the existing message for team members without a notification" do
-        result = nil
-        expect { result = move_to_done(persona) }
-          .not_to change { Alerting::Notification.where(event_type: :ticket_team_hold_hit).count }
-
-        expect(result.error.message).to eq(I18n.t("member.tickets.errors.workflow_owns_status"))
-      end
+      expect(move(actor: customer)).to be_ok
+      expect(ticket.reload.status).to eq(done)
     end
 
-    # `Lease#human?` è vero anche per un account di servizio, cioè per la macchina che passa dal
-    # terminale: accettarlo qui rimetterebbe la macchina sulla leva dalla porta del web.
-    it "un account di servizio che ha la presa in carico non conta come persona" do
-      in_corso!
-      # Il titolare account dev'essere membro dell'organizzazione del lease, service account compreso.
-      servizio = create(:account, :service).tap { |a| create(:membership, account: a, organization: org) }
-      presa_in_carico_da(servizio)
+    # Taking charge is a notice for the others, not a lock.
+    it "moves while somebody else has taken charge of the ticket" do
+      colleague = create(:account).tap { |account| create(:membership, account:, organization: org) }
+      create(:ticket_lease, ticket:, account: colleague)
 
-      result = described_class.call(channel: :web, organization: org, ticket:, status_id: altro.id,
-                                    actor: servizio)
-
-      expect(result.error.code).to eq("R409-TICKET-020")
-    end
-
-    # CYRA-614 — il quarto canale non è una scappatoia: lo usa il sistema dopo aver aperto la proposta
-    # e letto i controlli. È un fatto osservato, non una dichiarazione — ed è la cosa che le porte
-    # chiuse proteggevano.
-    it "il canale del sistema sposta, perché ha guardato" do
-      in_corso!
-
-      result = described_class.call(channel: :workflow, organization: org, ticket:, status_id: altro.id)
-
-      expect(result).to be_ok
-      expect(ticket.reload.status).to eq(altro)
-    end
-
-    # Un canale che non conosciamo vale come il più stretto: una porta nuova non eredita in silenzio i
-    # permessi della più permissiva.
-    it "un canale sconosciuto vale come il terminale" do
-      in_corso!
-      presa_in_carico_da(persona)
-
-      result = described_class.call(channel: :qualcosa, organization: org, ticket:, status_id: altro.id,
-                                    actor: persona)
-
-      expect(result.error.code).to eq("R409-TICKET-020")
-    end
-
-    # Sui ticket che nessuna macchina ha mai preso in mano non cambia niente: si spostano come sempre,
-    # da ogni parte. Il blocco riguarda solo i lavori davvero in corso.
-    it "su una lavorazione mai avviata si sposta da ogni canale" do
-      %i[web cli webhook].each_with_index do |canale, indice|
-        bersaglio = create(:ticket_status, organization: org)
-        expect(described_class.call(channel: canale, organization: org, ticket:, status_id: bersaglio.id))
-          .to be_ok, "canale #{canale} (giro #{indice})"
-      end
-    end
-
-    # Una lavorazione conclusa o annullata non è «in corso»: la leva torna libera.
-    it "su una lavorazione conclusa o annullata si sposta di nuovo" do
-      [ { completed_at: Time.current }, { cancelled_at: Time.current } ].each do |fine|
-        ticket.agent_workflow.update!(triage_started_at: Time.current, completed_at: nil, cancelled_at: nil, **fine)
-        bersaglio = create(:ticket_status, organization: org)
-
-        expect(described_class.call(channel: :cli, organization: org, ticket:, status_id: bersaglio.id))
-          .to be_ok, fine.keys.first.to_s
-      end
+      expect(move).to be_ok
+      expect(ticket.reload.status).to eq(done)
     end
   end
 end

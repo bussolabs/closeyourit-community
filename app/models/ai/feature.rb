@@ -16,7 +16,6 @@ module Ai
   module Feature
     # Un servizio per punto di uscita verso un provider AI. L'ordine è quello mostrato in Valhalla.
     KEYS = %i[
-      agent_gate
       assistant_chat
       assistant_tools
       assistant_voice
@@ -50,9 +49,8 @@ module Ai
       settings.public_send(:"ai_#{key}_enabled")
     rescue ActiveRecord::StatementInvalid, ActiveRecord::NoDatabaseError => e
       # Tabella/colonna non ancora migrata, o DB irraggiungibile mentre si legge una CONFIGURAZIONE.
-      # Fail-OPEN di proposito, all'opposto del gate di eleggibilità: lì il default sicuro è "non
-      # lavorare il ticket", qui sarebbe spegnere tutta l'AI del prodotto per un errore di lettura di
-      # un interruttore. Chi vuole spegnere lo fa esplicitamente.
+      # Fails OPEN on purpose: closing would switch off every AI feature because one switch could not be read.
+      # Whoever wants a feature off says so.
       Rails.logger.warn("[ai-feature] interruttori illeggibili, assumo acceso #{key}: #{e.class}")
       true
     end

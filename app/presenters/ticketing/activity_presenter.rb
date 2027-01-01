@@ -321,10 +321,8 @@ module Ticketing
       # il code (il title resta nel data per audit, come per gli altri snapshot umani).
       when "dependency_added", "dependency_removed"
         base.merge(ticket: @event.data["code"])
-      # CYRA-675 — il ticket si è chiuso perché il lavoro era già scritto. La frase dice DOVE: senza i
-      # file, «era già fatto» è una parola d'onore, e una chiusura automatica va poter rimessa in
-      # discussione da chi la legge. Il riassunto per esteso resta nel dato e nella scheda Automazione,
-      # come per la motivazione di un rifiuto: in timeline ci sta una riga, non un racconto.
+      # CYRA-675 — the ticket closed because the work was already written: the sentence names the files, so
+      # who reads can check. The full summary stays in the event's data.
       when "already_done"
         paths = Array(@event.data["sources"]).filter_map { |source| source["path"] }
         base.merge(count: paths.size, files: activity_file_list(paths))

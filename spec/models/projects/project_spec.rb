@@ -278,13 +278,16 @@ RSpec.describe Projects::Project, type: :model do
     end
   end
 
-  describe "supporter_enabled (the agent that judges the plans)" do
-    it "is on by default" do
-      expect(create(:project).supporter_enabled?).to be(true)
-    end
+  # CYRA-1512 — what the removed automation stored stays for one release: no rule of the project reads it.
+  describe "the stored settings of the removed automation" do
+    it "never stop a project from being saved, and stay as they are" do
+      stored = { "production_hold_hours" => 900, "delivery_scope_check" => "gone", "tester" => "gone", "fast_lane" => "gone",
+                 "light_phase_engine" => "gone:model", "triage_risk_floor" => "gone" }
+      project = create(:project)
+      project.update_columns(preferences: stored)
 
-    it "can still be switched off per project" do
-      expect(create(:project, supporter_enabled: false).reload.supporter_enabled?).to be(false)
+      expect(project.reload.update(name: "Renamed")).to be(true)
+      expect(project.reload.preferences).to eq(stored)
     end
   end
 

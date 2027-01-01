@@ -4,7 +4,7 @@ FactoryBot.define do
   factory :home_deferral, class: "Home::Deferral" do
     association :account
     association :organization
-    sequence(:card_key) { |n| "agent_plan:#{SecureRandom.uuid}-#{n}" }
+    sequence(:card_key) { |n| "review:#{SecureRandom.uuid}-#{n}" }
     until_at { 1.day.from_now }
 
     trait :expired do

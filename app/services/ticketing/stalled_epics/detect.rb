@@ -9,9 +9,9 @@ module Ticketing
     class Detect < ApplicationService
       DONE_CATEGORY = ::Types::TicketStatus.categories.fetch("done")
 
-      # kind: a human-gated workflow phase, "question" or "dependency". ref_id names the thing
-      # waited on, detail is what the reader sees (question text or prerequisite code).
-      Wait = Data.define(:child, :kind, :account, :ref_id, :detail)
+      # kind: "question" or "dependency". ref_id names the thing waited on, detail is what the reader
+      # sees (question text or prerequisite code). internal: a question only the team may read.
+      Wait = Data.define(:child, :kind, :account, :ref_id, :detail, :internal)
 
       Stall = Data.define(:epic, :waits) do
         # Same waits, same fingerprint: the notice is sent again only when the situation changes.
@@ -29,17 +29,16 @@ module Ticketing
         children = open_children
         return Result.ok([]) if children.empty?
 
-        states = ::Agents::Workflows::InFlight.states_by_workflow(children.filter_map { |child| live_workflow(child) })
         questions = blocking_questions(children)
         dependencies = unmet_dependencies(children)
+        @customers = Connections::Membership.customer.where(account_id: children.map(&:reporter_id))
+                                            .pluck(:organization_id, :account_id).to_set
 
         stalls = children.group_by(&:parent_id).filter_map do |epic_id, siblings|
-          waits_by_child = siblings.to_h do |child|
-            [ child, waits_for(child, states[live_workflow(child)&.id], questions[child.id], dependencies[child.id]) ]
-          end
-          next unless waits_by_child.values.all?(&:any?)
+          waits = siblings.map { |child| waits_for(child, questions[child.id], dependencies[child.id]) }
+          next unless waits.all?(&:any?)
 
-          [ epic_id, waits_by_child.values.flatten ]
+          [ epic_id, waits.flatten ]
         end
         epics = Ticketing::Ticket.where(id: stalls.map(&:first)).preload(:assignee, :project).index_by(&:id)
         Result.ok(stalls.map { |epic_id, waits| Stall.new(epic: epics.fetch(epic_id), waits:) })
@@ -52,36 +51,29 @@ module Ticketing
         epics = epics.where(project_id: Projects::Project.where(organization_id: @organization.id).select(:id)) if @organization
         Ticketing::Ticket.where(parent_id: epics.select(:id))
                          .joins(:status).where.not(types_ticket_statuses: { category: DONE_CATEGORY })
-                         .preload(:status, :reporter, :agent_workflow, project: [ :cto, { organization: :cto } ])
+                         .preload(:status, :reporter, project: [ :cto, { organization: :cto } ])
                          .order(:number).to_a
       end
 
-      def live_workflow(child)
-        workflow = child.agent_workflow
-        workflow if workflow && !workflow.cancelled_at? && !workflow.completed_at?
-      end
-
-      # No waits means the child moves: the automation works on it (queued included), a person
-      # moved it into progress by hand, or nobody holds it. Any of them keeps the epic going.
-      def waits_for(child, state, questions, dependencies)
-        return [] if state&.dig(:state) == "running"
-
+      # No waits means the child moves, or could: nothing holds it. Either keeps the epic going.
+      def waits_for(child, questions, dependencies)
         waits = []
-        if state&.dig(:state) == "waiting" && ::Agents::Workflows::PhaseResolver.waiting_on_you?(state[:phase])
-          waits << Wait.new(child:, kind: state[:phase], account: technical_lead(child), ref_id: child.agent_workflow.id, detail: nil)
-        end
         Array(questions).each do |question|
-          account = question.origin_agent? ? technical_lead(child) : child.reporter
-          waits << Wait.new(child:, kind: "question", account:, ref_id: question.id, detail: question.body)
+          internal = question.audience_internal?
+          account = question.origin_agent? || (internal && customer?(child)) ? technical_lead(child) : child.reporter
+          waits << Wait.new(child:, kind: "question", account:, ref_id: question.id, detail: question.body, internal:)
         end
         Array(dependencies).each do |dependency|
           blocker = dependency.blocker
-          waits << Wait.new(child:, kind: "dependency", account: blocker.assignee, ref_id: blocker.id, detail: blocker.code)
+          waits << Wait.new(child:, kind: "dependency", account: blocker.assignee, ref_id: blocker.id, detail: blocker.code, internal: false)
         end
         waits
       end
 
       def technical_lead(child) = child.project.effective_cto
+
+      # A customer can neither read nor answer an internal question (CYRA-848).
+      def customer?(child) = @customers.include?([ child.project.organization_id, child.reporter_id ])
 
       def blocking_questions(children)
         Ticketing::Question.blocking_open.where(ticket_id: children.map(&:id)).chronological.group_by(&:ticket_id)

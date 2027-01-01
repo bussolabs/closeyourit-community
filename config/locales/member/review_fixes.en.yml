@@ -2,9 +2,6 @@ en:
   member:
     review_fixes:
       project_filter: "Project"
-      workflow_filter: "Automation"
-      workflow_active: "With active automation"
-      workflow_blocked: "With blocked automation"
       secret_protected_description: "Descriptions cannot currently be changed in an environment that requires approval. Keep the existing description to submit a value change."
       delete_site: "Delete site"
       secret_no_changes: "Enter a value in at least one environment, or change the description of an existing secret."
@@ -16,7 +13,6 @@ en:
       runtimes_empty_hint: "Language support status appears when an application reports its language and version. This does not mean its libraries have no vulnerabilities."
       delete_site_confirm: "Delete %{site} and its check history, findings and collected pages? This cannot be undone."
       agent_unavailable: "Not connected. Availability unknown."
-      ticket_no_pipeline: "This ticket has no automated workflow. Your decision applies directly to the ticket."
       public_via_group: "Public through %{group}"
       notifications_category_empty: "No updates in this category yet. They appear when relevant activity happens in the projects you can see."
       page_findings: "View findings for this page"

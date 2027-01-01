@@ -25,7 +25,6 @@
 #
 # Idempotente su due livelli: il ticket marcato (`analysis_relabeled_at`) non viene ripreso, e
 # un'analisi già a etichette non arriva nemmeno al modello (Ticketing::RelabelAnalysis#skip?).
-# I ticket con l'automazione in corso vengono saltati SENZA marcatura: li riprende il rilancio.
 namespace :analysis_relabel do
   desc "Riscrive le analisi tecniche nella forma a etichette (modi: dry|sample|apply, default dry)"
   task :relabel, [ :limit, :mode ] => :environment do |_task, args|
@@ -36,32 +35,28 @@ namespace :analysis_relabel do
 
     # La selezione vive in un PORO testabile (Ticketing::RelabelCandidates), non qui: è la decisione
     # che sbagliata salta ticket in silenzio, e un rake è il posto che nessuno testa.
-    selection = Ticketing::RelabelCandidates.call(limit: args[:limit].presence&.to_i)
-    workable = selection[:workable]
-    locked = selection[:locked]
-    candidates = workable + locked
+    candidates = Ticketing::RelabelCandidates.call(limit: args[:limit].presence&.to_i)
 
     if candidates.empty?
       puts "Niente da fare: le analisi hanno già le etichette, o sono già state riscritte."
       next
     end
 
-    over_target = workable.count { |t| t.technical_analysis.length > target }
+    over_target = candidates.count { |t| t.technical_analysis.length > target }
     puts "#{candidates.size} analisi da riscrivere su #{candidates.map(&:project_id).uniq.size} progetti."
-    puts "  lavorabili adesso: #{workable.size} (di cui #{over_target} oltre il bersaglio di #{target})"
-    puts "  saltate, automazione in corso: #{locked.size}" if locked.any?
+    puts "  oltre il bersaglio di #{target}: #{over_target}"
 
     case mode
     when "dry"
-      workable.first(20).each do |ticket|
+      candidates.first(20).each do |ticket|
         puts format("  %-10s %5d char · %s…", ticket.code, ticket.technical_analysis.length,
                     ticket.technical_analysis.tr("\n", " ").truncate(60))
       end
-      puts "  … e altre #{workable.size - 20}" if workable.size > 20
+      puts "  … e altre #{candidates.size - 20}" if candidates.size > 20
       puts "\nDRY RUN: nessuna scrittura, nessuna chiamata al modello. Rilancia con [,apply] per eseguire."
     when "sample"
       # Chiama il modello ma NON scrive: serve a leggere il prima/dopo prima di fidarsi.
-      workable.first(args[:limit].presence&.to_i || 5).each do |ticket|
+      candidates.first(args[:limit].presence&.to_i || 5).each do |ticket|
         result = Ticketing::RelabelAnalysis.call(body: ticket.technical_analysis,
                                                  organization: ticket.project.organization_id)
         puts "\n══ #{ticket.code} (#{ticket.technical_analysis.length} char)"
@@ -74,12 +69,11 @@ namespace :analysis_relabel do
       # Cadenzato come la compattazione, e per lo stesso motivo: il tetto non è il nostro throughput
       # ma il rate limit del provider.
       per_minute = Ticketing::Constants::COMMENT_COMPACTION_PER_MINUTE
-      workable.each_with_index do |ticket, index|
+      candidates.each_with_index do |ticket, index|
         Ticketing::RelabelAnalysisJob.set(wait: (index / per_minute).minutes).perform_later(ticket_id: ticket.id)
       end
-      puts "Accodate #{workable.size} riscritture su circa #{(workable.size.to_f / per_minute).ceil} " \
+      puts "Accodate #{candidates.size} riscritture su circa #{(candidates.size.to_f / per_minute).ceil} " \
            "minuti (#{per_minute}/minuto per non saturare il rate limit)."
-      puts "Saltate #{locked.size} in lavorazione: rilancia il task quando l'automazione è finita." if locked.any?
       puts "Freno d'emergenza: spegni 'la riscrittura delle analisi tecniche' in Valhalla → i job restanti escono senza scrivere."
     end
   end

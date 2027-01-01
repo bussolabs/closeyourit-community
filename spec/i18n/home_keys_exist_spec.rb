@@ -2,10 +2,9 @@
 
 require "rails_helper"
 
-# CYRA-658 — potando le chiavi del vecchio feed ne è stata portata via una ancora viva
-# (`member.home.actions.ticket_concluded`, letta da Agents::Workflows::ConcludedTicketGate). Il
-# sintomo non compare da nessuna parte: nessuno spec la esercitava, `raise_on_missing_translations`
-# è commentato in test, e il messaggio d'errore che l'utente avrebbe letto era
+# CYRA-658 — pruning the keys of the old feed once took away one still alive
+# (`member.home.actions.ticket_concluded`, read by Ticketing::ConcludedGuard). Nothing showed it: no spec used
+# it, `raise_on_missing_translations` is off in the test environment, and the person would have read
 # «Translation missing: it.member.home.actions.ticket_concluded».
 #
 # Questa guardia rilegge il codice e pretende che ogni chiave `member.home.*` che qualcuno scrive

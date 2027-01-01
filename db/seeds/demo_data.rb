@@ -343,7 +343,7 @@ projects.values.each_with_index do |project, offset|
 end
 
 # --- Approvals: every kind of decision waits on god, so the Home queue and the Approvals page are full. ---
-# god becomes the organization CTO (only when nobody is): agent plans reach the CTO of their project.
+# god becomes the organization CTO (only when nobody is): the ticket of a failed deploy goes to the CTO.
 org.update!(cto: god) if org.cto_id.nil?
 seed_tickets = Ticketing::Ticket.where(project: projects.values, title: subjects).includes(:status).order(:title).to_a
                                 .reject { |ticket| ticket.status.category_done? }
@@ -356,61 +356,12 @@ if review_status
   end
 end
 
-# The machine and the service account the example agent work runs on.
-robot = Accounts::Account.find_or_create_by!(email: "automator@demo.test") do |account|
-  account.name = "Demo automator"
-  account.kind = :service
-  # Never used to log in: random, shaped to pass the password rules.
-  account.password = "#{SecureRandom.base58(20)}aA1!"
-end
-Connections::Membership.find_or_create_by!(account: robot, organization: org)
-agent_host = Agents::Host.find_or_create_by!(organization: org, fingerprint: "seed-automator-demo") do |host|
-  host.hostname = "automator-demo"
-  host.platform = "linux"
-  host.arch = "amd64"
-  host.automator_version = "1.0.0"
-  host.certified_at = now
-end
+# Tickets with a question somebody has to answer before the work goes on.
+seed_tickets.drop(4).first(3).each do |ticket|
+  next if ticket.questions.any?
 
-# One agent work per ticket, each stopped where a person has to decide.
-agent_steps = {
-  awaiting_approval: { triaged_at: 3.hours.ago, planned_at: 2.hours.ago },
-  awaiting_autopilot_approval: { triaged_at: 6.hours.ago, planned_at: 5.hours.ago, approved_at: 5.hours.ago,
-                                 autopilot_started_at: 4.hours.ago, autopilot_completed_at: 3.hours.ago,
-                                 candidate_verified_at: 3.hours.ago },
-  review_blocked: { triaged_at: 4.hours.ago, blocked_at: 1.hour.ago, blocked_kind: "agent_blocked", blocked_phase: "planner",
-                    blocked_reason: "Il ticket non dice quale dei due flussi di pagamento va toccato." },
-  clarification: { triaged_at: 2.hours.ago }
-}
-agent_kinds = %i[awaiting_approval awaiting_approval awaiting_approval awaiting_autopilot_approval
-                 awaiting_autopilot_approval review_blocked clarification clarification clarification]
-seed_tickets.drop(4).first(agent_kinds.size).zip(agent_kinds).each_with_index do |(ticket, kind), index|
-  next if ticket.nil? || Agents::Workflow.exists?(ticket:)
-
-  ticket.update!(reviewer: god) if kind == :clarification
-  # A delivered candidate puts its ticket in review, as the real delivery does: approving it is a review.
-  ticket.update!(status: review_status) if kind == :awaiting_autopilot_approval && review_status
-  workflow = Agents::Workflow.create!(ticket:, triage_requested_at: 8.hours.ago, triage_started_at: 7.hours.ago,
-                                      **agent_steps.fetch(kind))
-  attempt = Agents::Attempt.create!(
-    workflow:, organization: org, host: agent_host, service_account: robot, runtime: "claude",
-    phase: kind == :awaiting_autopilot_approval ? "autopilot" : "planner",
-    skill_key: kind == :awaiting_autopilot_approval ? "/closeyourit-autopilot" : "/closeyourit-planner",
-    status: :approved, idempotency_key: "seed-#{ticket.id}", external_run_id: "seed-run-#{index}",
-    started_at: 3.hours.ago, finished_at: 2.hours.ago
-  )
-  if kind.in?(%i[awaiting_approval awaiting_autopilot_approval])
-    Agents::Plan.create!(workflow:, attempt:, technical_analysis: "Riprodurre il caso, correggere la causa e coprirlo con un test.",
-                         scenarios: [], definition_of_done: [ "Test verdi", "Nessuna regressione" ], notes: [],
-                         ticket_snapshot_digest: "seed")
-  end
-  next unless kind == :clarification
-
-  question = "Il comportamento va cambiato per tutti o solo per i nuovi utenti?"
-  clarification = Agents::Clarification.create!(workflow:, attempt:, asked: [ question ])
-  # The questions are rows of their own, written unvalidated as Agents::Clarifications::Ask does.
-  Ticketing::Question.new(ticket:, round_id: clarification.id, body: question, position: 1, blocking: true,
-                          audience: :internal, origin: :agent, author: ticket.reporter).save(validate: false)
+  ticket.questions.create!(author: god, blocking: true,
+                           body: "Il comportamento va cambiato per tutti o solo per i nuovi utenti?")
 end
 
 # Secret changes on protected environments, asked by admin: god can decide them (four eyes).

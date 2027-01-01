@@ -11,11 +11,9 @@ module Member
         before_action :require_edit_permission!
 
         def create
-          # `mode` arriva dal submit premuto nel dialog (rework | hold). Il service lo valida e
-          # ripiega su :hold: da qui non passa mai una ripartenza non chiesta.
           result = ::Ticketing::RejectReview.call(
             organization: Current.organization, ticket: @ticket, reason: params[:reason],
-            actor: Current.account, true_actor: Current.true_account, mode: params[:mode]
+            actor: Current.account, true_actor: Current.true_account
           )
           if result.ok?
             redirect_back fallback_location: member_ticket_path(@ticket), notice: t("member.tickets.review_rejected")

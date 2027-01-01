@@ -22,10 +22,10 @@ it:
         blocking_intro: Una domanda segnata come bloccante mette il ticket in attesa. Non è un allarme, è un'informazione onesta.
         blocking_b1: In cima al ticket compare una riga che lo dice, su qualunque scheda tu stia guardando.
         blocking_b2: Nessun assistente automatico prende in carico quel ticket finché la domanda resta aperta.
-        blocking_b3: Appena arriva la risposta il ticket riparte da solo. Non devi togliere niente a mano.
+        blocking_b3: Appena arriva la risposta il ticket non è più in attesa. Non devi togliere niente a mano.
         blocking_b4: Se la domanda è stata superata dai fatti, ritirala — così il lavoro riprende senza inventare una risposta.
         answer_title: Rispondere
         answer_intro: Sotto ogni domanda aperta c'è lo spazio per la risposta. Scrivi lì, non nella discussione.
         answer_b1: La risposta resta accanto alla sua domanda e si legge insieme.
-        answer_b2: Chi segue il ticket riceve un avviso quando arriva una domanda e quando arriva la risposta.
+        answer_b2: "Le domande non mandano avvisi: nella lista dei ticket vedi subito quelli con una domanda senza risposta."
         answer_b3: "Puoi rispondere anche a una domanda già risposta: la risposta nuova si aggiunge, non sostituisce quella di prima."

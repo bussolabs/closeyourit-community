@@ -7,7 +7,7 @@ RSpec.describe Ticketing::UpdateTicket do
   let(:project) { create(:project, organization: org) }
   let(:status) { create(:ticket_status, organization: org) }
   let(:priority) { create(:ticket_priority, organization: org) }
-  let(:ticket) { create(:ticket, organization: org, project: project, status: status, priority: priority, title: "Old", with_agent_workflow: true) }
+  let(:ticket) { create(:ticket, organization: org, project: project, status: status, priority: priority, title: "Old") }
 
   # Corpo NON toccato di default: il ticket del factory ha già uno scenario → resta valido.
   def params(extra = {})
@@ -20,59 +20,52 @@ RSpec.describe Ticketing::UpdateTicket do
     expect(ticket.reload.title).to eq("New")
   end
 
-  it "blocca il corpo dopo il claim triage ma lascia aggiornare i meta" do
-    ticket.agent_workflow.update!(triage_started_at: Time.current)
+  # The form and `cyi tickets update --replace` send the whole ticket: what they leave out is removed. Kind,
+  # scenarios and conditions left out stay as they are.
+  it "empties the fields left out" do
+    ticket.update!(description: "Text", technical_analysis: "Notes", weight: 3, due_at: 1.day.from_now,
+                   kind: :task, milestone: create(:milestone, project:), assignee: ticket.reporter)
+    scenarios = ticket.scenarios.pluck(:id)
 
-    blocked = described_class.call(channel: :web, organization: org, ticket:, params: params(title: "Bloccato"))
-    expect(blocked).to be_err
-    expect(blocked.error.code).to eq("R409-TICKET-006")
-    expect(ticket.reload.title).to eq("Old")
+    expect(described_class.call(channel: :cli, organization: org, ticket:, params: params)).to be_ok
 
-    allowed = described_class.call(channel: :web,
-      organization: org, ticket:,
-      params: { status_id: status.id, priority_id: priority.id, weight: 3 }
-    )
-    expect(allowed).to be_ok
-    expect(ticket.reload.weight).to eq(3)
+    expect(ticket.reload).to have_attributes(description: nil, technical_analysis: nil, weight: nil, due_at: nil,
+                                             milestone: nil, assignee: nil, kind: "task")
+    expect(ticket.scenarios.pluck(:id)).to eq(scenarios)
   end
 
-  # Il browser rimanda le textarea con fine-riga CRLF, il DB tiene LF: un corpo RINVIATO IDENTICO
-  # non deve contare come modifica, altrimenti a corpo bloccato un salvataggio innocuo dà R409.
-  it "a corpo bloccato non conta come modifica una descrizione identica rimandata con CRLF" do
-    ticket.update!(description: "Prima riga\nSeconda riga")
-    ticket.agent_workflow.update!(triage_started_at: Time.current)
+  # A browser sends back a text with CRLF, the database keeps LF: the same text is not a change.
+  it "writes nothing in the history when the same description comes back with CRLF" do
+    ticket.update!(description: "First line\nSecond line")
 
-    result = described_class.call(channel: :web,
-      organization: org, ticket:,
-      params: { status_id: status.id, priority_id: priority.id, weight: 5,
-                description: "Prima riga\r\nSeconda riga" }
-    )
+    result = described_class.call(channel: :web, organization: org, ticket:,
+                                  params: params(title: "Old", description: "First line\r\nSecond line"))
 
     expect(result).to be_ok
-    expect(ticket.reload.weight).to eq(5)
-    expect(ticket.description).to eq("Prima riga\nSeconda riga")
+    expect(ticket.reload.description).to eq("First line\nSecond line")
+    expect(ticket.events).to be_empty
   end
 
-  # Ticket scritto prima della normalizzazione: in DB il corpo ha ancora i CRLF (Rails normalizza
-  # in scrittura, non in lettura). Anche il valore CORRENTE va normalizzato per il confronto,
-  # altrimenti a corpo bloccato un salvataggio che non tocca nulla verrebbe rifiutato.
-  it "a corpo bloccato non conta come modifica un corpo legacy con CRLF rimandato identico" do
-    grezzo = "Prima riga\r\nSeconda riga"
-    Ticketing::Ticket.connection.update(
-      Ticketing::Ticket.sanitize_sql_array(
-        [ "UPDATE ticketing_tickets SET description = ? WHERE id = ?", grezzo, ticket.id ]
-      )
-    )
-    ticket.reload
-    ticket.agent_workflow.update!(triage_started_at: Time.current)
+  # CYRA-1512 — the machines are off for good: a run they left open locks no text any more.
+  describe "with an old run still open on the ticket" do
+    before do
+      leave_old_run(ticket, triage_started_at: 1.hour.ago)
+      ticket.update!(description: "Text", weight: 3)
+    end
 
-    result = described_class.call(channel: :web,
-      organization: org, ticket:,
-      params: { status_id: status.id, priority_id: priority.id, weight: 7, description: grezzo }
-    )
+    it "saves a new text" do
+      result = described_class.call(channel: :web, organization: org, ticket:,
+                                    params: params(description: "Rewritten", technical_analysis: "Notes"))
 
-    expect(result).to be_ok
-    expect(ticket.reload.weight).to eq(7)
+      expect(result).to be_ok
+      expect(ticket.reload).to have_attributes(title: "New", description: "Rewritten", technical_analysis: "Notes")
+    end
+
+    it "empties the fields left out, like on any other ticket" do
+      expect(described_class.call(channel: :cli, organization: org, ticket:, params: params(title: "Old"))).to be_ok
+
+      expect(ticket.reload).to have_attributes(description: nil, weight: nil)
+    end
   end
 
   it "titolo vuoto → Result.err R422-TICKET-002, ticket invariato" do

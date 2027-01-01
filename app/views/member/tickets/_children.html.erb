@@ -20,7 +20,6 @@
             <div class="min-w-0 flex-1">
               <%= link_to member_ticket_path(child), class: "block group", data: { test: "ticket-child-link-#{child.id}" } do %>
                 <span class="inline-flex items-center gap-1.5 font-mono text-[10.5px] text-gray-500 dark:text-zinc-400">
-                  <%= render "member/tickets/agent_indicator", ticket: child %>
                   <%= child.code %>
                 </span>
                 <span class="block text-[12.5px] text-zinc-900 dark:text-zinc-100 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400"><%= child.title %></span>

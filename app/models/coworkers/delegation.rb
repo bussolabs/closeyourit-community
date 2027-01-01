@@ -10,7 +10,7 @@ module Coworkers
     def self.coordinating(organization)
       live = Device.macs.live.where(organization:).select(:id)
       joins(:assignment).merge(Assignment.where(organization:, status: "waiting", check_device_id: live))
-                        .where(delegated_at: nil).where("offered_until > ?", Agents::Leases::Clock.current)
+                        .where(delegated_at: nil).where("offered_until > ?", DatabaseClock.current)
     end
   end
 end

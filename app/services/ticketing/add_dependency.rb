@@ -56,7 +56,7 @@ module Ticketing
 
       # CYRA-596 — prima di qualunque altra cosa, e prima di leggere il dato.
       #
-      # Il discriminante e' l'ATTORE, non il canale: operatore e host usano lo STESSO canale CLI e lo
+      # Il discriminante e' l'ATTORE, non il canale: operatore e service account usano lo STESSO canale CLI e lo
       # stesso tipo di token, quindi chiudere il canale chiuderebbe anche la persona.
       #
       # Sta PRIMA della ricerca di proposito. Rispondere «non trovato» a chi non aveva comunque il

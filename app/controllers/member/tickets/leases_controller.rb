@@ -2,31 +2,23 @@
 
 module Member
   module Tickets
-    # Presa in carico a termine dalla pagina del ticket. È lo STESSO lease server-side che usano gli
-    # agent host e la CLI (Agents::Leases::*): un solo titolare per ticket, chiunque esso sia.
-    #
-    # Semantica soft (CYRA-292): il lease non blocca nessuna scrittura — chi non lo detiene vede
-    # l'avviso e può comunque lavorare il ticket. Serve a non fare due volte lo stesso lavoro, non a
-    # chiudere fuori una persona da un ticket suo per colpa di un lease orfano.
+    # Taking charge of a ticket from its page, with the same lease as the CLI. It never blocks a write: whoever
+    # does not hold the ticket sees the notice and can still work on it (CYRA-292).
     class LeasesController < Member::BaseController
       include TicketLeaseOperations
-
-      # Una giornata di lavoro. Le automazioni passano TTL corti e rinnovano; una persona che chiude
-      # il browser non deve trovare il ticket ancora occupato il giorno dopo.
-      TTL_SECONDS = 8.hours.to_i
 
       before_action :set_ticket
       before_action -> { require_permission!("tickets.assign", scope: @ticket.project) }
 
       def create
-        result = ::Agents::Leases::Acquire.call(**operation_arguments(ttl: true, fresh_run: true))
+        result = ::Ticketing::Leases::Acquire.call(**lease_arguments, ttl_seconds: DEFAULT_LEASE_SECONDS)
 
         redirect_back fallback_location: member_ticket_path(@ticket),
                       **feedback(result, success: t("member.tickets.lease.taken"))
       end
 
       def destroy
-        result = ::Agents::Leases::Release.call(**operation_arguments)
+        result = ::Ticketing::Leases::Release.call(**lease_arguments)
 
         redirect_back fallback_location: member_ticket_path(@ticket),
                       **feedback(result, success: t("member.tickets.lease.released"))
@@ -34,23 +26,8 @@ module Member
 
       private
 
-      def operation_arguments(ttl: false, fresh_run: false)
-        # Il run id non è mai "quello della persona": la presa ne conia uno nuovo, rilascio e rinnovo
-        # leggono quello del lease davvero detenuto. Così il pulsante Rilascia funziona anche su un
-        # ticket preso dalla riga di comando, e un ticket rilasciato resta riprendibile (un run già
-        # rilasciato è respinto per sempre).
-        payload = {
-          ticket: @ticket.code,
-          run_id: held_lease_run_id(@ticket, Current.account, active_only: fresh_run) || new_lease_run_id("web")
-        }
-        payload[:ttl_seconds] = TTL_SECONDS if ttl
-
-        {
-          organization: Current.organization,
-          holder: ::Agents::Leases::Holder.account(Current.account),
-          ticket_reference: @ticket.code,
-          params: payload
-        }
+      def lease_arguments
+        { ticket: @ticket, account: Current.account, run_id: lease_run_id(@ticket, Current.account, prefix: "web") }
       end
 
       # Il messaggio d'errore che conta è il 409: dice chi tiene il ticket, così chi ha premuto sa a

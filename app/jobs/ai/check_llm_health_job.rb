@@ -24,10 +24,7 @@ module Ai
     # mandare in giro un R503 che manderebbe a guardare il server invece del vault.
     UNCONFIGURED_CODE = "R502-LLM-002"
     # Recovery also checks data that never reached a worker; owned work is not duplicated.
-    RECOVERY_JOBS = %w[
-      Ticketing::RecoverAgentEligibilityJob
-      Wikitech::ProcessPendingNotesJob
-    ].freeze
+    RECOVERY_JOBS = %w[Wikitech::ProcessPendingNotesJob].freeze
     PROBE = {
       system: "Rispondi con la sola parola: pong",
       contents: [ { role: "user", parts: [ { text: "ping" } ] } ]

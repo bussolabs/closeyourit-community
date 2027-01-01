@@ -10,50 +10,29 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
   let(:project) { create(:project, organization:) }
   let(:headers) { { "Authorization" => "Bearer #{token_for(owner)}" } }
 
-  before do
-    create(:membership, account: owner, organization:, role: :owner)
-    organization.update_column(:cto_id, owner.id)
-  end
+  before { create(:membership, account: owner, organization:, role: :owner) }
 
   def token_for(account)
     Accounts::ApiTokens::Issue.call(account:, organization:, name: "CLI").value[:secret]
   end
 
-  def planned_workflow(title: "Plan to approve")
-    ticket = create(:ticket, organization:, project:, title:)
-    workflow = create(:agent_workflow, ticket:, triage_requested_at: 1.hour.ago, triaged_at: 30.minutes.ago,
-                                       planned_at: Time.current, ticket_snapshot_digest: "snapshot")
-    attempt = create(:agent_attempt, workflow:, organization:)
-    Agents::Plan.create!(workflow:, attempt:, technical_analysis: "Touch the billing job", scenarios: [],
-                         definition_of_done: [], notes: [], ticket_snapshot_digest: "snapshot")
-    workflow
-  end
-
-  # Stopped for good: the attempts budget ran out on the planner, and the reason is written.
-  def blocked_workflow(kind: "attempt_limit", reason: "attempt_limit: planner failed 2 times")
-    ticket = create(:ticket, organization:, project:, title: "Stuck work")
-    workflow = create(:agent_workflow, ticket:, triage_requested_at: 2.days.ago, triage_started_at: 1.day.ago,
-                                       triaged_at: 20.hours.ago)
-    create(:agent_attempt, workflow:, organization:, phase: "planner", status: :review_failed)
-    workflow.update!(blocked_at: Time.current, blocked_phase: "planner", blocked_kind: kind, blocked_reason: reason)
-    workflow
-  end
-
-  # CYRA-267 — rejected under the attempts cap: the phase stays claimed, the queue stops proposing it
-  # and no blocked_at is written. Stopped all the same.
-  def stalled_workflow
-    ticket = create(:ticket, organization:, project:, title: "Stalled work")
-    workflow = create(:agent_workflow, ticket:, triage_requested_at: 2.days.ago, triage_started_at: 1.day.ago)
-    create(:agent_attempt, workflow:, organization:, phase: "triage", status: :review_failed)
-    workflow
-  end
-
-  def review_ticket
+  def review_ticket(**attributes)
     create(:ticket, organization:, project:, reviewer: owner, title: "Check the delivery",
-                    status: create(:ticket_status, :in_review, organization:))
+                    status: create(:ticket_status, :in_review, organization:), **attributes)
+  end
+
+  def secret_request(**attributes)
+    create(:secret_change_request, project:, organization:, requested_by: create(:account), **attributes)
+  end
+
+  def ask_on!(ticket)
+    comment = ticket.comments.create!(body: "Please clarify", author: owner)
+    Ticketing::Event.create!(organization:, ticket:, actor: owner, actor_name: owner.name,
+                             action: Home::Approvals::Decide::ASK_ACTION, data: { "comment_id" => comment.id })
   end
 
   def data = response.parsed_body["data"]
+  def meta = response.parsed_body["meta"]
 
   it "refuses a call without a bearer token" do
     get "/cli/v1/approvals"
@@ -63,82 +42,23 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
 
   describe "GET index" do
     it "lists the queue with key, state, code and counts" do
-      workflow = planned_workflow
       ticket = review_ticket
+      request = secret_request
 
       get "/cli/v1/approvals", headers: headers
 
       expect(response).to have_http_status(:ok)
-      keys = data.map { |row| row["key"] }
-      expect(keys).to contain_exactly("agent_plan:#{workflow.id}", "review:#{ticket.id}")
-      row = data.find { |r| r["key"] == "agent_plan:#{workflow.id}" }
-      expect(row).to include("kind" => "agent_plan", "state" => "awaiting_approval", "code" => workflow.ticket.code,
-                             "subtitle" => "Plan to approve", "deferred_until" => nil)
+      expect(data.map { |row| row["key"] }).to contain_exactly("review:#{ticket.id}", "secret_change:#{request.id}")
+      row = data.find { |item| item["key"] == "review:#{ticket.id}" }
+      expect(row).to include("kind" => "review", "state" => "review", "code" => ticket.code,
+                             "subtitle" => "Check the delivery", "deferred_until" => nil, "bulk_approvable" => true,
+                             "path" => "/member/home/approvals/review/#{ticket.id}")
       expect(row["project"]).to eq("key" => project.key, "name" => project.name)
-      expect(response.parsed_body["meta"]).to include("total" => 2)
-      expect(response.parsed_body["meta"]["totals"]).to include("awaiting_approval" => 1, "review" => 1)
-    end
-
-    # CYRA-1329 / AC-2, AC-4 — on 2026-11-19 the queue held 74 stopped rows with nothing to show:
-    # whoever had to decide could not tell what to do without opening the database.
-    it "gives every stopped row the kind and the reason of its stop" do
-      blocked = blocked_workflow
-      stalled = stalled_workflow
-      planned = planned_workflow
-
-      get "/cli/v1/approvals", params: { state: "review_blocked" }, headers: headers
-
-      stopped = data.select { |row| row["state"] == "review_blocked" }
-      expect(stopped.map { |row| row["key"] })
-        .to contain_exactly("agent_plan:#{blocked.id}", "agent_plan:#{stalled.id}")
-      expect(stopped).to all(satisfy { |row| row["stop_reason"]["reason"].present? })
-      expect(stopped.find { |row| row["key"] == "agent_plan:#{blocked.id}" }["stop_reason"])
-        .to include("kind" => "attempt_limit", "phase" => "planner")
-      # AC-6 — stopped under the cap: no block is written, so the kind is its own.
-      expect(stopped.find { |row| row["key"] == "agent_plan:#{stalled.id}" }["stop_reason"])
-        .to include("kind" => "stalled_review", "phase" => "triage")
-
-      get "/cli/v1/approvals", headers: headers
-      planned_row = data.find { |row| row["key"] == "agent_plan:#{planned.id}" }
-      expect(planned_row["stop_reason"]).to be_nil
-    end
-
-    # CYRA-1332 — on 2026-11-20 the supporter handed 66 plans to a person and nothing said why.
-    it "gives a plan the supporter handed to a person the reasons of the hand-over" do
-      handed = planned_workflow
-      plan = handed.plans.first
-      Agents::SupporterDecision.create!(
-        organization:, workflow: handed, target_type: "plan", target_id: plan.id, target_digest: "sha256:one",
-        outcome: "escalated", engine: "codex", risk_score: 9,
-        evidence: { "reasons" => %w[risk_above_threshold reserved_topic] }
-      )
-      unjudged = planned_workflow(title: "Not judged yet")
-
-      get "/cli/v1/approvals", headers: headers
-
-      note = data.find { |row| row["key"] == "agent_plan:#{handed.id}" }["stop_reason"]
-      expect(note).to include("kind" => "plan_handed_over", "phase" => "planner")
-      expect(note["reason"]).to include("risk 9").and include("risk is above").and include("reserved")
-      expect(data.find { |row| row["key"] == "agent_plan:#{unjudged.id}" }["stop_reason"]).to be_nil
-    end
-
-    it "ignores a hand-over written on an older version of the plan" do
-      workflow = planned_workflow
-      old = workflow.plans.first
-      Agents::SupporterDecision.create!(
-        organization:, workflow:, target_type: "plan", target_id: old.id, target_digest: "sha256:old",
-        outcome: "escalated", engine: "codex", risk_score: 9, evidence: { "reasons" => %w[low_confidence] }
-      )
-      Agents::Plan.create!(workflow:, attempt: old.attempt, version: 2, technical_analysis: "Second take",
-                           scenarios: [], definition_of_done: [], notes: [], ticket_snapshot_digest: "snapshot")
-
-      get "/cli/v1/approvals", headers: headers
-
-      expect(data.find { |row| row["key"] == "agent_plan:#{workflow.id}" }["stop_reason"]).to be_nil
+      expect(meta).to include("total" => 2, "totals" => { "review" => 1, "secret_change" => 1 })
     end
 
     it "filters by state" do
-      planned_workflow
+      secret_request
       ticket = review_ticket
 
       get "/cli/v1/approvals", params: { state: "review" }, headers: headers
@@ -146,9 +66,38 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
       expect(data.map { |row| row["key"] }).to eq([ "review:#{ticket.id}" ])
     end
 
+    # A script that asked for plans must not receive the reviews instead, and approve them. CYRA-1512
+    %w[awaiting_approval awaiting_autopilot_approval review_blocked clarification].each do |state|
+      it "has no row for #{state}, a state only the machines had" do
+        review_ticket
+
+        get "/cli/v1/approvals", params: { state: }, headers: headers
+
+        expect(response).to have_http_status(:ok)
+        expect(data).to eq([])
+        expect(meta).to include("totals" => { "review" => 1 }, "deferred_count" => 0)
+      end
+    end
+
+    it "has no row for the work of one machine" do
+      review_ticket
+
+      get "/cli/v1/approvals", params: { agent_id: SecureRandom.uuid }, headers: headers
+
+      expect(data).to eq([])
+    end
+
+    it "takes any other unknown state as no filter, as the page does" do
+      ticket = review_ticket
+
+      get "/cli/v1/approvals", params: { state: "made-up" }, headers: headers
+
+      expect(data.map { |row| row["key"] }).to eq([ "review:#{ticket.id}" ])
+    end
+
     it "marks the rows deferred to tomorrow" do
-      workflow = planned_workflow
-      Home::Deferrals::Defer.call(account: owner, organization:, card_key: "agent_plan:#{workflow.id}")
+      ticket = review_ticket
+      Home::Deferrals::Defer.call(account: owner, organization:, card_key: "review:#{ticket.id}")
 
       get "/cli/v1/approvals", headers: headers
 
@@ -157,76 +106,30 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
   end
 
   describe "GET show" do
-    it "returns the card with the plan in markdown and the decisions allowed" do
-      workflow = planned_workflow
+    it "returns the review with its report and the decisions allowed" do
+      ticket = review_ticket
+      create(:ticket_report, ticket:, organization:, body: "Fixed the invoice total.")
 
-      get "/cli/v1/approvals/agent_plan/#{workflow.id}", headers: headers
+      get "/cli/v1/approvals/review/#{ticket.id}", headers: headers
 
       expect(response).to have_http_status(:ok)
-      expect(data).to include("key" => "agent_plan:#{workflow.id}", "phase" => "awaiting_approval")
-      expect(data["decisions"]).to include("approve", "reject", "ask")
-      expect(data["plan"]).to include("version" => 1)
-      expect(data["plan"]["markdown"]).to include("Touch the billing job")
-      expect(data["ticket"]).to include("code" => workflow.ticket.code, "title" => "Plan to approve")
+      expect(data).to include("key" => "review:#{ticket.id}", "kind" => "review",
+                              "decisions" => %w[approve reject ask],
+                              "path" => "/member/home/approvals/review/#{ticket.id}")
+      expect(data["ticket"]).to include("code" => ticket.code, "title" => "Check the delivery")
+      expect(data["report"]).to include("body" => "Fixed the invoice total.")
+      expect(data["secret_change"]).to be_nil
     end
 
-    # CYRA-1329 / AC-1 — the kind and the reason of the stop, so nobody has to open the database.
-    it "returns the kind and the reason of a stopped piece of work" do
-      workflow = blocked_workflow
+    it "returns what a secret change asks for, never its value" do
+      request = secret_request(name: "STRIPE_KEY", reason: "Rotated today")
 
-      get "/cli/v1/approvals/agent_plan/#{workflow.id}", headers: headers
+      get "/cli/v1/approvals/secret_change/#{request.id}", headers: headers
 
-      expect(data).to include("phase" => "review_blocked")
-      expect(data["stop_reason"]).to include("kind" => "attempt_limit", "phase" => "planner")
-      expect(data["stop_reason"]["reason"]).to include("Planning").and include("attempts")
-    end
-
-    # AC-6 — the same card for work stopped under the attempts cap, which has no block written.
-    it "returns the reason of a piece of work stopped under the attempts cap" do
-      workflow = stalled_workflow
-
-      get "/cli/v1/approvals/agent_plan/#{workflow.id}", headers: headers
-
-      expect(data["stop_reason"]).to include("kind" => "stalled_review", "phase" => "triage")
-      expect(data["stop_reason"]["reason"]).to be_present
-    end
-
-    # CYRA-1332 — the same reasons on the card of a plan the supporter handed to a person.
-    it "returns the reasons of a plan the supporter handed to a person" do
-      workflow = planned_workflow
-      Agents::SupporterDecision.create!(
-        organization:, workflow:, target_type: "plan", target_id: workflow.plans.first.id,
-        target_digest: "sha256:one", outcome: "escalated", engine: "codex", risk_score: 4,
-        evidence: { "reasons" => %w[supporter_escalated low_confidence] }
-      )
-
-      get "/cli/v1/approvals/agent_plan/#{workflow.id}", headers: headers
-
-      expect(data["stop_reason"]).to include("kind" => "plan_handed_over", "phase" => "planner")
-      expect(data["stop_reason"]["reason"]).to include("risk 4").and include("not sure enough")
-    end
-
-    it "leaves the stop out of a card that is not stopped" do
-      workflow = planned_workflow
-
-      get "/cli/v1/approvals/agent_plan/#{workflow.id}", headers: headers
-
-      expect(data["stop_reason"]).to be_nil
-    end
-
-    it "returns the agent questions with their proposed answers" do
-      ticket = create(:ticket, organization:, project:, reviewer: owner)
-      workflow = create(:agent_workflow, ticket:)
-      clarification = create(:agent_clarification, workflow:, questions: [
-        { "body" => "Which queue should it use?", "options" => [ { "label" => "default", "recommended" => true } ] }
-      ])
-
-      get "/cli/v1/approvals/clarification/#{clarification.id}", headers: headers
-
-      expect(data["decisions"]).to eq([ "reply" ])
-      question = data["questions"].first
-      expect(question).to include("position" => 1, "body" => "Which queue should it use?")
-      expect(question["options"].first).to include("label" => "default", "recommended" => true)
+      expect(data).to include("kind" => "secret_change", "decisions" => %w[approve reject], "ticket" => nil)
+      expect(data["secret_change"].keys)
+        .to contain_exactly("action", "name", "environment", "project", "requested_by", "reason")
+      expect(data["secret_change"]).to include("name" => "STRIPE_KEY", "reason" => "Rotated today")
     end
 
     it "answers 404 for a card of another organization" do
@@ -237,73 +140,71 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
 
       expect(response).to have_http_status(:not_found)
     end
+
+    %w[agent_plan clarification].each do |kind|
+      it "answers 404 for a card of the kind #{kind}, which is gone" do
+        get "/cli/v1/approvals/#{kind}/#{SecureRandom.uuid}", headers: headers
+
+        expect(response).to have_http_status(:not_found)
+      end
+    end
   end
 
   describe "POST decision" do
-    it "only restarts the verified delivery shown to the reviewer" do
-      status = create(:ticket_status, :in_progress, organization:)
-      ticket = create(:ticket, organization:, project:, status:)
-      now = Time.current
-      workflow = create(:agent_workflow, ticket:, triage_requested_at: now, triaged_at: now, planned_at: now,
-                                         approved_at: now, autopilot_started_at: now, autopilot_completed_at: now,
-                                         candidate_verified_at: now)
-      path = "/cli/v1/approvals/agent_plan/#{workflow.id}"
-      params = { decision: "reject", text: "Redo", reject_mode: "rework" }
-      get path, headers: headers
-      key = data.fetch("delivery_key")
+    it "approves a review" do
+      create(:ticket_status, :done, organization:)
+      ticket = review_ticket
 
-      post "#{path}/decision", params: params, headers: headers
-      expect(workflow.reload.ready_execution_phase).to be_nil
-
-      workflow.update!(candidate_verified_at: 1.minute.from_now)
-      post "#{path}/decision", params: params.merge(delivery_key: key), headers: headers
-      expect(workflow.reload.ready_execution_phase).to be_nil
-
-      get path, headers: headers
-      post "#{path}/decision", params: params.merge(delivery_key: data.fetch("delivery_key")), headers: headers
-      expect(response).to have_http_status(:ok)
-      expect(workflow.reload.ready_execution_phase).to eq("autopilot")
-    end
-
-    it "approves a plan" do
-      workflow = planned_workflow
-
-      post "/cli/v1/approvals/agent_plan/#{workflow.id}/decision", params: { decision: "approve" }, headers: headers
+      post "/cli/v1/approvals/review/#{ticket.id}/decision", params: { decision: "approve" }, headers: headers
 
       expect(response).to have_http_status(:ok)
-      expect(data).to include("key" => "agent_plan:#{workflow.id}", "decision" => "approve")
-      expect(workflow.reload.approved_at).to be_present
+      expect(data).to eq("key" => "review:#{ticket.id}", "decision" => "approve")
+      expect(ticket.reload.status.category).to eq("done")
     end
 
     it "refuses a rejection without a reason" do
-      workflow = planned_workflow
+      ticket = review_ticket
 
-      post "/cli/v1/approvals/agent_plan/#{workflow.id}/decision", params: { decision: "reject" }, headers: headers
+      post "/cli/v1/approvals/review/#{ticket.id}/decision", params: { decision: "reject" }, headers: headers
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.parsed_body.dig("error", "code")).to eq("R422-APPROVAL-002")
-      expect(workflow.reload.approved_at).to be_nil
+      expect(ticket.reload.status.review_gate?).to be(true)
     end
 
-    it "sends the plan back with a reason" do
-      workflow = planned_workflow
+    # The installed CLI and the phone still send the two fields that chose how a machine started again.
+    it "sends the work back with a reason, whatever the fields of the machines say" do
+      in_progress = create(:ticket_status, :in_progress, organization:)
+      ticket = review_ticket
 
-      post "/cli/v1/approvals/agent_plan/#{workflow.id}/decision",
-           params: { decision: "reject", text: "Split it in two" }, headers: headers
+      post "/cli/v1/approvals/review/#{ticket.id}/decision",
+           params: { decision: "reject", text: "Split it in two", reject_mode: "rework", delivery_key: "old" },
+           headers: headers
 
       expect(response).to have_http_status(:ok)
-      expect(workflow.reload.approved_at).to be_nil
+      expect(ticket.reload.status).to eq(in_progress)
     end
 
-    it "replies to the agent with the picked answers first" do
-      ticket = create(:ticket, organization:, project:, reviewer: owner)
-      clarification = create(:agent_clarification, workflow: create(:agent_workflow, ticket:))
+    it "asks for details and leaves the review undecided" do
+      ticket = review_ticket
 
-      post "/cli/v1/approvals/clarification/#{clarification.id}/decision",
-           params: { decision: "reply", answers: { "1" => "default" }, text: "And log it" }, headers: headers
+      post "/cli/v1/approvals/review/#{ticket.id}/decision",
+           params: { decision: "ask", text: "Which browser?" }, headers: headers
 
       expect(response).to have_http_status(:ok)
-      expect(ticket.comments.order(:created_at).last.body).to eq("1. default\nAnd log it")
+      expect(ticket.comments.pluck(:body)).to eq([ "Which browser?" ])
+      expect(ticket.reload.status.review_gate?).to be(true)
+    end
+
+    %w[reply retry reassess].each do |decision|
+      it "refuses #{decision}, a decision only a machine's card had" do
+        ticket = review_ticket
+
+        post "/cli/v1/approvals/review/#{ticket.id}/decision", params: { decision:, text: "x" }, headers: headers
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(ticket.reload.status.review_gate?).to be(true)
+      end
     end
 
     it "answers 404 for a card of another organization" do
@@ -318,18 +219,18 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
 
   describe "POST deferral" do
     it "defers the card to tomorrow morning without deciding it" do
-      workflow = planned_workflow
+      ticket = review_ticket
 
-      post "/cli/v1/approvals/agent_plan/#{workflow.id}/deferral", headers: headers
+      post "/cli/v1/approvals/review/#{ticket.id}/deferral", headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(data["until_at"]).to be_present
-      expect(Home::Deferral.live_keys_for(owner, organization:)).to include("agent_plan:#{workflow.id}")
-      expect(workflow.reload.approved_at).to be_nil
+      expect(Home::Deferral.live_keys_for(owner, organization:)).to include("review:#{ticket.id}")
+      expect(ticket.reload.status.review_gate?).to be(true)
     end
 
     it "answers 404 for a card that is not mine" do
-      post "/cli/v1/approvals/agent_plan/#{SecureRandom.uuid}/deferral", headers: headers
+      post "/cli/v1/approvals/review/#{SecureRandom.uuid}/deferral", headers: headers
 
       expect(response).to have_http_status(:not_found)
       expect(Home::Deferral.count).to eq(0)
@@ -337,23 +238,24 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
   end
 
   it "CYRA-1426 hides paused work unless explicitly requested" do
-    workflow = planned_workflow(title: "Deferred rollout")
-    post "/cli/v1/approvals/agent_plan/#{workflow.id}/deferral", headers: headers
+    ticket = review_ticket(title: "Deferred rollout")
+    post "/cli/v1/approvals/review/#{ticket.id}/deferral", headers: headers
     expect(response).to have_http_status(:ok)
     project.update!(paused: true)
     get "/cli/v1/approvals", headers: headers
     expect(response.body).not_to include("Deferred rollout")
-    expect(response.parsed_body.fetch("meta")).to include("total" => 0, "deferred_count" => 0)
+    expect(meta).to include("total" => 0, "deferred_count" => 0)
     get "/cli/v1/approvals", headers:, params: { include_paused: "1" }
     expect(response.body).to include("Deferred rollout")
-    expect(response.parsed_body.fetch("meta")).to include("total" => 1, "deferred_count" => 1)
+    expect(meta).to include("total" => 1, "deferred_count" => 1)
   end
 
+  # The phone's home screen widget refuses the whole answer when a key is missing, `stalled` is not a number, or
+  # `awaiting` is below it. CYRA-1512
   describe "GET /cli/v1/approvals/summary" do
-    def finished(project, at:, status: :approved)
+    def approved(at:, project: self.project, action: "review_approved")
       ticket = create(:ticket, project:, organization:)
-      workflow = create(:agent_workflow, ticket:)
-      create(:agent_attempt, organization:, workflow:, status:, started_at: at - 5.minutes, finished_at: at)
+      Ticketing::Event.create!(organization:, ticket:, actor: owner, actor_name: owner.name, action:, created_at: at)
       ticket
     end
 
@@ -362,42 +264,41 @@ RSpec.describe "Cli::V1::Approvals", type: :request do
       expect(response).to have_http_status(:unauthorized)
     end
 
-    it "reports zero counts without inventing a delivery" do
+    it "has the four keys the widget reads and no other, with nothing to report" do
       get "/cli/v1/approvals/summary", headers: headers
       expect(response).to have_http_status(:ok)
+      expect(data.keys).to contain_exactly("awaiting", "stalled", "last_finished", "generated_at")
       expect(data).to include("awaiting" => 0, "stalled" => 0, "last_finished" => nil)
       expect(Time.iso8601(data.fetch("generated_at"))).to be_within(2.seconds).of(Time.current)
     end
 
-    it "counts decisions and stopped reviews without returning the cards" do
-      blocked_workflow
-      planned_workflow
+    it "counts the decisions, and none is ever stopped" do
+      review_ticket
+      secret_request
       get "/cli/v1/approvals/summary", headers: headers
-      expect(data).to include("awaiting" => 2, "stalled" => 1)
       expect(data.keys).to contain_exactly("awaiting", "stalled", "last_finished", "generated_at")
+      expect(data).to include("awaiting" => 2, "stalled" => 0)
     end
 
     it "excludes a decision waiting for someone else to answer" do
-      ticket = blocked_workflow.ticket
-      comment = ticket.comments.create!(body: "Please clarify", author: owner)
-      Ticketing::Event.create!(organization:, ticket:, actor: owner, actor_name: owner.name,
-                               action: Home::Approvals::Decide::ASK_ACTION, data: { "comment_id" => comment.id })
+      ask_on!(review_ticket)
 
       get "/cli/v1/approvals/summary", headers: headers
       expect(data).to include("awaiting" => 0, "stalled" => 0)
     end
 
-    it "only reports the last approved attempt from a visible active project" do
+    it "only reports the last approved review from a visible active project" do
       member = create(:account)
       create(:membership, account: member, organization:, role: :member)
       create(:project_membership, account: member, project:)
       at = 1.hour.ago
-      ticket = finished(project, at:)
-      finished(project, at: 15.minutes.ago, status: :failed)
-      finished(create(:project, organization:), at: 10.minutes.ago)
+      approved(at: 2.hours.ago)
+      ticket = approved(at:)
+      approved(at: 15.minutes.ago, action: "review_rejected")
+      approved(at: 10.minutes.ago, project: create(:project, organization:))
       paused = create(:project, organization:, paused: true)
       create(:project_membership, account: member, project: paused)
-      finished(paused, at: 5.minutes.ago)
+      approved(at: 5.minutes.ago, project: paused)
 
       get "/cli/v1/approvals/summary", headers: { "Authorization" => "Bearer #{token_for(member)}" }
       expect(data.fetch("last_finished")).to eq(

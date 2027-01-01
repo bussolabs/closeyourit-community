@@ -134,18 +134,6 @@ module Text
       end
     end
 
-    # Come .correct ma dentro una struttura jsonb (gli scenari e le note di un Agents::Plan arrivano
-    # come array di stringhe o di hash, a seconda del planner). Corregge SOLO le stringhe di valore e
-    # lascia la forma esattamente com'era: le chiavi sono nomi di campo del contratto, non prosa.
-    def self.correct_deep(value)
-      case value
-      when String then correct(value)
-      when Array  then value.map { |item| correct_deep(item) }
-      when Hash   then value.transform_values { |item| correct_deep(item) }
-      else value
-      end
-    end
-
     # nil = questa occorrenza si lascia com'è (fuori dizionario, oppure ambigua e senza apostrofo).
     def self.replacement_for(word, mark)
       correction = CORRECTIONS[word.downcase]

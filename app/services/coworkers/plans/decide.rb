@@ -50,8 +50,8 @@ module Coworkers
           revoke(branch)
         else
           reject(:conflict) unless branch.status == "pending"
-          reject(:stale) unless proposal.status_pending? && branch.expires_at > Agents::Leases::Clock.current
-          branch.update!(status: STATES.fetch(@decision), decided_at: Agents::Leases::Clock.current, decision_source: @source)
+          reject(:stale) unless proposal.status_pending? && branch.expires_at > DatabaseClock.current
+          branch.update!(status: STATES.fetch(@decision), decided_at: DatabaseClock.current, decision_source: @source)
           if @decision == "approve"
             reject(:stale) unless proposal.payload["plan_id"] == branch.id && proposal.payload["plan_digest"] == branch.fingerprint
             result = Assignments::Approve.call(account: @account, organization: @organization,
@@ -80,7 +80,7 @@ module Coworkers
                                                 attempt_id: entry.events.find_by(kind: "reserved")&.attempt_id)
         reject(:conflict) if result.err?
 
-        branch.update!(status: "revoked", revoked_at: Agents::Leases::Clock.current, revocation_source: @source)
+        branch.update!(status: "revoked", revoked_at: DatabaseClock.current, revocation_source: @source)
       end
     end
   end

@@ -140,7 +140,7 @@ RSpec.describe "Refused local plans" do
       expect(reason).to eq("stop_requested")
     end
 
-    def reason(now: Agents::Leases::Clock.current)
+    def reason(now: DatabaseClock.current)
       Coworkers::Assignments::Presentation.new(now:).summary(assignment).fetch(:reason)
     end
 

@@ -13,7 +13,7 @@ RSpec.describe Member::NavigationHelper, type: :helper do
   # non li conosce, e i verifying double li rifiuterebbero prima di stubbare. Glieli si insegna una
   # volta sola, tutti aperti, così ogni esempio chiude soltanto quello che gli serve.
   GATE = %i[can? helpdesk_nav_visible? can_view_members? can_manage_permissions? can_view_platforms? can_view_environments?
-            servers_nav_visible? workload_nav_visible? datasets_nav_visible? agents_nav_visible?
+            servers_nav_visible? workload_nav_visible?
             analytics_nav_visible? seo_nav_visible? product_matrix_nav_visible? session_replay_nav_visible?
             vault_variable_search_nav_visible? vault_change_requests_nav_visible?
             errors_nav_visible? performance_nav_visible? logs_nav_visible? vulnerabilities_nav_visible?
@@ -207,22 +207,12 @@ RSpec.describe Member::NavigationHelper, type: :helper do
       expect(alerts_group.items.map(&:test)).not_to include("member-nav-alert-channels", "member-nav-alerts")
     end
 
-    # CYRA-453 — in mezzo al menu, accanto agli agenti, c'era una pagina di pura amministrazione:
-    # quattro campi obbligatori e una spunta per tornare a una versione più vecchia. Non è una
-    # destinazione per chi usa il prodotto: si raggiunge dalla pagina delle macchine, con i permessi.
-    it "l'amministrazione delle versioni non è una voce del menu" do
-      test_ids = all_items(helper.member_nav_tree).map(&:test)
-
-      expect(test_ids).not_to include("member-nav-skill-bundle")
-    end
-
     it "un gruppo con tutte le voci nascoste non compare, e nemmeno la sua macro-sezione se resta vuota" do
-      allow(helper).to receive_messages(datasets_nav_visible?: false, agents_nav_visible?: false,
-                                        analytics_nav_visible?: false, seo_nav_visible?: false)
+      allow(helper).to receive_messages(analytics_nav_visible?: false, seo_nav_visible?: false)
 
       sistema = helper.member_nav_tree.sections.find { |section| section.id == "system" }
 
-      expect(sistema.nodes.map(&:id)).not_to include("automation", "seo")
+      expect(sistema.nodes.map(&:id)).not_to include("seo")
     end
 
     # CYRA-535 — l'area SEO raccoglie le tre pagine del cockpit (che erano schede) e le statistiche

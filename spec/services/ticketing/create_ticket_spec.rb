@@ -28,7 +28,30 @@ RSpec.describe Ticketing::CreateTicket do
     expect(result).to be_ok
     expect(result.value.reporter).to eq(reporter)
     expect(result.value.scenarios.first.step_given).to eq("g")
-    expect(result.value.agent_workflow).to have_attributes(phase: "triage_queued", triage_requested_at: be_present)
+  end
+
+  # CYRA-1512 — the machines are off for good: a ticket is born plain. The rows are counted in the database and
+  # not through the models, which leave with the engine.
+  it "writes nothing in the tables of the old machines" do
+    connection = ApplicationRecord.connection
+    count = lambda do
+      connection.tables.grep(/\Aagents_/).to_h do |table|
+        [ table, connection.select_value("SELECT count(*) FROM #{connection.quote_table_name(table)}") ]
+      end
+    end
+    params
+
+    expect { expect(described_class.call(organization: org, reporter: reporter, params: params)).to be_ok }
+      .not_to change(&count)
+  end
+
+  it "asks for the notices and the search index, and for no assessment" do
+    ActiveJob::Base.queue_adapter.enqueued_jobs.clear
+
+    described_class.call(organization: org, reporter: reporter, params: params)
+
+    expect(ActiveJob::Base.queue_adapter.enqueued_jobs.map { |job| job["job_class"] })
+      .to contain_exactly("Ticketing::NotifyJob", "Ticketing::EmbedTicketJob")
   end
 
   it "crea N scenari BDD e le condizioni DoD dai nested attributes" do

@@ -23,7 +23,7 @@ RSpec.describe Alerting::Recipients do
       end
     end
 
-    %i[for_servers for_agents for_shared_secrets].each do |method|
+    %i[for_servers for_shared_secrets].each do |method|
       it "#{method} esclude un owner di servizio" do
         expect(described_class.public_send(method, organization: organization)).to contain_exactly(owner)
         owner.update!(kind: :service)

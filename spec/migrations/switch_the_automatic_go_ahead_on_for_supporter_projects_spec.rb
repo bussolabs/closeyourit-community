@@ -15,33 +15,38 @@ RSpec.describe SwitchTheAutomaticGoAheadOnForSupporterProjects do
   end
 
   def hold_on_contrary_advice(ticket, reason: "It drops a production table.")
-    ticket.update_columns(agent_eligibility: 2, agent_eligibility_source: 0, agent_eligibility_advice: 2,
-                          agent_eligibility_reason: reason, agent_eligibility_advice_reason: reason,
+    ticket.update_columns(agent_eligibility: 2, agent_eligibility_source: 0, agent_eligibility_reason: reason,
                           agent_eligibility_decided_at: Time.zone.parse("2026-11-20 10:00"))
+    store_old_values(ticket, agent_eligibility_advice: 2, agent_eligibility_advice_reason: reason)
   end
 
+  def project_with(supporter:, **attributes)
+    create(:project, organization:, **attributes)
+      .tap { |project| store_old_values(project, supporter_enabled: supporter, auto_go_ahead_enabled: false) }
+  end
+
+  def go_ahead?(project) = old_values(project, "auto_go_ahead_enabled").first
+
   describe "the projects" do
-    let!(:on) { create(:project, organization:, name: "Shop", supporter_enabled: true, auto_go_ahead_enabled: false) }
-    let!(:off) { create(:project, organization:, name: "Blog", supporter_enabled: false, auto_go_ahead_enabled: false) }
+    let!(:on) { project_with(supporter: true, name: "Shop") }
+    let!(:off) { project_with(supporter: false, name: "Blog") }
     let!(:in_the_group) do
-      create(:project, organization:, name: "Portal", supporter_enabled: true, auto_go_ahead_enabled: false,
-                       group: create(:group, organization:, name: "LegalBloom"))
+      project_with(supporter: true, name: "Portal", group: create(:group, organization:, name: "LegalBloom"))
     end
-    let!(:by_name) { create(:project, organization:, name: "Legal Bloom Rails", supporter_enabled: true, auto_go_ahead_enabled: false) }
+    let!(:by_name) { project_with(supporter: true, name: "Legal Bloom Rails") }
 
     # AC-15
     it "switches the automatic go-ahead on where the supporter is on, except LegalBloom" do
       migrate(:up)
 
-      expect([ on, off, in_the_group, by_name ].map { |project| project.reload.auto_go_ahead_enabled })
-        .to eq([ true, false, false, false ])
+      expect([ on, off, in_the_group, by_name ].map { |project| go_ahead?(project) }).to eq([ true, false, false, false ])
     end
 
     it "switches every project back off when undone" do
       migrate(:up)
       migrate(:down)
 
-      expect(on.reload.auto_go_ahead_enabled).to be(false)
+      expect(go_ahead?(on)).to be(false)
     end
 
     it "stops in production when it cannot find LegalBloom" do
@@ -50,7 +55,7 @@ RSpec.describe SwitchTheAutomaticGoAheadOnForSupporterProjects do
       allow(Rails.env).to receive(:production?).and_return(true)
 
       expect { migrate(:up) }.to raise_error(described_class::StoppedWithoutLegalBloom)
-      expect(on.reload.auto_go_ahead_enabled).to be(false)
+      expect(go_ahead?(on)).to be(false)
     end
 
     # CYRA-1365 — the staging server also runs with the production environment and has no LegalBloom
@@ -62,7 +67,7 @@ RSpec.describe SwitchTheAutomaticGoAheadOnForSupporterProjects do
       stub_const("ENV", ENV.to_h.merge("APP_HOSTS" => "closeyourit.staging.example.test"))
 
       expect { migrate(:up) }.not_to raise_error
-      expect(on.reload.auto_go_ahead_enabled).to be(true)
+      expect(go_ahead?(on)).to be(true)
     end
   end
 
@@ -92,8 +97,8 @@ RSpec.describe SwitchTheAutomaticGoAheadOnForSupporterProjects do
     # AC-18
     it "leaves a ticket held because its attempts ran out" do
       hold_on_contrary_advice(ticket)
-      create(:agent_workflow, ticket:, organization:, cancelled_at: 1.hour.ago,
-                              cancellation_reason: "#{Agents::Workflows::ExhaustedBudget::REASON_MARK} autopilot ran out of attempts twice")
+      leave_old_run(ticket, cancelled_at: 1.hour.ago,
+                            cancellation_reason: "#{described_class::EXHAUSTED_BUDGET_MARK} autopilot ran out of attempts twice")
 
       migrate(:up)
 

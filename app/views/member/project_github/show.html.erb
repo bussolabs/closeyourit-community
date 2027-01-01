@@ -1,7 +1,5 @@
 <% content_for :title, @project.name %>
 <% environment_options = @project.environments.map { |e| [ e.label, e.id ] } %>
-<% release_probe_options = Github::Repository.release_probes.keys.map { |k| [ t("github.release_probe.options.#{k}"), k ] } %>
-<% registry_options = Github::Repository.registries.keys.map { |k| [ t("github.registry.options.#{k}"), k ] } %>
 
 <div class="p-7 space-y-6" data-test="member-project-github">
   <%= render "member/projects/overview_header", project: @project, stats: @stats, active_tab: "github" %>
@@ -15,8 +13,7 @@
   <% if @repository %>
     <div class="grid items-start gap-6 lg:grid-cols-2 [&>*]:min-w-0" data-test="github-panels">
       <div class="space-y-6">
-        <%= render "member/project_github/repository_panel", environment_options: environment_options,
-              release_probe_options: release_probe_options, registry_options: registry_options %>
+        <%= render "member/project_github/repository_panel", environment_options: environment_options %>
 
         <%= render "member/project_github/danger_zone" %>
       </div>

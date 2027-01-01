@@ -17,10 +17,6 @@ en:
             title: "Change already merged"
             why: "The linked change was merged and no other is still open: the work looks done."
             count: "change merged"
-          agent_done:
-            title: "Agent work finished"
-            why: "The agent finished its run, but the ticket stayed open."
-            count: "agent finished"
           error_gone:
             title: "Error gone"
             why: "The linked error is marked resolved, or has not been seen for at least 30 days."
@@ -35,7 +31,6 @@ en:
             count: "idle"
         reasons:
           merged: "Change #%{number} is already merged: the work looks done."
-          agent_done: "The agent finished the work on %{date}, but the ticket is still open."
           error_resolved: "The linked error is marked resolved."
           error_quiet: "The linked error has not been seen since %{date}."
           duplicates: "%{similarity}% alike: they probably describe the same thing."

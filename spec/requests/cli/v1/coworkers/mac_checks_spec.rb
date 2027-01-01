@@ -6,7 +6,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
   let(:organization) { create(:organization) }
   let(:account) { create(:membership, organization:, role: :owner).account }
   let(:project) { create(:project, organization:) }
-  let!(:ticket) { create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true) }
+  let!(:ticket) { create(:ticket, organization:, project:) }
   let(:puck) { Coworkers::Puck.create!(organization:, account:, name: "Reader", instructions: "Review") }
   let(:run) do
     puck.runs.create!(kind: "chat", status: "completed", input: "Private", account:,
@@ -53,7 +53,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
   end
 
   def renew_check
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 16.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 16.seconds)
     request_check("renew", fields)
   end
 
@@ -179,7 +179,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
   it "keeps expired attempts fenced until a verified stop and denies new lease identities" do
     authorize_check
     request_check("claim", fields)
-    ticket.reload.update!(execution_claim_until: Agents::Leases::Clock.current - 1.second)
+    ticket.reload.update!(execution_claim_until: DatabaseClock.current - 1.second)
     expect(recover.fetch("status")).to eq("review")
     expect(controls.sole.status).to eq("review")
     expect(ticket.reload.execution_claim_id).to eq(attempt)
@@ -204,7 +204,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
   it "shows the absolute expiry even with a later ticket deadline" do
     authorize_check
     request_check("claim", fields)
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 5.minutes)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 5.minutes)
     expect(recover("after_effect").fetch("status")).to eq("review")
     expect(controls.sole.status).to eq("review")
     expect(ticket.reload.execution_claim_id).to eq(attempt)
@@ -218,7 +218,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
     # Each independent fixture has its own approved proposal. Keep the actual list queries guarded.
     allow_n_plus_one do
       20.times do
-        item = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+        item = create(:ticket, organization:, project:)
         receipt = Coworkers::Assignments::Prepare.call(organization:, account:, run_id: run.id, ticket_id: item.id, check: "bundle_v1").value
         expect(Coworkers::Assignments::Approve.call(organization:, account:, receipt:)).to be_ok
       end
@@ -298,7 +298,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
   it "renews a fifteen-second-old reservation and accepts a single sanitized delivery" do
     authorize_check
     request_check("claim", fields)
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 15.seconds)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 15.seconds)
     expect(request_check("renew", fields).fetch("renewals")).to eq(1)
     expect(request_check("renew", fields).fetch("renewals")).to eq(1)
     proof = request_check("deliver", fields.merge(outcome: "passed"))
@@ -325,7 +325,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
   it "advances past a cancelled page boundary and returns every waiting reference once" do
     allow_n_plus_one do
       11.times do
-        item = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true)
+        item = create(:ticket, organization:, project:)
         receipt = Coworkers::Assignments::Prepare.call(organization:, account:, run_id: run.id, ticket_id: item.id, check: "bundle_v1").value
         expect(Coworkers::Assignments::Approve.call(organization:, account:, receipt:)).to be_ok
       end
@@ -341,7 +341,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
 
   it "does not reserve a job which cannot complete before its mandate expires" do
     authorize_check
-    assignment.update!(expires_at: Agents::Leases::Clock.current + 16.seconds)
+    assignment.update!(expires_at: DatabaseClock.current + 16.seconds)
     request_check("claim", fields, status: :conflict)
     expect(assignment.reload.status).to eq("waiting")
     expect(ticket.reload.execution_claim_id).to be_nil
@@ -352,7 +352,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
     expect(Coworkers::Assignments::Claim.call(organization:, account:, ticket_id: ticket.id, proposal_id: receipt["proposal_id"],
                                               version: 1, attempt_id: attempt)).to be_err
     request_check("claim", fields)
-    ticket.reload.update!(execution_claim_until: Agents::Leases::Clock.current - 1.second)
+    ticket.reload.update!(execution_claim_until: DatabaseClock.current - 1.second)
     request_check("renew", fields, status: :conflict)
     request_check("deliver", fields.merge(outcome: "passed"), status: :conflict)
     expect(assignment.reload.status).to eq("reserved")
@@ -362,7 +362,7 @@ RSpec.describe "Authorized Mac checks", type: :request do
   it "stops at the five-minute ceiling, even if the lease looks current" do
     authorize_check
     request_check("claim", fields)
-    assignment.events.where(kind: "reserved").update_all(created_at: Agents::Leases::Clock.current - 5.minutes)
+    assignment.events.where(kind: "reserved").update_all(created_at: DatabaseClock.current - 5.minutes)
     request_check("renew", fields, status: :conflict)
     request_check("deliver", fields.merge(outcome: "failed"), status: :conflict)
     expect(assignment.reload.status).to eq("reserved")

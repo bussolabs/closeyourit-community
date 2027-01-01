@@ -10,12 +10,10 @@ module Member
     # CYRA-376 — session_replay_enabled esisteva sul progetto e gatava l'ingest, ma nessuna
     # schermata lo accendeva: la funzione si poteva solo scoprire, mai attivare.
     FEATURE_FLAGS = %w[quick_bug_report_enabled analytics_enabled secret_approval_enabled
-                       session_replay_enabled helpdesk_enabled supporter_enabled auto_go_ahead_enabled
-                       council_enabled production_approval_required
-                       reviewer_can_decide].freeze
+                       session_replay_enabled helpdesk_enabled].freeze
     # The panels that save with their own form: a save returns to the panel it came from. It travels as
     # `?section=`, not `#anchor`: a fragment in a redirect is lost by the fetch that follows it.
-    FORM_SECTIONS = %w[ingest tickets retention thresholds production delivery test supporter dashboard].freeze
+    FORM_SECTIONS = %w[ingest tickets retention thresholds test dashboard].freeze
 
     before_action :set_project
     # CYRA-883 — the page also holds the ingest tokens: whoever manages them (the default Maintainer,
@@ -99,9 +97,8 @@ module Member
       # CYRA-341: performance_fast_ms/performance_slow_ms = soglie di colore delle durate (Metrics::Thresholds).
       params.permit(:logs_retention_days, :analytics_retention_days, :errors_retention_days,
                     :performance_retention_days, :uptime_retention_days, :traces_retention_days, :artifacts_retention_days, :crashes_retention_days, :session_health_retention_days, :measurements_retention_days,
-                    :performance_fast_ms, :performance_slow_ms, :production_hold_hours, :delivery_scope_check, :triage_risk_floor, :staging_deploy_proof, :production_watch, :strict_caps, :fast_lane, :scripted_release, :light_phase_engine, :browser_proof_go_ahead, :test_access_url, :test_access_username, :test_access_not_needed, :tester,
-                    :default_assignee_id, :cto_id, :owner_id, :allowed_origins, :supporter_reserved_topics,
-                    :supporter_guarded_topics, :daily_ingest_limit_mb)
+                    :performance_fast_ms, :performance_slow_ms, :test_access_url, :test_access_username, :test_access_not_needed,
+                    :default_assignee_id, :cto_id, :owner_id, :allowed_origins, :daily_ingest_limit_mb)
     end
 
     def require_edit

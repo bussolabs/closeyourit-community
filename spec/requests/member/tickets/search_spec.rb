@@ -100,8 +100,7 @@ RSpec.describe "Member::Tickets — ricerca testuale ed empty state", type: :req
     end
 
     it "a zero risultati i chip contano comunque i ticket reali, non zero" do
-      # allow_n_plus_one: fixture bulk nel setup (la factory legge agent_workflow per ticket), non
-      # N+1 di produzione — la request esercitata sotto è single-shot.
+      # Bulk setup: the factory checks the tenant of every ticket. Not an N+1 of the page.
       allow_n_plus_one { create_list(:ticket, 3, organization: org, project: project, status: status) }
 
       get list_member_tickets_path, params: { q: "parolachenonesistemai" }

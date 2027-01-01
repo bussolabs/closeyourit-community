@@ -2,8 +2,7 @@
 
 require "rails_helper"
 
-# CYRA-1219 — every way a ticket is born names its channel, and only the three a person types into count
-# as the team. A new caller without an origin, or with a team origin it does not deserve, fails here.
+# CYRA-1219 — every way a ticket is born names its channel: a new caller without an origin fails here.
 RSpec.describe "Origins declared by the ticket creation paths" do
   EXPECTED = {
     "app/controllers/member/tickets_controller.rb" => %w[form],
@@ -12,9 +11,7 @@ RSpec.describe "Origins declared by the ticket creation paths" do
     "app/controllers/cli/v1/submissions_controller.rb" => %w[cli],
     "app/services/telegram/create_ticket_from_message.rb" => %w[telegram],
     "app/services/helpdesk/promote_to_ticket.rb" => %w[helpdesk],
-    "app/services/agents/council/settle.rb" => %w[council],
     "app/services/projects/releases/report_deploy_failure.rb" => %w[deploy_failure],
-    "app/services/agents/workflows/split_epic.rb" => %w[epic_split],
     "app/services/logs/promote_to_ticket.rb" => %w[logs],
     "app/services/ideas/promote_to_ticket.rb" => %w[ideas],
     "app/services/observability/promote_to_ticket.rb" => %w[observability],
@@ -59,9 +56,5 @@ RSpec.describe "Origins declared by the ticket creation paths" do
 
   it "declares only known channels" do
     expect(EXPECTED.values.flatten.uniq - Ticketing::Ticket::ORIGINS).to be_empty
-  end
-
-  it "counts as the team only the form, the command line and Telegram" do
-    expect(Ticketing::Ticket::TEAM_ORIGINS).to match_array(%w[form cli telegram])
   end
 end

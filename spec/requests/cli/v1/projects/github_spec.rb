@@ -154,44 +154,28 @@ RSpec.describe "Cli::V1::Projects::Github", type: :request do
     end
   end
 
-  # CYRA-605 — la scelta su come si capisce che un rilascio è arrivato davvero passa dai due canali,
-  # e in ognuno c'è un punto in cui può sparire in silenzio invece di dare errore.
-  describe "release_probe dal canale CLI" do
-    let!(:repository) { create(:github_repository, project:) }
+  # CYRA-1512 — the release proof left with the Automator engine: the endpoint neither returns nor saves it.
+  describe "a repository that still stores a release proof" do
+    let(:production) { create(:environment, organization:, code: "production") }
+    let!(:repository) do
+      project.environments << production
+      create(:github_repository, project:, production_environment_id: production.id)
+        .tap { |row| store_old_values(row, release_probe: 0) }
+    end
 
-    # Il buco peggiore: `settings_requested?` decide se tentare il salvataggio. Se non nomina il
-    # campo nuovo, una richiesta col SOLO campo nuovo risponde 200 e non cambia niente — la
-    # risposta dice che è andata bene e non è andata da nessuna parte.
-    it "salva anche quando è l'unico campo della richiesta" do
-      patch "/cli/v1/projects/#{project.id}/github", headers:, params: { release_probe: "merge" }
+    it "clears the production environment" do
+      patch "/cli/v1/projects/#{project.id}/github", headers:, params: { production_environment_id: "" }
 
       expect(response).to have_http_status(:ok)
-      expect(repository.reload.release_probe).to eq("merge")
+      expect(repository.reload.production_environment_id).to be_nil
     end
 
-    it "torna nella lettura, e «non dichiarato» torna come niente" do
+    it "returns the rules without the release proof" do
       get "/cli/v1/projects/#{project.id}/github", headers: headers
-      expect(response.parsed_body.dig("data", "repository", "release_probe")).to be_nil
 
-      # CYRA-625 — «il pacchetto è pubblicato» si salva insieme alle sue coordinate: senza, il
-      # sistema non saprebbe su quale scaffale guardare né con che nome chiedere.
-      repository.update!(release_probe: :publish, registry: :npm, package_name: "@closeyourit/cli")
-      get "/cli/v1/projects/#{project.id}/github", headers: headers
-      expect(response.parsed_body.dig("data", "repository", "release_probe")).to eq("publish")
-    end
-
-    it "un valore che non esiste è un 422, non un guasto del server" do
-      patch "/cli/v1/projects/#{project.id}/github", headers:, params: { release_probe: "teletrasporto" }
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(repository.reload.release_probe).to be_nil
-    end
-
-    it "«il rilascio è in piedi» senza ambiente di produzione è un 422 con il motivo" do
-      patch "/cli/v1/projects/#{project.id}/github", headers:, params: { release_probe: "deploy_smoke" }
-
-      expect(response).to have_http_status(:unprocessable_content)
-      expect(repository.reload.release_probe).to be_nil
+      payload = response.parsed_body.dig("data", "repository")
+      expect(payload).to include("production_environment_id" => production.id)
+      expect(payload).not_to have_key("release_probe")
     end
   end
 end

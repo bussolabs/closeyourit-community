@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe Ticketing::TechnicalAnalysisCandidates do
   let(:organization) { create(:organization) }
   let(:saturo) { "a" * (Ticketing::Constants::TECHNICAL_ANALYSIS_MAX_CHARS * 0.95).to_i }
-  let(:ticket) { create(:ticket, organization: organization, technical_analysis: saturo, with_agent_workflow: true) }
+  let(:ticket) { create(:ticket, organization: organization, technical_analysis: saturo) }
   let(:author) do
     create(:account).tap { |account| create(:membership, account: account, organization: organization, role: :member) }
   end
@@ -46,7 +46,7 @@ RSpec.describe Ticketing::TechnicalAnalysisCandidates do
   end
 
   describe "commento che si dichiara continuazione" do
-    let(:ticket) { create(:ticket, organization: organization, technical_analysis: "Nota breve.", with_agent_workflow: true) }
+    let(:ticket) { create(:ticket, organization: organization, technical_analysis: "Nota breve.") }
 
     it "lo prende anche col campo non pieno" do
       long = comment("ANALISI TECNICA ESTESA (il campo dedicato ha un limite di 1500 caratteri).\n\n#{"x" * 400}")
@@ -113,8 +113,7 @@ RSpec.describe Ticketing::TechnicalAnalysisCandidates do
     end
 
     it "scarta le domande di chiarimento, che hanno già casa loro" do
-      question = comment("Domanda per il team. #{"x" * 400}")
-      create(:agent_clarification, workflow: ticket.agent_workflow, question_comment: question)
+      comment("Domanda per il team. #{"x" * 400}\n<!-- closeyourit-autopilot:waiting:v1 cycle=1 -->")
 
       expect(candidates).to be_empty
     end

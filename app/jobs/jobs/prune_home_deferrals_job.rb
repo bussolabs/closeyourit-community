@@ -7,7 +7,7 @@ module Jobs
   # scritto: chi rimanda cinque card al giorno lascia dietro di sé un migliaio di righe l'anno che
   # nessuno leggerà mai.
   #
-  # Pota anche gli ORFANI di fatto: una card cancellata (ticket eliminato, lavorazione annullata)
+  # Pota anche gli ORFANI di fatto: una card cancellata (ticket eliminato)
   # lascia una `card_key` che non risolverà mai più. Non serve andarli a cercare uno per uno —
   # scadono e cadono di qui con tutti gli altri.
   class PruneHomeDeferralsJob < ApplicationJob

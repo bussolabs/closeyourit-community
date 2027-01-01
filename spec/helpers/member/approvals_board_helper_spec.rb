@@ -3,24 +3,23 @@
 require "rails_helper"
 
 RSpec.describe Member::ApprovalsBoardHelper, type: :helper do
-  describe "release rule warnings" do
-    let(:ticket) { create(:ticket) }
+  describe "#approval_wait" do
+    let(:now) { Time.zone.local(2026, 9, 30, 12) }
 
-    it "explains the hold in English before approval" do
-      create(:github_repository, project: ticket.project, release_probe: nil)
+    it "uses two units at most, the smaller one padded so the hours and the minutes line up" do
+      waits = [ 45.seconds, 12.minutes + 7.seconds, 3.hours + 5.minutes, 2.days + 4.hours ]
 
       I18n.with_locale(:en) do
-        expect(helper.approval_freeze_warning(ticket)).to include("automatic work will remain stopped after the plan is approved")
-        expect(I18n.t("member.approvals.board.freeze.missing_probe_short")).to include("work will remain stopped after approval")
-        expect(I18n.t("github.release_probe.hint")).to include("automatic work stops after the plan is approved")
+        expect(waits.map { |wait| helper.approval_wait(now - wait, now:) }).to eq([ "45s", "12m 07s", "3h 05m", "2d 4h" ])
       end
     end
 
-    it "keeps the missing repository warning distinct in English" do
-      I18n.with_locale(:en) do
-        expect(helper.approval_freeze_warning(ticket)).to include("not linked to any code repository")
-        expect(I18n.t("member.approvals.board.freeze.missing_short")).to eq("No release proof set")
-      end
+    it "writes the day with the letter of the language" do
+      I18n.with_locale(:it) { expect(helper.approval_wait(now - 2.days, now:)).to eq("2g 0h") }
+    end
+
+    it "is a dash when the wait is unknown, never zero" do
+      expect(helper.approval_wait(nil, now:)).to eq("—")
     end
   end
 

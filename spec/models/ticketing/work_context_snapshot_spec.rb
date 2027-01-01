@@ -38,6 +38,18 @@ RSpec.describe Ticketing::WorkContextSnapshot, type: :model do
     end
   end
 
+  # The next release drops this table while this one still answers: deleting a ticket must not look for it. CYRA-1512
+  it "goes with its ticket by foreign key, without a query on its table" do
+    snapshot = create(:work_context_snapshot, ticket: ticket, organization_id: organization.id)
+    queries = []
+    record = ->(*, payload) { queries << payload[:sql] }
+
+    ActiveSupport::Notifications.subscribed(record, "sql.active_record") { Ticketing::Ticket.find(ticket.id).destroy! }
+
+    expect(described_class.exists?(snapshot.id)).to be(false)
+    expect(queries.grep(/FROM "ticketing_work_context_snapshots"/)).to be_empty
+  end
+
   describe "campi versionati" do
     it "rifiuta una versione non positiva" do
       expect(build(:work_context_snapshot, ticket: ticket, organization_id: organization.id, payload_version: 0)).to be_invalid

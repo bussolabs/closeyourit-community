@@ -60,6 +60,7 @@ RSpec.describe Notifications::TelegramEmoji do
       expect(described_class.domain_for(:measurement_threshold)).to eq(:metric)
       expect(described_class.domain_for(:cron_missed)).to eq(:cron)
       expect(described_class.domain_for(:server_cpu)).to eq(:server)
+      expect(described_class.domain_for(:embedding_down)).to eq(:ai)
     end
   end
 end

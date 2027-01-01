@@ -7,10 +7,11 @@ RSpec.describe "Member home — tasti della decisione", type: :system do
   let(:org) { create(:organization, name: "Demo Org") }
   let(:owner) { create(:account, name: "Olivia") }
   let(:project) { create(:project, organization: org) }
+  let(:in_review) { create(:ticket_status, :in_review, organization: org) }
 
   before do
     create(:membership, account: owner, organization: org, role: :owner)
-    org.update_column(:cto_id, owner.id)
+    create(:ticket_status, :done, organization: org)
   end
 
   def sign_in_as(account)
@@ -21,25 +22,16 @@ RSpec.describe "Member home — tasti della decisione", type: :system do
     expect(page).to have_no_css("[data-test='login-submit']", wait: 8)
   end
 
-  def plan_card(title:, planned_at:)
-    ticket = create(:ticket, organization: org, project:, title:)
-    workflow = create(:agent_workflow, ticket:, triage_requested_at: 3.days.ago, triaged_at: 2.days.ago, planned_at:)
-    attempt = create(:agent_attempt, workflow:, organization: org, phase: "planner")
-    Agents::Plan.create!(
-      workflow:, attempt:, ticket_snapshot_digest: "snapshot", contract_version: 2,
-      technical_analysis: "Analisi.", decision_brief: "Brief di #{title}.",
-      content: { "summary" => "Sintesi.", "work_items" => [], "rationale" => [], "risks" => [],
-                 "open_points" => [], "sources" => [] },
-      scenarios: [ { "id" => "SC-1", "title" => "Uno", "given" => "a", "when" => "b", "then" => "c", "expected" => "d" } ],
-      definition_of_done: [ { "id" => "DOD-1", "text" => "Fatto" } ], notes: []
-    )
+  def review_card(title:, since:)
+    create(:ticket, organization: org, project:, status: in_review, reviewer: owner, title:)
+      .tap { |ticket| ticket.update_column(:updated_at, since) }
   end
 
   context "aiuto da tastiera (markup)" do
     before { driven_by(:rack_test) }
 
-    it "la scheda monta i tasti e li dichiara nell'aiuto" do
-      plan_card(title: "Primo piano", planned_at: 2.days.ago)
+    it "mounts the keys on the card and lists them in the help" do
+      review_card(title: "First review", since: 2.days.ago)
       sign_in_as(owner)
 
       visit root_path
@@ -51,52 +43,52 @@ RSpec.describe "Member home — tasti della decisione", type: :system do
   end
 
   context "comportamento (browser reale)", js: true do
-    it "s salta la scheda e mostra quella dopo" do
-      plan_card(title: "Primo piano", planned_at: 2.days.ago)
-      plan_card(title: "Secondo piano", planned_at: 1.day.ago)
+    it "skips the card with s and shows the next one" do
+      review_card(title: "First review", since: 2.days.ago)
+      review_card(title: "Second review", since: 1.day.ago)
       sign_in_as(owner)
 
       visit root_path
-      expect(page).to have_css("[data-test='decision-subject']", text: "Primo piano")
+      expect(page).to have_css("[data-test='decision-subject']", text: "First review")
 
       find("body").send_keys("s")
 
-      expect(page).to have_css("[data-test='decision-subject']", text: "Secondo piano")
+      expect(page).to have_css("[data-test='decision-subject']", text: "Second review")
     end
 
-    it "a approva la scheda davanti" do
-      plan = plan_card(title: "Primo piano", planned_at: 2.days.ago)
+    it "approves the card in front with a" do
+      ticket = review_card(title: "First review", since: 2.days.ago)
       sign_in_as(owner)
 
       visit root_path
-      expect(page).to have_css("[data-test='decision-subject']", text: "Primo piano")
+      expect(page).to have_css("[data-test='decision-subject']", text: "First review")
 
       find("body").send_keys("a")
 
-      expect(page).to have_no_css("[data-test='decision-subject']", text: "Primo piano")
-      expect(plan.reload.approved_by_id).to eq(owner.id)
+      expect(page).to have_no_css("[data-test='decision-subject']", text: "First review")
+      expect(ticket.reload.status.category).to eq("done")
     end
 
-    it "r apre il motivo del rifiuto senza inviare niente" do
-      plan_card(title: "Primo piano", planned_at: 2.days.ago)
+    it "opens the reason of a rejection with r, and sends nothing" do
+      review_card(title: "First review", since: 2.days.ago)
       sign_in_as(owner)
 
       visit root_path
       find("body").send_keys("r")
 
       expect(page).to have_css("[data-test='approvals-reject-reason']:focus")
-      expect(page).to have_css("[data-test='decision-subject']", text: "Primo piano")
+      expect(page).to have_css("[data-test='decision-subject']", text: "First review")
     end
 
-    it "mentre si scrive nella nota i tasti non fanno niente" do
-      plan_card(title: "Primo piano", planned_at: 2.days.ago)
+    it "ignores the keys while the note is being written" do
+      review_card(title: "First review", since: 2.days.ago)
       sign_in_as(owner)
 
       visit root_path
       find("[data-test='approvals-note'] summary").click
       find("[data-test='approvals-approve-note']").send_keys("sad")
 
-      expect(page).to have_css("[data-test='decision-subject']", text: "Primo piano")
+      expect(page).to have_css("[data-test='decision-subject']", text: "First review")
       expect(find("[data-test='approvals-approve-note']").value).to eq("sad")
     end
   end

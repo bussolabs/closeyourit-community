@@ -21,11 +21,20 @@ RSpec.describe "Member ticket tabs layout", type: :request do
   def position(test_id) = response.body.index(%(data-test="#{test_id}"))
 
   describe "tab strip" do
-    it "puts Discussion right after Detail" do
+    it "puts Discussion right after Detail, and shows Report, Changes and Analysis only when they exist" do
       get member_ticket_path(ticket)
 
       tabs = page_html.css('[data-test="ticket-tabs"] a').map { |link| link["data-test"] }
-      expect(tabs.first(4)).to eq(%w[ticket-tab-detail ticket-tab-discussion ticket-tab-questions ticket-tab-automation])
+      expect(tabs).to eq(%w[ticket-tab-detail ticket-tab-discussion ticket-tab-questions])
+    end
+
+    { "automation" => "gone", "nonsense" => "unknown", "report" => "without a report", "changes" => "without a pull request" }.each do |tab, reason|
+      it "opens Detail for ?tab=#{tab}, #{reason}" do
+        get member_ticket_path(ticket, tab:)
+
+        expect(response).to have_http_status(:ok)
+        expect(page_html.at_css('[data-test="ticket-tab-detail"]')["aria-current"]).to eq("page")
+      end
     end
 
     it "sits inside the page header, on its bottom row" do
@@ -41,21 +50,6 @@ RSpec.describe "Member ticket tabs layout", type: :request do
       get member_ticket_path(ticket)
 
       expect(page_html.at_css(%([data-test="ticket-tab-discussion"] #ticket_comments_count_#{ticket.id})).text.strip).to eq("1")
-    end
-
-    it "marks Automation when the work waits for a person" do
-      workflow = create(:ticket, organization:, project:, with_agent_workflow: true)
-      workflow.agent_workflow.update!(triage_started_at: 3.hours.ago, triaged_at: 2.hours.ago, planned_at: 1.hour.ago)
-
-      get member_ticket_path(workflow)
-
-      expect(response.body).to include('data-test="ticket-tab-automation-attention"')
-    end
-
-    it "leaves Automation unmarked when there is no work" do
-      get member_ticket_path(ticket)
-
-      expect(response.body).not_to include('data-test="ticket-tab-automation-attention"')
     end
 
     it "shows the report version on its tab" do
@@ -174,106 +168,6 @@ RSpec.describe "Member ticket tabs layout", type: :request do
       diff = page_html.at_css('[data-test="ticket-report-diff"]')
       expect(diff.css('[data-test="ticket-report-diff-added"]').text).to include("seconda stesura")
       expect(diff.css('[data-test="ticket-report-diff-removed"]').text).to include("prima stesura")
-    end
-  end
-
-  describe "automation tab" do
-    let(:ticket) { create(:ticket, organization:, project:, with_agent_workflow: true) }
-    let(:workflow) { ticket.agent_workflow }
-
-    before { organization.update!(cto: owner) }
-
-    it "opens with who decides, and the six steps as tabs below (CYRA-1003)" do
-      get member_ticket_path(ticket, tab: "automation")
-
-      summary = page_html.at_css('[data-test="automation-summary"]')
-      tabs = page_html.css('[data-test="automation-step-tabs"] [data-test="approval-phase-strip"] [role="tab"]')
-      expect(tabs.size).to eq(Agents::Workflows::PhaseResolver::STEPS.size)
-      expect(tabs.count { |tab| tab["aria-selected"] == "true" }).to eq(1)
-      expect(summary.at_css('[data-test="automation-summary-cto"]').text).to include("Marta Rossi")
-      expect(response.body).not_to include('data-test="ticket-automation"')
-    end
-
-    it "puts the plan in the Plan to approve tab, apart from the attempts (CYRA-1003)" do
-      attempt = create(:agent_attempt, organization:, workflow:)
-      workflow.update!(ticket_snapshot_digest: "snapshot")
-      Agents::Plan.create!(workflow:, attempt:, ticket_snapshot_digest: "snapshot", contract_version: 2,
-                           technical_analysis: "Analisi", content: { "summary" => "Piano breve.", "work_items" => [],
-                                                                     "rationale" => [], "risks" => [], "open_points" => [], "sources" => [] },
-                           scenarios: [], definition_of_done: [ { "id" => "DOD-1", "text" => "Fatto" } ], notes: [])
-
-      get member_ticket_path(ticket, tab: "automation")
-
-      plan_tab = page_html.at_css('[data-test="automation-anchor-plan_to_approve"]')
-      expect(plan_tab.at_css('[data-test="automation-plan"]')).to be_present
-      expect(plan_tab.at_css('[data-test="automation-steps"]')).to be_nil
-    end
-
-    it "sends the agent work report to the Report tab" do
-      create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: :approved,
-                             result: { "work_report" => { "summary" => "Foto modificabili.", "changed_files" => [],
-                                                          "tests" => [], "risks" => [], "deviations" => [] } })
-
-      get member_ticket_path(ticket, tab: "automation")
-      expect(response.body).not_to include('data-test="automation-work-report"')
-      expect(page_html.at_css('.rounded-lg.border [data-test="automation-work-report-moved"]')).to be_present
-
-      get member_ticket_path(ticket, tab: "report")
-      expect(response.body).to include('data-test="automation-work-report"', "Foto modificabili.")
-      expect(response.body).to include('data-test="ticket-tab-report"')
-    end
-
-    it "opens the Report tab with the outcome, its counts and the open risk right below (CYRA-1003)" do
-      create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: :approved,
-                             result: { "work_report" => {
-                               "summary" => "Arrotondamento aggiunto.", "commit" => "a" * 40,
-                               "changed_files" => [ { "path" => "src/price.js", "summary" => "Nuova funzione." } ],
-                               "tests" => [ { "command" => "npm test", "status" => "passed", "summary" => "Verde." } ],
-                               "acceptance_evidence" => [ { "criterion_id" => "DOD-1", "status" => "verified", "evidence" => "Esporta.", "source" => "reported" },
-                                                          { "criterion_id" => "DOD-2", "status" => "missing", "evidence" => "Manca.", "source" => "reported" } ],
-                               "risks" => [ { "id" => "R-1", "title" => "Metà negative", "impact" => "Arrotonda verso il positivo." } ],
-                               "deviations" => [] } })
-
-      get member_ticket_path(ticket, tab: "report")
-
-      expect(position("automation-work-report-outcome")).to be < position("automation-work-report-risks")
-      expect(position("automation-work-report-risks")).to be < position("automation-work-report-tests")
-      tally = page_html.at_css('[data-test="automation-work-report-tally"]').text
-      expect(tally).to include("1/2", "1/1", "1 open risk")
-      expect(page_html.at_css('[data-test="automation-work-report-tests"] [data-status="passed"] svg[data-icon="circle-check"]')).to be_present
-      expect(page_html.at_css('[data-test="automation-work-report-criteria"] [data-status="missing"] svg[data-icon="circle-x"]')).to be_present
-    end
-
-    it "names each proven criterion with its text from the approved plan, not only its code (CYRA-1314)" do
-      plan = Agents::Plan.create!(
-        workflow:, attempt: create(:agent_attempt, organization:, workflow:, phase: "planner"), contract_version: 2,
-        technical_analysis: "Add the export.", scenarios: [], notes: [], ticket_snapshot_digest: "snapshot",
-        content: { "summary" => "Add the export.", "work_items" => [] }, approved_at: Time.current,
-        definition_of_done: [ { "id" => "DOD-1", "text" => "The export button downloads a CSV" } ]
-      )
-      workflow.update!(frozen_plan: plan)
-      create(:agent_attempt, organization:, workflow:, phase: "autopilot", status: :approved,
-                             result: { "work_report" => {
-                               "summary" => "Export added.", "changed_files" => [], "tests" => [], "risks" => [], "deviations" => [],
-                               "acceptance_evidence" => [ { "criterion_id" => "DOD-1", "status" => "verified", "evidence" => "Clicked it.", "source" => "reported" },
-                                                          { "criterion_id" => "DOD-9", "status" => "missing", "evidence" => "Not in the plan.", "source" => "reported" } ]
-                             } })
-
-      get member_ticket_path(ticket, tab: "report")
-
-      texts = page_html.css('[data-test="automation-work-report-criterion-text"]').map { it.text.strip }
-      expect(texts).to eq([ "The export button downloads a CSV" ])
-      # The code shows only where the plan has no text to name the criterion with.
-      codes = page_html.css('[data-test="automation-work-report-criterion-code"]').map { it.text.strip }
-      expect(codes).to eq([ "DOD-9" ])
-    end
-
-    it "keeps reassess and close on one row, with the reason behind a click" do
-      get member_ticket_path(ticket, tab: "automation")
-
-      actions = page_html.at_css('[data-test="automation-actions"]')
-      expect(actions.at_css('details [data-test="automation-cancel"]')).to be_present
-      expect(response.body).to include('data-test="automation-cancel-effect"')
     end
   end
 

@@ -173,7 +173,7 @@ RSpec.describe "Local coworker hierarchy", type: :request do
     end
 
     it "names the new contact on the request while leaving the approved executor unchanged" do
-      ticket = create(:ticket, :agent_workable, organization:, project:, with_agent_workflow: true, title: "Review footer")
+      ticket = create(:ticket, organization:, project:, title: "Review footer")
       mandate = { "listed" => true, "project_ids" => [ project.id ] }
       scope = Coworkers::Scope.capture(account:, organization:, puck: specialist, project_id: project.id, mandate:)
       run = specialist.runs.create!(kind: "chat", status: "completed", input: "Review", account:, scope:)

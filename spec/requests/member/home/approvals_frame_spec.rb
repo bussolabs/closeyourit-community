@@ -22,7 +22,6 @@ RSpec.describe "Member::Home::Approvals — il riquadro operativo", type: :reque
 
   before do
     create(:membership, account: owner, organization: org, role: :owner)
-    org.update_column(:cto_id, owner.id)
   end
 
   def sign_in(account)
@@ -86,7 +85,7 @@ RSpec.describe "Member::Home::Approvals — il riquadro operativo", type: :reque
 
       riquadro = dentro_al_riquadro(response.body)
       expect(riquadro).to include('data-test="approvals-header"')
-      expect(riquadro).to include('data-test="approvals-phase-counters"')
+      expect(riquadro).to include('data-test="approvals-counts"')
       expect(riquadro).to include('data-test="approvals-board"')
     end
 
@@ -118,20 +117,6 @@ RSpec.describe "Member::Home::Approvals — il riquadro operativo", type: :reque
 
       riquadro = dentro_al_riquadro(response.body)
       expect(riquadro.index('data-test="approvals-header"')).to be < riquadro.index('id="flash-container"')
-    end
-
-    # L'elenco di ciò che va avanti da solo è l'altra resa della stessa pagina: se restasse fuori dal
-    # riquadro, tornare in coda da lì ricadrebbe nel comportamento vecchio senza che nessuno se ne
-    # accorga.
-    it "vale anche per l'elenco di ciò che va avanti da solo" do
-      ticket = create(:ticket, organization: org, project: project)
-      create(:agent_workflow, ticket:, triage_requested_at: 2.days.ago, triage_started_at: 1.day.ago,
-                              triaged_at: 1.day.ago)
-      sign_in(owner)
-
-      get member_home_approvals_path(view: Agents::Workflows::InFlight::VIEW)
-
-      expect(dentro_al_riquadro(response.body)).to include('data-test="approvals-count-in-flight"')
     end
   end
 
@@ -237,7 +222,7 @@ RSpec.describe "Member::Home::Approvals — il riquadro operativo", type: :reque
 
     # I filtri viaggiano nell'indirizzo dell'azione, non solo nella memoria per-indirizzo: senza,
     # decidere con un progetto acceso riscriveva la memoria col solo stato e la coda si riallargava.
-    it "porta con sé anche progetto e agente, non solo lo stato" do
+    it "carries the project along with the state" do
       create(:ticket_status, :done, organization: org)
       mio = review_ticket(title: "Del progetto")
       sign_in(owner)
@@ -311,7 +296,7 @@ RSpec.describe "Member::Home::Approvals — il riquadro operativo", type: :reque
     {
       "con la plancia piena" => ->(_) { {} },
       "con una richiesta aperta" => ->(ticket) { { item: "review:#{ticket.id}" } },
-      "con la coda vuota" => ->(_) { { state: "clarification" } }
+      "with no row in the chosen state" => ->(_) { { state: "secret_change" } }
     }.each do |caso, parametri|
       it caso do
         ticket = review_ticket

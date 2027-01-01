@@ -32,11 +32,6 @@ module Member
 
       def apply_ticket_filters(scope)
         scope = operational_tickets(scope)
-        if %w[active blocked].include?(params[:workflow])
-          workflows = ::Agents::Workflow.where(completed_at: nil, cancelled_at: nil)
-          workflows = workflows.where.not(blocked_at: nil) if params[:workflow] == "blocked"
-          scope = scope.where(id: workflows.select(:ticket_id))
-        end
         scope = scope.where(assignee_id: nil) if params[:unassigned] == "1"
         scope = scope.where(due_at: ...Time.current) if params[:overdue] == "1"
         scope = scope.where(kind: filter_ids(:kind)) if filter_ids(:kind).any?
@@ -49,10 +44,6 @@ module Member
         scope = scope.where(project_id: filter_ids(:project_id)) if filter_ids(:project_id).any?
         # CYRA-866 — un Gruppo vale tutti i suoi progetti. Lo scope è già quello dei ticket visibili.
         scope = scope.where(project_id: Projects::Project.where(group_id: filter_ids(:group_id)).select(:id)) if filter_ids(:group_id).any?
-        # Gate agenti (CYRA-184): filter_ids ritorna stringhe, che Rails risolve sull'enum.
-        if filter_ids(:agent_eligibility).any?
-          scope = scope.where(agent_eligibility: filter_ids(:agent_eligibility))
-        end
         # CYRA-374 — «aspettano me»: subquery sulla scope di dominio invece della condizione riscritta
         # qui, così il taglio dell'elenco e il numero del contatore restano la stessa cosa. Subquery e
         # non `merge`: la scope porta con sé il join sugli status e un `none` (nessun account) va
@@ -164,7 +155,7 @@ module Member
       def ticket_filters_present?
         return true if awaiting_filter? || open_questions_filter? || params[:include_paused] == "1"
 
-        %i[kind status_id priority_id assignee_id reviewer_id project_id group_id agent_eligibility]
+        %i[kind status_id priority_id assignee_id reviewer_id project_id group_id]
           .any? { |key| filter_ids(key).any? }
       end
 

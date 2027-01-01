@@ -31,9 +31,4 @@
       <% toolbar.with_filter(key: "reviewer_id", label: t("member.tickets.filter_reviewer")) do %>
         <div class="w-40"><%= render Ui::SelectComponent.new(name: "reviewer_id", multiple: true, summary: true, options: @reviewers.map { |reviewer| [ reviewer.name, reviewer.id ] }, selected: params[:reviewer_id], placeholder: t("member.tickets.filter_reviewer"), test_id: "filter-reviewer") %></div>
       <% end %>
-      <%# Il gate agenti serve anche qui: il `where` è già in apply_ticket_filters, condiviso con la
-          lista. Lo STATO invece resta fuori: le colonne della board SONO gli stati. %>
-      <% toolbar.with_filter(key: "agent_eligibility", label: t("member.tickets.filter_agent_eligibility")) do %>
-        <div class="w-44"><%= render Ui::SelectComponent.new(name: "agent_eligibility", multiple: true, summary: true, options: Ticketing::Ticket.agent_eligibilities.keys.map { |value| [ t("member.tickets.agent_eligibility.#{value}"), value ] }, selected: params[:agent_eligibility], placeholder: t("member.tickets.filter_agent_eligibility"), test_id: "filter-agent-eligibility") %></div>
-      <% end %>
     <% end %>

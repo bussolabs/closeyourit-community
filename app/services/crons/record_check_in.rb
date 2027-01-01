@@ -6,8 +6,7 @@ module Crons
   # missed precedente. Result pattern. Idempotenza non necessaria (ogni ping È un evento distinto).
   class RecordCheckIn < ApplicationService
     def initialize(project:, slug:, status: "ok", duration_ms: nil, reason: nil, name: nil,
-                   expected_interval_minutes: nil, grace_minutes: nil, environment: nil, at: Time.current,
-                   alert_on_fail: true)
+                   expected_interval_minutes: nil, grace_minutes: nil, environment: nil, at: Time.current)
       @project = project
       @slug = slug.to_s.strip.downcase
       @status = status.to_s == "fail" ? "fail" : "ok"
@@ -20,9 +19,6 @@ module Crons
       @grace_minutes = grace_minutes
       @environment = environment
       @at = at
-      # CYRA-1257 — il battito ridotto di un automator bloccato (CYRA-1178) arriva come «fail» ma non è
-      # un lavoro finito male: lo stato «bloccato» della macchina lo mostra già, senza avvisi.
-      @alert_on_fail = alert_on_fail
     end
 
     def call
@@ -61,7 +57,7 @@ module Crons
       monitor = outcome.fetch(:monitor)
       check_in = outcome.fetch(:check_in)
       broadcast_realtime(monitor, check_in) if outcome.fetch(:current)
-      alert_failed(monitor) if @alert_on_fail && outcome.fetch(:entered_failing)
+      alert_failed(monitor) if outcome.fetch(:entered_failing)
       Result.ok(monitor)
     end
 

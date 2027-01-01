@@ -39,6 +39,16 @@ RSpec.describe "Cli::V1::Tickets::Review", type: :request do
       expect(ticket.comments.last.body).to eq("Manca il test")
     end
 
+    # CYRA-1512 — a CLI installed before the machines left still sends both.
+    it "gives the same rejection to an older CLI that sends mode and delivery_key" do
+      post "/cli/v1/projects/#{project.id}/tickets/#{ticket.id}/review/rejection", headers:,
+           params: { reason: "Manca il test", mode: "rework", delivery_key: SecureRandom.uuid }
+
+      expect(response).to have_http_status(:ok)
+      expect(ticket.reload.status).to eq(in_progress)
+      expect(ticket.comments.sole.body).to eq("Manca il test")
+    end
+
     it "ticket non in review → 422 R422-TICKET-006, status invariato" do
       ticket.update!(status: in_progress)
       reject

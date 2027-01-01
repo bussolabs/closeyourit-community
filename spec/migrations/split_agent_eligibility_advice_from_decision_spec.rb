@@ -12,6 +12,8 @@ RSpec.describe SplitAgentEligibilityAdviceFromDecision do
     ActiveRecord::Migration.suppress_messages { described_class.new.sposta_marchi_automatici_nel_parere }
   end
 
+  def advice(ticket) = old_values(ticket, "agent_eligibility_advice", "agent_eligibility_advice_reason")
+
   let(:organization) { create(:organization) }
 
   it "sposta nel parere il marchio automatico e riporta il ticket in attesa" do
@@ -23,10 +25,9 @@ RSpec.describe SplitAgentEligibilityAdviceFromDecision do
 
     expect(ticket.reload).to have_attributes(
       agent_eligibility: "pending",
-      agent_eligibility_reason: nil,
-      agent_eligibility_advice: "allowed",
-      agent_eligibility_advice_reason: "Bugfix circoscritto."
+      agent_eligibility_reason: nil
     )
+    expect(advice(ticket)).to eq([ 1, "Bugfix circoscritto." ])
   end
 
   it "sposta anche i marchi automatici negativi" do
@@ -36,7 +37,8 @@ RSpec.describe SplitAgentEligibilityAdviceFromDecision do
 
     sposta!
 
-    expect(ticket.reload).to have_attributes(agent_eligibility: "pending", agent_eligibility_advice: "blocked")
+    expect(ticket.reload.agent_eligibility).to eq("pending")
+    expect(advice(ticket).first).to eq(2)
   end
 
   it "non tocca la decisione presa da una persona" do
@@ -49,10 +51,9 @@ RSpec.describe SplitAgentEligibilityAdviceFromDecision do
     expect(ticket.reload).to have_attributes(
       agent_eligibility: "allowed",
       agent_eligibility_source: "human",
-      agent_eligibility_reason: "Lo seguo io.",
-      agent_eligibility_advice: "unknown",
-      agent_eligibility_advice_reason: nil
+      agent_eligibility_reason: "Lo seguo io."
     )
+    expect(advice(ticket)).to eq([ 0, nil ])
   end
 
   # Un ticket mai valutato resta identico: nessun parere inventato, nessuna decisione inventata.
@@ -61,7 +62,8 @@ RSpec.describe SplitAgentEligibilityAdviceFromDecision do
 
     sposta!
 
-    expect(ticket.reload).to have_attributes(agent_eligibility: "pending", agent_eligibility_advice: "unknown")
+    expect(ticket.reload.agent_eligibility).to eq("pending")
+    expect(advice(ticket).first).to eq(0)
   end
   describe "azzeramenti registrati come valutazione automatica" do
     def riattribuisci!

@@ -14,11 +14,9 @@ module Cli
           def create
             return unless require_permission!("tickets.edit", scope: @project)
 
-            # `mode` è opzionale e assente vale :hold (il comportamento storico): una CLI vecchia, o
-            # un'integrazione che non lo conosce, non deve far ripartire una lavorazione senza chiederlo.
             render_change(::Ticketing::RejectReview.call(
               organization: Current.organization, ticket: @ticket, reason: params[:reason],
-              actor: Current.account, true_actor: Current.account, mode: params[:mode]
+              actor: Current.account, true_actor: Current.account
             ))
           end
 

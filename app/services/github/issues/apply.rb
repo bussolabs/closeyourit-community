@@ -84,7 +84,7 @@ module Github
         record("github_change_declined", fields: TicketFields.event_fields(changes), reason: result.error.code)
       end
 
-      # Prerequisites or a running automation may refuse the move: the refusal stays in the history.
+      # An open prerequisite may refuse the move: the refusal stays in the history.
       def apply_closed
         return if remote["closed"] == ticket.status.category_done?
 
