@@ -10,9 +10,6 @@ module Knowledge
   class Page < ApplicationRecord
     include LengthBudget
 
-    # CYRA-1512 — dropped by the next release; no process may still name it by then.
-    self.ignored_columns += %w[source_attempt_id]
-
     before_save do
       self.governance = {} if (changes.keys & %w[title body tech_spec status]).any?
     end

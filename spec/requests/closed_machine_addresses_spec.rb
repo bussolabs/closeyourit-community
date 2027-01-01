@@ -32,7 +32,7 @@ RSpec.describe "The closed addresses of the machines", type: :routing do
         { get: "/cli/v1/agents/skill_releases" }, { get: "/cli/v1/agents/skill_release" },
         { put: "/cli/v1/agents/skill_release_pin" }, { delete: "/cli/v1/agents/skill_release_pin" },
         { get: "/cli/v1/agents/conversations" }, { get: "/cli/v1/agents/conversations/1" },
-        { get: "/cli/v1/projects/1/tickets/1/clarifications" }
+        { get: "/cli/v1/projects/1/tickets/1/clarifications" }, { get: "/cli/v1/projects/1/tickets/1/work_context" }
       ].each { |address| expect(address).not_to be_routable }
     end
   end

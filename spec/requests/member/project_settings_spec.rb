@@ -294,7 +294,7 @@ RSpec.describe "Member::ProjectSettings", type: :request do
       end
     end
 
-    # CYRA-1512 — a page left open from the version before still sends these fields.
+    # CYRA-1512 — these fields belonged to the removed automation: a page left open may still send them.
     it "saves its own fields and ignores the ones of the removed automation" do
       patch member_project_settings_path(project), params: {
         logs_retention_days: 7, production_hold_hours: "5", delivery_scope_check: "on", triage_risk_floor: "on",
@@ -305,7 +305,6 @@ RSpec.describe "Member::ProjectSettings", type: :request do
 
       expect(response).to redirect_to(member_project_settings_path(project))
       expect(project.reload.preferences).to eq("logs_retention_days" => 7)
-      expect(old_values(project, "supporter_reserved_topics", "supporter_guarded_topics")).to all(be_nil)
     end
 
     it "BOLA: progetto di un'altra org → 404" do
@@ -508,18 +507,6 @@ RSpec.describe "Member::ProjectSettings", type: :request do
     it "body senza un flag conosciuto → 422 (niente da togglare)" do
       patch member_project_settings_path(project), params: { pippo: "1" }, as: :json
       expect(response).to have_http_status(:unprocessable_content)
-    end
-
-    # CYRA-1512 — the switches of the removed automation: their columns stay for one release, nothing writes them.
-    %w[supporter_enabled auto_go_ahead_enabled council_enabled production_approval_required reviewer_can_decide].each do |flag|
-      it "no longer switches #{flag}" do
-        before = old_values(project, flag)
-
-        patch member_project_settings_path(project), params: { flag => (before.first ? "0" : "1") }, as: :json
-
-        expect(response).to have_http_status(:unprocessable_content)
-        expect(old_values(project, flag)).to eq(before)
-      end
     end
 
     it "BOLA: toggle su progetto di un'altra org → 404" do

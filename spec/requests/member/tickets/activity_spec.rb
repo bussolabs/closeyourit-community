@@ -84,6 +84,19 @@ RSpec.describe "Member ticket activity timeline", type: :request do
     expect(response.body).to include(I18n.t("member.tickets.activity.impersonated"))
   end
 
+  # CYRA-1219 — what the old automation did stays in the history, and never looks like the choice of a person.
+  it "still explains a ticket the old automation put back to be assessed" do
+    event = create(:ticket_event, ticket: ticket, action: "agent_eligibility_overridden", actor: nil, actor_name: "Supporter",
+                   data: { "go_ahead" => "rollout_reopened", "agent_eligibility" => { "from" => "blocked", "to" => "pending" } })
+
+    sign_in(admin)
+    get member_ticket_path(ticket, section: "history"), headers: { "Turbo-Frame" => "ticket-history" }
+
+    row = Nokogiri::HTML(response.body).at_css("[data-test='member-ticket-event-#{event.id}']")
+    expect(row.text).to include(I18n.t("member.tickets.activity.agent_eligibility_rollout_reopened", actor: "Supporter"))
+    expect(row.at_css("svg[data-icon='rotate-ccw']")).to be_present
+  end
+
   it "a parità di created_at la timeline è ordinata in modo deterministico (tie-break su id)" do
     instant = 1.hour.ago
     comment = create(:ticket_comment, ticket: ticket, author: ticket.reporter,

@@ -32,14 +32,15 @@ RSpec.describe "Cli::V1::AlertNotifications", type: :request do
       expect(response.parsed_body["meta"]).to include("unread")
     end
 
-    # CYRA-1512 — nothing sends these alerts any more, but their rows stay readable.
-    it "keeps the old alerts about the machines that used to work tickets" do
-      create(:alerting_notification, organization:, account:, event_type: :agents_host_stale, subject: organization)
+    # CYRA-1512 — nothing sends these notices any more, but their rows stay readable.
+    it "keeps the old notices about tickets that nothing sends any more" do
+      ticket = create(:ticket, project: create(:project, organization:))
+      create(:alerting_notification, organization:, account:, event_type: :ticket_work_finished, subject: ticket)
 
       get "/cli/v1/alert_notifications", headers: headers
 
       expect(response.parsed_body["data"]).to contain_exactly(
-        a_hash_including("event_type" => "agents_host_stale", "url" => "/member/coworkers", "subject_id" => organization.id)
+        a_hash_including("event_type" => "ticket_work_finished", "url" => member_ticket_path(ticket), "subject_id" => ticket.id)
       )
     end
   end

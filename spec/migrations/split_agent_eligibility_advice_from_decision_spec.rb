@@ -3,68 +3,11 @@
 require "rails_helper"
 require Rails.root.join("db/migrate/20260903170000_split_agent_eligibility_advice_from_decision")
 
-# CYRA-770 — il parco esistente porta marchi scritti dall'AI dentro la colonna della DECISIONE, cioè
-# quella che la coda degli agenti interroga. Lo spostamento dei dati è la parte che non si può
-# rifare: se sbagliasse verso, un ticket consentito da una persona tornerebbe in attesa (fastidio) o
-# un ticket marcato dalla sola AI resterebbe in coda (il guasto che il ticket chiude).
+# CYRA-770 — a reset was stored as an opinion of the AI: this migration gives it back to the person who asked for it.
+# The other half, the marks moved to the columns of the opinion, left with those columns. CYRA-1512
 RSpec.describe SplitAgentEligibilityAdviceFromDecision do
-  def sposta!
-    ActiveRecord::Migration.suppress_messages { described_class.new.sposta_marchi_automatici_nel_parere }
-  end
-
-  def advice(ticket) = old_values(ticket, "agent_eligibility_advice", "agent_eligibility_advice_reason")
-
   let(:organization) { create(:organization) }
 
-  it "sposta nel parere il marchio automatico e riporta il ticket in attesa" do
-    ticket = create(:ticket, organization:)
-    ticket.update_columns(agent_eligibility: 1, agent_eligibility_source: 0,
-                          agent_eligibility_reason: "Bugfix circoscritto.")
-
-    sposta!
-
-    expect(ticket.reload).to have_attributes(
-      agent_eligibility: "pending",
-      agent_eligibility_reason: nil
-    )
-    expect(advice(ticket)).to eq([ 1, "Bugfix circoscritto." ])
-  end
-
-  it "sposta anche i marchi automatici negativi" do
-    ticket = create(:ticket, organization:)
-    ticket.update_columns(agent_eligibility: 2, agent_eligibility_source: 0,
-                          agent_eligibility_reason: "Tocca la produzione.")
-
-    sposta!
-
-    expect(ticket.reload.agent_eligibility).to eq("pending")
-    expect(advice(ticket).first).to eq(2)
-  end
-
-  it "non tocca la decisione presa da una persona" do
-    ticket = create(:ticket, organization:)
-    ticket.update_columns(agent_eligibility: 1, agent_eligibility_source: 1,
-                          agent_eligibility_reason: "Lo seguo io.")
-
-    sposta!
-
-    expect(ticket.reload).to have_attributes(
-      agent_eligibility: "allowed",
-      agent_eligibility_source: "human",
-      agent_eligibility_reason: "Lo seguo io."
-    )
-    expect(advice(ticket)).to eq([ 0, nil ])
-  end
-
-  # Un ticket mai valutato resta identico: nessun parere inventato, nessuna decisione inventata.
-  it "lascia com'è un ticket che nessuno ha ancora guardato" do
-    ticket = create(:ticket, organization:)
-
-    sposta!
-
-    expect(ticket.reload.agent_eligibility).to eq("pending")
-    expect(advice(ticket).first).to eq(0)
-  end
   describe "azzeramenti registrati come valutazione automatica" do
     def riattribuisci!
       ActiveRecord::Migration.suppress_messages { described_class.new.riattribuisci_azzeramenti_storici }

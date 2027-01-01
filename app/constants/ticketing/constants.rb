@@ -118,13 +118,6 @@ module Ticketing
     # Frazione e non numero fisso: la regola è "il campo era pieno", e resta vera se il tetto cambia.
     ANALYSIS_SATURATION_RATIO = 0.93
 
-    # --- Snapshot del contesto di lavoro (CYRA-76) ------------------------------------------------
-
-    # Versione dello SCHEMA del payload di Ticketing::WorkContextSnapshot (references + procedures
-    # risolte). Non è un contatore per ticket: avanza solo se cambia la FORMA del payload, così un
-    # lettore d'audit sa come interpretarlo. Finisce anche nel digest.
-    WORK_CONTEXT_PAYLOAD_VERSION = 1
-
     # --- Board Kanban (CYRA-390) ------------------------------------------------------------------
 
     # Primo blocco di card renderizzate per colonna della board: oltre questo la colonna offre

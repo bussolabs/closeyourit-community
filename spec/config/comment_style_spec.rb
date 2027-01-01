@@ -29,9 +29,10 @@ RSpec.describe "I commenti dicono la regola, non la storia", type: :model do
       CYRA-45 CYRA-46 CYRA-49 CYRA-51 CYRA-60 CYRA-153 CYRA-163 CYRA-192 CYRA-340 CYRA-375
       CYRA-376 CYRA-381 CYRA-383 CYRA-400 CYRA-562 CYRA-694 CYRA-728 CYRA-737 CYRA-822
     ],
-    # CYRA-746 left with the include of the agents' relations, the only line that cited it. CYRA-1512
+    # CYRA-746 left with the include of the agents' relations and CYRA-76 with the stored instructions, the only
+    # lines that cited them. CYRA-1512
     "app/models/ticketing/ticket.rb" => %w[
-      CYRA-76 CYRA-80 CYRA-163 CYRA-168 CYRA-184 CYRA-220 CYRA-223 CYRA-374 CYRA-389 CYRA-392
+      CYRA-80 CYRA-163 CYRA-168 CYRA-184 CYRA-220 CYRA-223 CYRA-374 CYRA-389 CYRA-392
       CYRA-620 CYRA-622 CYRA-770 CYRA-779
     ]
   }.freeze

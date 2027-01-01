@@ -4463,8 +4463,7 @@
       "kind": "data",
       "summary": "Cosa è stato fatto sul ticket, a versioni. Viene scritto a mano, da un rifiuto in revisione o da vecchi commenti migrati.",
       "files": [
-        "app/models/ticketing/report.rb",
-        "app/models/ticketing/work_context_snapshot.rb"
+        "app/models/ticketing/report.rb"
       ]
     },
     {
@@ -13535,11 +13534,6 @@
       "from": "kno_data_guidance",
       "to": "prj_data_project",
       "label": "vale per"
-    },
-    {
-      "from": "kno_page_guidance",
-      "to": "tkt_data_report",
-      "label": "fotografata alla presa in carico"
     },
     {
       "from": "sea_global_query",

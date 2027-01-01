@@ -15,9 +15,6 @@ module Ticketing
     include Attachable
     include LengthBudget
 
-    # CYRA-1512 — dropped by the next release; no process may still name it by then.
-    self.ignored_columns += %w[round_id]
-
     # A question is read, not run, whoever asks it: a line that looks like a command invites a person to run it.
     COMMAND_SHAPED = %r{`|https?://|(?:^|\s)(?:/|\.\.?/)|\b(?:bin/rails|bundle|npm|pnpm|yarn|git)\b}i
 

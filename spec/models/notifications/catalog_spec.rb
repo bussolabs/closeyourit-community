@@ -78,8 +78,8 @@ RSpec.describe Notifications::Catalog, type: :model do
         end
       end
 
-      it "gli agenti di automazione sono 'agents'" do
-        %w[agents_stalled agents_host_failing agents_host_stale].each do |event_type|
+      it "the notices of the Puckies are 'agents'" do
+        %w[puck_decision_needed puck_report_ready].each do |event_type|
           expect(described_class.nature_for(event_type)).to eq(:agents), "#{event_type} → agents"
         end
       end

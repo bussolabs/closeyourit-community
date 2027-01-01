@@ -139,11 +139,11 @@ RSpec.describe "config/queue.yml" do
       end
     end
 
-    # CYRA-1512 — of the Automator engine only the 30-day retention of its stored conversations still runs.
-    it "schedules no engine job but the one that prunes the stored conversations" do
+    # CYRA-1512 — the Automator engine is gone: a turn of its own would fail every time, with no class to run.
+    it "schedules no job of the removed Automator engine" do
       engine_tasks = recurring_tasks.select { |_, task| task["class"].to_s.start_with?("Agents::") }
 
-      expect(engine_tasks.keys).to eq(%w[agents_prune_conversations])
+      expect(engine_tasks.keys).to be_empty
     end
 
     it "nessun giro finisce sulla coda di default di Solid Queue" do

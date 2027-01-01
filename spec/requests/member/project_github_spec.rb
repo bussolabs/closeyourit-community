@@ -358,14 +358,12 @@ RSpec.describe "Member::ProjectGithub", type: :request do
     end
   end
 
-  # CYRA-1512 — only the Automator engine read the release proof: the page no longer asks for it, and a
-  # value left in the row must not stop the production environment from being changed.
-  describe "a repository that still stores a release proof" do
+  # CYRA-1512 — only the Automator engine read the release proof: the page no longer asks for it.
+  describe "the production environment, without a release proof" do
     let(:production) { create(:environment, organization: org, code: "production") }
     let!(:repository) do
       project.environments << production
       create(:github_repository, project:, production_environment_id: production.id)
-        .tap { |row| store_old_values(row, release_probe: 0) }
     end
 
     it "shows the environments and no release proof field" do
@@ -395,8 +393,8 @@ RSpec.describe "Member::ProjectGithub", type: :request do
       patch member_project_github_path(project),
             params: { default_branch: "develop", release_probe: "merge", registry: "npm", package_name: "@closeyourit/cli" }
 
+      expect(response).to redirect_to(member_project_github_path(project))
       expect(repository.reload.default_branch).to eq("develop")
-      expect(old_values(repository, "release_probe", "registry", "package_name")).to eq([ 0, nil, nil ])
     end
   end
 end

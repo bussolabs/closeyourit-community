@@ -76,7 +76,7 @@ RSpec.describe "Valhalla::Settings", type: :request do
       patch valhalla_settings_path, params: { logs_retention_days: 21, production_hold_hours: "5" }
 
       expect(response).to redirect_to(valhalla_settings_path)
-      expect(old_values(Settings::Global.instance, "logs_retention_days", "production_hold_hours")).to eq([ 21, nil ])
+      expect(Settings::Global.instance.logs_retention_days).to eq(21)
     end
   end
 

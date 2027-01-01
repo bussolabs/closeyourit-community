@@ -49,15 +49,6 @@ RSpec.describe Ticketing::StalledEpics::Detect do
     expect(stalls.sole.waits.sole).to have_attributes(kind: "question", account: reporter)
   end
 
-  # CYRA-1512 — old runs stay in the database until their tables go: they neither hold an epic nor free it.
-  it "gives no weight to what an old run left open" do
-    asked = child
-    agent_question(asked)
-    leave_old_run(asked, triage_requested_at: 2.hours.ago, triage_started_at: 1.hour.ago)
-
-    expect(stalls.sole.waits.sole).to have_attributes(child: asked, kind: "question")
-  end
-
   it "falls back on the organization's technical lead when the project has none" do
     project.update!(cto: nil)
     organization.update!(cto: member(role: :admin))

@@ -17,8 +17,7 @@
 #   bin/rails comment_compaction:compact[,apply]        # esegue davvero (A subito, B cadenzata)
 #   bin/rails comment_compaction:compact[50,apply]      # limita a 50 commenti
 #
-# Il default è `dry` — a differenza di agent_eligibility:backfill che agisce subito. La differenza è
-# che lì si scrive un verdetto in un campo vuoto, qui si RISCRIVE il testo scritto da qualcuno.
+# Il default è `dry`: qui si RISCRIVE il testo scritto da qualcuno.
 #
 # `sample` esiste per scoprire un prompt sbagliato alla chiamata numero 5 invece che alla 400: chiama
 # il modello davvero, stampa gli accostamenti originale/riassunto e non scrive niente.

@@ -278,19 +278,6 @@ RSpec.describe Projects::Project, type: :model do
     end
   end
 
-  # CYRA-1512 — what the removed automation stored stays for one release: no rule of the project reads it.
-  describe "the stored settings of the removed automation" do
-    it "never stop a project from being saved, and stay as they are" do
-      stored = { "production_hold_hours" => 900, "delivery_scope_check" => "gone", "tester" => "gone", "fast_lane" => "gone",
-                 "light_phase_engine" => "gone:model", "triage_risk_floor" => "gone" }
-      project = create(:project)
-      project.update_columns(preferences: stored)
-
-      expect(project.reload.update(name: "Renamed")).to be(true)
-      expect(project.reload.preferences).to eq(stored)
-    end
-  end
-
   describe "#performance_alert_threshold (soglia, default se blank)" do
     it "valore presente → salvato come Integer e ritornato dal getter" do
       project = build(:project)

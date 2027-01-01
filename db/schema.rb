@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_01_080100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -186,710 +186,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.index ["subject_type", "subject_id", "created_at"], name: "idx_on_subject_type_subject_id_created_at_6ac9fdbec3"
     t.index ["subject_type", "subject_id"], name: "index_activity_events_on_subject"
     t.index ["true_actor_id"], name: "index_activity_events_on_true_actor_id"
-  end
-
-  create_table "agents_attempt_conversations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "attempt_id", null: false
-    t.jsonb "messages", null: false
-    t.boolean "truncated", default: false, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["attempt_id"], name: "index_agents_attempt_conversations_on_attempt_id", unique: true
-    t.index ["created_at"], name: "index_agents_attempt_conversations_on_created_at"
-  end
-
-  create_table "agents_attempts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "agent_id"
-    t.jsonb "allowed_tools", default: [], null: false
-    t.string "bundle_digest"
-    t.string "bundle_ref"
-    t.uuid "command_id"
-    t.decimal "cost_usd", precision: 14, scale: 6
-    t.datetime "created_at", null: false
-    t.string "delivery_digest"
-    t.string "expected_reviewer"
-    t.string "expected_reviewer_model"
-    t.string "external_run_id", null: false
-    t.text "failure_reason"
-    t.datetime "finished_at"
-    t.uuid "host_id", null: false
-    t.string "idempotency_key", null: false
-    t.string "instruction_digest"
-    t.uuid "instruction_id"
-    t.integer "instruction_version"
-    t.string "model"
-    t.string "observed_head_sha"
-    t.uuid "organization_id", null: false
-    t.string "permission_mode"
-    t.string "phase", null: false
-    t.jsonb "result", default: {}, null: false
-    t.jsonb "review", default: {}, null: false
-    t.integer "review_cycles", default: 0, null: false
-    t.integer "review_status"
-    t.string "reviewer_runtime"
-    t.uuid "run_id"
-    t.string "runtime", null: false
-    t.string "sandbox"
-    t.uuid "service_account_id"
-    t.string "skill_key"
-    t.datetime "started_at", null: false
-    t.integer "status", default: 0, null: false
-    t.integer "ttl"
-    t.datetime "updated_at", null: false
-    t.uuid "workflow_id", null: false
-    t.string "work_model"
-    t.string "review_fault"
-    t.jsonb "token_usage"
-    t.index ["agent_id"], name: "index_agents_attempts_on_agent_id"
-    t.index ["command_id"], name: "index_agents_attempts_on_command_id"
-    t.index ["finished_at", "status"], name: "idx_agents_attempts_finished_at_status"
-    t.index ["host_id", "started_at"], name: "index_agents_attempts_on_host_id_and_started_at"
-    t.index ["host_id"], name: "index_agents_attempts_on_host_id"
-    t.index ["instruction_id"], name: "index_agents_attempts_on_instruction_id"
-    t.index ["organization_id", "idempotency_key"], name: "index_agent_attempts_idempotency", unique: true
-    t.index ["organization_id"], name: "index_agents_attempts_on_organization_id"
-    t.index ["run_id"], name: "index_agents_attempts_on_run_id"
-    t.index ["service_account_id"], name: "index_agents_attempts_on_service_account_id"
-    t.index ["workflow_id", "created_at"], name: "index_agents_attempts_on_workflow_id_and_created_at"
-    t.index ["workflow_id"], name: "index_agents_attempts_on_workflow_id"
-    t.check_constraint "cost_usd IS NULL OR cost_usd >= 0::numeric", name: "agents_attempts_cost_nonnegative"
-    t.check_constraint "expected_reviewer::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_attempts_expected_reviewer_valid"
-    t.check_constraint "observed_head_sha IS NULL OR observed_head_sha::text ~ '^[0-9a-f]{40}$'::text", name: "agents_attempts_observed_head_sha_shape"
-  end
-
-  create_table "agents_automator_settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.string "opencode_model"
-    t.uuid "organization_id", null: false
-    t.string "reviewer", default: "codex", null: false
-    t.string "supporter", default: "codex", null: false
-    t.text "supporter_reserved_topics"
-    t.datetime "updated_at", null: false
-    t.string "work_engine", default: "claude", null: false
-    t.string "council_mode", default: "off", null: false
-    t.text "supporter_guarded_topics"
-    t.index ["organization_id"], name: "index_agents_automator_settings_on_organization_id", unique: true
-    t.check_constraint "council_mode::text = ANY (ARRAY['off'::character varying::text, 'dry_run'::character varying::text, 'on'::character varying::text])", name: "agents_automator_settings_council_mode_valid"
-    t.check_constraint "reviewer::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_automator_settings_reviewer_valid"
-    t.check_constraint "supporter::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_automator_settings_supporter_valid"
-    t.check_constraint "work_engine::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_automator_settings_work_engine_valid"
-  end
-
-  create_table "agents_clarifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "answered_at"
-    t.uuid "attempt_id", null: false
-    t.datetime "created_at", null: false
-    t.uuid "question_comment_id"
-    t.uuid "response_comment_id"
-    t.text "response_snapshot"
-    t.datetime "updated_at", null: false
-    t.uuid "workflow_id", null: false
-    t.index ["attempt_id"], name: "index_agents_clarifications_on_attempt_id"
-    t.index ["question_comment_id"], name: "index_agents_clarifications_on_question_comment_id"
-    t.index ["response_comment_id"], name: "index_agents_clarifications_on_response_comment_id"
-    t.index ["workflow_id"], name: "index_agents_clarifications_on_workflow_id"
-  end
-
-  create_table "agents_conflict_checks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "workflow_id", null: false
-    t.uuid "delivery_candidate_id", null: false
-    t.string "repository_full_name", null: false
-    t.integer "number", null: false
-    t.string "main_sha", null: false
-    t.integer "state", default: 0, null: false
-    t.integer "attempts", default: 0, null: false
-    t.datetime "next_check_at"
-    t.datetime "last_checked_at"
-    t.string "last_error_code"
-    t.jsonb "main_titles", default: [], null: false
-    t.integer "main_commits_count", default: 0, null: false
-    t.datetime "handled_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["delivery_candidate_id", "main_sha"], name: "index_agents_conflict_checks_identity", unique: true
-    t.index ["next_check_at"], name: "index_agents_conflict_checks_due", where: "(state = 0)"
-    t.index ["workflow_id"], name: "index_agents_conflict_checks_on_workflow_id"
-  end
-
-  create_table "agents_council_proposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "council_run_id", null: false
-    t.uuid "organization_id", null: false
-    t.uuid "project_id", null: false
-    t.string "ref", null: false
-    t.string "proposer", null: false
-    t.string "title", null: false
-    t.text "problem", null: false
-    t.text "solution"
-    t.string "kind"
-    t.string "risk"
-    t.string "suggested_engine"
-    t.string "suggested_model"
-    t.jsonb "critique", default: {}, null: false
-    t.string "outcome", null: false
-    t.string "reasons", default: [], null: false, array: true
-    t.uuid "ticket_id"
-    t.uuid "idea_id"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["council_run_id", "ref"], name: "index_agents_council_proposals_on_council_run_id_and_ref", unique: true
-    t.index ["council_run_id"], name: "index_agents_council_proposals_on_council_run_id"
-    t.index ["idea_id"], name: "index_agents_council_proposals_on_idea_id"
-    t.index ["organization_id"], name: "index_agents_council_proposals_on_organization_id"
-    t.index ["project_id"], name: "index_agents_council_proposals_on_project_id"
-    t.index ["ticket_id"], name: "index_agents_council_proposals_on_ticket_id", unique: true
-  end
-
-  create_table "agents_council_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "organization_id", null: false
-    t.uuid "project_id", null: false
-    t.uuid "host_id", null: false
-    t.string "mode", null: false
-    t.string "status", default: "running", null: false
-    t.string "failure_kind"
-    t.text "failure"
-    t.datetime "started_at", null: false
-    t.datetime "finished_at"
-    t.jsonb "report", default: {}, null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["host_id"], name: "index_agents_council_runs_on_host_id"
-    t.index ["organization_id", "status", "started_at"], name: "idx_on_organization_id_status_started_at_f92c85cf34"
-    t.index ["organization_id"], name: "index_agents_council_runs_on_organization_id"
-    t.index ["organization_id"], name: "index_agents_council_runs_one_running_per_org", unique: true, where: "((status)::text = 'running'::text)"
-    t.index ["project_id", "started_at"], name: "index_agents_council_runs_on_project_id_and_started_at"
-    t.index ["project_id"], name: "index_agents_council_runs_on_project_id"
-    t.check_constraint "status::text = ANY (ARRAY['running'::character varying::text, 'completed'::character varying::text, 'failed'::character varying::text])", name: "agents_council_runs_status_valid"
-  end
-
-  create_table "agents_delivery_candidates", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "attempt_id", null: false
-    t.string "base_ref"
-    t.integer "checks_count", default: 0, null: false
-    t.jsonb "checks_payload"
-    t.datetime "created_at", null: false
-    t.string "head_sha"
-    t.datetime "last_checked_at"
-    t.string "last_error_code"
-    t.datetime "next_check_at"
-    t.integer "number", null: false
-    t.string "repository_full_name", null: false
-    t.uuid "repository_id"
-    t.integer "state", default: 0, null: false
-    t.datetime "updated_at", null: false
-    t.datetime "verified_at"
-    t.uuid "workflow_id", null: false
-    t.index ["attempt_id"], name: "index_agents_delivery_candidates_on_attempt_id"
-    t.index ["next_check_at"], name: "index_agents_delivery_candidates_due", where: "(state = ANY (ARRAY[0, 4, 5]))"
-    t.index ["repository_id"], name: "index_agents_delivery_candidates_on_repository_id"
-    t.index ["workflow_id", "repository_full_name", "number"], name: "index_agents_delivery_candidates_open_identity", unique: true, where: "(head_sha IS NULL)"
-    t.index ["workflow_id"], name: "index_agents_delivery_candidates_on_workflow_id"
-    t.check_constraint "NOT (state = ANY (ARRAY[1, 2, 3])) OR head_sha IS NOT NULL AND base_ref IS NOT NULL AND verified_at IS NOT NULL AND checks_payload IS NOT NULL", name: "agents_delivery_candidates_verified_complete"
-  end
-
-  create_table "agents_host_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.uuid "host_id", null: false
-    t.datetime "last_used_at"
-    t.datetime "revoked_at"
-    t.string "token_digest", null: false
-    t.string "token_prefix", null: false
-    t.datetime "updated_at", null: false
-    t.index ["host_id"], name: "index_agents_host_tokens_active_host", unique: true, where: "(revoked_at IS NULL)"
-    t.index ["host_id"], name: "index_agents_host_tokens_on_host_id"
-    t.index ["token_digest"], name: "index_agents_host_tokens_on_token_digest", unique: true
-  end
-
-  create_table "agents_hosts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.jsonb "active_runs", default: [], null: false
-    t.string "arch", null: false
-    t.string "automator_version"
-    t.datetime "certified_at"
-    t.uuid "certified_by_id"
-    t.datetime "created_at", null: false
-    t.string "fingerprint", null: false
-    t.integer "heartbeat_expected_interval_minutes", default: 60, null: false
-    t.integer "heartbeat_grace_minutes", default: 5, null: false
-    t.uuid "heartbeat_project_id"
-    t.string "host_status", default: "idle", null: false
-    t.string "hostname", null: false
-    t.datetime "last_heartbeat_at"
-    t.jsonb "last_stops", default: [], null: false
-    t.uuid "organization_id", null: false
-    t.string "platform", null: false
-    t.jsonb "repositories", default: [], null: false
-    t.string "reviewer"
-    t.datetime "revoked_at"
-    t.integer "running", default: 0, null: false
-    t.jsonb "runtimes", default: [], null: false
-    t.uuid "service_account_id"
-    t.integer "slots", default: 1, null: false
-    t.string "supporter"
-    t.datetime "updated_at", null: false
-    t.string "work_engine"
-    t.datetime "paused_at"
-    t.datetime "paused_until"
-    t.string "pause_reason"
-    t.uuid "paused_by_id"
-    t.integer "max_parallel"
-    t.jsonb "agent_quota", default: [], null: false
-    t.jsonb "hang"
-    t.index ["certified_by_id"], name: "index_agents_hosts_on_certified_by_id"
-    t.index ["heartbeat_project_id"], name: "index_agents_hosts_on_heartbeat_project_id"
-    t.index ["organization_id", "fingerprint"], name: "index_agents_hosts_on_organization_id_and_fingerprint", unique: true
-    t.index ["organization_id", "last_heartbeat_at"], name: "index_agents_hosts_on_org_heartbeat"
-    t.index ["organization_id"], name: "index_agents_hosts_on_organization_id"
-    t.index ["paused_by_id"], name: "index_agents_hosts_on_paused_by_id"
-    t.index ["service_account_id"], name: "index_agents_hosts_on_service_account_id", unique: true
-    t.check_constraint "(work_engine IS NULL) = (reviewer IS NULL)", name: "agents_hosts_engine_choice_complete"
-    t.check_constraint "heartbeat_expected_interval_minutes > 0", name: "agents_hosts_heartbeat_interval_positive"
-    t.check_constraint "heartbeat_grace_minutes >= 0", name: "agents_hosts_heartbeat_grace_nonnegative"
-    t.check_constraint "host_status::text = ANY (ARRAY['idle'::character varying::text, 'busy'::character varying::text, 'waiting'::character varying::text, 'recovery_required'::character varying::text])", name: "agents_hosts_status"
-    t.check_constraint "jsonb_typeof(active_runs) = 'array'::text", name: "agents_hosts_active_runs_array"
-    t.check_constraint "jsonb_typeof(agent_quota) = 'array'::text", name: "agents_hosts_agent_quota_array"
-    t.check_constraint "jsonb_typeof(last_stops) = 'array'::text", name: "agents_hosts_last_stops_array"
-    t.check_constraint "jsonb_typeof(repositories) = 'array'::text", name: "agents_hosts_repositories_array"
-    t.check_constraint "jsonb_typeof(runtimes) = 'array'::text", name: "agents_hosts_runtimes_array"
-    t.check_constraint "reviewer::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_hosts_reviewer_valid"
-    t.check_constraint "running >= 0", name: "agents_hosts_running_nonnegative"
-    t.check_constraint "slots > 0", name: "agents_hosts_slots_positive"
-    t.check_constraint "supporter IS NULL OR (supporter::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text]))", name: "agents_hosts_supporter_valid"
-    t.check_constraint "work_engine::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_hosts_work_engine_valid"
-  end
-
-  create_table "agents_leases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "account_id"
-    t.string "agent"
-    t.integer "authoritative_ttl_seconds"
-    t.datetime "created_at", null: false
-    t.string "execution_phase"
-    t.datetime "expires_at", null: false
-    t.uuid "host_id"
-    t.uuid "organization_id", null: false
-    t.string "profile_digest"
-    t.string "run_id", null: false
-    t.uuid "ticket_id", null: false
-    t.datetime "updated_at", null: false
-    t.datetime "pause_requested_at"
-    t.uuid "pause_requested_by_id"
-    t.datetime "stop_requested_at"
-    t.uuid "stop_requested_by_id"
-    t.index ["account_id"], name: "index_agents_leases_on_account_id"
-    t.index ["host_id", "expires_at"], name: "index_agents_leases_on_host_id_and_expires_at"
-    t.index ["host_id"], name: "index_agents_leases_on_host_id"
-    t.index ["organization_id", "expires_at"], name: "index_agents_leases_on_organization_id_and_expires_at"
-    t.index ["organization_id"], name: "index_agents_leases_on_organization_id"
-    t.index ["pause_requested_by_id"], name: "index_agents_leases_on_pause_requested_by_id"
-    t.index ["stop_requested_by_id"], name: "index_agents_leases_on_stop_requested_by_id"
-    t.index ["ticket_id"], name: "index_agents_leases_unique_ticket", unique: true
-    t.check_constraint "(host_id IS NOT NULL) <> (account_id IS NOT NULL)", name: "agents_leases_holder"
-    t.check_constraint "account_id IS NOT NULL AND execution_phase IS NULL AND profile_digest IS NULL AND agent IS NULL OR account_id IS NULL AND (execution_phase IS NOT NULL AND profile_digest IS NOT NULL OR execution_phase IS NULL AND profile_digest IS NULL AND agent IS NOT NULL)", name: "agents_leases_work_identity"
-    t.check_constraint "authoritative_ttl_seconds IS NULL OR authoritative_ttl_seconds >= 1 AND authoritative_ttl_seconds <= 2592000", name: "agents_leases_authoritative_ttl_range"
-  end
-
-  create_table "agents_leases_tombstones", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "account_id"
-    t.datetime "created_at", null: false
-    t.uuid "host_id"
-    t.uuid "organization_id", null: false
-    t.datetime "released_at", null: false
-    t.string "run_id", null: false
-    t.uuid "ticket_id", null: false
-    t.datetime "updated_at", null: false
-    t.index ["account_id"], name: "index_agents_leases_tombstones_on_account_id"
-    t.index ["host_id"], name: "index_agents_leases_tombstones_on_host_id"
-    t.index ["organization_id"], name: "index_agents_leases_tombstones_on_organization_id"
-    t.index ["ticket_id", "account_id", "run_id"], name: "index_agents_lease_tombstones_account_idempotency", unique: true, where: "(account_id IS NOT NULL)"
-    t.index ["ticket_id", "host_id", "run_id"], name: "index_agents_lease_tombstones_idempotency", unique: true
-    t.check_constraint "(host_id IS NOT NULL) <> (account_id IS NOT NULL)", name: "agents_leases_tombstones_holder"
-  end
-
-  create_table "agents_limit_policies", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.integer "max_age_seconds", default: 60, null: false
-    t.decimal "max_daily_cost", precision: 14, scale: 4
-    t.integer "max_daily_runs"
-    t.integer "max_parallel"
-    t.integer "max_runtime_seconds"
-    t.uuid "organization_id", null: false
-    t.uuid "project_id"
-    t.string "runtime"
-    t.boolean "stop_dispatch", default: false, null: false
-    t.datetime "updated_at", null: false
-    t.index ["organization_id", "project_id", "runtime"], name: "index_agents_limit_policies_scope", unique: true, nulls_not_distinct: true
-    t.index ["organization_id"], name: "index_agents_limit_policies_on_organization_id"
-    t.index ["project_id"], name: "index_agents_limit_policies_on_project_id"
-    t.check_constraint "max_age_seconds > 0", name: "agents_limit_policy_age_positive"
-    t.check_constraint "max_daily_cost IS NULL OR max_daily_cost >= 0::numeric", name: "agents_limit_policy_cost_nonnegative"
-    t.check_constraint "max_daily_runs IS NULL OR max_daily_runs >= 0", name: "agents_limit_policy_runs_nonnegative"
-    t.check_constraint "max_parallel IS NULL OR max_parallel >= 0", name: "agents_limit_policy_parallel_nonnegative"
-    t.check_constraint "max_runtime_seconds IS NULL OR max_runtime_seconds > 0", name: "agents_limit_policy_runtime_positive"
-  end
-
-  create_table "agents_limit_reservations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "agent_id"
-    t.datetime "created_at", null: false
-    t.string "denial_reason"
-    t.decimal "estimated_cost", precision: 14, scale: 4
-    t.datetime "expires_at"
-    t.uuid "host_id"
-    t.string "idempotency_key", null: false
-    t.uuid "organization_id", null: false
-    t.string "outcome", null: false
-    t.string "phase"
-    t.uuid "project_id"
-    t.integer "requested_ttl_seconds", null: false
-    t.string "runtime", null: false
-    t.datetime "updated_at", null: false
-    t.index ["agent_id"], name: "index_agents_limit_reservations_on_agent_id"
-    t.index ["host_id"], name: "index_agents_limit_reservations_on_host_id"
-    t.index ["organization_id", "expires_at"], name: "index_agents_limit_reservations_active_organization", where: "((outcome)::text = 'granted'::text)"
-    t.index ["organization_id", "idempotency_key"], name: "index_agents_limit_reservations_idempotency", unique: true
-    t.index ["organization_id", "project_id", "runtime", "expires_at"], name: "index_agents_limit_reservations_active_scope"
-    t.index ["organization_id"], name: "index_agents_limit_reservations_on_organization_id"
-    t.index ["project_id"], name: "index_agents_limit_reservations_on_project_id"
-    t.check_constraint "estimated_cost IS NULL OR estimated_cost >= 0::numeric", name: "agents_limit_reservation_cost_nonnegative"
-    t.check_constraint "outcome::text = 'granted'::text AND expires_at IS NOT NULL AND denial_reason IS NULL OR outcome::text = 'denied'::text AND expires_at IS NULL AND denial_reason IS NOT NULL", name: "agents_limit_reservation_decision_shape"
-    t.check_constraint "outcome::text = ANY (ARRAY['granted'::character varying::text, 'denied'::character varying::text])", name: "agents_limit_reservation_outcome"
-    t.check_constraint "requested_ttl_seconds > 0", name: "agents_limit_reservation_ttl_positive"
-  end
-
-  create_table "agents_limit_usages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.decimal "cost", precision: 14, scale: 4, default: "0.0", null: false
-    t.datetime "created_at", null: false
-    t.date "period_on", null: false
-    t.uuid "policy_id", null: false
-    t.integer "runs", default: 0, null: false
-    t.datetime "updated_at", null: false
-    t.index ["policy_id", "period_on"], name: "index_agents_limit_usages_on_policy_id_and_period_on", unique: true
-    t.index ["policy_id"], name: "index_agents_limit_usages_on_policy_id"
-    t.check_constraint "cost >= 0::numeric", name: "agents_limit_usage_cost_nonnegative"
-    t.check_constraint "runs >= 0", name: "agents_limit_usage_runs_nonnegative"
-  end
-
-  create_table "agents_plans", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "approved_at"
-    t.uuid "approved_by_id"
-    t.uuid "attempt_id", null: false
-    t.jsonb "candidate_items"
-    t.text "change_request"
-    t.jsonb "completion_probe"
-    t.jsonb "content", default: {}, null: false
-    t.integer "contract_version", default: 1, null: false
-    t.datetime "created_at", null: false
-    t.text "decision_brief"
-    t.jsonb "definition_of_done", default: [], null: false
-    t.jsonb "mixed_parts"
-    t.jsonb "notes", default: [], null: false
-    t.jsonb "scenarios", default: [], null: false
-    t.text "technical_analysis", null: false
-    t.string "ticket_snapshot_digest", null: false
-    t.datetime "updated_at", null: false
-    t.integer "version", null: false
-    t.uuid "workflow_id", null: false
-    t.index ["approved_by_id"], name: "index_agents_plans_on_approved_by_id"
-    t.index ["attempt_id"], name: "index_agents_plans_on_attempt_id"
-    t.index ["workflow_id", "version"], name: "index_agents_plans_on_workflow_id_and_version", unique: true
-    t.index ["workflow_id"], name: "index_agents_plans_on_workflow_id"
-    t.check_constraint "(candidate_items IS NULL) = (completion_probe IS NULL)", name: "agents_plans_frozen_decision_together"
-    t.check_constraint "candidate_items IS NULL OR jsonb_typeof(candidate_items) = 'array'::text AND jsonb_array_length(candidate_items) > 0", name: "agents_plans_candidate_items_non_empty_array"
-    t.check_constraint "completion_probe IS NULL OR jsonb_typeof(completion_probe) = 'object'::text", name: "agents_plans_completion_probe_object"
-    t.check_constraint "contract_version = ANY (ARRAY[1, 2, 3])", name: "agents_plans_contract_version_supported"
-    t.check_constraint "jsonb_typeof(content) = 'object'::text", name: "agents_plans_content_object"
-  end
-
-  create_table "agents_pull_request_operations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "ticket_id", null: false
-    t.uuid "repository_id", null: false
-    t.integer "number", null: false
-    t.uuid "origin_workflow_id", null: false
-    t.uuid "origin_attempt_id", null: false
-    t.datetime "origin_started_at", null: false
-    t.datetime "recorded_at", null: false
-    t.string "desired_state", default: "open", null: false
-    t.uuid "operation_key", null: false
-    t.uuid "workflow_id", null: false
-    t.boolean "pending", default: false, null: false
-    t.string "closed_at_remote"
-    t.bigint "closed_event_id"
-    t.string "last_error"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["pending"], name: "index_agents_pull_request_operations_on_pending", where: "(pending = true)"
-    t.index ["repository_id", "number"], name: "idx_on_repository_id_number_950a35a939", unique: true
-    t.index ["repository_id"], name: "index_agents_pull_request_operations_on_repository_id"
-    t.index ["ticket_id"], name: "index_agents_pull_request_operations_on_ticket_id"
-  end
-
-  create_table "agents_release_assignments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.string "baseline_tag"
-    t.datetime "created_at", null: false
-    t.string "execution_phase", null: false
-    t.uuid "github_repository_id", null: false
-    t.datetime "landed_at"
-    t.string "sha"
-    t.datetime "updated_at", null: false
-    t.string "version", null: false
-    t.uuid "workflow_id"
-    t.uuid "ticket_id"
-    t.index ["github_repository_id", "version"], name: "index_agents_release_assignments_version", unique: true
-    t.index ["github_repository_id"], name: "index_agents_release_assignments_on_github_repository_id"
-    t.index ["ticket_id"], name: "index_agents_release_assignments_on_ticket_id"
-    t.index ["workflow_id", "execution_phase"], name: "index_agents_release_assignments_identity", unique: true
-    t.index ["workflow_id"], name: "index_agents_release_assignments_on_workflow_id"
-    t.check_constraint "execution_phase::text = ANY (ARRAY['closer_staging'::character varying::text, 'closer_production'::character varying::text])", name: "agents_release_assignments_phase_valida"
-    t.check_constraint "sha IS NULL OR sha::text ~ '^[0-9a-f]{40}$'::text", name: "agents_release_assignments_sha_shape"
-  end
-
-  create_table "agents_review_comments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "workflow_id", null: false
-    t.uuid "attempt_id"
-    t.uuid "sent_by_id"
-    t.string "repository_full_name", null: false
-    t.integer "pull_number", null: false
-    t.string "thread_id", null: false
-    t.string "path"
-    t.integer "line"
-    t.string "author_login"
-    t.text "body", null: false
-    t.string "url"
-    t.boolean "outdated", default: false, null: false
-    t.datetime "resolved_at"
-    t.string "resolve_error_code"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.uuid "received_by_id"
-    t.index ["attempt_id"], name: "index_agents_review_comments_on_attempt_id"
-    t.index ["received_by_id"], name: "index_agents_review_comments_on_received_by_id"
-    t.index ["sent_by_id"], name: "index_agents_review_comments_on_sent_by_id"
-    t.index ["workflow_id", "thread_id"], name: "index_agents_review_comments_pending_thread", unique: true, where: "(attempt_id IS NULL)"
-    t.index ["workflow_id"], name: "index_agents_review_comments_on_workflow_id"
-  end
-
-  create_table "agents_skill_bundles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.string "digest", null: false
-    t.uuid "organization_id", null: false
-    t.string "ref", null: false
-    t.string "repo", null: false
-    t.datetime "updated_at", null: false
-    t.string "version", null: false
-    t.index ["organization_id"], name: "index_agents_skill_bundles_singleton", unique: true
-  end
-
-  create_table "agents_skill_release_pins", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "organization_id", null: false
-    t.uuid "skill_release_id", null: false
-    t.uuid "pinned_by_id"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["organization_id"], name: "index_agents_skill_release_pins_on_organization_id", unique: true
-    t.index ["skill_release_id"], name: "index_agents_skill_release_pins_on_skill_release_id"
-  end
-
-  create_table "agents_skill_releases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.string "version", null: false
-    t.string "url", null: false
-    t.string "sha256", null: false
-    t.string "git_sha"
-    t.datetime "published_at", null: false
-    t.datetime "withdrawn_at"
-    t.uuid "withdrawn_by_id"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["version"], name: "index_agents_skill_releases_on_version", unique: true
-  end
-
-  create_table "agents_supporter_decisions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.string "engine", null: false
-    t.jsonb "evidence", default: {}, null: false
-    t.uuid "organization_id", null: false
-    t.string "outcome", null: false
-    t.integer "risk_score", null: false
-    t.datetime "seen_at"
-    t.uuid "seen_by_id"
-    t.string "target_digest", null: false
-    t.uuid "target_id", null: false
-    t.string "target_type", null: false
-    t.datetime "updated_at", null: false
-    t.uuid "workflow_id", null: false
-    t.index ["organization_id", "seen_at"], name: "index_agents_supporter_decisions_to_review"
-    t.index ["organization_id"], name: "index_agents_supporter_decisions_on_organization_id"
-    t.index ["seen_by_id"], name: "index_agents_supporter_decisions_on_seen_by_id"
-    t.index ["target_type", "target_id", "target_digest"], name: "index_agents_supporter_decisions_on_target", unique: true
-    t.index ["workflow_id"], name: "index_agents_supporter_decisions_on_workflow_id"
-    t.check_constraint "engine::text = ANY (ARRAY['claude'::character varying::text, 'codex'::character varying::text, 'opencode'::character varying::text])", name: "agents_supporter_decisions_engine_valid"
-    t.check_constraint "outcome::text = ANY (ARRAY['answered'::character varying::text, 'approved'::character varying::text, 'escalated'::character varying::text, 'retried'::character varying::text, 'stopped'::character varying::text])", name: "agents_supporter_decisions_outcome_valid"
-    t.check_constraint "risk_score >= 1 AND risk_score <= 10", name: "agents_supporter_decisions_risk_score_range"
-    t.check_constraint "target_type::text = ANY (ARRAY['question'::character varying::text, 'plan'::character varying::text, 'consult'::character varying::text])", name: "agents_supporter_decisions_target_type_valid"
-  end
-
-  create_table "agents_ticket_queue_deferrals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "agent_id"
-    t.string "candidate_version", limit: 64, null: false
-    t.datetime "created_at", null: false
-    t.string "execution_phase"
-    t.uuid "host_id"
-    t.uuid "organization_id", null: false
-    t.string "reason", null: false
-    t.string "repository_fingerprint", limit: 64, null: false
-    t.datetime "retry_at", null: false
-    t.string "selection_digest", limit: 64, null: false
-    t.uuid "ticket_id", null: false
-    t.datetime "updated_at", null: false
-    t.index ["agent_id"], name: "index_agents_ticket_queue_deferrals_on_agent_id"
-    t.index ["host_id", "ticket_id", "execution_phase", "retry_at"], name: "index_agent_queue_deferrals_eligibility"
-    t.index ["host_id"], name: "index_agents_ticket_queue_deferrals_on_host_id"
-    t.index ["organization_id", "selection_digest", "host_id"], name: "index_agent_queue_deferrals_selection", unique: true
-    t.index ["organization_id"], name: "index_agents_ticket_queue_deferrals_on_organization_id"
-    t.check_constraint "length(candidate_version::text) = 64", name: "agents_ticket_queue_deferrals_version_length"
-    t.check_constraint "length(repository_fingerprint::text) = 64", name: "agents_ticket_queue_deferrals_repository_length"
-    t.check_constraint "length(selection_digest::text) = 64", name: "agents_ticket_queue_deferrals_digest_length"
-    t.check_constraint "reason::text = ANY (ARRAY['temporary_failure'::character varying::text, 'preflight_blocked'::character varying::text, 'needs_clarification'::character varying::text])", name: "agents_ticket_queue_deferrals_reason"
-    t.check_constraint "retry_at > created_at", name: "agents_ticket_queue_deferrals_positive_backoff"
-  end
-
-  create_table "agents_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "created_at", null: false
-    t.uuid "created_by_id"
-    t.datetime "last_used_at"
-    t.string "name", null: false
-    t.uuid "organization_id", null: false
-    t.datetime "revoked_at"
-    t.string "token_digest", null: false
-    t.string "token_prefix", null: false
-    t.datetime "updated_at", null: false
-    t.index ["created_by_id"], name: "index_agents_tokens_on_created_by_id"
-    t.index ["organization_id", "name"], name: "index_agents_tokens_on_organization_id_and_name", unique: true
-    t.index ["organization_id"], name: "index_agents_tokens_on_organization_id"
-    t.index ["token_digest"], name: "index_agents_tokens_on_token_digest", unique: true
-  end
-
-  create_table "agents_workflow_probes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "bound_at", null: false
-    t.integer "checks_count", default: 0, null: false
-    t.datetime "closed_at"
-    t.datetime "created_at", null: false
-    t.jsonb "evidence", default: {}, null: false
-    t.jsonb "expected", default: {}, null: false
-    t.string "kind", null: false
-    t.string "last_error_code"
-    t.datetime "next_check_at"
-    t.datetime "updated_at", null: false
-    t.uuid "workflow_id", null: false
-    t.index ["next_check_at"], name: "index_agents_workflow_probes_due", where: "(closed_at IS NULL)"
-    t.index ["workflow_id"], name: "index_agents_workflow_probes_live", unique: true, where: "(closed_at IS NULL)"
-    t.check_constraint "checks_count >= 0", name: "agents_workflow_probes_checks_non_negative"
-    t.check_constraint "jsonb_typeof(expected) = 'object'::text", name: "agents_workflow_probes_expected_object"
-  end
-
-  create_table "agents_workflows", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.datetime "approved_at"
-    t.uuid "approved_by_id"
-    t.datetime "autopilot_approved_at"
-    t.uuid "autopilot_approved_by_id"
-    t.uuid "autopilot_by_agent_id"
-    t.uuid "autopilot_by_host_id"
-    t.uuid "autopilot_by_service_account_id"
-    t.datetime "autopilot_completed_at"
-    t.datetime "autopilot_started_at"
-    t.datetime "blocked_at"
-    t.string "blocked_kind"
-    t.string "blocked_phase"
-    t.text "blocked_reason"
-    t.text "cancellation_reason"
-    t.datetime "cancelled_at"
-    t.uuid "cancelled_by_id"
-    t.integer "candidate_rejections_count", default: 0, null: false
-    t.datetime "candidate_verified_at"
-    t.datetime "closer_production_approved_at"
-    t.uuid "closer_production_approved_by_id"
-    t.uuid "closer_production_by_agent_id"
-    t.uuid "closer_production_by_host_id"
-    t.uuid "closer_production_by_service_account_id"
-    t.datetime "closer_production_completed_at"
-    t.datetime "closer_production_started_at"
-    t.uuid "closer_staging_by_agent_id"
-    t.uuid "closer_staging_by_host_id"
-    t.uuid "closer_staging_by_service_account_id"
-    t.integer "closer_staging_checks_count", default: 0, null: false
-    t.datetime "closer_staging_completed_at"
-    t.string "closer_staging_last_error_code"
-    t.datetime "closer_staging_next_check_at"
-    t.datetime "closer_staging_started_at"
-    t.datetime "closer_staging_verified_at"
-    t.datetime "completed_at"
-    t.datetime "created_at", null: false
-    t.datetime "escalated_at"
-    t.integer "escalated_cycle"
-    t.text "escalation_reason"
-    t.uuid "frozen_plan_id"
-    t.datetime "plan_frozen_at"
-    t.datetime "planned_at"
-    t.uuid "planned_by_agent_id"
-    t.uuid "planned_by_host_id"
-    t.uuid "planned_by_service_account_id"
-    t.datetime "review_budget_from"
-    t.uuid "review_candidate_id"
-    t.uuid "ticket_id", null: false
-    t.string "ticket_snapshot_digest"
-    t.integer "ticket_snapshot_version", default: 1, null: false
-    t.uuid "triage_by_agent_id"
-    t.uuid "triage_by_host_id"
-    t.uuid "triage_by_service_account_id"
-    t.datetime "triage_requested_at"
-    t.datetime "triage_started_at"
-    t.datetime "triaged_at"
-    t.integer "unreachable_count", default: 0, null: false
-    t.datetime "updated_at", null: false
-    t.datetime "conflict_resolution_requested_at"
-    t.datetime "ci_fix_requested_at"
-    t.string "budget_restart_engine"
-    t.datetime "ci_second_fix_requested_at"
-    t.datetime "conflict_resolution_used_at"
-    t.datetime "release_watch_ends_at"
-    t.datetime "release_watch_alerted_at"
-    t.datetime "release_watch_closed_at"
-    t.datetime "set_aside_at"
-    t.string "set_aside_automator_version"
-    t.datetime "closer_staging_deployed_at"
-    t.datetime "staging_deploy_retried_at"
-    t.datetime "staging_history_checked_at"
-    t.integer "guarded_hold_hours"
-    t.jsonb "launch_draft"
-    t.uuid "usage_event_id"
-    t.jsonb "cost_inputs", default: {}, null: false
-    t.index ["approved_by_id"], name: "index_agents_workflows_on_approved_by_id"
-    t.index ["autopilot_approved_by_id"], name: "index_agents_workflows_on_autopilot_approved_by_id"
-    t.index ["autopilot_by_agent_id"], name: "index_agents_workflows_on_autopilot_by_agent_id"
-    t.index ["autopilot_by_host_id"], name: "idx_agents_workflows_autopilot_by_host"
-    t.index ["autopilot_by_service_account_id"], name: "idx_agents_workflows_autopilot_by_sa"
-    t.index ["cancelled_by_id"], name: "index_agents_workflows_on_cancelled_by_id"
-    t.index ["closer_production_approved_by_id"], name: "idx_agents_workflows_closer_production_approved_by"
-    t.index ["closer_production_by_agent_id"], name: "index_agents_workflows_on_closer_production_by_agent_id"
-    t.index ["closer_production_by_host_id"], name: "idx_agents_workflows_closer_production_by_host"
-    t.index ["closer_production_by_service_account_id"], name: "idx_agents_workflows_closer_production_by_sa"
-    t.index ["closer_staging_by_agent_id"], name: "index_agents_workflows_on_closer_staging_by_agent_id"
-    t.index ["closer_staging_by_host_id"], name: "idx_agents_workflows_closer_staging_by_host"
-    t.index ["closer_staging_by_service_account_id"], name: "idx_agents_workflows_closer_staging_by_sa"
-    t.index ["closer_staging_next_check_at"], name: "index_agents_workflows_staging_proof_due", where: "((closer_staging_completed_at IS NOT NULL) AND (closer_staging_verified_at IS NULL))"
-    t.index ["frozen_plan_id"], name: "index_agents_workflows_on_frozen_plan_id"
-    t.index ["planned_by_agent_id"], name: "index_agents_workflows_on_planned_by_agent_id"
-    t.index ["planned_by_host_id"], name: "idx_agents_workflows_planned_by_host"
-    t.index ["planned_by_service_account_id"], name: "idx_agents_workflows_planned_by_sa"
-    t.index ["release_watch_ends_at"], name: "index_agents_workflows_release_watch_open", where: "((release_watch_ends_at IS NOT NULL) AND (release_watch_closed_at IS NULL))"
-    t.index ["review_candidate_id"], name: "index_agents_workflows_on_review_candidate_id"
-    t.index ["ticket_id"], name: "index_agents_workflows_on_ticket_id", unique: true
-    t.index ["triage_by_agent_id"], name: "index_agents_workflows_on_triage_by_agent_id"
-    t.index ["triage_by_host_id"], name: "idx_agents_workflows_triage_by_host"
-    t.index ["triage_by_service_account_id"], name: "idx_agents_workflows_triage_by_sa"
-    t.index ["usage_event_id"], name: "index_agents_workflows_on_usage_event_id"
-    t.check_constraint "blocked_at IS NULL OR blocked_kind IS NOT NULL", name: "agents_workflows_blocco_ha_un_autore"
-    t.check_constraint "blocked_at IS NULL OR blocked_reason IS NOT NULL AND btrim(blocked_reason) <> ''::text", name: "agents_workflows_blocco_ha_un_motivo"
-    t.check_constraint "blocked_kind IS NULL OR (blocked_kind::text = ANY (ARRAY['attempt_limit'::character varying::text, 'agent_blocked'::character varying::text, 'candidate_check'::character varying::text, 'release_probe'::character varying::text, 'held_by_person'::character varying::text, 'stopped_by_person'::character varying::text, 'safety_stop'::character varying::text, 'production_approval'::character varying::text, 'review_fault'::character varying::text, 'staging_deploy'::character varying::text, 'revisions_exhausted'::character varying::text]))", name: "agents_workflows_blocked_kind_valido"
-    t.check_constraint "candidate_rejections_count >= 0", name: "agents_workflows_candidate_rejections_count_non_negative"
-    t.check_constraint "closer_staging_checks_count >= 0", name: "agents_workflows_staging_checks_count_non_negative"
-    t.check_constraint "guarded_hold_hours IS NULL OR guarded_hold_hours >= 1 AND guarded_hold_hours <= 168", name: "agents_workflows_guarded_hold_hours_range"
   end
 
   create_table "ai_gateway_keys", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2955,12 +2251,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.datetime "last_sync_at"
     t.jsonb "last_sync_error", default: {}, null: false
     t.string "last_sync_status"
-    t.string "package_name"
     t.uuid "preview_environment_id"
     t.uuid "production_environment_id"
     t.uuid "project_id", null: false
-    t.integer "registry"
-    t.integer "release_probe"
     t.bigint "repo_id", null: false
     t.uuid "staging_environment_id"
     t.boolean "sync_enabled", default: true, null: false
@@ -2984,8 +2277,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.index ["project_id"], name: "index_github_repositories_on_project_id", unique: true
     t.index ["staging_environment_id"], name: "index_github_repositories_on_staging_environment_id"
     t.check_constraint "issue_sync = ANY (ARRAY[0, 1, 2])", name: "github_repositories_issue_sync_known"
-    t.check_constraint "registry IS NULL OR (registry = ANY (ARRAY[0, 1, 2, 3, 4]))", name: "github_repositories_registry_known"
-    t.check_constraint "release_probe IS NULL OR (release_probe = ANY (ARRAY[0, 1, 2]))", name: "github_repositories_release_probe_known"
   end
 
   create_table "github_webhook_deliveries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -3241,7 +2532,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.boolean "technical_body", default: false, null: false
     t.string "title", null: false
     t.datetime "updated_at", null: false
-    t.uuid "source_attempt_id"
     t.jsonb "governance", default: {}, null: false
     t.index ["book_id"], name: "index_knowledge_pages_on_book_id"
     t.index ["created_by_id"], name: "index_knowledge_pages_on_created_by_id"
@@ -3255,7 +2545,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.index ["organization_id", "status"], name: "index_knowledge_pages_on_organization_id_and_status"
     t.index ["organization_id"], name: "index_knowledge_pages_on_organization_id"
     t.index ["reviewed_by_id"], name: "index_knowledge_pages_on_reviewed_by_id"
-    t.index ["source_attempt_id"], name: "index_knowledge_pages_on_source_attempt_id", unique: true
     t.index ["tags"], name: "index_knowledge_pages_on_tags", using: :gin
   end
 
@@ -3539,16 +2828,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.boolean "secret_approval_enabled", default: false, null: false
     t.bigserial "sentry_project_id", null: false
     t.boolean "session_replay_enabled", default: false, null: false
-    t.boolean "supporter_enabled", default: true, null: false
-    t.text "supporter_reserved_topics"
     t.datetime "updated_at", null: false
     t.uuid "owner_id"
-    t.boolean "council_enabled", default: false, null: false
-    t.boolean "production_approval_required", default: false, null: false
-    t.boolean "auto_go_ahead_enabled", default: true, null: false
-    t.boolean "reviewer_can_decide", default: false, null: false
     t.boolean "paused", default: false, null: false
-    t.text "supporter_guarded_topics"
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
     t.index ["cto_id"], name: "index_projects_on_cto_id"
     t.index ["default_assignee_id"], name: "index_projects_on_default_assignee_id"
@@ -3597,9 +2879,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.string "name", null: false
     t.uuid "organization_id", null: false
     t.datetime "updated_at", null: false
-    t.boolean "council_enabled", default: false, null: false
-    t.boolean "production_approval_required", default: false, null: false
-    t.boolean "reviewer_can_decide", default: false, null: false
     t.index ["created_by_id"], name: "index_projects_groups_on_created_by_id"
     t.index ["organization_id", "name"], name: "index_projects_groups_on_organization_id_and_name"
     t.index ["organization_id"], name: "index_projects_groups_on_organization_id"
@@ -4650,7 +3929,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
   end
 
   create_table "settings_global", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.boolean "ai_agent_gate_enabled", default: true, null: false
     t.boolean "ai_analysis_relabel_enabled", default: true, null: false
     t.text "ai_api_key"
     t.boolean "ai_assistant_chat_enabled", default: true, null: false
@@ -4685,7 +3963,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.integer "logs_retention_days"
     t.integer "measurements_retention_days", default: 14, null: false
     t.integer "performance_retention_days"
-    t.integer "production_hold_hours"
     t.string "release_channel", default: "stable", null: false
     t.jsonb "security_advisories"
     t.datetime "security_advisories_issued_at"
@@ -4868,29 +4145,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.integer "origin", default: 0, null: false
     t.integer "position", default: 0, null: false
     t.uuid "resolved_answer_id"
-    t.uuid "round_id"
     t.uuid "ticket_id", null: false
     t.datetime "updated_at", null: false
     t.index ["author_id"], name: "index_ticketing_questions_on_author_id"
     t.index ["closed_by_id"], name: "index_ticketing_questions_on_closed_by_id"
     t.index ["resolved_answer_id"], name: "index_ticketing_questions_on_resolved_answer_id"
-    t.index ["round_id", "position"], name: "index_ticketing_questions_on_round_id_and_position"
-    t.index ["round_id"], name: "index_ticketing_questions_on_round_id"
     t.index ["ticket_id", "created_at"], name: "index_ticketing_questions_on_ticket_id_and_created_at"
     t.index ["ticket_id"], name: "index_ticketing_questions_blocking_open", where: "(blocking AND (answered_at IS NULL) AND (closed_at IS NULL))"
     t.index ["ticket_id"], name: "index_ticketing_questions_on_ticket_id"
-  end
-
-  create_table "ticketing_release_responses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "ticket_id", null: false
-    t.uuid "account_id", null: false
-    t.datetime "released_at", null: false
-    t.string "answer", null: false
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["account_id"], name: "index_ticketing_release_responses_on_account_id"
-    t.index ["ticket_id", "released_at", "account_id"], name: "unique_ticket_release_response", unique: true
-    t.index ["ticket_id"], name: "index_ticketing_release_responses_on_ticket_id"
   end
 
   create_table "ticketing_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -4907,25 +4169,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.index ["source_comment_id"], name: "index_ticketing_reports_on_source_comment_id", unique: true, where: "(source_comment_id IS NOT NULL)"
     t.index ["ticket_id", "version"], name: "index_ticketing_reports_on_ticket_id_and_version", unique: true
     t.index ["ticket_id"], name: "index_ticketing_reports_on_ticket_id"
-  end
-
-  create_table "ticketing_review_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "ticket_id", null: false
-    t.uuid "author_id", null: false
-    t.string "path", null: false
-    t.integer "start_line", null: false
-    t.integer "end_line", null: false
-    t.text "body", null: false
-    t.string "head_sha"
-    t.datetime "sent_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.uuid "sent_event_id"
-    t.index ["author_id"], name: "index_ticketing_review_notes_on_author_id"
-    t.index ["sent_event_id"], name: "index_ticketing_review_notes_on_sent_event_id"
-    t.index ["ticket_id"], name: "index_ticketing_review_notes_on_ticket_id"
-    t.check_constraint "end_line >= start_line", name: "ticketing_review_notes_range_ordered"
-    t.check_constraint "start_line > 0", name: "ticketing_review_notes_start_line_positive"
   end
 
   create_table "ticketing_submissions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -4974,12 +4217,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
 
   create_table "ticketing_tickets", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.integer "agent_eligibility", default: 0, null: false
-    t.integer "agent_eligibility_advice", default: 0, null: false
-    t.text "agent_eligibility_advice_reason"
-    t.string "agent_eligibility_checksum"
     t.datetime "agent_eligibility_decided_at"
     t.uuid "agent_eligibility_decided_by_id"
-    t.datetime "agent_eligibility_evaluated_at"
     t.text "agent_eligibility_reason"
     t.integer "agent_eligibility_source", default: 0, null: false
     t.datetime "analysis_recomposed_at"
@@ -5033,23 +4272,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
     t.index ["reporter_id"], name: "index_ticketing_tickets_on_reporter_id"
     t.index ["reviewer_id"], name: "index_ticketing_tickets_on_reviewer_id"
     t.index ["status_id"], name: "index_ticketing_tickets_on_status_id"
-    t.check_constraint "(execution_destination::text = 'legacy'::text AND execution_version = 0 AND execution_proposal_id IS NULL OR (execution_destination::text = ANY (ARRAY['automator'::character varying::text, 'manual'::character varying::text, 'puckies'::character varying::text])) AND execution_version > 0 AND execution_proposal_id IS NOT NULL) AND (execution_claim_id IS NULL AND execution_claim_until IS NULL OR execution_destination::text = 'puckies'::text AND execution_claim_id IS NOT NULL AND execution_claim_until IS NOT NULL)", name: "ticket_execution_route"
-  end
-
-  create_table "ticketing_work_context_snapshots", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "actor_id"
-    t.string "actor_name"
-    t.datetime "created_at", null: false
-    t.string "digest", null: false
-    t.datetime "generated_at", null: false
-    t.uuid "organization_id", null: false
-    t.jsonb "payload", default: {}, null: false
-    t.integer "payload_version", default: 1, null: false
-    t.uuid "ticket_id", null: false
-    t.datetime "updated_at", null: false
-    t.index ["actor_id"], name: "index_ticketing_work_context_snapshots_on_actor_id"
-    t.index ["organization_id"], name: "index_ticketing_work_context_snapshots_on_organization_id"
-    t.index ["ticket_id"], name: "index_ticketing_work_context_snapshots_on_ticket_id", unique: true
+    t.check_constraint "(execution_destination::text = 'legacy'::text AND execution_version = 0 AND execution_proposal_id IS NULL OR (execution_destination::text = 'manual'::text OR execution_destination::text = 'puckies'::text) AND execution_version > 0 AND execution_proposal_id IS NOT NULL) AND (execution_claim_id IS NULL AND execution_claim_until IS NULL OR execution_destination::text = 'puckies'::text AND execution_claim_id IS NOT NULL AND execution_claim_until IS NOT NULL)", name: "ticket_execution_route"
   end
 
   create_table "todos_items", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -5599,93 +4822,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
   add_foreign_key "activity_events", "accounts", column: "actor_id"
   add_foreign_key "activity_events", "accounts", column: "true_actor_id"
   add_foreign_key "activity_events", "organizations"
-  add_foreign_key "agents_attempt_conversations", "agents_attempts", column: "attempt_id", on_delete: :cascade
-  add_foreign_key "agents_attempts", "accounts", column: "service_account_id", on_delete: :nullify
-  add_foreign_key "agents_attempts", "agents_hosts", column: "host_id", on_delete: :restrict
-  add_foreign_key "agents_attempts", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_attempts", "organizations", on_delete: :cascade
-  add_foreign_key "agents_automator_settings", "organizations", on_delete: :cascade
-  add_foreign_key "agents_clarifications", "agents_attempts", column: "attempt_id", on_delete: :restrict
-  add_foreign_key "agents_clarifications", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_clarifications", "ticketing_comments", column: "question_comment_id", on_delete: :nullify
-  add_foreign_key "agents_clarifications", "ticketing_comments", column: "response_comment_id", on_delete: :nullify
-  add_foreign_key "agents_conflict_checks", "agents_delivery_candidates", column: "delivery_candidate_id", on_delete: :cascade
-  add_foreign_key "agents_conflict_checks", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_council_proposals", "agents_council_runs", column: "council_run_id", on_delete: :cascade
-  add_foreign_key "agents_council_proposals", "ideas_ideas", column: "idea_id", on_delete: :nullify
-  add_foreign_key "agents_council_proposals", "organizations", on_delete: :cascade
-  add_foreign_key "agents_council_proposals", "projects", on_delete: :cascade
-  add_foreign_key "agents_council_proposals", "ticketing_tickets", column: "ticket_id", on_delete: :nullify
-  add_foreign_key "agents_council_runs", "agents_hosts", column: "host_id"
-  add_foreign_key "agents_council_runs", "organizations", on_delete: :cascade
-  add_foreign_key "agents_council_runs", "projects", on_delete: :cascade
-  add_foreign_key "agents_delivery_candidates", "agents_attempts", column: "attempt_id", on_delete: :cascade
-  add_foreign_key "agents_delivery_candidates", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_delivery_candidates", "github_repositories", column: "repository_id", on_delete: :nullify
-  add_foreign_key "agents_host_tokens", "agents_hosts", column: "host_id", on_delete: :cascade
-  add_foreign_key "agents_hosts", "accounts", column: "certified_by_id", on_delete: :nullify
-  add_foreign_key "agents_hosts", "accounts", column: "paused_by_id", on_delete: :nullify
-  add_foreign_key "agents_hosts", "accounts", column: "service_account_id", on_delete: :nullify
-  add_foreign_key "agents_hosts", "organizations", on_delete: :cascade
-  add_foreign_key "agents_hosts", "projects", column: "heartbeat_project_id", on_delete: :nullify
-  add_foreign_key "agents_leases", "accounts", column: "pause_requested_by_id", on_delete: :nullify
-  add_foreign_key "agents_leases", "accounts", column: "stop_requested_by_id", on_delete: :nullify
-  add_foreign_key "agents_leases", "accounts", on_delete: :cascade
-  add_foreign_key "agents_leases", "agents_hosts", column: "host_id", on_delete: :cascade
-  add_foreign_key "agents_leases", "organizations", on_delete: :cascade
-  add_foreign_key "agents_leases", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
-  add_foreign_key "agents_leases_tombstones", "accounts", on_delete: :cascade
-  add_foreign_key "agents_leases_tombstones", "agents_hosts", column: "host_id", on_delete: :cascade
-  add_foreign_key "agents_leases_tombstones", "organizations", on_delete: :cascade
-  add_foreign_key "agents_leases_tombstones", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
-  add_foreign_key "agents_limit_policies", "organizations", on_delete: :cascade
-  add_foreign_key "agents_limit_policies", "projects", on_delete: :cascade
-  add_foreign_key "agents_limit_reservations", "agents_hosts", column: "host_id", on_delete: :nullify
-  add_foreign_key "agents_limit_reservations", "organizations", on_delete: :cascade
-  add_foreign_key "agents_limit_reservations", "projects", on_delete: :nullify
-  add_foreign_key "agents_limit_usages", "agents_limit_policies", column: "policy_id", on_delete: :cascade
-  add_foreign_key "agents_plans", "accounts", column: "approved_by_id", on_delete: :nullify
-  add_foreign_key "agents_plans", "agents_attempts", column: "attempt_id", on_delete: :restrict
-  add_foreign_key "agents_plans", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_pull_request_operations", "github_repositories", column: "repository_id", on_delete: :cascade
-  add_foreign_key "agents_pull_request_operations", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
-  add_foreign_key "agents_release_assignments", "agents_workflows", column: "workflow_id", on_delete: :nullify
-  add_foreign_key "agents_release_assignments", "github_repositories", on_delete: :cascade
-  add_foreign_key "agents_release_assignments", "ticketing_tickets", column: "ticket_id", on_delete: :nullify
-  add_foreign_key "agents_review_comments", "accounts", column: "sent_by_id", on_delete: :nullify
-  add_foreign_key "agents_review_comments", "agents_attempts", column: "attempt_id", on_delete: :nullify
-  add_foreign_key "agents_review_comments", "agents_attempts", column: "received_by_id", on_delete: :nullify
-  add_foreign_key "agents_review_comments", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_skill_bundles", "organizations", on_delete: :cascade
-  add_foreign_key "agents_skill_release_pins", "agents_skill_releases", column: "skill_release_id"
-  add_foreign_key "agents_skill_release_pins", "organizations", on_delete: :cascade
-  add_foreign_key "agents_supporter_decisions", "accounts", column: "seen_by_id", on_delete: :nullify
-  add_foreign_key "agents_supporter_decisions", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_supporter_decisions", "organizations", on_delete: :cascade
-  add_foreign_key "agents_ticket_queue_deferrals", "agents_hosts", column: "host_id", on_delete: :nullify
-  add_foreign_key "agents_ticket_queue_deferrals", "organizations", on_delete: :cascade
-  add_foreign_key "agents_ticket_queue_deferrals", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
-  add_foreign_key "agents_tokens", "accounts", column: "created_by_id", on_delete: :nullify
-  add_foreign_key "agents_tokens", "organizations", on_delete: :cascade
-  add_foreign_key "agents_workflow_probes", "agents_workflows", column: "workflow_id", on_delete: :cascade
-  add_foreign_key "agents_workflows", "accounts", column: "approved_by_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "autopilot_approved_by_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "autopilot_by_service_account_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "cancelled_by_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "closer_production_approved_by_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "closer_production_by_service_account_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "closer_staging_by_service_account_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "planned_by_service_account_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "accounts", column: "triage_by_service_account_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "agents_delivery_candidates", column: "review_candidate_id"
-  add_foreign_key "agents_workflows", "agents_hosts", column: "autopilot_by_host_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "agents_hosts", column: "closer_production_by_host_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "agents_hosts", column: "closer_staging_by_host_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "agents_hosts", column: "planned_by_host_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "agents_hosts", column: "triage_by_host_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "agents_plans", column: "frozen_plan_id"
-  add_foreign_key "agents_workflows", "analytics_event_definitions", column: "usage_event_id", on_delete: :nullify
-  add_foreign_key "agents_workflows", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "ai_gateway_keys", "accounts", column: "created_by_id"
   add_foreign_key "ai_gateway_transcription_reservations", "ai_gateway_keys", column: "key_id", on_delete: :cascade
   add_foreign_key "ai_gateway_usages", "ai_gateway_keys", column: "key_id"
@@ -5981,7 +5117,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
   add_foreign_key "knowledge_books", "organizations"
   add_foreign_key "knowledge_pages", "accounts", column: "created_by_id"
   add_foreign_key "knowledge_pages", "accounts", column: "reviewed_by_id"
-  add_foreign_key "knowledge_pages", "agents_attempts", column: "source_attempt_id", on_delete: :nullify
   add_foreign_key "knowledge_pages", "knowledge_books", column: "book_id", on_delete: :nullify
   add_foreign_key "knowledge_pages", "organizations"
   add_foreign_key "knowledge_sample_questions", "knowledge_pages", on_delete: :nullify
@@ -6175,17 +5310,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
   add_foreign_key "ticketing_link_previews", "organizations", on_delete: :cascade
   add_foreign_key "ticketing_questions", "accounts", column: "author_id"
   add_foreign_key "ticketing_questions", "accounts", column: "closed_by_id", on_delete: :nullify
-  add_foreign_key "ticketing_questions", "agents_clarifications", column: "round_id", on_delete: :nullify
   add_foreign_key "ticketing_questions", "ticketing_answers", column: "resolved_answer_id", on_delete: :nullify
   add_foreign_key "ticketing_questions", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
-  add_foreign_key "ticketing_release_responses", "accounts", on_delete: :cascade
-  add_foreign_key "ticketing_release_responses", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "ticketing_reports", "accounts", column: "author_id", on_delete: :nullify
   add_foreign_key "ticketing_reports", "ticketing_comments", column: "source_comment_id", on_delete: :nullify
   add_foreign_key "ticketing_reports", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
-  add_foreign_key "ticketing_review_notes", "accounts", column: "author_id", on_delete: :cascade
-  add_foreign_key "ticketing_review_notes", "ticketing_events", column: "sent_event_id", on_delete: :nullify
-  add_foreign_key "ticketing_review_notes", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "ticketing_submissions", "accounts", on_delete: :cascade
   add_foreign_key "ticketing_submissions", "organizations", on_delete: :cascade
   add_foreign_key "ticketing_subscriptions", "accounts", on_delete: :cascade
@@ -6206,9 +5335,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_220000) do
   add_foreign_key "ticketing_tickets", "ticketing_tickets", column: "parent_id", on_delete: :nullify
   add_foreign_key "ticketing_tickets", "types_ticket_priorities", column: "priority_id"
   add_foreign_key "ticketing_tickets", "types_ticket_statuses", column: "status_id"
-  add_foreign_key "ticketing_work_context_snapshots", "accounts", column: "actor_id", on_delete: :nullify
-  add_foreign_key "ticketing_work_context_snapshots", "organizations", on_delete: :cascade
-  add_foreign_key "ticketing_work_context_snapshots", "ticketing_tickets", column: "ticket_id", on_delete: :cascade
   add_foreign_key "todos_items", "ticketing_tickets", column: "ticket_id", on_delete: :nullify
   add_foreign_key "todos_items", "todos_lists", column: "list_id", on_delete: :cascade
   add_foreign_key "todos_lists", "accounts", on_delete: :cascade

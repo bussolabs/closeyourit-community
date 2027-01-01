@@ -76,15 +76,6 @@ en:
         alerting_slack_messages:
           one: "A Slack alert message is removed."
           other: "%{count} Slack alert messages are removed."
-        agents_limit_reservations:
-          one: "An agent limit reservation is removed."
-          other: "%{count} agent limit reservations are removed."
-        agents_leases_tombstones:
-          one: "A trace of finished agent work is removed."
-          other: "%{count} traces of finished agent work are removed."
-        agents_ticket_queue_deferrals:
-          one: "A deferral in the agent queue is removed."
-          other: "%{count} deferrals in the agent queue are removed."
         chat_message_references:
           one: "A reference in a conversation is removed."
           other: "%{count} references in conversations are removed."
@@ -124,9 +115,6 @@ en:
         assistant_conversations:
           one: "An assistant conversation is no longer fixed on the project."
           other: "%{count} assistant conversations are no longer fixed on the projects."
-        agents_hosts:
-          one: "An agent machine stops reporting on the project."
-          other: "%{count} agent machines stop reporting on the projects."
         uptime_monitors:
           one: "An uptime check leaves the group."
           other: "%{count} uptime checks leave the group."

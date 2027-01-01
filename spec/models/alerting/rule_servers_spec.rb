@@ -19,7 +19,7 @@ RSpec.describe Alerting::Rule, type: :model do
       )
     end
 
-    it "espone server_container_down in append (dopo agents_stalled=20)" do
+    it "server_container_down keeps its number" do
       expect(described_class.event_types).to include("server_container_down" => 21)
     end
 

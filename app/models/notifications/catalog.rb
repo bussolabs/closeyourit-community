@@ -52,11 +52,8 @@ module Notifications
       # chi ha tokens.manage sul progetto, non chi tiene il vault: sono due mestieri diversi.
       # CYRA-1249 adds the project that went over its daily data limit: same channel, same people to tell.
       { key: :tokens, events: %w[project_token_expiring ingest_limit_reached] },
-      # Coworkers: a Puck waiting for a person and a Puck with a report (CYRA-1020). The four events of the
-      # machines that used to work tickets stay for their stored rows and leave with them (CYRA-1512).
-      { key: :agents, events: %w[
-        agents_stalled agents_host_failing agents_host_stale puck_decision_needed puck_report_ready release_error_new
-      ] },
+      # Coworkers: a Puck waiting for a person and a Puck with a report (CYRA-1020).
+      { key: :agents, events: %w[puck_decision_needed puck_report_ready] },
       # Sicurezza delle dipendenze (CYRA-506): la falla trovata in una libreria e la versione di
       # linguaggio che non riceve più patch. Gruppo proprio: chi le riceve non è chi segue le macchine.
       # CYRA-1144 aggiunge la vulnerabilità ignorata che torna aperta alla scadenza scelta.
@@ -79,19 +76,15 @@ module Notifications
     EVENT_TYPES = GROUPS.flat_map { |group| group[:events] }.freeze
 
     # Nothing sends these any more. Stored notifications keep their name and their filter; nobody is
-    # asked to choose how to receive them, nor offered a rule for them (CYRA-1512).
+    # asked to choose how to receive them (CYRA-1512).
     WITHOUT_SENDER = %w[
       ticket_question_asked ticket_question_answered ticket_team_hold_hit ticket_work_finished
-      agents_stalled agents_host_failing agents_host_stale release_error_new
     ].freeze
 
-    # CYRA-488 — la NATURA è la classificazione macro (poche categorie) che aggrega i gruppi di dominio:
-    # separa a colpo d'occhio gli avvisi tecnici ripetuti (systems) dai messaggi su cui un umano deve
-    # agire (tickets) e dagli allarmi sugli agenti di automazione (agents). È DERIVATA dall'event_type
-    # via i gruppi, non persistita (risolve l'«Aperto» del ticket): come critical?, la natura è una
-    # proprietà del tipo, non un dato da salvare per riga. Ordine = ordine delle schede nel notification
-    # center (il dominio umano per primo, come i GROUPS). Ogni gruppo appartiene a ESATTAMENTE una
-    # natura e le nature coprono tutti gli event_type (garantito da spec, gemello della completezza).
+    # CYRA-488 — the NATURE is the broad classification over the domain groups: it tells the repeated technical
+    # alerts (systems) from the messages a person must act on (tickets) and from the notices of the Puckies
+    # (agents). DERIVED from the event type, never stored. Order = order of the tabs in the notification center.
+    # Each group belongs to EXACTLY one nature and the natures cover every event type (guaranteed by spec).
     NATURES = [
       { key: :tickets, groups: %i[tickets chat ideas workload] },
       { key: :systems, groups: %i[errors logs performance uptime crons servers secrets tokens

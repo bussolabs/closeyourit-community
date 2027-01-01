@@ -73,16 +73,6 @@ RSpec.describe Ticketing::RejectReview do
       .and have_enqueued_job(Ticketing::CommentNotifyJob)
   end
 
-  # CYRA-1512 — what the machines left on a ticket is history: a rejection neither reads it nor changes it.
-  it "rejects a ticket with an old run and leaves the run as it is" do
-    run = leave_old_run(ticket, triage_started_at: 1.day.ago, autopilot_started_at: 2.hours.ago,
-                                autopilot_completed_at: 1.hour.ago, candidate_verified_at: 1.hour.ago)
-
-    expect { reject }.not_to change { old_run(run) }
-
-    expect(ticket.reload.status).to eq(in_progress)
-  end
-
   # Two people open the same review: the second one decides on a page that is already old.
   describe "a decision taken meanwhile" do
     let!(:stale) { Ticketing::Ticket.find(ticket.id).tap(&:status) }

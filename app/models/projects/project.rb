@@ -1,9 +1,5 @@
 module Projects
   class Project < ApplicationRecord
-    # CYRA-1512 — dropped by the next release; no process may still name them by then.
-    self.ignored_columns += %w[auto_go_ahead_enabled council_enabled production_approval_required reviewer_can_decide
-                               supporter_enabled supporter_guarded_topics supporter_reserved_topics]
-
     attr_readonly :sentry_project_id
     belongs_to :cto, class_name: "Accounts::Account", optional: true
     # The client contact: tickets opened by hand in this project name them as reporter (CYRA-1086).

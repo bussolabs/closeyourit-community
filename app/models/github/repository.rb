@@ -7,9 +7,6 @@ module Github
   # il binding, `autoclose_on_merge` chiude il ticket alla merge della PR. Le chiamate API GitHub usano
   # l'`installation` dell'org (installation-token effimero).
   class Repository < ApplicationRecord
-    # CYRA-1512 — dropped by the next release; no process may still name them by then.
-    self.ignored_columns += %w[package_name registry release_probe]
-
     # CYRA-106 — esito dell'ULTIMO invio dei secret verso GitHub. Il job che lo esegue è
     # fire-and-forget: un fallimento tornava come Result.err senza sollevare, quindi la scheda del
     # progetto restava identica a quella di un invio riuscito e la configurazione rotta si scopriva

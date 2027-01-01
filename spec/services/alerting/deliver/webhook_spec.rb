@@ -140,15 +140,15 @@ RSpec.describe Alerting::Deliver, type: :service do
     described_class.webhook(channel:, event_type: "error_new", subject: group, content:)
   end
 
-  # CYRA-212: eventi org-scoped (server_*/agents_*) senza progetto. Prima il payload dereferenziava sempre
-  # content.project → NoMethodError catturato dal rescue = webhook MAI consegnato. Ora `project` è null.
-  it "evento org-scoped (project nil): payload con project null, consegna riuscita senza raise" do
+  # CYRA-212: org-scoped events (server_*, cluster_*) have no project. Reading content.project anyway once raised
+  # a NoMethodError and the webhook was NEVER delivered: now `project` is null.
+  it "delivers an org-scoped event (project nil) with a null project in the payload" do
     stub = stub_request(:post, "https://hooks.example.test/cyi").to_return(status: 200)
-    org_content = Alerting::Content.new(title: "Automazione bloccata · Acme",
-                                        body: "Le macchine sono attive ma nulla si conclude.",
-                                        url: "/member/agents", project: nil)
+    host = create(:server_host, organization: org)
+    org_content = Alerting::Content.new(title: "Server down · web-1", body: "No data from this server.",
+                                        url: "/member/monitoring/servers/#{host.id}", project: nil)
 
-    result = described_class.webhook(channel:, event_type: "agents_stalled", subject: org, content: org_content)
+    result = described_class.webhook(channel:, event_type: "server_down", subject: host, content: org_content)
 
     expect(result).to be_ok
     expect(stub.with { |req| JSON.parse(req.body).fetch("project").nil? }).to have_been_requested

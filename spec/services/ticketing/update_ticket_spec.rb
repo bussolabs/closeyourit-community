@@ -46,26 +46,14 @@ RSpec.describe Ticketing::UpdateTicket do
     expect(ticket.events).to be_empty
   end
 
-  # CYRA-1512 — the machines are off for good: a run they left open locks no text any more.
-  describe "with an old run still open on the ticket" do
-    before do
-      leave_old_run(ticket, triage_started_at: 1.hour.ago)
-      ticket.update!(description: "Text", weight: 3)
-    end
+  it "saves a new text in place of the old one" do
+    ticket.update!(description: "Text")
 
-    it "saves a new text" do
-      result = described_class.call(channel: :web, organization: org, ticket:,
-                                    params: params(description: "Rewritten", technical_analysis: "Notes"))
+    result = described_class.call(channel: :web, organization: org, ticket:,
+                                  params: params(description: "Rewritten", technical_analysis: "Notes"))
 
-      expect(result).to be_ok
-      expect(ticket.reload).to have_attributes(title: "New", description: "Rewritten", technical_analysis: "Notes")
-    end
-
-    it "empties the fields left out, like on any other ticket" do
-      expect(described_class.call(channel: :cli, organization: org, ticket:, params: params(title: "Old"))).to be_ok
-
-      expect(ticket.reload).to have_attributes(description: nil, weight: nil)
-    end
+    expect(result).to be_ok
+    expect(ticket.reload).to have_attributes(title: "New", description: "Rewritten", technical_analysis: "Notes")
   end
 
   it "titolo vuoto → Result.err R422-TICKET-002, ticket invariato" do

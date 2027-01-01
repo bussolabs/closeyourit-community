@@ -189,7 +189,6 @@ it:
       section_account: Organizzazione
       group_home: Home
       group_approvals: Approvazioni
-      group_workflows: Lavorazioni
       group_conversations: Conversazioni
       group_todos: Da fare
       group_guides: Guide
@@ -2036,8 +2035,6 @@ it:
         system:
           analysis: Automazione (analisi tecnica)
           github: GitHub
-          autopilot: Sistema
-          work_steering: Sistema
         automated:
           status_changed: "L'automazione ha portato il ticket in %{to}"
           review_approved: "L'automazione ha approvato la revisione e portato il ticket in %{to}"

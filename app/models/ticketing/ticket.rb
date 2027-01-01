@@ -4,10 +4,6 @@ module Ticketing
     include LengthBudget
     include Coworkers::TicketReservation
 
-    # CYRA-1512 — dropped by the next release; no process may still name them by then.
-    self.ignored_columns += %w[agent_eligibility_advice agent_eligibility_advice_reason agent_eligibility_checksum
-                               agent_eligibility_evaluated_at]
-
     # Il progetto (e quindi l'organizzazione) è IMMUTABILE dopo la creazione: la numerazione è
     # per-progetto e, soprattutto, gli eventi di cronologia denormalizzano organization_id a
     # create-time → cambiare progetto creerebbe un leak cross-tenant negli eventi storici.
@@ -110,13 +106,6 @@ module Ticketing
     has_one :current_work_report,
             -> { delivered.order(version: :desc) },
             class_name: "Ticketing::Report",
-            foreign_key: :ticket_id,
-            inverse_of: :ticket
-
-    # The Guidance a machine received with the ticket, one per ticket and never changed (CYRA-76). Nothing writes
-    # new ones: the stored ones are only read, and go with the ticket by foreign key. CYRA-1512
-    has_one :work_context_snapshot,
-            class_name: "Ticketing::WorkContextSnapshot",
             foreign_key: :ticket_id,
             inverse_of: :ticket
 

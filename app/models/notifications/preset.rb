@@ -22,7 +22,8 @@ module Notifications
     # v5 (CYRA-1256): a measurement back under its threshold joins the recoveries.
     # v6 (CYRA-1196): a new error after a release arrives at once in «Essenziale».
     # v7 (CYRA-1257): a scheduled job that ends in failure arrives at once in «Essenziale».
-    VERSION = 7
+    # v8 (CYRA-1512): the new error after a release left with the engine that raised it.
+    VERSION = 8
 
     IMMEDIATE = Cadence::IMMEDIATE
     DAILY = Cadence::DAILY
@@ -54,7 +55,7 @@ module Notifications
     DEFINITIONS = {
       "essential" => {
         default: DAILY,
-        immediate: PERSONAL_EVENT_TYPES + Catalog::CRITICAL_EVENT_TYPES + %w[vulnerability_new release_error_new cron_failed],
+        immediate: PERSONAL_EVENT_TYPES + Catalog::CRITICAL_EVENT_TYPES + %w[vulnerability_new cron_failed],
         off: RECOVERY_EVENT_TYPES + BACKGROUND_EVENT_TYPES
       },
       "everything" => { default: IMMEDIATE, immediate: [], off: [] },

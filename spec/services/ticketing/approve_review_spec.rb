@@ -118,40 +118,14 @@ RSpec.describe Ticketing::ApproveReview do
     expect(ticket.reload.status).to eq(in_review)
   end
 
-  # CYRA-1512 — the machines are off for good: what an old run left behind decides nothing any more.
-  describe "with an old run left on the ticket" do
-    before do
-      create(:ticket_status, :in_progress, organization: org, position: 1)
-      create(:github_repository, project:)
-      create(:github_pull_request, ticket:, state: :open)
-    end
+  # CYRA-1512 — no machine merges and releases after the decision any more: an open pull request holds no ticket.
+  it "resolves the ticket at once, its pull request still open" do
+    create(:github_pull_request, ticket:, repository: create(:github_repository, project:), state: :open)
 
-    {
-      "working on it" => { triage_started_at: 1.day.ago },
-      "waiting for the approval" => { autopilot_completed_at: 1.hour.ago, candidate_verified_at: 1.hour.ago },
-      "closing" => { autopilot_completed_at: 2.hours.ago, candidate_verified_at: 2.hours.ago,
-                     autopilot_approved_at: 1.hour.ago, closer_staging_started_at: 30.minutes.ago },
-      "blocked before production" => { autopilot_completed_at: 3.hours.ago, candidate_verified_at: 3.hours.ago,
-                                       autopilot_approved_at: 2.hours.ago, closer_staging_started_at: 2.hours.ago,
-                                       closer_staging_completed_at: 1.hour.ago, closer_staging_verified_at: 1.hour.ago,
-                                       blocked_at: 1.hour.ago, blocked_phase: "closer_production",
-                                       blocked_kind: "production_approval", blocked_reason: "production_approval" },
-      "cancelled half way through its release" => { autopilot_completed_at: 3.hours.ago, candidate_verified_at: 3.hours.ago,
-                                                    autopilot_approved_at: 2.hours.ago,
-                                                    closer_staging_started_at: 2.hours.ago,
-                                                    closer_staging_completed_at: 1.hour.ago,
-                                                    closer_staging_verified_at: 1.hour.ago,
-                                                    cancelled_at: 30.minutes.ago, cancellation_reason: "Stopped by hand" }
-    }.each do |state, columns|
-      it "resolves the ticket at once when the run was #{state}" do
-        run = leave_old_run(ticket, **columns)
+    expect(approve).to be_ok
 
-        expect { expect(approve(ticket: Ticketing::Ticket.find(ticket.id))).to be_ok }.not_to change { old_run(run) }
-
-        expect(ticket.reload.status).to eq(resolved)
-        expect(ticket.events.pluck(:action)).to eq([ "review_approved" ])
-      end
-    end
+    expect(ticket.reload.status).to eq(resolved)
+    expect(ticket.events.pluck(:action)).to eq([ "review_approved" ])
   end
 
   describe "prerequisites (CYRA-81)" do

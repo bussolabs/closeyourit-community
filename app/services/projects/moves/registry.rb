@@ -32,11 +32,6 @@ module Projects
       FOLLOW = {
         "projects" => "id IN (:projects)",
         "projects_groups" => "id IN (:groups)",
-        "agents_limit_policies" => "project_id IN (:projects)",
-        "agents_council_runs" => "project_id IN (:projects)",
-        "agents_council_proposals" => "project_id IN (:projects)",
-        "agents_attempts" => "workflow_id IN (SELECT id FROM agents_workflows WHERE ticket_id IN (:tickets))",
-        "agents_supporter_decisions" => "workflow_id IN (SELECT id FROM agents_workflows WHERE ticket_id IN (:tickets))",
         "connections_account_secret_accesses" => "project_id IN (:projects)",
         "knowledge_sample_questions" => "project_id IN (:projects)",
         "knowledge_pages" => "id IN (:pages)",
@@ -54,8 +49,7 @@ module Projects
         "secrets_shared_events" => "project_id IN (:projects)",
         "ticketing_events" => "ticket_id IN (:tickets)",
         "ticketing_subscriptions" => "ticket_id IN (:tickets)",
-        "ticketing_ticket_moves" => "ticket_id IN (:tickets)",
-        "ticketing_work_context_snapshots" => "ticket_id IN (:tickets)"
+        "ticketing_ticket_moves" => "ticket_id IN (:tickets)"
       }.freeze
 
       # Polymorphic types a move carries, with the SQL listing their ids (CYRA-879).
@@ -83,9 +77,6 @@ module Projects
         "alerting_notifications" => :delete,
         # A Slack message keeps the buttons of a rule and a channel the source organization keeps (CYRA-1156).
         "alerting_slack_messages" => :delete,
-        "agents_limit_reservations" => :delete,
-        "agents_leases_tombstones" => :delete,
-        "agents_ticket_queue_deferrals" => :delete,
         # Only the references that cross organizations; the rest follow their message in Execute#follow_chat! (CYRA-879).
         "chat_message_references" => :delete,
         # A Coworkers team stays in the source organization: a moved project leaves it, with its role grants.
@@ -98,7 +89,6 @@ module Projects
         "connections_team_project_accesses" => :delete,
         "connections_team_group_accesses" => :delete,
         "connections_environment_hosts" => :delete,
-        "agents_hosts" => { nullify: %w[heartbeat_project_id] },
         "uptime_monitors" => { nullify: %w[group_id] },
         "todos_items" => { nullify: %w[ticket_id] },
         "workload_actions" => { nullify: %w[ticket_id] },
@@ -117,7 +107,6 @@ module Projects
         "secrets_shared_delegations" => "remapped to the copied shared value (SharedSecrets)",
         "secrets_asset_delegations" => "remapped to the copied shared file (SharedSecrets)",
         "secrets_provisions" => "blocker when a side stays behind; otherwise follows",
-        "agents_leases" => "every machine lease is over; the table leaves with the other agents_* ones (CYRA-1512)",
         "chat_messages" => "follow their moved conversation (Execute#follow_chat!)",
         "chat_participants" => "follow their moved conversation; non-members of the destination are deleted (Execute)",
         "coworkers_puckies" => "a team Puck bound to a moved project blocks the move (Plan#team_puckies)"
@@ -150,11 +139,8 @@ module Projects
       }.freeze
 
       # Organization-scoped rows a move deliberately leaves where they are. The last three keep ids of
-      # moved data that simply stop matching. agents_workflows moves with its ticket but keeps the
-      # source agents in *_by_agent_id: it is not listed here, which would hide its other columns from
-      # the guard (CYRA-879).
+      # moved data that simply stop matching.
       IGNORED = {
-        "agents_leases" => "every machine lease is over; the table leaves with the other agents_* ones (CYRA-1512)",
         "alerting_rule_channels" => "deleted by cascade with their rule",
         "alerting_rule_host_exclusions" => "deleted with their rule in Execute",
         "assistant_messages" => "a message stays with its conversation in the source organization",

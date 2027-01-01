@@ -27,7 +27,6 @@ en:
         # Generic: covers rotation/deletion/sync — the 3 secret_* event types point to different vault
         # pages (org-wide rotation, project Secrets tab, project GitHub tab).
         secret: "Open vault"
-        agents: "Open agents"
         analytics: "Open analytics"
         seo: "Open SEO finding"
         idea: "Open idea"

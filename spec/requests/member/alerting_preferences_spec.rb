@@ -77,7 +77,7 @@ RSpec.describe "Member::AlertingPreferences", type: :request do
       shown = Notifications::Catalog.groups_for(account).flat_map(&:event_types) - Notifications::Catalog::WITHOUT_SENDER
       expect(rows).to eq(shown)
       expect(rows).to include("ticket_assigned", "puck_decision_needed")
-      expect(rows).not_to include("ticket_question_asked", "ticket_work_finished", "agents_stalled", "release_error_new")
+      expect(rows).not_to include("ticket_question_asked", "ticket_work_finished")
     end
 
     # CYRA-875 — CloseYourIt's own services are the gods' business.

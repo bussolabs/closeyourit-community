@@ -55,15 +55,6 @@ RSpec.describe Ticketing::RelabelAnalysisJob do
 
       expect(ticket.reload).to be_people_only
     end
-
-    # CYRA-1512 — the machines are off for good: a run they left open locks no text any more.
-    it "rewrites a ticket with an old run still open" do
-      leave_old_run(ticket, triage_started_at: 1.minute.ago)
-
-      run
-
-      expect(ticket.reload.technical_analysis).to eq(relabelled)
-    end
   end
 
   describe "quando non c'è niente da fare" do

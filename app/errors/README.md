@@ -137,7 +137,6 @@ Formato `R{HTTP_STATUS}-{DOMINIO}-{SEQ}` (rules/error-handling.md). Envelope API
 - `R422-TICKET-007` — rifiuto review senza motivo (`Ticketing::RejectReview`)
 - `R422-TICKET-008` — nessuno status di destinazione attivo per la decisione di review (`Ticketing::RejectReview`/`ApproveReview`)
 - `R404-TICKET-003` — ticket da collegare non trovato nello scope del gate duplicati (anti-BOLA, `Ticketing::ResolveDuplicate`)
-- `R404-TICKET-004` — nessuno snapshot del contesto di lavoro (ticket mai preso in carico; audit CYRA-76, `Cli::V1::Tickets::WorkContextController`)
 - `R422-TICKET-009` — "crea comunque" senza motivazione nel gate duplicati (`Ticketing::ResolveDuplicate`)
 - `R422-TICKET-010` — tipo di collegamento non valido nel gate duplicati (`Ticketing::ResolveDuplicate`)
 - `R422-TICKET-011` — esito del confronto duplicati sconosciuto (`Ticketing::ResolveDuplicate`)

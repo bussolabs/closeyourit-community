@@ -76,15 +76,6 @@ it:
         alerting_slack_messages:
           one: "Un messaggio di avviso su Slack viene tolto."
           other: "%{count} messaggi di avviso su Slack vengono tolti."
-        agents_limit_reservations:
-          one: "Una prenotazione dei limiti degli agent viene tolta."
-          other: "%{count} prenotazioni dei limiti degli agent vengono tolte."
-        agents_leases_tombstones:
-          one: "Una traccia di lavoro concluso degli agent viene tolta."
-          other: "%{count} tracce di lavori conclusi degli agent vengono tolte."
-        agents_ticket_queue_deferrals:
-          one: "Un rinvio nella coda degli agent viene tolto."
-          other: "%{count} rinvii nella coda degli agent vengono tolti."
         chat_message_references:
           one: "Un riferimento in una conversazione viene tolto."
           other: "%{count} riferimenti nelle conversazioni vengono tolti."
@@ -124,9 +115,6 @@ it:
         assistant_conversations:
           one: "Una conversazione con l'assistente non resta più ferma sul progetto."
           other: "%{count} conversazioni con l'assistente non restano più ferme sui progetti."
-        agents_hosts:
-          one: "Una macchina degli agent smette di segnalare sul progetto."
-          other: "%{count} macchine degli agent smettono di segnalare sui progetti."
         uptime_monitors:
           one: "Un controllo di disponibilità esce dal gruppo."
           other: "%{count} controlli di disponibilità escono dal gruppo."

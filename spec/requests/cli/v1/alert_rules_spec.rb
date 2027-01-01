@@ -79,6 +79,19 @@ RSpec.describe "Cli::V1::AlertRules", type: :request do
       expect(response.parsed_body["error"]["details"]).to have_key("name")
     end
 
+    # CYRA-1512 — an older CLI still offers the alerts of the machines, which are gone.
+    it "refuses an event that no longer exists, on create and on update, with 422 R422-ALERT-001" do
+      rule = create(:alerting_rule, organization: organization)
+
+      post "/cli/v1/alert_rules", params: { name: "Old", event_type: "agents_stalled" }, headers: headers, as: :json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body["error"]["code"]).to eq("R422-ALERT-001")
+
+      patch "/cli/v1/alert_rules/#{rule.id}", params: { event_type: "agents_stalled" }, headers: headers, as: :json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(rule.reload.event_type).not_to be_nil
+    end
+
     it "create con project_id di un'altra org → la regola si crea ma project_id resta nil (anti-BOLA)" do
       other_project = create(:project) # altra org
 

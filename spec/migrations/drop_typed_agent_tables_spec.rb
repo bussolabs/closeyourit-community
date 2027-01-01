@@ -24,22 +24,4 @@ RSpec.describe "Schema — catalogo typed-agent rimosso" do
       expect(connection.data_source_exists?(table)).to be(false)
     end
   end
-
-  # Le colonne restano: l'audit storico (attempt, workflow, deferral, prenotazioni) le ha già a NULL
-  # da MT-9 e le righe devono sopravvivere senza il puntatore. Cade il solo vincolo, che altrimenti
-  # impedirebbe il drop.
-  {
-    "agents_attempts" => %w[agent_id command_id instruction_id run_id],
-    "agents_limit_reservations" => %w[agent_id],
-    "agents_ticket_queue_deferrals" => %w[agent_id],
-    "agents_workflows" => %w[autopilot_by_agent_id closer_production_by_agent_id
-                             closer_staging_by_agent_id planned_by_agent_id triage_by_agent_id]
-  }.each do |table, columns|
-    columns.each do |column|
-      it "conserva #{table}.#{column} senza vincolo verso il catalogo" do
-        expect(connection.column_exists?(table, column)).to be(true)
-        expect(connection.foreign_key_exists?(table, column: column)).to be(false)
-      end
-    end
-  end
 end

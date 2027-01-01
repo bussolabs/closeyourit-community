@@ -89,15 +89,12 @@ RSpec.describe Ticketing::AddComment do
     end.not_to change(Ticketing::Event, :count)
   end
 
-  # CYRA-1512 — a question is answered by name, in its own place: a comment is only a comment. An old run may have
-  # left its questions open on the ticket.
+  # CYRA-1512 — a question is answered by name, in its own place: a comment is only a comment. The machines may have
+  # left their questions open on the ticket.
   it "answers no question, not even with a numbered comment" do
-    run = leave_old_run(ticket, triage_started_at: 1.hour.ago)
     [ "First?", "Second?" ].each { |body| create(:ticket_question, :from_agent, :blocking, ticket:, organization: org, body:) }
 
-    expect do
-      expect(described_class.call(ticket:, author:, params: { body: "1. The left one\n2. The right one" })).to be_ok
-    end.not_to change { old_run(run) }
+    expect(described_class.call(ticket:, author:, params: { body: "1. The left one\n2. The right one" })).to be_ok
 
     expect(ticket.questions.open.pluck(:body)).to contain_exactly("First?", "Second?")
     expect(Ticketing::Answer.where(question: ticket.questions)).to be_empty

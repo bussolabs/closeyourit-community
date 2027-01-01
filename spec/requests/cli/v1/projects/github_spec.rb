@@ -154,13 +154,12 @@ RSpec.describe "Cli::V1::Projects::Github", type: :request do
     end
   end
 
-  # CYRA-1512 — the release proof left with the Automator engine: the endpoint neither returns nor saves it.
-  describe "a repository that still stores a release proof" do
+  # CYRA-1512 — the release proof left with the Automator engine: the endpoint does not return it.
+  describe "the production environment, without a release proof" do
     let(:production) { create(:environment, organization:, code: "production") }
     let!(:repository) do
       project.environments << production
       create(:github_repository, project:, production_environment_id: production.id)
-        .tap { |row| store_old_values(row, release_probe: 0) }
     end
 
     it "clears the production environment" do

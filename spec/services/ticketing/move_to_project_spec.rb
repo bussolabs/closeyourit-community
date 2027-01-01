@@ -57,14 +57,6 @@ RSpec.describe Ticketing::MoveToProject do
     expect(ticket.reload.platforms).to contain_exactly(shared)
   end
 
-  # CYRA-1512 — the machines are off for good: a run they left open holds no ticket in its project.
-  it "moves a ticket with an old run still open" do
-    leave_old_run(ticket, triage_started_at: 1.hour.ago)
-
-    expect(move).to be_ok
-    expect(ticket.reload.project).to eq(office)
-  end
-
   it "can move a ticket back to a project it left, and every old code still names it" do
     move
     expect(move(to: site)).to be_ok

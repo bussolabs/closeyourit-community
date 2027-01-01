@@ -342,18 +342,6 @@ it:
         ingest_limit_reached:
           title: Tetto di dati giornaliero superato
           description: "Un progetto ha mandato più dati di quelli previsti per la giornata: i dati in più vengono rifiutati fino a mezzanotte."
-        agents_stalled:
-          title: Automazione bloccata
-          description: Le macchine sono attive ma da un'ora nessuna lavorazione automatica si conclude.
-        agents_host_failing:
-          title: Macchina in errore
-          description: "Una macchina sta fallendo gran parte delle lavorazioni: potrebbe essere guasta."
-        agents_host_stale:
-          title: Automazione ferma
-          description: "L'automazione su una macchina ha smesso di dare segnali: spesso il computer sta bene ed è ferma solo l'automazione."
-        release_error_new:
-          title: Errore nuovo dopo un rilascio
-          description: Nella mezz'ora dopo il rilascio di un ticket compare in produzione un errore mai visto prima.
         analytics_traffic_drop:
           title: Traffico in calo
           description: Le visite a un sito che monitori crollano all'improvviso.

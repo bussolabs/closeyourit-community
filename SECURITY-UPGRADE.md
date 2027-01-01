@@ -30,6 +30,12 @@ The cap is shared across projects. At 600 queued messages per minute without del
 first. Size overrides against broker memory. Local capacity fixtures do not establish
 production throughput or peak memory use.
 
+## Data removed by 0.306.0
+
+Version 0.306.0 deletes the stored runs of the former automation: plans, attempts, conversations
+and the machines that ran them. It cannot be undone. Back up the database before upgrading. Tickets,
+comments, questions and answers are kept.
+
 ## Clients
 
 Flutter sessions without a matching issuer require a fresh login. Unbound legacy support

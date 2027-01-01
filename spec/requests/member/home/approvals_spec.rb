@@ -119,6 +119,17 @@ RSpec.describe "Member::Home::Approvals", type: :request do
       expect(response.body).not_to include(somebody_else.code)
     end
 
+    # A rejection is history: back in review, the ticket asks for a new decision. CYRA-1512
+    it "has again a ticket that was sent back once" do
+      ticket = review_ticket
+      create(:ticket_event, ticket:, actor: owner, action: "review_rejected", data: {})
+      sign_in(owner)
+
+      get member_home_approvals_path
+
+      expect(response.body).to include(%(id="approvals-row-review-#{ticket.id}"))
+    end
+
     # CYRA-303 — con decine di righe il tipo di richiesta era ripetuto identico su ognuna, mentre
     # codice e titolo del ticket — le sole informazioni che distinguono una riga dall'altra — stavano
     # in secondo piano. Ora la riga si apre con codice + titolo, e il tipo è un'etichetta breve.

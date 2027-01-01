@@ -82,9 +82,8 @@ RSpec.describe Ai::CheckLlmHealthJob do
                                                                       value: "R502-LLM-002"))
   end
 
-  # Il controllo gira ogni quarto d'ora: se avvisasse solo alla prima caduta, un avviso perso
-  # (canale giù, regola creata dopo) resterebbe perso per sempre. Il rumore lo governa il throttle
-  # della regola, come per agents_host_stale.
+  # The check runs every quarter of an hour: if it spoke only at the first fall, a lost alert (channel down,
+  # rule created later) would stay lost for ever. The throttle of the rule keeps the noise down.
   it "continua ad avvisare finché resta giù" do
     allow(client).to receive(:generate_content)
       .and_raise(Ai::Llm::Client::Error.new("giù", code: "R503-LLM-001", status: :service_unavailable))

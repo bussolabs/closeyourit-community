@@ -342,18 +342,6 @@ en:
         ingest_limit_reached:
           title: Daily data limit reached
           description: "A project sent more data than allowed for the day: the extra data is refused until midnight."
-        agents_stalled:
-          title: Automation stalled
-          description: Machines are online but no automation work has completed in the last hour.
-        agents_host_failing:
-          title: Machine failing
-          description: "A machine is failing most of its work: it may be broken."
-        agents_host_stale:
-          title: Automation stopped
-          description: "The automation on a machine stopped reporting: the computer is often fine and only the automation is down."
-        release_error_new:
-          title: New error after a release
-          description: In the half hour after a ticket's release, an error never seen before appears in production.
         analytics_traffic_drop:
           title: Traffic drop
           description: Visits to a site you monitor drop suddenly.

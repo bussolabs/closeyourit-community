@@ -46,8 +46,7 @@ module Projects
 
       # Tables reached through a column other than the usual project, ticket or group link (CYRA-879).
       def predicates
-        { "agents_hosts" => "heartbeat_project_id IN (:projects)",
-          "chat_message_references" => crossing_references_sql }.merge(knowledge_predicates)
+        { "chat_message_references" => crossing_references_sql }.merge(knowledge_predicates)
       end
 
       # Knowledge links detach only where one side moves and the other stays; :pages and :books are

@@ -4,13 +4,17 @@ require "rails_helper"
 require Rails.root.join("db/migrate/20260806160621_backfill_server_alerting_rules")
 
 RSpec.describe BackfillServerAlertingRules do
+  # Raw numbers, as the migration writes them: 20 was the stalled automation and has no name any more (CYRA-1512).
   let(:server_events) do
-    %w[server_down server_up server_service_failed server_smart_failing server_db_down agents_stalled]
+    Alerting::Rule.event_types.fetch_values("server_down", "server_up", "server_service_failed",
+                                            "server_smart_failing", "server_db_down") + [ 20 ]
   end
 
   def run_backfill
     ActiveRecord::Migration.suppress_messages { described_class.new.up }
   end
+
+  def installed_events(org) = described_class::Rule.where(organization_id: org.id).pluck(:event_type)
 
   it "installa le regole server/agenti org-wide e attive su un'org esistente senza regole" do
     org = create(:organization)
@@ -18,7 +22,7 @@ RSpec.describe BackfillServerAlertingRules do
     run_backfill
 
     rules = Alerting::Rule.where(organization: org)
-    expect(rules.map(&:event_type)).to contain_exactly(*server_events)
+    expect(installed_events(org)).to match_array(server_events)
     expect(rules).to all(be_enabled)
     expect(rules.map(&:project_id).uniq).to eq([ nil ])
     expect(rules.map(&:environment_id).uniq).to eq([ nil ])
@@ -63,7 +67,7 @@ RSpec.describe BackfillServerAlertingRules do
     run_backfill
 
     [ org_a, org_b ].each do |org|
-      expect(Alerting::Rule.where(organization: org).map(&:event_type)).to contain_exactly(*server_events)
+      expect(installed_events(org)).to match_array(server_events)
     end
   end
 end

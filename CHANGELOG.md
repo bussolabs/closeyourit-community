@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.306.0] - 2027-01-01
+
+### Changed
+
+- **Resoconti delle macchine**: il racconto dei lavori consegnati da Automator ora sta tra i resoconti del ticket, con prove, file toccati e rischi. [Ticket](/member/tickets)
+
+### Removed
+
+- **Dati di Automator**: le vecchie lavorazioni delle macchine, con piani, tentativi e conversazioni, sono cancellate per sempre. Ticket, commenti, domande e risposte restano. Se hai installato CloseYourIt sul tuo server, fai una copia dei dati prima di aggiornare.
+
+- **Comando `cyi tickets work-context`**: non risponde più, perché le copie delle istruzioni date alle macchine non ci sono più.
+
+### Fixed
+
+- **Regole di avviso**: un tipo di avviso che non esiste più viene rifiutato, invece di mandare in errore la pagina. [Regole di avviso](/member/alerting/rules)
+
 ## [0.305.0] - 2027-01-01
 
 ### Changed

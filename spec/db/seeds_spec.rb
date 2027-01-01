@@ -33,12 +33,6 @@ RSpec.describe "db/seeds.rb in development" do
     }
   end
 
-  # The tables of the removed engine, read by name: its classes are gone and the tables drop later. CYRA-1512
-  def engine_tables_with_rows
-    connection = ApplicationRecord.connection
-    connection.tables.grep(/\Aagents_/).select { |table| connection.select_value("SELECT EXISTS (SELECT 1 FROM #{table})") }
-  end
-
   it "fills the demo organization past one page, keeps the empty one bare, and adds nothing twice" do
     seed
     demo = Organizations::Organization.find_by!(slug: "demo")
@@ -51,7 +45,6 @@ RSpec.describe "db/seeds.rb in development" do
 
     seed
     expect(demo_counts(demo)).to eq(first)
-    expect(engine_tables_with_rows).to be_empty
   end
 end
 

@@ -88,16 +88,16 @@ RSpec.describe Alerting::Rule, type: :model do
   end
 
   describe "event_type enum" do
-    it "espone i tipi monitoring (storici + server_* + log + database + agents + container + slow + analytics/idea/workload + vulnerabilità + servizi interni)" do
+    it "exposes the monitoring types and no other" do
       expect(described_class.event_types.keys)
         .to contain_exactly("error_new", "error_regression", "error_spike", "uptime_down", "uptime_up",
                             "metric_threshold", "uptime_ssl_expiring", "cron_missed",
                             "server_down", "server_up", "server_cpu", "server_mem", "server_disk",
                             "server_temp", "server_service_failed", "server_smart_failing", "log_alert",
                             "server_db_down", "server_db_connections", "server_replication_lag",
-                            "agents_stalled", "server_container_down", "agents_host_failing", "uptime_slow",
+                            "server_container_down", "uptime_slow",
                             "analytics_traffic_drop", "analytics_traffic_spike", "idea_created",
-                            "idea_commented", "workload_due_soon", "agents_host_stale",
+                            "idea_commented", "workload_due_soon",
                             "vulnerability_new", "runtime_eol", "embedding_down", "server_container_up",
                             "server_db_connection_usage", "server_data_volume_disk", "server_inode",
                             "server_replication_down", "server_replication_up",
@@ -107,8 +107,12 @@ RSpec.describe Alerting::Rule, type: :model do
                             "ai_unavailable", "ai_available", "server_ingest_rejected",
                             "cache_unavailable", "cluster_down", "cluster_up", "cluster_node_not_ready",
                             "cluster_node_pressure", "cluster_workload_crashloop", "cluster_workload_degraded",
-                            "measurement_threshold", "vulnerability_ignore_expired", "release_error_new",
+                            "measurement_threshold", "vulnerability_ignore_expired",
                             "cron_failed", "server_port_gone", "server_nightly_updates_stopped")
+    end
+
+    it "never gives the number of a retired alert to another one (CYRA-1512)" do
+      expect(described_class.event_types.values & [ 20, 22, 29, 30, 31, 61 ]).to be_empty
     end
 
     it "predicato di tipo" do
@@ -117,7 +121,7 @@ RSpec.describe Alerting::Rule, type: :model do
 
     # CYRA-1257: il gemello di cron_missed resta in append e chiede gli stessi campi (progetto e
     # ambiente), non quelli degli eventi org-scoped.
-    it "cron_failed è appeso dopo release_error_new e si restringe per progetto e ambiente come cron_missed" do
+    it "cron_failed keeps its number and is narrowed by project and environment like cron_missed" do
       expect(described_class.event_types["cron_failed"]).to eq(62)
       expect(described_class.fields_for("cron_failed")).to eq(described_class.fields_for("cron_missed"))
       expect(described_class.fields_for("cron_failed")).to contain_exactly("project_id", "environment_id")

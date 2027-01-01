@@ -265,19 +265,18 @@ RSpec.describe Ticketing::ChangeStatus do
     end
   end
 
-  # CYRA-1512 — the machines are off for good: what an old run left behind holds no status any more.
-  describe "with an old run still open on the ticket" do
+  # CYRA-1512 — the machines are off for good: every door moves a ticket, for a customer too, whoever took charge of it.
+  describe "who may move it" do
     let(:done) { create(:ticket_status, :done, organization: org) }
     let(:person) { create(:account).tap { |account| create(:membership, account:, organization: org) } }
-    let!(:run) { leave_old_run(ticket, triage_started_at: 1.hour.ago) }
 
     def move(channel: :web, actor: person)
       described_class.call(channel:, organization: org, ticket:, status_id: done.id, actor:)
     end
 
     %i[web cli webhook workflow].each do |channel|
-      it "moves the ticket from the #{channel} channel and leaves the run as it is" do
-        expect { expect(move(channel:)).to be_ok }.not_to change { old_run(run) }
+      it "moves the ticket from the #{channel} channel" do
+        expect(move(channel:)).to be_ok
 
         expect(ticket.reload.status).to eq(done)
       end

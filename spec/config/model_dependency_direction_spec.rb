@@ -2,8 +2,8 @@
 
 require "rails_helper"
 
-# CYRA-1512 — the ticket names no class of `Agents`, which only deletes its old conversations: what people and
-# Puckies do on a ticket never goes through it.
+# CYRA-1512 — the ticket names no class of `Agents`, the removed Automator engine: an association to one of them
+# would fail only when somebody reads it.
 #
 # L'altra metà è l'account, che portava sessantasette relazioni verso cinquantuno aree diverse. La
 # maggior parte non serviva a leggere nulla: erano `has_many` di solo metadato («creato da»,

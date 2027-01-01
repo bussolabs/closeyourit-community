@@ -90,12 +90,6 @@ module Notifications
       # accessi ai segreti (CYRA-77): il valore aperto e il tentativo fermato
       "secret_read" => "👁️",
       "secret_denied" => "🚫",
-      # agenti di automazione (CYRA-212 org ferma, CYRA-282 host che butta via il lavoro, CYRA-450 host fermo)
-      "agents_stalled" => "🤖",
-      "agents_host_failing" => "💥",
-      "agents_host_stale" => "💤",
-      # CYRA-1196 — a new production error right after a ticket's release.
-      "release_error_new" => "🐞",
       # CYRA-506 — sicurezza delle dipendenze: scudo per la falla trovata, clessidra per la
       # versione di linguaggio che sta per restare senza patch.
       "vulnerability_new" => "🛡️",
@@ -147,7 +141,6 @@ module Notifications
       "server" => :server,
       "cluster" => :server,
       "secret" => :secret,
-      "agents" => :agents,
       # CYRA-147: statistiche, idee, attività
       "analytics" => :analytics,
       "seo" => :seo,
@@ -169,9 +162,7 @@ module Notifications
       # credenziale nuova. È l'unico event_type col prefisso "project".
       "project" => :project_token,
       # CYRA-1249: the daily data limit is changed in the project settings.
-      "ingest" => :project_settings,
-      # CYRA-1196: release_error_new links to the released ticket.
-      "release" => :ticket
+      "ingest" => :project_settings
     }.freeze
 
     def self.for(event_type)

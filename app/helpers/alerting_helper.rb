@@ -12,7 +12,6 @@ module AlertingHelper
 
   EVENT_TONES = {
     "error_new" => { icon: "bug", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
-    "release_error_new" => { icon: "bug", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" }, # CYRA-1196
     "error_regression" => { icon: "rotate-ccw", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
     "error_spike" => { icon: "trending-up", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     "uptime_down" => { icon: "heart-crack", bg: "bg-rose-50 dark:bg-rose-500/15", fg: "text-rose-600 dark:text-rose-400" },
@@ -78,11 +77,6 @@ module AlertingHelper
     # Credenziale di ingest in scadenza (CYRA-716): stessa chiave della rotazione dei secret — è la
     # stessa notizia ("questa credenziale sta per non valere più") — e tono attenzione.
     "project_token_expiring" => { icon: "key", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
-    # Agenti di automazione bloccati (CYRA-212): il sistema gira a vuoto — tono attenzione.
-    "agents_stalled" => { icon: "bot", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-700 dark:text-amber-300" },
-    # Una macchina di automazione butta via il lavoro (CYRA-282) o è ferma (CYRA-450) — tono rosso.
-    "agents_host_failing" => { icon: "triangle-alert", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
-    "agents_host_stale" => { icon: "power-off", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     # Dipendenze (CYRA-506, CYRA-1144): scudo per la falla, clessidra per la versione senza patch, scudo ambra per l'ignorata scaduta.
     "vulnerability_new" => { icon: "shield-half", bg: "bg-red-50 dark:bg-red-500/15", fg: "text-red-600 dark:text-red-400" },
     "runtime_eol" => { icon: "hourglass", bg: "bg-amber-50 dark:bg-amber-500/15", fg: "text-amber-600 dark:text-amber-400" },

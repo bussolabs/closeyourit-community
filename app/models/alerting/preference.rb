@@ -37,8 +37,7 @@ module Alerting
     # La sorgente di questo tipo di evento è abilitata per l'utente?
     def source_enabled?(event_type)
       case event_type.to_s
-      # CYRA-1196: a new error after a release is an error: whoever turned the errors off does not get it.
-      when "error_new", "error_regression", "error_spike", "release_error_new" then errors_enabled?
+      when "error_new", "error_regression", "error_spike" then errors_enabled?
       when "uptime_down", "uptime_up", "uptime_slow", "uptime_ssl_expiring", "cron_missed", "cron_failed" then uptime_enabled?
       when "metric_threshold", "measurement_threshold" then performance_enabled?
       when "ticket_created", "ticket_assigned", "ticket_status_changed",
@@ -59,17 +58,13 @@ module Alerting
            # CYAG-22: Kubernetes clusters belong to the same infrastructure source as the servers.
            "cluster_down", "cluster_up", "cluster_node_not_ready", "cluster_node_pressure",
            "cluster_workload_crashloop", "cluster_workload_degraded" then servers_enabled?
-      # Allarmi di salute dell'automazione (CYRA-212 org bloccata, CYRA-282 host che butta via il lavoro,
-      # CYRA-450 host fermo): non hanno un interruttore di sorgente dedicato — la consegna resta governata
-      # dai canali email/telegram per-utente come gli altri eventi.
-      when "agents_stalled", "agents_host_failing", "agents_host_stale" then true
       # Vulnerabilità e runtime fuori supporto (CYRA-506): sicurezza delle dipendenze. Non hanno un
       # interruttore di sorgente dedicato — la consegna resta governata dai canali per-utente.
       when "vulnerability_new", "runtime_eol", "vulnerability_ignore_expired" then true
       # Rilievo SEO (CYRA-528): come le vulnerabilità, nessun interruttore di sorgente dedicato.
       when "seo_issue_new" then true
-      # Servizio di embedding giu' (CYEM-2): come agents_stalled, nessun interruttore di sorgente
-      # dedicato — la consegna resta governata dai canali email/telegram per-utente.
+      # Embedding service down (CYEM-2): no source switch of its own, only the per-user email and Telegram
+      # channels govern the delivery.
       when "embedding_down" then true
       # Servizio generativo giù e rientro (CYRA-712): come embedding_down, nessun interruttore di
       # sorgente dedicato — la consegna resta governata dai canali email/telegram per-utente.

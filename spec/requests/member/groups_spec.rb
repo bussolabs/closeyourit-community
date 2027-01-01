@@ -180,8 +180,8 @@ RSpec.describe "Member::Groups", type: :request do
       patch member_group_path(group), params: { name: "Renamed", council_enabled: "1", production_approval_required: "1",
                                                 reviewer_can_decide: "1" }
 
+      expect(response).to redirect_to(member_group_path(group))
       expect(group.reload.name).to eq("Renamed")
-      expect(old_values(group, "council_enabled", "production_approval_required", "reviewer_can_decide")).to all(be(false))
     end
   end
 

@@ -55,21 +55,13 @@ module Alerting
       # Database sull'host (subject = Servers::Host come gli altri server_*): non raggiungibile,
       # connessioni oltre soglia, lag di replica oltre soglia. Valori APPESI (il 16 è log_alert).
       server_db_down: 17, server_db_connections: 18, server_replication_lag: 19,
-      # Agenti di automazione bloccati (CYRA-212, org-scoped, subject = Organizations::Organization):
-      # host attivi che non concludono più nulla. Valore APPESO (il 19 è server_replication_lag).
-      agents_stalled: 20,
+      # 20 was the stalled automation (CYRA-1512): never reuse it.
       # Container spariti fra due push (CYRA-248, org-scoped, subject = Servers::Host come gli altri
       # server_*): un container morto non compare più nella lista Docker. Transizione, senza soglia.
-      # Valore APPESO (il 20 è agents_stalled).
       server_container_down: 21,
-      # Una macchina di automazione butta via il lavoro (CYRA-282, org-scoped, subject = Agents::Host): una
-      # quota anomala di lavorazioni fallite su UN host. Distinto da agents_stalled (org, zero progressi):
-      # quello tace se un altro host lavora, questo guarda il singolo host. Senza soglia (la quota la applica
-      # il detector). Valore APPESO (il 21 è server_container_down).
-      agents_host_failing: 22,
+      # 22 was the failing automation machine (CYRA-1512): never reuse it.
       # Il monitor risponde ma è lento oltre la soglia configurata (CYRA-151, subject = Uptime::Monitor come
       # uptime_ssl_expiring): project-scoped come gli altri uptime. La soglia è per-monitor, non sulla regola.
-      # Valore APPESO (il 22 è agents_host_failing).
       uptime_slow: 23,
       # Traffico del sito (CYRA-147, subject = Projects::Project): crollo o picco anomalo delle visite,
       # rilevato da un detector periodico. Senza soglia (l'anomalia la calcola il detector). Valori APPESI
@@ -84,16 +76,9 @@ module Alerting
       # action sono team-scoped (nessun progetto), i destinatari sono i partecipanti. Valore APPESO
       # (il 27 è idea_commented).
       workload_due_soon: 28,
-      # 29 and 30 were the dataset trainings (CYRA-1512): never reuse them.
-      # Una macchina di automazione è ferma (CYRA-450, org-scoped, subject = Agents::Host): non batte da oltre
-      # la soglia di allarme mentre l'arretrato invecchia. Distinto da agents_host_failing (macchina che gira
-      # ma butta via il lavoro): questa non risponde proprio. Senza soglia (la applica il detector). Valore
-      # APPESO.
-      agents_host_stale: 31,
-      # Vulnerabilità di una dipendenza (CYRA-506, subject = Vulnerabilities::Finding): project-scoped
-      # come gli errori. La gravità si filtra con min_level, che per questo evento legge la scala GHSA
-      # (unknown/low/moderate/high/critical) invece dei livelli di log. Valore APPESO (il 31 è
-      # agents_host_stale).
+      # 29 and 30 were the dataset trainings, 31 the silent automation machine (CYRA-1512): never reuse them.
+      # A vulnerability in a dependency (CYRA-506, subject = Vulnerabilities::Finding): project-scoped like the
+      # errors. min_level filters its severity, on the GHSA scale (unknown/low/moderate/high/critical).
       vulnerability_new: 32,
       # Runtime fuori supporto (CYRA-506, subject = Vulnerabilities::RuntimeStatus): non è una falla ma
       # la causa a monte — una versione che non riceve più patch di sicurezza. Senza soglia: lo stato
@@ -172,13 +157,10 @@ module Alerting
       # scadenza scelta da chi l'ha ignorata ed è tornata aperta. Project-scoped come
       # vulnerability_new, senza soglia. Valore APPESO (il 59 è measurement_threshold).
       vulnerability_ignore_expired: 60,
-      # CYRA-1196 (subject = Agents::Workflow): a new production error in the 30 minutes after the
-      # release of a ticket. Project-scoped like the errors. Value APPENDED (60 is vulnerability_ignore_expired).
-      release_error_new: 61,
-      # CYRA-1257 (subject = Crons::Monitor): il lavoro pianificato che PARTE e finisce male, gemello
-      # di cron_missed che copre quello che non parte. Project-scoped come cron_missed; scatta solo
-      # quando il lavoro ENTRA in errore, non a ogni check-in fallito. Valore APPESO (il 61 è
-      # release_error_new).
+      # 61 was the new error after a release (CYRA-1512): never reuse it.
+      # CYRA-1257 (subject = Crons::Monitor): a scheduled job that STARTS and ends badly, the twin of
+      # cron_missed for the one that never starts. Project-scoped like cron_missed; raised only when the job
+      # ENTERS the error, not at every failed check-in.
       cron_failed: 62,
       # CYAG-25 (org-scoped, subject = Servers::Host): a TCP port exposed beyond the machine stopped
       # listening between two pushes. Transition, no threshold. Value APPENDED (62 is cron_failed).
@@ -186,7 +168,7 @@ module Alerting
       # CYRA-1460 (org-scoped, subject = Servers::Host): the nightly updates found a problem on this
       # server and stopped. No threshold. Value APPENDED (63 is server_port_gone).
       server_nightly_updates_stopped: 64
-    }, prefix: :event
+    }, prefix: :event, validate: true
 
     # Eventi server con soglia numerica (threshold: percent per cpu/mem/disk, °C per temp,
     # connessioni assolute per server_db_connections, secondi per server_replication_lag).
@@ -234,8 +216,8 @@ module Alerting
         server_cpu server_mem server_disk server_temp server_db_connections server_db_connection_usage
         server_replication_lag server_data_volume_disk server_inode
       ],
-      # Gli eventi org-scoped (server, agenti, vault, embedding) non hanno progetto né ambiente:
-      # chiederli sarebbe chiedere di scegliere fra niente.
+      # Org-scoped events (servers, clusters, AI, embeddings) have neither project nor environment: asking for
+      # them would be asking to choose among nothing.
       "project_id" => nil,
       "environment_id" => nil
     }.freeze
@@ -250,7 +232,7 @@ module Alerting
       # CYRA-712 — `ai_` sta qui per lo stesso motivo di `embedding_`: sono org-scoped, e
       # `matching_org_rules` ignora progetto e ambiente. Lasciarli fuori vuol dire un form che
       # chiede di restringere la regola a un progetto e un motore che quella scelta non la guarda.
-      org_scoped = event_type.start_with?("server_", "agents_", "embedding_", "ai_", "cluster_")
+      org_scoped = event_type.start_with?("server_", "embedding_", "ai_", "cluster_")
       FIELD_EVENTS.filter_map do |field, events|
         next field if events.nil? ? !org_scoped : events.include?(event_type)
       end
@@ -269,12 +251,11 @@ module Alerting
     # Riguarda i server? Gli eventi server_* sono org-scoped: project/environment non si applicano.
     def server_event? = event_type.to_s.start_with?("server_")
 
-    # Evento ORG-SCOPED puro (server_*, agents_*, workload_*): subject = host, organizzazione o action,
-    # mai un progetto. Alerting::Evaluate#matching_org_rules li seleziona IGNORANDO project/environment →
-    # una regola qualsiasi per quell'evento copre già tutta l'org, a prescindere dallo scope con cui è
-    # stata creata. workload_* è team-scoped (CYRA-147): passa dal ramo org-scoped ma i destinatari sono
-    # i partecipanti della action, non tutta l'org.
-    def self.org_scoped_event?(event_type) = event_type.to_s.start_with?("server_", "agents_", "workload_", "ai_", "cluster_")
+    # Pure ORG-SCOPED event (server_*, workload_*, ai_*, cluster_*): its subject is never a project.
+    # Alerting::Evaluate#matching_org_rules selects these rules IGNORING project/environment → any rule for the
+    # event already covers the whole organization, whatever scope it was created with. workload_* is team-scoped
+    # (CYRA-147): same branch, but its recipients are the participants of the action, not the whole organization.
+    def self.org_scoped_event?(event_type) = event_type.to_s.start_with?("server_", "workload_", "ai_", "cluster_")
 
     # Richiede una soglia numerica? (server_cpu/mem/disk/temp)
     def server_threshold_event? = THRESHOLD_EVENT_TYPES.include?(event_type.to_s)

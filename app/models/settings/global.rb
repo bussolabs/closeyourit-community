@@ -8,9 +8,6 @@ module Settings
   class Global < ApplicationRecord
     self.table_name = "settings_global"
 
-    # CYRA-1512 — dropped by the next release; no process may still name them by then.
-    self.ignored_columns += %w[ai_agent_gate_enabled production_hold_hours]
-
     # Le colonne degli interruttori AI, una per servizio di Ai::Feature::KEYS. Elencate qui perché
     # sono il contratto fra il model, i parametri permessi del controller e la view.
     AI_SWITCH_COLUMNS = Ai::Feature::KEYS.map { |key| :"ai_#{key}_enabled" }.freeze

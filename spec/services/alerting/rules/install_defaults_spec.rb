@@ -44,14 +44,6 @@ RSpec.describe Alerting::Rules::InstallDefaults, type: :service do
       cyra147_default_events + vulnerability_default_events + seo_default_events
   end
 
-  # Nothing raises these alerts any more: a rule would promise a notice that never comes (CYRA-1512).
-  it "does not install the alerts of the machines that used to work tickets" do
-    described_class.call(organization: organization)
-
-    machine_events = %w[agents_stalled agents_host_failing agents_host_stale release_error_new]
-    expect(Alerting::Rule.where(organization: organization, event_type: machine_events)).to be_empty
-  end
-
   it "does not install the internal service alerts in a customer organization (CYRA-875)" do
     described_class.call(organization: organization)
 

@@ -65,22 +65,13 @@ module Alerting
       server_db_down: 34,
       server_db_connections: 35,
       server_replication_lag: 36,
-      # Agenti di automazione (CYRA-212): il sistema gira a vuoto — host attivi che chiudono lavorazioni
-      # senza mai concluderne una con successo. Org-scoped (subject = Organizations::Organization, project
-      # nil come i server_*), rule_id valorizzato: passa da Alerting::Rule come gli altri allarmi
-      # monitoring. Valore APPESO (il 36 è server_replication_lag), mai riordinare.
-      agents_stalled: 37,
-      # Container spariti fra due push (CYRA-248): subject = Servers::Host, project nil (org-scoped)
-      # come gli altri server_*, rule_id valorizzato (passa da Alerting::Rule). Valore APPESO (il 37
-      # è agents_stalled), mai riordinare.
+      # 37 was the stalled automation (CYRA-1512): never reuse it.
+      # Containers gone between two pushes (CYRA-248): subject = Servers::Host, project nil (org-scoped) like
+      # the other server_*, rule_id set (it goes through Alerting::Rule).
       server_container_down: 38,
-      # Una macchina di automazione butta via il lavoro (CYRA-282): subject = Agents::Host, project nil
-      # (org-scoped), rule_id valorizzato (passa da Alerting::Rule come agents_stalled). Valore APPESO
-      # (il 38 è server_container_down), mai riordinare.
-      agents_host_failing: 39,
-      # Risposta lenta oltre soglia (CYRA-151): subject = Uptime::Monitor (come uptime_ssl_expiring),
-      # rule_id valorizzato (passa da Alerting::Rule). Valore APPESO (il 39 è agents_host_failing),
-      # mai riordinare.
+      # 39 was the failing automation machine (CYRA-1512): never reuse it.
+      # Slow answer over the threshold (CYRA-151): subject = Uptime::Monitor (like uptime_ssl_expiring),
+      # rule_id set (it goes through Alerting::Rule).
       uptime_slow: 40,
       # Traffico del sito (CYRA-147): crollo o picco anomalo delle visite, rilevato da un detector
       # periodico che confronta la finestra corrente con la baseline. subject = Projects::Project (il
@@ -98,16 +89,10 @@ module Alerting
       # org da action.team, destinatari = partecipanti), rule_id valorizzato. Valore APPESO (il 44 è
       # idea_commented).
       workload_due_soon: 45,
-      # 46 and 47 were the dataset trainings (CYRA-1512): never reuse them.
-      # Una macchina di automazione è ferma (CYRA-450): subject = Agents::Host, project nil (org-scoped),
-      # rule_id valorizzato (passa da Alerting::Rule come agents_host_failing). Senza questo valore la
-      # consegna in-app (Notifications::Deliver) esploderebbe creando la riga. Valore APPESO,
-      # mai riordinare.
-      agents_host_stale: 48,
-      # Vulnerabilità di una dipendenza e runtime fuori supporto (CYRA-506): subject =
-      # Vulnerabilities::Finding / Vulnerabilities::RuntimeStatus, project valorizzato, rule_id
-      # valorizzato (passano entrambi da Alerting::Rule). Valori APPESI (il 48 è agents_host_stale),
-      # mai riordinare.
+      # 46 and 47 were the dataset trainings, 48 the silent automation machine (CYRA-1512): never reuse them.
+      # A vulnerability in a dependency and a runtime out of support (CYRA-506): subject =
+      # Vulnerabilities::Finding / Vulnerabilities::RuntimeStatus, project and rule_id set (both go through
+      # Alerting::Rule).
       vulnerability_new: 49,
       runtime_eol: 50,
       # Servizio di embedding irraggiungibile (CYEM-2): ricerca semantica, collegamenti e deduplica
@@ -196,11 +181,9 @@ module Alerting
       # An ignored finding has expired; dispatch through its alerting rule, like vulnerability_new.
       # Append after server_threshold_recovered to preserve released event values (CYRA-1144).
       vulnerability_ignore_expired: 85,
-      # CYRA-1196: a new production error after a ticket's release (subject = Agents::Workflow), through
-      # its alerting rule. Value APPENDED (85 is vulnerability_ignore_expired).
-      release_error_new: 86,
+      # 86 was the new error after a release (CYRA-1512): never reuse it.
       # CYRA-1257: a scheduled job that ran and failed (subject = Crons::Monitor), through its alerting
-      # rule like cron_missed. Value APPENDED (86 is release_error_new).
+      # rule like cron_missed.
       cron_failed: 87,
       ticket_team_hold_hit: 88,
       ticket_work_finished: 89,

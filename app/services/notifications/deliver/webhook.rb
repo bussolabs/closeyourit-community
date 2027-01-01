@@ -75,9 +75,8 @@ module Notifications
           title: @content.title,
           body: @content.body,
           url: @content.url,
-          # Gli eventi org-scoped (server_* e agents_*) non hanno progetto: `project` diventa null nel JSON
-          # invece di far esplodere il dereferenziamento (NoMethodError catturato dal rescue → webhook
-          # mai consegnato). Il ricevente gestisce l'assenza del campo.
+          # Org-scoped events (server_*, cluster_*) have no project: `project` is null in the JSON and the
+          # receiver handles the missing field.
           project: project_payload,
           subject: { type: @subject.class.name, id: @subject.id },
           # Event time is frozen; send time and its signature describe this attempt. CYRA-1227

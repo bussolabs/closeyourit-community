@@ -258,10 +258,9 @@ RSpec.describe Alerting::Preference, type: :model do
       expect(build(:alerting_preference, chat_enabled: true).source_enabled?("chat_message")).to be(true)
     end
 
-    it "gli allarmi sull'automazione partono sempre: non hanno un interruttore da spegnere" do
-      expect(pref.source_enabled?("agents_stalled")).to be(true)
-      expect(pref.source_enabled?("agents_host_failing")).to be(true)
-      expect(pref.source_enabled?("agents_host_stale")).to be(true)
+    it "always sends the notices of the Puckies: they have no switch to turn off" do
+      expect(pref.source_enabled?("puck_decision_needed")).to be(true)
+      expect(pref.source_enabled?("puck_report_ready")).to be(true)
     end
 
     it "sicurezza delle dipendenze e runtime fuori supporto partono sempre" do

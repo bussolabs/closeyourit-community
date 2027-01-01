@@ -183,7 +183,6 @@ en:
       section_account: Organization
       group_home: Home
       group_approvals: Approvals
-      group_workflows: Workflows
       group_conversations: Conversations
       group_todos: Tasks
       group_guides: Guides
@@ -1991,8 +1990,6 @@ en:
         system:
           analysis: Automation (technical analysis)
           github: GitHub
-          autopilot: System
-          work_steering: System
         automated:
           status_changed: "The automation moved the ticket to %{to}"
           review_approved: "The automation approved the review and moved the ticket to %{to}"

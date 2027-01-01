@@ -30,22 +30,17 @@ RSpec.describe Github::Repositories::Save do
     expect(repository.staging_environment).to eq(staging)
   end
 
-  # CYRA-1512 — the release proof left the page, but its stored values stay for one release: they must
-  # not stop anyone from changing the production environment.
-  { "deploy_smoke" => 0, "publish" => 1, "merge" => 2 }.each do |proof, stored|
-    it "changes and clears the production environment of a repository that still stores #{proof}" do
-      replacement = create(:environment, organization:, code: "live").tap { |env| project.environments << env }
-      repository.update!(production_environment_id: production.id)
-      store_old_values(repository, release_probe: stored)
+  it "changes and clears the production environment" do
+    replacement = create(:environment, organization:, code: "live").tap { |env| project.environments << env }
+    repository.update!(production_environment_id: production.id)
 
-      changed = described_class.call(repository:, attributes: { production_environment_id: replacement.id })
-      expect(changed).to be_ok
-      expect(repository.reload.production_environment).to eq(replacement)
+    changed = described_class.call(repository:, attributes: { production_environment_id: replacement.id })
+    expect(changed).to be_ok
+    expect(repository.reload.production_environment).to eq(replacement)
 
-      cleared = described_class.call(repository:, attributes: { production_environment_id: "" })
-      expect(cleared).to be_ok
-      expect(repository.reload.production_environment).to be_nil
-    end
+    cleared = described_class.call(repository:, attributes: { production_environment_id: "" })
+    expect(cleared).to be_ok
+    expect(repository.reload.production_environment).to be_nil
   end
 
   it "accetta le chiavi come stringhe: i parametri di una richiesta non arrivano mai come simboli" do

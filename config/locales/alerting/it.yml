@@ -30,15 +30,6 @@ it:
         title: "Cron fallito · %{name} · %{project}"
         body: "Il job è partito ma è finito con un errore: %{reason}"
         body_no_reason: "Il job è partito ma è finito con un errore, senza dire il motivo."
-      agents_stalled:
-        title: "Automazione bloccata · %{organization}"
-        body: "Le macchine sono attive ma da un'ora nessuna lavorazione si conclude."
-      agents_host_failing:
-        title: "Macchina in errore · %{host}"
-        body: "Questa macchina sta fallendo gran parte delle lavorazioni: potrebbe essere guasta."
-      agents_host_stale:
-        title: "Automazione ferma su %{host}"
-        body: "Da questa macchina non arrivano più segnali dell'automazione. Spesso il computer è acceso e sta bene: ferma è l'automazione che ci gira sopra. Il collegamento porta alla sua scheda, dove si legge da quanto tace."
       embedding_down:
         title: "Servizio di ricerca per significato non raggiungibile · %{organization}"
         body: "Ricerca per significato, collegamenti fra errori e ticket e riconoscimento dei doppioni non stanno funzionando. Nessuno se ne accorge dalle schermate: continuano a rispondere, ma senza risultati."
@@ -210,10 +201,6 @@ it:
         body: "%{author} l'aveva ignorata fino al %{date} con questo motivo: «%{reason}». La scadenza è arrivata e la vulnerabilità (%{advisory}) è tornata aperta: valutala di nuovo."
         someone: Qualcuno
         no_reason: nessun motivo indicato
-      release_error_new:
-        title: "Errore nuovo dopo il rilascio · %{ticket} · %{version}"
-        body: "%{error}. È comparso in produzione nei 30 minuti dopo il rilascio di «%{ticket_title}»."
-        unknown_error: Un errore nuovo
       runtime_eol:
         title: "Senza più aggiornamenti · %{runtime} %{version}"
         body: "Questa versione non riceve correzioni di sicurezza dal %{date}: pianifica il passaggio a una più recente."

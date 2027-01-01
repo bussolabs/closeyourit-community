@@ -17,8 +17,8 @@ module Authorization
       { key: "tickets.delete",             area: "tickets",    scoped: true, dangerous: true },
       { key: "tickets.comment.delete_any", area: "tickets",    scoped: true, dangerous: true },
       { key: "tickets.attachments.manage", area: "tickets",    scoped: true },
-      # The before and after of every change to a ticket (CYRA-1309), and the snapshots of what past work
-      # was handed (CYRA-76). Its own key, like secrets_audit.view: it is audit material, not ordinary content.
+      # The before and after of every change to a ticket (CYRA-1309). Its own key, like secrets_audit.view:
+      # it is audit material, not ordinary content.
       { key: "tickets.audit.view",         area: "tickets",    scoped: true },
       # Ideas: aprire/votare/commentare = baseline di chi vede lo scope (non gated). L'AUTORE
       # gestisce sempre la propria idea aperta (edit/archive/delete/convert); le chiavi gatano

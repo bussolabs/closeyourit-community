@@ -6,11 +6,10 @@ module Alerting
   # scoperte — la classe di guasti che il ticket ha reso visibile: un cron "Mancato" per giorni senza
   # che nessuna regola potesse scattare.
   #
-  # Resolver scope→entità IDENTICO ad Alerting::Evaluate#matching_rules (+ environment_match?): una
-  # regola copre un'entità quando il suo scope la contiene — project_id nil = tutti i progetti,
-  # environment_id nil = tutti gli ambienti. Read-only e senza N+1: una query per le regole, una per
-  # le entità (pluck delle sole coppie di scope). Gli eventi org-scoped (server_*/agents_*) NON passano
-  # di qui: là una regola qualunque copre già tutta l'org (nessuna nozione di entità scoperta).
+  # SAME scope→entity resolver as Alerting::Evaluate#matching_rules (+ environment_match?): a rule covers an
+  # entity when its scope contains it — project_id nil = every project, environment_id nil = every environment.
+  # Read-only and without N+1: one query for the rules, one for the entities (pluck of the scope pairs only).
+  # Org-scoped events (server_*, cluster_*) do NOT go through here: there any rule covers the whole organization.
   class Coverage
     Report = Data.define(:total, :covered, :uncovered) do
       def any_uncovered? = uncovered.positive?
@@ -83,11 +82,10 @@ module Alerting
         .group(:rule_id).maximum(:created_at)
     end
 
-    # CYRA-476 — verso "regola → cose coperte": le entità che questa regola sorveglia oggi. Gli eventi
-    # org-scoped (server_*/agents_*/workload_*) coprono l'intera org senza una lista puntuale (una regola
-    # qualsiasi li copre già). Gli altri sono project-scoped: uptime_* → i monitor, cron_* → i cron,
-    # ogni altro (errori/log/metriche/idee/dataset/analytics) → i progetti. `total` è aggregato, la lista
-    # è limitata (LISTED_LIMIT) contro gli scope larghi.
+    # CYRA-476 — from the rule to what it covers: the entities this rule watches today. Org-scoped events
+    # (server_*, workload_*, ai_*, cluster_*) cover the whole organization with no list of their own. The others
+    # are project-scoped: uptime_* → the monitors, cron_* → the crons, anything else → the projects. `total` is
+    # an aggregate; the list is limited (LISTED_LIMIT) because a scope can be wide.
     def self.entities_for(rule)
       return EntityCoverage.new(kind: :organization, total: 1, records: []) if Alerting::Rule.org_scoped_event?(rule.event_type)
 

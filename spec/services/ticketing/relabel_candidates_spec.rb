@@ -48,14 +48,6 @@ RSpec.describe Ticketing::RelabelCandidates do
     expect(candidates).to be_empty
   end
 
-  # CYRA-1512 — the machines are off for good: a run they left open locks no text any more.
-  it "takes a ticket with an old run still open" do
-    ticket = ticket_with("Prosa da riscrivere.")
-    leave_old_run(ticket, triage_started_at: 1.minute.ago)
-
-    expect(candidates).to eq([ ticket ])
-  end
-
   describe "il limite" do
     before { 3.times { |i| ticket_with("Prosa numero #{i} da riscrivere.") } }
 

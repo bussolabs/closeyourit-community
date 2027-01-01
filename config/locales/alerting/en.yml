@@ -30,15 +30,6 @@ en:
         title: "Cron failed · %{name} · %{project}"
         body: "The job ran but ended with an error: %{reason}"
         body_no_reason: "The job ran but ended with an error, without saying why."
-      agents_stalled:
-        title: "Automation stalled · %{organization}"
-        body: "Machines are online but no work has completed in the last hour."
-      agents_host_failing:
-        title: "Machine failing · %{host}"
-        body: "This machine is failing most of its work: it may be broken."
-      agents_host_stale:
-        title: "Automation stopped on %{host}"
-        body: "No automation signals are coming from this machine. The computer is often up and healthy: what stopped is the automation running on it. The link opens its page, where you can see how long it has been silent."
       embedding_down:
         title: "Embedding service unreachable · %{organization}"
         body: "Semantic search, cross-linking between errors and tickets, and duplicate detection are not working. Nothing on screen shows it: they keep answering, just with no results."
@@ -210,10 +201,6 @@ en:
         body: "%{author} had ignored it until %{date} with this reason: “%{reason}”. The date has come and the vulnerability (%{advisory}) is open again: assess it once more."
         someone: Someone
         no_reason: no reason given
-      release_error_new:
-        title: "New error after the release · %{ticket} · %{version}"
-        body: "%{error}. It appeared in production in the 30 minutes after the release of “%{ticket_title}”."
-        unknown_error: A new error
       runtime_eol:
         title: "No longer updated · %{runtime} %{version}"
         body: "This version has received no security fixes since %{date}: plan the move to a newer one."

@@ -64,10 +64,6 @@ en:
         server_data_volume_disk: Data volume above threshold
         server_inode: Inodes above threshold
         log_alert: Error/fatal log
-        agents_stalled: Automation stalled
-        agents_host_failing: Machine failing
-        agents_host_stale: Automation stopped
-        release_error_new: New error after a release
         analytics_traffic_drop: Traffic drop
         analytics_traffic_spike: Traffic spike
         idea_created: New idea

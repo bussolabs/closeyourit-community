@@ -27,7 +27,6 @@ it:
         # Generico: copre rotazione/cancellazione/sync — i 3 event_type secret_* puntano a pagine
         # diverse del vault (rotazione org-wide, tab Secrets, tab GitHub del progetto).
         secret: "vai al vault"
-        agents: "vai agli agenti"
         analytics: "vai alle statistiche"
         seo: "vai al rilievo SEO"
         idea: "vai all'idea"

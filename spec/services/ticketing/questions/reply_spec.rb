@@ -37,17 +37,13 @@ RSpec.describe Ticketing::Questions::Reply, type: :service do
     expect(question.reload.answered_at).to be_present
   end
 
-  # CYRA-1512 — the machines are off for good: the questions of an old run are answered like any other, and the run
-  # stays as it was left.
-  describe "with the questions of an old run" do
-    let!(:run) { leave_old_run(ticket, triage_started_at: 1.day.ago) }
+  # CYRA-1512 — the machines are off for good: the questions they left are answered like any other.
+  describe "with the questions of a machine" do
     let!(:first) { create(:ticket_question, :from_agent, :blocking, ticket:, organization:, body: "First?", position: 1) }
     let!(:second) { create(:ticket_question, :from_agent, :blocking, ticket:, organization:, body: "Second?", position: 2) }
 
-    it "answers only the named one and wakes nothing" do
-      expect do
-        expect(described_class.call(question: second, author:, body: "Only the second.")).to be_ok
-      end.not_to change { old_run(run) }
+    it "answers only the named one" do
+      expect(described_class.call(question: second, author:, body: "Only the second.")).to be_ok
 
       expect(second.reload.resolved_answer).to have_attributes(body: "Only the second.", covers_round: false)
       expect(ticket.questions.open.pluck(:body)).to eq([ "First?" ])
