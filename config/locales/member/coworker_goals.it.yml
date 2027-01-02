@@ -18,6 +18,11 @@ it:
         stopped: Fermato
         completed: Finito
       from_leads: Proposti dai responsabili
+      unasked:
+        proposed: "Propongo questo lavoro."
+        completed: "Lavoro finito: %{title}"
+        stopped: "Lavoro fermato: %{title}"
+        dropped: "Annullati:"
       nobody: Nessuno ancora
       part_of: "Parte di: %{title}"
       events:

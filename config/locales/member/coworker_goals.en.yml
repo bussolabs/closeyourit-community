@@ -18,6 +18,11 @@ en:
         stopped: Stopped
         completed: Finished
       from_leads: Proposed by team leads
+      unasked:
+        proposed: "I propose this work."
+        completed: "Work finished: %{title}"
+        stopped: "Work stopped: %{title}"
+        dropped: "Cancelled:"
       nobody: Nobody yet
       part_of: "Part of: %{title}"
       events:

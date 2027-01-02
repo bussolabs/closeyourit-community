@@ -45,7 +45,46 @@ module Coworkers
       page = history.value
       Result.ok({ channel: page.entry.channel, title: page.entry.title, team: page.entry.team_name, favorite: page.entry.favorite?, token: page.token, before: page.before,
                   people: page.recipients, answers: page.entry.director? || (page.routing.lead.present? && page.routing.device_id.present?), mentions: mentions(page),
-                  messages: page.messages.map { |message| said(message, page) } })
+                  messages: conversation(page) })
+    end
+
+    # The director also tells what nobody asked in a chat: the plans of the leads, and how every goal ended.
+    def conversation(page)
+      rows = page.messages.map { |message| [ message.created_at, said(message, page) ] }
+      rows += unasked(page) if page.entry.director?
+      rows.sort_by.with_index { |(at, _), index| [ at, index ] }.map(&:last)
+    end
+
+    # Each page of the chat carries only what happened while its messages were written.
+    def unasked(page)
+      from = page.messages.first.created_at if page.before
+      to = Chat::Message.where(id: @input["before"]).pick(:created_at) if @input["before"]
+      goals = Goal.where(**owner).preload(tasks: %i[team project]).limit(ROWS)
+      plans = goals.where(message_id: nil, created_at: from...to).order(created_at: :desc).to_a
+      closed = goals.where(status: %w[completed stopped], updated_at: from...to).order(updated_at: :desc).to_a
+      leads = Puck.where(id: plans.filter_map { |goal| goal.tasks.first&.author_puck_id }, organization: @device.organization).index_by(&:id)
+      plans.map { |goal| [ goal.created_at, offered(goal, leads[goal.tasks.first&.author_puck_id]) ] } +
+        closed.map { |goal| [ goal.updated_at, ended(goal) ] }
+    end
+
+    def offered(goal, lead)
+      written("proposed-#{goal.id}", goal.created_at, I18n.t("member.coworker_goals.unasked.proposed"), lead:, goals: [ shown(goal) ])
+    end
+
+    # A divided task speaks for its parts, except for a part dropped while the rest was done.
+    def ended(goal)
+      done, dropped = goal.tasks.partition { |task| task.status == "done" }
+      gone = dropped.map(&:id)
+      done = done.reject(&:parent_id)
+      dropped = dropped.reject { |task| gone.include?(task.parent_id) }
+      lines = [ I18n.t("member.coworker_goals.unasked.#{goal.status}", title: goal.title), *done.map { |task| "- #{task.title}" } ]
+      lines.push(I18n.t("member.coworker_goals.unasked.dropped"), *dropped.map { |task| "- #{task.title}" }) if dropped.any?
+      written("ended-#{goal.id}", goal.updated_at, lines.join("\n"))
+    end
+
+    def written(id, at, reply, lead: nil, goals: [])
+      { id:, body: "", at: at.utc.iso8601, author: nil, files: [], unasked: true, reply:, waiting: nil, changes: [], goals:, passed: nil,
+        by: lead&.name || I18n.t("member.coworker_chat.director"), look: lead ? Office::Crew.look(lead.id) : Office::Crew::DIRECTOR_LOOK }
     end
 
     # Who can be asked by name in the room of a team. Without a name the lead answers.
@@ -138,10 +177,10 @@ module Coworkers
 
     # The plan is decided where it was asked for, and then says what became of it.
     def planned(changes, page)
-      changes.reject(&:task_id).filter_map { |change| page.goals[change.goal_id] }.map do |goal|
-        plan(goal).merge(status: goal.status, label: I18n.t("member.coworker_goals.states.#{goal.status}"))
-      end
+      changes.reject(&:task_id).filter_map { |change| page.goals[change.goal_id] }.map { |goal| shown(goal) }
     end
+
+    def shown(goal) = plan(goal).merge(status: goal.status, label: I18n.t("member.coworker_goals.states.#{goal.status}"))
 
     def changed(change, names)
       return I18n.t("#{TURN}.refusals.#{change.refusal}") if change.status == "refused"

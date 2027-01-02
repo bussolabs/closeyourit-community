@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.310.0] - 2027-01-02
+
+### Added
+
+- **Il direttore ti scrive a lavoro finito**: nell’app Mac, la sua chat ti dice cosa è stato fatto e cosa è stato annullato. Ci trovi anche i lavori proposti dai capi squadra, da approvare lì. [Puckies](/member/coworkers)
+
 ## [0.309.0] - 2027-01-02
 
 ### Added
