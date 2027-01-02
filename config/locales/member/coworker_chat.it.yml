@@ -26,7 +26,8 @@ it:
       invalid: Scrivi un messaggio da 1 a 8.000 caratteri.
       local: I messaggi restano in locale. Nessun invio ai Puckies.
       director_notice: "Il tuo testo e i file allegati arrivano al direttore sul Mac e al modello IA del tuo abbonamento. Video e ticket restano qui."
-      lead_notice: "Con «Responsabile» il tuo testo e i file allegati arrivano al capo squadra sul Mac e al modello IA del tuo abbonamento. Video e ticket restano qui."
+      puck_notice: "Il tuo testo e i file allegati arrivano a questo Puck sul Mac e al modello IA del tuo abbonamento. Un lavoro nuovo passa al suo capo. Video e ticket restano qui."
+      lead_notice: "Con «Responsabile» o un nome il tuo testo e i file allegati arrivano a quel Puck sul Mac e al modello IA del tuo abbonamento. Video e ticket restano qui."
       director_offline: "Collega un Mac per avere risposta. Per ora il messaggio viene solo salvato."
       director_turn:
         waiting: "Salvato · %{name} risponderà dal Mac"
@@ -34,6 +35,7 @@ it:
         opened: "Squadra aperta: %{team}"
         former_team: "squadra non più disponibile"
         add_role: "Puck aggiunto: %{name}"
+        pass_to_lead: "Passato al capo: %{name}"
         suspend_role: "Puck sospeso: %{name}"
         assign_task: "Compito assegnato"
         divide_task: "Compito diviso in parti"
@@ -48,6 +50,8 @@ it:
         refusals:
           not_allowed: "Azione non permessa a questo Puck. I progetti delle squadre li scegli tu."
           invalid: "Richiesta incompleta. Non è cambiato nulla."
+          no_lead: "La squadra non ha un capo unico a cui passare il lavoro. Sceglilo dall’organigramma."
+          already_passed: "Il capo ha già ricevuto questa richiesta."
           name_taken: "Questo nome è già usato. Non è cambiato nulla."
           project_unavailable: "La squadra non ha quel progetto. Puoi darglielo dall’organigramma."
           role_unavailable: "Nessun Puck attivo con quel nome nella squadra. Non è cambiato nulla."
@@ -70,9 +74,7 @@ it:
         standing_by: "Il servizio locale è in attesa. Nessuna verifica in corso su questa istanza."
         paused: "Il servizio locale è in pausa."
       info_only: "Solo chat per citazioni, blocchi di codice e messaggi senza testo."
-      chat_notice: "Al Mac arrivano solo gli identificativi e il tipo di richiesta. Nessun testo o file all’IA."
       no_lead: Nessun responsabile unico disponibile.
-      no_device: Senza un Mac associato puoi solo salvare in chat.
       incompatible: "Il destinatario non ha accesso al ticket. Cambia destinatario o scegli Solo chat."
       local_post: "Salvato · Solo chat"
       waiting: "Salvato · In attesa del Mac per %{name}"

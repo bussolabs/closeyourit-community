@@ -5,7 +5,7 @@ module Coworkers
     class History < Operation
       PAGE = 30
       Page = Data.define(:directory, :entry, :messages, :before, :query, :token, :revision, :previews, :expires_at,
-                         :recipients, :tickets, :audience, :routing, :events, :delegations, :turns, :changes, :names, :goals, :lead_goals)
+                         :recipients, :tickets, :audience, :routing, :events, :delegations, :turns, :changes, :names, :goals, :passed, :lead_goals)
 
       private
 
@@ -50,13 +50,15 @@ module Coworkers
         RoomEvent.where(message_id: messages.map(&:id), account_id: @account.id, organization_id: @organization.id).index_by(&:message_id)
       end
 
-      # The messages are already authorized for this reader. A team sees the answers of its lead.
+      # The messages are already authorized for this reader. A team sees the answers of its own people.
       def answers(messages)
-        return [ {}, {}, {}, {} ] if @options[:storage] || !(@entry.director? || @entry.team?)
+        return [ {}, {}, {}, {}, {} ] if @options[:storage] || !(@entry.director? || @entry.team_id)
 
         ids = { message_id: messages.map(&:id), organization_id: @organization.id }
-        changes = TeamChange.where(ids).order(:position).to_a
-        [ Turn.where(ids).preload(:puck).index_by(&:message_id), changes.group_by(&:message_id), names(changes), goals(changes) ]
+        passed, first = Turn.where(ids).preload(:puck).partition(&:passed?)
+        changes = TeamChange.where(ids).or(TeamChange.where(turn_id: passed.map(&:id))).order(:position).to_a
+        [ first.index_by(&:message_id), changes.group_by { |change| change.message_id || change.turn_id }, names(changes), goals(changes),
+          passed.index_by(&:message_id) ]
       end
 
       # A goal belongs to the person who asked for it.

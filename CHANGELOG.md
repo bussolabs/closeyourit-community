@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.309.0] - 2027-01-02
+
+### Added
+
+- **I Puckies ti rispondono**: scrivi a uno di loro in privato, o sceglilo per nome nella chat della squadra, e risponde lui. Se gli chiedi un lavoro nuovo lo passa al suo capo, che ti risponde lì sotto. Niente parte senza il tuo sì. [Puckies](/member/coworkers)
+
+### Fixed
+
+- **Cambio di Mac per i Puckies**: se colleghi un altro Mac al posto del primo, i messaggi e gli obiettivi in attesa continuano da lì. Prima restavano fermi senza avviso. [Puckies](/member/coworkers)
+
 ## [0.308.2] - 2027-01-01
 
 ### Fixed

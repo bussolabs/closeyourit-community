@@ -44,9 +44,8 @@
     </div>
   <% end %>
   <div class="max-h-28 overflow-y-auto px-1 text-xs leading-5 text-zinc-600 dark:text-zinc-300">
-    <p id="room-privacy"><%= t("#{scope}.#{@entry.team? && @page.routing.lead && @page.routing.device_id ? 'lead_notice' : @entry.team_id ? 'chat_notice' : @entry.director? ? "director_#{@page.routing.device_id ? 'notice' : 'offline'}" : 'local'}") %>
+    <p id="room-privacy"><%= t("#{scope}.#{!(@entry.team_id || @entry.director?) ? 'local' : !@page.routing.device_id ? 'director_offline' : @entry.director? ? 'director_notice' : @entry.team? ? 'lead_notice' : 'puck_notice'}") %>
       <% if @entry.team_id && !@page.routing.lead %><%= t("#{scope}.no_lead") %><% end %>
-      <% if @entry.team_id && !@page.routing.device_id %><%= t("#{scope}.no_device") %><% end %>
     </p>
     <p data-coworker-uploads-target="limits"><%= t("#{scope}.files_hint") %></p>
     <% if @entry.team? %>

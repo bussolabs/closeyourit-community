@@ -81,6 +81,9 @@ RSpec.describe "Local Coworkers routing controls", type: :request do
     expect(response).to have_http_status(:ok)
     event = Coworkers::RoomEvent.sole
     expect(event.recipient_id).to eq(@specialist.id)
+    expect(read_log).to be_empty
+    # A message written before colleagues could answer has only the receipt.
+    Coworkers::Turn.sole.destroy!
     expect(read_log.sole.text).to include(I18n.t("member.coworker_chat.waiting", name: "Specialist", locale: :it))
     %w[arrive accept accept].each do |action|
       Prosopite.finish

@@ -7155,7 +7155,7 @@
       "level": 3,
       "parent": "cow_data",
       "kind": "data",
-      "summary": "Un collega AI personale, di progetto o con un ruolo esplicito in una squadra. Ogni ruolo vede soltanto i progetti confermati per la persona, il ruolo e il mandato. Il direttore può aprire una squadra col suo capo, mai darle un progetto; la scelta resta registrata e si può annullare. Il capo attuale di una squadra può aggiungere o sospendere i ruoli sotto di sé, solo sui propri progetti.",
+      "summary": "Un collega AI personale, di progetto o con un ruolo esplicito in una squadra. Ogni ruolo vede soltanto i progetti confermati per la persona, il ruolo e il mandato. Il direttore può aprire una squadra col suo capo, mai darle un progetto; la scelta resta registrata e si può annullare. Il capo attuale di una squadra può aggiungere o sospendere i ruoli sotto di sé, solo sui propri progetti. Ogni Puck di una squadra risponde in privato o se nominato; un lavoro nuovo lo passa al capo, una volta sola.",
       "files": [
         "app/models/coworkers/team.rb",
         "app/controllers/cli/v1/coworkers/teams_controller.rb",

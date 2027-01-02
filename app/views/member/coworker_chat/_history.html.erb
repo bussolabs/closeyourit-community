@@ -40,7 +40,11 @@
         <%= render "attachments", message: message %>
         <% turn = @page.turns[message.id] %>
         <% if turn %>
-          <%= render "director", message: message, turn: turn %>
+          <%= render "director", turn: turn, changes: @page.changes.fetch(message.id, []) %>
+        <% end %>
+        <% passed = @page.passed[message.id] %>
+        <% if passed %>
+          <%= render "director", turn: passed, changes: @page.changes.fetch(passed.id, []) %>
         <% end %>
         <% if mine && @entry.team_id && turn.nil? %>
           <%= render "receipt", message: message, event: @page.events[message.id], routing: @page.routing %>

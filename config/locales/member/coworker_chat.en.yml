@@ -26,7 +26,8 @@ en:
       invalid: Write a message between 1 and 8,000 characters long.
       local: Messages stay local. Nothing is sent to Puckies.
       director_notice: "Your text and the attached files reach the director on your Mac and the AI model of your subscription. Videos and tickets stay here."
-      lead_notice: "With “Lead” your text and the attached files reach the team lead on your Mac and the AI model of your subscription. Videos and tickets stay here."
+      puck_notice: "Your text and the attached files reach this Puck on your Mac and the AI model of your subscription. New work goes to its lead. Videos and tickets stay here."
+      lead_notice: "With “Lead” or a name your text and the attached files reach that Puck on your Mac and the AI model of your subscription. Videos and tickets stay here."
       director_offline: "Pair a Mac to get an answer. For now the message is only saved."
       director_turn:
         waiting: "Saved · %{name} will answer from the Mac"
@@ -34,6 +35,7 @@ en:
         opened: "Team opened: %{team}"
         former_team: "team no longer available"
         add_role: "Puck added: %{name}"
+        pass_to_lead: "Passed to the lead: %{name}"
         suspend_role: "Puck suspended: %{name}"
         assign_task: "Task assigned"
         divide_task: "Task divided into parts"
@@ -48,6 +50,8 @@ en:
         refusals:
           not_allowed: "This Puck may not do this. You choose the projects of each team."
           invalid: "The request was incomplete. Nothing changed."
+          no_lead: "The team has no single lead to pass the work to. Choose one in the organization chart."
+          already_passed: "The lead already has this request."
           name_taken: "This name is already in use. Nothing changed."
           project_unavailable: "The team does not have that project. You can give it from the organization chart."
           role_unavailable: "No active Puck with that name in the team. Nothing changed."
@@ -70,9 +74,7 @@ en:
         standing_by: "The local service is standing by. No check is running on this instance."
         paused: "The local service is paused."
       info_only: "Quotes, code blocks and messages without text stay in chat."
-      chat_notice: "The Mac receives only identifiers and the request type. No text or files go to AI."
       no_lead: No single team lead available.
-      no_device: Without a paired Mac, messages are only saved in chat.
       incompatible: "This recipient cannot access the ticket. Change the recipient or choose Chat only."
       local_post: "Saved · Chat only"
       waiting: "Saved · Waiting for the Mac for %{name}"

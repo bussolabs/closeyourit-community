@@ -54,14 +54,6 @@ RSpec.describe "The Mac app shows every page of the coworkers", type: :request d
       expect(room("team-#{team.id}")["messages"].sole).to include("reply" => "Done.", "by" => "Ada", "look" => match(/\A\d\d\z/))
     end
 
-    it "says that a colleague reads but does not answer by itself" do
-      channel = "puck-#{teo.id}"
-      page = room(channel)
-      expect(page["answers"]).to be(false)
-      request_mac(:say, { channel:, body: "Hello", token: page["token"] })
-      expect(room(channel)["messages"].sole).to include("body" => "Hello", "waiting" => nil)
-    end
-
     it "keeps a favorite" do
       channel = "team-#{team.id}"
       request_mac(:favorite, { channel:, selected: true, token: room(channel)["token"] })

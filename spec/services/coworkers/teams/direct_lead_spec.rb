@@ -86,10 +86,10 @@ RSpec.describe Coworkers::Teams::Direct, "from a team lead" do
   it "loses the power as soon as it stops leading the team" do
     direct(add_role)
     role = team.roles.find_by!(name: "Teo")
-    expect(direct(add_role("Mia"), actor: role, source: say("Hire Mia")).error.code).to eq("R404-COWORKERS-041")
+    expect(direct(add_role("Mia"), actor: role, source: say("Hire Mia")).value.sole.refusal).to eq("not_allowed")
     source = say("Hire Mia")
     manage(:add_role, team_id: team.id, name: "Second lead", instructions: "Lead", project_ids: [ project.id ])
-    expect(direct(add_role("Mia"), source:).error.code).to eq("R404-COWORKERS-041")
+    expect(direct(add_role("Mia"), source:).value.sole.refusal).to eq("not_allowed")
     expect(team.roles.pluck(:name)).not_to include("Mia")
   end
 end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2027_01_01_170000) do
+ActiveRecord::Schema[8.1].define(version: 2027_01_02_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1925,10 +1925,12 @@ ActiveRecord::Schema[8.1].define(version: 2027_01_01_170000) do
     t.datetime "updated_at", null: false
     t.uuid "knowledge_entry_id"
     t.uuid "goal_id"
+    t.uuid "passed_by_id"
     t.index ["device_id", "created_at"], name: "pending_coworkers_turns", where: "((status)::text = 'waiting'::text)"
     t.index ["goal_id", "puck_id"], name: "waiting_goal_turn", unique: true, where: "((status)::text = 'waiting'::text)"
     t.index ["knowledge_entry_id"], name: "index_coworkers_turns_on_knowledge_entry_id", unique: true
-    t.index ["message_id"], name: "index_coworkers_turns_on_message_id", unique: true
+    t.index ["message_id"], name: "first_message_turn", unique: true, where: "(passed_by_id IS NULL)"
+    t.index ["message_id"], name: "passed_message_turn", unique: true, where: "(passed_by_id IS NOT NULL)"
     t.check_constraint "(attempts = 0) = (attempt_id IS NULL)", name: "turn_attempt"
     t.check_constraint "(status::text = 'answered'::text) = (reply IS NOT NULL AND answered_at IS NOT NULL)", name: "turn_answer"
     t.check_constraint "num_nonnulls(message_id, knowledge_entry_id, goal_id) = 1", name: "turn_subject"

@@ -6,7 +6,7 @@ module Coworkers
   class MacPanel < ApplicationService
     KEYS = { overview: [], room: %w[channel], say: %w[body token], decide: %w[decision goal_id], settle: %w[decision note task_id] }.freeze
     # Without a channel a message goes to the director, as the first version of the app expects.
-    OPTIONAL = { room: %w[before], say: %w[channel input_files] }.freeze
+    OPTIONAL = { room: %w[before], say: %w[channel input_files mention] }.freeze
     ROWS = 100
     TURN = "member.coworker_chat.director_turn"
 
@@ -37,22 +37,30 @@ module Coworkers
                   goals: proposed, questions: questions(board), token: page.token, messages: page.messages.map { |message| said(message, page) } })
     end
 
-    # Only the director and the lead of a team answer. A message to another colleague is kept, and nobody replies by itself.
+    # Who is not in a team does not answer: that message is only kept.
     def room
       history = Rooms::History.call(**owner, channel: @input["channel"], before: @input["before"])
       return history if history.err?
 
       page = history.value
       Result.ok({ channel: page.entry.channel, title: page.entry.title, team: page.entry.team_name, favorite: page.entry.favorite?, token: page.token, before: page.before,
-                  people: page.recipients, answers: page.entry.director? || (page.entry.team? && page.routing.lead.present? && page.routing.device_id.present?),
+                  people: page.recipients, answers: page.entry.director? || (page.routing.lead.present? && page.routing.device_id.present?), mentions: mentions(page),
                   messages: page.messages.map { |message| said(message, page) } })
+    end
+
+    # Who can be asked by name in the room of a team. Without a name the lead answers.
+    def mentions(page)
+      return [] unless page.entry.team? && page.routing.device_id
+
+      page.routing.choices.map { |choice| { name: choice.name, token: choice.token, look: Office::Crew.look(choice.id) } }
     end
 
     def say
       files = attached
       return invalid unless files
 
-      result = Rooms::Post.call(**owner, channel: @input["channel"] || "director", body: @input["body"], token: @input["token"], files:, count: files.size)
+      result = Rooms::Post.call(**owner, channel: @input["channel"] || "director", body: @input["body"], token: @input["token"],
+                                 mention: @input["mention"], files:, count: files.size)
       result.ok? ? Result.ok({ id: result.value.id }) : result
     ensure
       files&.each { |file| file.tempfile.close! }
@@ -95,12 +103,14 @@ module Coworkers
     end
 
     def proposed
-      Goal.where(**owner, status: "proposed").preload(tasks: %i[team project]).order(:created_at, :id).map do |goal|
-        { id: goal.id, title: goal.title, outcome: goal.outcome, teams: goal.tasks.map { |task| task.team.name }.uniq, tasks: goal.tasks.map do |task|
-          { title: task.title, outcome: task.outcome,
-            where: I18n.t("member.coworker_goals.where", team: task.team.name, project: task.project.key, folder: task.folder) }
-        end }
-      end
+      Goal.where(**owner, status: "proposed").preload(tasks: %i[team project]).order(:created_at, :id).map { |goal| plan(goal) }
+    end
+
+    def plan(goal)
+      { id: goal.id, title: goal.title, outcome: goal.outcome, teams: goal.tasks.map { |task| task.team.name }.uniq, tasks: goal.tasks.map do |task|
+        { title: task.title, outcome: task.outcome,
+          where: I18n.t("member.coworker_goals.where", team: task.team.name, project: task.project.key, folder: task.folder) }
+      end }
     end
 
     # Only what nobody else could move.
@@ -113,12 +123,24 @@ module Coworkers
     end
 
     def said(message, page)
-      turn = page.turns[message.id]
+      passed = page.passed[message.id]
+      { id: message.id, body: message.body.to_s, at: message.created_at.utc.iso8601, author: message.author&.name, files: message.room_files.map(&:filename),
+        **answered(page.turns[message.id], page.changes.fetch(message.id, []), page),
+        passed: passed && answered(passed, page.changes.fetch(passed.id, []), page) }
+    end
+
+    def answered(turn, changes, page)
       name = turn&.puck&.name || I18n.t("member.coworker_chat.director")
-      { id: message.id, body: message.body.to_s, at: message.created_at.utc.iso8601, reply: turn&.reply, author: message.author&.name,
-        by: (name if turn), look: (turn.puck_id ? Office::Crew.look(turn.puck_id) : Office::Crew::DIRECTOR_LOOK if turn), files: message.room_files.map(&:filename),
+      { reply: turn&.reply, by: (name if turn), look: (turn.puck_id ? Office::Crew.look(turn.puck_id) : Office::Crew::DIRECTOR_LOOK if turn),
         waiting: turn && turn.status != "answered" ? I18n.t("#{TURN}.#{turn.status}", name:) : nil,
-        changes: page.changes.fetch(message.id, []).filter_map { |change| changed(change, page.names) } }
+        changes: changes.filter_map { |change| changed(change, page.names) }, goals: planned(changes, page) }
+    end
+
+    # The plan is decided where it was asked for, and then says what became of it.
+    def planned(changes, page)
+      changes.reject(&:task_id).filter_map { |change| page.goals[change.goal_id] }.map do |goal|
+        plan(goal).merge(status: goal.status, label: I18n.t("member.coworker_goals.states.#{goal.status}"))
+      end
     end
 
     def changed(change, names)

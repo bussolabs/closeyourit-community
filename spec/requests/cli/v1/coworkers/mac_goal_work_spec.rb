@@ -91,6 +91,47 @@ RSpec.describe "Team lead runs the tasks of a goal", type: :request do
     expect(Coworkers::Turn.waiting.count).to eq(1)
   end
 
+  context "when another Mac takes the place of the first" do
+    let(:new_secret) { SecureRandom.hex(32) }
+
+    def replace_mac
+      Coworkers::MacPairing.new(account:, organization:, token: new_secret).pair(confirmed: true, replace: true).value.device
+    end
+
+    def ask(mac, mac_secret, operation, values, status: :ok)
+      allow_n_plus_one do
+        post "/cli/v1/coworkers/macs/#{mac.id}/#{operation}", params: { device_token: mac_secret, **values }, headers:, as: :json
+      end
+      expect(response).to have_http_status(status)
+      response.parsed_body["data"]
+    end
+
+    it "gives the waiting call of a goal to the new Mac" do
+      approve("Form")
+      waiting = Coworkers::Turn.waiting.sole
+      mac = replace_mac
+      attempt_id = SecureRandom.uuid
+      expect(ask(mac, new_secret, :turn, { attempt_id: })["turn"]).to include("id" => waiting.id, "role" => "lead")
+      ask(mac, new_secret, :answer, { turn_id: waiting.id, attempt_id:, reply: "Done.", commands: [ assign(tasks.sole) ] })
+      expect(tasks.sole.puck_id).to eq(teo.id)
+    end
+
+    it "never takes an answer from both Macs" do
+      approve("Form")
+      taken = turn
+      mac = replace_mac
+      late = { turn_id: taken["id"], attempt_id: taken["attempt_id"], reply: "Late.", commands: [] }
+      ask(device, secret, :answer, late, status: :not_found)
+      travel(Coworkers::Turn::LEASE + 1.second) do
+        attempt_id = SecureRandom.uuid
+        expect(ask(mac, new_secret, :turn, { attempt_id: })["turn"]).to include("id" => taken["id"])
+        ask(mac, new_secret, :answer, { turn_id: taken["id"], attempt_id:, reply: "New.", commands: [] })
+        ask(device, secret, :answer, late, status: :not_found)
+      end
+      expect(Coworkers::Turn.find(taken["id"]).reply).to eq("New.")
+    end
+  end
+
   it "forgets the call when the goal is stopped" do
     approve("Form").update!(status: "stopped")
     expect(turn).to be_nil

@@ -89,6 +89,32 @@ RSpec.describe "Director answers in the local chat", type: :request do
     expect(flash[:alert]).to eq(I18n.t("member.coworker_goals.unavailable"))
   end
 
+  it "shows the answer of a colleague and, below it, the one of the lead it passed the work to" do
+    pairing.pair(confirmed: true)
+    team = Coworkers::Teams::Manage.call(account:, organization:, action: :create, name: "Clubbel").value
+    project = create(:project, organization:, key: "CLUB")
+    Coworkers::Teams::Manage.call(account:, organization:, action: :link, team_id: team.id, project_id: project.id)
+    # Each change of the team repeats every permission check on purpose.
+    ada, teo = allow_n_plus_one do
+      %w[Ada Teo].map do |name|
+        Coworkers::Teams::Manage.call(account:, organization:, action: :add_role, team_id: team.id, name:, instructions: "Work", project_ids: [ project.id ]).value
+      end
+    end
+    Coworkers::Teams::Manage.call(account:, organization:, action: :report_to, team_id: team.id, puck_id: teo.id, supervisor_id: ada.id,
+                                  expected_version: team.reload.hierarchy_version)
+    channel = "puck-#{teo.id}"
+    token = Coworkers::Rooms::History.call(account:, organization:, channel:).value.token
+    message = Coworkers::Rooms::Post.call(account:, organization:, channel:, body: "Make a page", token:).value
+    Coworkers::Teams::Direct.call(message:, actor: teo, commands: [ { "action" => "pass_to_lead", "reason" => "A new page" } ])
+    Coworkers::Turn.find_by!(puck: teo).update!(status: "answered", reply: "I told Ada.", answered_at: Time.current, attempts: 1, attempt_id: SecureRandom.uuid)
+    get member_coworker_chat_path(channel:)
+    html = Nokogiri::HTML5(response.body)
+    first, second = html.css("[data-test='director-turn']").to_a
+    expect(first.text).to include("I told Ada.", I18n.t("#{scope}.pass_to_lead", name: "Ada"), "A new page")
+    expect(second.text).to include(I18n.t("#{scope}.waiting", name: "Ada"))
+    expect(html.at_css("#room-privacy").text).to include(I18n.t("member.coworker_chat.puck_notice"))
+  end
+
   it "shows work a lead proposed on its own, with who does it and why" do
     create(:ticket_status, organization:, category: :open) if organization.ticket_statuses.none?
     create(:ticket_priority, organization:) if organization.ticket_priorities.none?

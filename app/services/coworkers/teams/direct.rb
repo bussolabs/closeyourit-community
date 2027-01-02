@@ -2,8 +2,8 @@
 
 module Coworkers
   module Teams
-    # The only door to teams for the director (no actor) and for the current lead of a team.
-    # Neither has a command that links a project: that stays a person's choice.
+    # The only door to teams for the director (no actor), the current lead of a team and a colleague, who can only pass work to its lead.
+    # Nobody here has a command that links a project: that stays a person's choice.
     class Direct < ApplicationService
       LIMIT = 10
       REASON = 500
@@ -12,9 +12,10 @@ module Coworkers
                  "plan_goal" => %w[action outcome reason tasks title],
                  "assign_task" => %w[action reason role task], "divide_task" => %w[action reason task tasks],
                  "cancel_task" => %w[action reason task], "accept_task" => %w[action check reason task],
-                 "resume_task" => %w[action reason task] }.freeze
+                 "resume_task" => %w[action reason task], "pass_to_lead" => %w[action reason] }.freeze
       DIRECTOR = %w[open_team plan_goal].freeze
       STUCK = %w[accept_task resume_task cancel_task plan_goal].freeze
+      MEMBER = %w[pass_to_lead].freeze
       SHAPES = %w[assign_task divide_task cancel_task accept_task resume_task].freeze
       LEAD = (%w[add_role suspend_role plan_goal] + SHAPES).freeze
       Refused = Class.new(StandardError)
@@ -42,13 +43,13 @@ module Coworkers
       private
 
       def source = @message || @turn
-      def record_source = @message ? { message: @message } : { turn: @turn }
+      def record_source = @turn ? { turn: @turn } : { message: @message }
 
       def authorized?
         @account = @message ? @message.author : @turn.account
         @organization = source.organization
         return false unless @message ? written_here? : @turn.goal_id?
-        return false if @actor && !leading?
+        return false if @actor && !(leading? || (@message && colleague?))
 
         Authorization::Resolver.new(account: @account, organization: @organization).can?("organization.manage")
       end
@@ -56,16 +57,26 @@ module Coworkers
       def written_here?
         return false if @message.deleted?
 
-        channel = @actor ? "team-#{@actor.team_id}" : "director"
-        entry = Rooms::Directory.new(account: @account, organization: @organization).find(channel)
+        # The room of the team, or the private one of somebody in it.
+        entries = Rooms::Directory.new(account: @account, organization: @organization).entries
+                                  .select { |entry| @actor ? entry.team_id == @actor.team_id : entry.director? }
         room = @message.conversation.contextable
-        entry && room.is_a?(Room) && room.identity == entry.identity
+        room.is_a?(Room) && entries.any? { |entry| entry.identity == room.identity }
       end
 
       # The team row is locked first, so the lead cannot change while its commands are applied.
       def leading?
         @team = Team.where(organization: @organization).lock.find_by(id: @actor.team_id)
-        @team.present? && Rooms::Routing.root_id(@organization, @team.id) == @actor.id
+        @root_id = Rooms::Routing.root_id(@organization, @team.id) if @team
+        @team.present? && @root_id == @actor.id
+      end
+
+      def colleague? = @team.present? && @team.roles.exists?(id: @actor.id, role_enabled: true)
+
+      def allowed
+        return @turn ? STUCK : DIRECTOR unless @actor
+
+        @root_id == @actor.id ? LEAD : MEMBER
       end
 
       def record(command, position)
@@ -82,13 +93,14 @@ module Coworkers
       def apply(command)
         raise Refused, "invalid" unless command.is_a?(Hash)
         action = command["action"]
-        raise Refused, "not_allowed" unless (@actor ? LEAD : @turn ? STUCK : DIRECTOR).include?(action)
+        raise Refused, "not_allowed" unless allowed.include?(action)
         raise Refused, "invalid" unless command.keys.sort == FIELDS.fetch(action) && text(command["reason"], REASON)
 
         case action
         when "open_team" then open_team(command["name"], command["lead"])
         when "plan_goal" then plan_goal(command)
         when "add_role" then add_role(command)
+        when "pass_to_lead" then pass_to_lead
         when *SHAPES then shape(command)
         else suspend_role(command["role"])
         end
@@ -112,6 +124,15 @@ module Coworkers
         raise Refused, result.error.message if result.err?
 
         { goal_id: result.value.id }
+      end
+
+      # The person's own words go on with the message. The lead answers in the same chat and decides who does the work.
+      def pass_to_lead
+        raise Refused, "no_lead" unless @root_id
+        raise Refused, "already_passed" if Turn.exists?([ "message_id = ? AND passed_by_id IS NOT NULL", @message.id ])
+        raise Refused, "no_lead" unless Turn.pass(@message, from: @actor, to: @root_id)
+
+        { team_id: @team.id, puck_id: @root_id }
       end
 
       def shape(command)
